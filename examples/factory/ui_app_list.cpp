@@ -214,6 +214,13 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(row, 0, 0);
     lv_obj_set_style_radius(row, APP_LIST_ROW_H / 2, 0);
+    /* Keep the SCROLLING rows cheap to repaint: drop the depth theme's
+     * per-row vertical gradient and soft shadow (recomputed every frame while
+     * a long list flings). Static cards elsewhere keep their depth; the list
+     * is the one surface where the cost shows up as scroll lag. */
+    lv_obj_set_style_bg_grad_dir(row, LV_GRAD_DIR_NONE, 0);
+    lv_obj_set_style_shadow_width(row, 0, 0);
+    lv_obj_set_style_shadow_opa(row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_hor(row, (APP_LIST_ROW_H - APP_LIST_ICON_DISC) / 2, 0);
     lv_obj_set_style_pad_ver(row, 0, 0);
     lv_obj_set_style_pad_column(row, 16, 0);

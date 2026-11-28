@@ -39,13 +39,21 @@ static void apply_depth_to_card_styles(void)
     lv_style_t *cards[] = { &ui_styles.card, &s_btn };
     for (lv_style_t *st : cards) {
         if (depth) {
-            lv_style_set_bg_color(st, lv_color_hex(lighten(ui_active_card_bg, 20)));
-            lv_style_set_bg_grad_color(st, lv_color_hex(ui_active_card_bg));
-            lv_style_set_bg_grad_dir(st, LV_GRAD_DIR_VER);
-            lv_style_set_shadow_width(st, 14);
+            /* The "lift" of the depth themes, made cheap to repaint so it does
+             * not lag scrolling. The vertical gradient is GONE: it is a
+             * per-pixel interpolation on every card fill every frame and cannot
+             * be cached, which showed up as lag on card-heavy screens (e.g. the
+             * LoRa app). A solid, slightly-lightened fill reads almost the same.
+             * A soft shadow stays for depth, but its blur is now cached
+             * (LV_DRAW_SW_SHADOW_CACHE_SIZE in lv_conf.h) and trimmed smaller, so
+             * repainting a card only blends a precomputed mask. A 1 px border
+             * keeps the edge definition the gradient used to give. */
+            lv_style_set_bg_color(st, lv_color_hex(lighten(ui_active_card_bg, 16)));
+            lv_style_set_bg_grad_dir(st, LV_GRAD_DIR_NONE);
+            lv_style_set_shadow_width(st, 10);
             lv_style_set_shadow_color(st, lv_color_black());
-            lv_style_set_shadow_opa(st, LV_OPA_50);
-            lv_style_set_shadow_offset_y(st, 5);
+            lv_style_set_shadow_opa(st, LV_OPA_40);
+            lv_style_set_shadow_offset_y(st, 4);
             lv_style_set_border_width(st, 1);
             lv_style_set_border_color(st, lv_color_hex(lighten(ui_active_card_bg, 34)));
             lv_style_set_border_opa(st, LV_OPA_60);

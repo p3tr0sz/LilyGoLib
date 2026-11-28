@@ -176,7 +176,11 @@
         /*Allow buffering some shadow calculation.
         *LV_DRAW_SW_SHADOW_CACHE_SIZE is the max. shadow size to buffer, where shadow size is `shadow_width + radius`
         *Caching has LV_DRAW_SW_SHADOW_CACHE_SIZE^2 RAM cost*/
-        #define LV_DRAW_SW_SHADOW_CACHE_SIZE 0
+        /* Cache the soft-shadow blur used by the depth themes' cards. Card
+         * shadow_width(14)+radius(up to ~44) ~= 58, so 64 covers a repaint
+         * without recomputing the Gaussian every frame — the big cost when
+         * scrolling a list of shadowed rows. ~4 KB RAM. */
+        #define LV_DRAW_SW_SHADOW_CACHE_SIZE 64
 
         /* Set number of maximally cached circle data.
         * The circumference of 1/4 circle are saved for anti-aliasing

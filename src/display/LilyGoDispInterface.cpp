@@ -36,6 +36,42 @@
 #define QSPI_DMA_FALLBACK_PIXELS  (1024)
 #define DISP_LOCK_TIMEOUT_MS      (1000)
 
+#if defined(LILYGO_DISP_PERF)
+#include "esp_timer.h"
+static volatile uint64_t g_perf_memcpy_us = 0;
+static volatile uint64_t g_perf_spi_us    = 0;
+static volatile uint64_t g_perf_px        = 0;
+static volatile uint32_t g_perf_flushes   = 0;
+extern uint32_t g_dispbuf_bytes;
+extern void    *g_dispbuf0;
+extern void    *g_dispbuf1;
+extern uint32_t g_dispbuf_free_int;
+
+void disp_perf_dump(void)
+{
+    static uint64_t last = 0;
+    static bool reported_buf = false;
+    uint64_t now = esp_timer_get_time();
+    if (now - last < 1000000) return;          /* once per second */
+    last = now;
+    if (!reported_buf) {
+        reported_buf = true;
+        bool p0 = ((uintptr_t)g_dispbuf0 >= 0x3C000000 && (uintptr_t)g_dispbuf0 < 0x3E000000);
+        bool p1 = g_dispbuf1 && ((uintptr_t)g_dispbuf1 >= 0x3C000000 && (uintptr_t)g_dispbuf1 < 0x3E000000);
+        Serial.printf("[PERF] drawbuf=%u B buf0=%p(%s) buf1=%p(%s) free_internal=%u\n",
+                      (unsigned)g_dispbuf_bytes, g_dispbuf0, p0 ? "PSRAM" : "SRAM",
+                      g_dispbuf1, g_dispbuf1 ? (p1 ? "PSRAM" : "SRAM") : "none",
+                      (unsigned)g_dispbuf_free_int);
+    }
+    Serial.printf("[PERF] flushes=%u px=%llu memcpy=%llums spi=%llums\n",
+                  (unsigned)g_perf_flushes, (unsigned long long)g_perf_px,
+                  (unsigned long long)(g_perf_memcpy_us / 1000),
+                  (unsigned long long)(g_perf_spi_us / 1000));
+    g_perf_memcpy_us = g_perf_spi_us = g_perf_px = 0;
+    g_perf_flushes = 0;
+}
+#endif
+
 
 #ifdef ARDUINO_T_LORA_PAGER
 #define SPI_DEV_HOST_ID     SPI2_HOST
@@ -425,13 +461,26 @@ void LilyGoDispQSPI::pushColorsNoDMA(uint16_t *data, uint32_t len)
 
         uint16_t *tx_buffer = p;
         if (_tx_dma_buf) {
+#if defined(LILYGO_DISP_PERF)
+            uint64_t _t0 = esp_timer_get_time();
+#endif
             memcpy(_tx_dma_buf, p, chunk_size * sizeof(uint16_t));
+#if defined(LILYGO_DISP_PERF)
+            g_perf_memcpy_us += esp_timer_get_time() - _t0;
+#endif
             tx_buffer = _tx_dma_buf;
         }
         t.base.tx_buffer = tx_buffer;
         t.base.length = chunk_size * 16;
 
+#if defined(LILYGO_DISP_PERF)
+        uint64_t _s0 = esp_timer_get_time();
+#endif
         esp_err_t err = spi_device_polling_transmit(_spi_dev, (spi_transaction_t *)&t);
+#if defined(LILYGO_DISP_PERF)
+        g_perf_spi_us += esp_timer_get_time() - _s0;
+        g_perf_px += chunk_size;
+#endif
         if (err != ESP_OK) {
             LILYGO_LOG_E("QSPI transmit failed: %s (%d) Free heap=%d, Largest free block=%d",
                   esp_err_to_name(err),
@@ -445,6 +494,9 @@ void LilyGoDispQSPI::pushColorsNoDMA(uint16_t *data, uint32_t len)
     } while (len > 0);
 
     digitalWrite(_cs, HIGH);
+#if defined(LILYGO_DISP_PERF)
+    g_perf_flushes++;
+#endif
 }
 
 void LilyGoDispQSPI::pushColors(uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2, uint16_t *color)

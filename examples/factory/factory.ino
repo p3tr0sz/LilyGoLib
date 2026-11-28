@@ -139,12 +139,15 @@ void setup()
     WiFi.disconnect(true);
 
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
-    // Partial-render mode draws dirty areas only, so fast scrolls could tear.
-    // Enable TE (tearing-effect) sync so each flush waits for the panel's
-    // V-blank; the DISP_TE line is driven by the 0x35 command in the panel
-    // init. Must run before begin(), which latches these display params.
-    // (DMA stays off; the push path is unchanged.)
-    instance.setDisplayParams(/*enableDMA=*/false, /*enableTearingEffect=*/true);
+    // Display tuning. TE (tearing-effect) sync makes every QSPI flush wait for
+    // the panel's V-blank — up to 20 ms, in LilyGoDispInterface::pushColorsNoDMA.
+    // In partial-render mode a full-screen scroll is ~10 flushes, so that wait
+    // fires ~10x per frame and collapses scrolling to single-digit fps (it reads
+    // as unusable lag with ghosted rows). TE is left OFF so flushes run at SPI
+    // speed; partial redraws tear little in practice on this panel. DMA stays off
+    // too — its full-screen PSRAM path hangs this panel's init.
+    // Must run before begin(), which latches these display params.
+    instance.setDisplayParams(/*enableDMA=*/false, /*enableTearingEffect=*/false);
 #endif
 
 #if defined(USING_BHI260_SENSOR)
@@ -186,6 +189,14 @@ void setup()
     startDeferredBhi260Init();
 #endif
 
+#if defined(LILYGO_DISP_PERF)
+    {
+        extern uint8_t ui_active_style;
+        Serial.printf("[PERF] ui_active_style=%u (0=Classic 1=Vivid 2=Deep 3=Expressive)\n",
+                      (unsigned)ui_active_style);
+    }
+#endif
+
     LILYGO_LOG_PRINTLN("Start done. run main loop");
     hw_ui_watchdog_start();
 }
@@ -202,6 +213,10 @@ void loop()
     hw_wifi_poll();
     hw_steps_poll();
     instanceLockGive();
+#if defined(LILYGO_DISP_PERF)
+    extern void disp_perf_dump(void);
+    disp_perf_dump();
+#endif
     delay(5);
 }
 

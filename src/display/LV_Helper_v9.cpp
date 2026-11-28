@@ -20,6 +20,14 @@ static lv_indev_t   *indev_keyboard;
 
 static lv_color16_t *buf  = NULL;
 static lv_color16_t *buf1  = NULL;
+
+#if defined(LILYGO_DISP_PERF)
+/* Draw-buffer placement, reported once over serial by disp_perf_dump(). */
+uint32_t g_dispbuf_bytes    = 0;
+void    *g_dispbuf0         = NULL;
+void    *g_dispbuf1         = NULL;
+uint32_t g_dispbuf_free_int = 0;
+#endif
 #if defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
 #define SCREEN_CAPTURE_RENDER_ROWS 20U
 static uint16_t *screen_capture_buf = NULL;
@@ -259,12 +267,19 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
     } else {
         LILYGO_LOG_D("Using Not DMA pushColors..");
 
-        /* In partial-render mode LVGL only needs a fraction of the screen in
-         * the draw buffer. Keep that buffer in internal DMA-capable SRAM:
-         * software rendering does scattered read/modify/write, and PSRAM
-         * latency is what makes scrolling lag. Full-refresh panels need the
-         * whole frame, which is too large for internal SRAM, so they fall
-         * through to the PSRAM allocation below. */
+        /* Partial-render mode: LVGL only needs a fraction of the screen in the
+         * draw buffer. The buffer lives in PSRAM, NOT internal SRAM.
+         *
+         * Internal SRAM is the scarce pool the radios need a CONTIGUOUS block of
+         * when they bring themselves up: Wi-Fi (`WiFi.disconnect(true)` in setup()
+         * deinits the driver, so scan/connect/SoftAP re-init it AFTER this runs)
+         * and NimBLE both create task stacks there. An earlier version put the
+         * draw buffer in internal SRAM for render speed; it fragmented that heap
+         * and starved those re-inits ("create wifi task: failed to create task"),
+         * breaking Wi-Fi scan/join and "Set up from phone" entirely. Render speed
+         * is not worth disabling the radios, so the draw buffer stays in PSRAM and
+         * the scroll cost is paid down in the UI instead (flat list rows, no card
+         * gradient, cached shadows — see ui_app_list.cpp / ui_theme.cpp). */
         if (!board.needFullRefresh()) {
             size_t full_screen_size = (size_t)board.width() * board.height() * sizeof(lv_color16_t);
             size_t partial_rows = (board.height() + 9) / 10;   /* ~1/10 screen */
@@ -273,27 +288,20 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
             if (lv_buffer_size == full_screen_size || lv_buffer_size > partial_size) {
                 lv_buffer_size = partial_size;
             }
-            buf  = (lv_color16_t *)heap_caps_aligned_alloc(16, lv_buffer_size,
-                        MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
-            buf1 = (lv_color16_t *)heap_caps_aligned_alloc(16, lv_buffer_size,
-                        MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
-            if (buf && buf1) {
-                LILYGO_LOG_D("LVGL partial draw buffers in internal SRAM: %u bytes x2",
-                             (unsigned)lv_buffer_size);
-            } else {
-                LILYGO_LOG_W("Internal SRAM draw buffer alloc failed, falling back to PSRAM");
-                if (buf)  { heap_caps_free(buf);  buf  = NULL; }
-                if (buf1) { heap_caps_free(buf1); buf1 = NULL; }
-            }
         }
 
-        if (!buf || !buf1) {
-            buf = (lv_color16_t *)ps_malloc(lv_buffer_size);
-            assert(buf);
-            buf1 = (lv_color16_t *)ps_malloc(lv_buffer_size);
-            assert(buf1);
-        }
+        buf  = (lv_color16_t *)ps_malloc(lv_buffer_size);
+        assert(buf);
+        buf1 = (lv_color16_t *)ps_malloc(lv_buffer_size);
+        assert(buf1);
     }
+
+#if defined(LILYGO_DISP_PERF)
+    g_dispbuf_bytes      = (uint32_t)lv_buffer_size;
+    g_dispbuf0           = buf;
+    g_dispbuf1           = buf1;
+    g_dispbuf_free_int   = (uint32_t)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+#endif
 
     disp_drv = lv_display_create(board.width(), board.height());
 
