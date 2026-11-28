@@ -135,7 +135,7 @@ try {
   check('card inserted with a ZIP: the watch installs it by itself', done(wanted)(d), d);
   check('/ serves the installed desktop', await servesDesktop());
   const data = (await call('GET', `/api/files?path=${q('/sd/data')}`)).json?.entries?.map((e) => e.name) || [];
-  check('the ZIP made the data folders', ['ir', 'gnss', 'nfc', 'recordings', 'lora'].every((n) => data.includes(n)), data);
+  check('the ZIP made the data folders', ['ir', 'gnss', 'recordings', 'lora'].every((n) => data.includes(n)), data);
   check('the ZIP stays on the card', (await call('GET', `/api/files?path=${q('/sd')}`)).json?.entries?.some((e) => e.name === pinned.name));
 
   await call('DELETE', `/api/files?path=${q('/sd/' + pinned.name)}`);

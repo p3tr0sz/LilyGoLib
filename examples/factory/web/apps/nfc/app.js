@@ -35,7 +35,31 @@ export function mount(el, ctx) {
     renderScan();
   }
 
-  const fileName = (uid) => `${(uid || 'tag').replace(/[^0-9a-f]/gi, '').toUpperCase() || 'tag'}.json`;
+  // Saved the way the watch's NFC app saves a read, into the same /nfc catalog, so
+  // the watch's NFC Card app lists it: <name>.txt is the dump, and a tag with a
+  // link or text also gets <name>.replay, the one line NFC Card can re-emit. (A
+  // Wi-Fi record arrives here without its password, so it can't be replayed.)
+  const NFC_DIR = '/sd/nfc';
+  const baseName = (uid) => `nfc_${(uid || '').replace(/[^0-9a-f]/gi, '').toUpperCase() || 'tag'}`;
+  const oneLine = (s) => String(s ?? '').replace(/[\r\n]+/g, ' ');
+  function dumpText(tag) {
+    const p = (n) => String(n).padStart(2, '0');
+    const d = tag.ts ? new Date(tag.ts * 1000) : null;
+    const recs = tag.ndef || [];
+    const lines = ['NFC capture'];
+    if (d) lines.push(`time: ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`);
+    lines.push(`uid: ${tag.uid}`, `card: ${tag.type || '--'}`, `ndef: ${recs.length ? `${recs.length} record${recs.length > 1 ? 's' : ''}` : 'none'}`);
+    recs.forEach((r, i) => lines.push(`record ${i + 1}: ${KIND[r.kind] || r.kind}`, `  value: ${oneLine(r.value)}`));
+    return lines.join('\r\n') + '\r\n';
+  }
+  function replayLine(tag) {
+    for (const r of tag.ndef || []) {
+      if (!r.value) continue;
+      if (r.kind === 'uri') return `URL|${oneLine(r.value)}`;
+      if (r.kind === 'text') return `TEXT|${oneLine(r.value)}`;
+    }
+    return null;
+  }
   function renderTag() {
     if (!last) {
       card.replaceChildren(h('h3', {}, 'Tag'), h('div', { class: 'muted' }, 'No tag read yet. Press Scan, then hold a tag to the back of the watch.'));
@@ -62,8 +86,16 @@ export function mount(el, ctx) {
   }
 
   async function save(tag) {
-    const path = `/sd/data/nfc/${fileName(tag.uid)}`;
-    try { await api.writeText(path, JSON.stringify(tag, null, 2)); toast(`Saved ${path}`); }
+    const path = `${NFC_DIR}/${baseName(tag.uid)}.txt`;
+    try {
+      await api.writeText(path, dumpText(tag));
+      const replay = replayLine(tag);
+      if (replay) {
+        await api.writeText(`${NFC_DIR}/${baseName(tag.uid)}.replay`, replay + '\r\n');
+        await api.writeText(`${NFC_DIR}/_last.replay`, replay + '\r\n');
+      }
+      toast(`Saved ${path}`);
+    }
     catch (e) { toast(errorText(e), 'error'); }
   }
 

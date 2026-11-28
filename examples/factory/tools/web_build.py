@@ -80,7 +80,7 @@ def build(out):
     return manifest, total, gz_total
 
 
-DATA_DIRS = ['data', 'data/ir', 'data/gnss', 'data/nfc', 'data/recordings', 'data/lora',
+DATA_DIRS = ['data', 'data/ir', 'data/gnss', 'nfc', 'data/recordings', 'data/lora',
              'data/sniffer', 'data/link', 'data/evilportal', 'data/evilportal/portals',
              'data/music', 'scripts']
 # The version-controlled seed tree (examples/factory/sdcard/) mirrored onto a card by --sync.

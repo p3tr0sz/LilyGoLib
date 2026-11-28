@@ -426,6 +426,7 @@ static void scan_subghz(void)
     if (!capture_dd) return;
     if (subghz_count == 0) {
         lv_dropdown_set_options(capture_dd, "No captures");
+        lv_obj_send_event(capture_dd, LV_EVENT_VALUE_CHANGED, NULL);
         return;
     }
     char opts[MAX_SUBGHZ * 65];
@@ -438,6 +439,9 @@ static void scan_subghz(void)
     }
     lv_dropdown_set_options(capture_dd, opts);
     lv_dropdown_set_selected(capture_dd, 0);
+    /* The watch's picker row shows the choice in its own label, which only
+     * follows the dropdown on VALUE_CHANGED: setting options alone left it stale. */
+    lv_obj_send_event(capture_dd, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 /* Save the last captured packet (and the radio params to replay it) to SD. */

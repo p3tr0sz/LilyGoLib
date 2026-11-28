@@ -161,7 +161,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   const onCard = await (await call('GET', '/api/files/content?path=%2Fsd%2Fweb%2Fmanifest.json')).json().catch(() => null);
   check('desktop is on the card with every file listed', onCard && Object.keys(onCard.files || {}).length === Object.keys(built.files).length, onCard);
   const dataDirs = (await (await call('GET', '/api/files?path=%2Fsd%2Fdata')).json().catch(() => ({}))).entries?.map((e) => e.name) || [];
-  check('the ZIP made the data folders', ['gnss', 'ir', 'lora', 'nfc', 'recordings'].every((d) => dataDirs.includes(d)), dataDirs);
+  check('the ZIP made the data folders', ['gnss', 'ir', 'lora', 'recordings'].every((d) => dataDirs.includes(d)), dataDirs);
   installed = await js(`return await window.installZip(${blob(wrappedB64)});`);
   check('install from a ZIP wrapped in a folder (Finder)', installed === built.version, installed);
   installed = await js(`
@@ -572,11 +572,14 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     const uid = await js(`return document.querySelector('.uid').textContent;`);
     check('its NDEF records are listed', await js(`return document.querySelectorAll('.nfc-tag tbody tr').length >= 1;`));
     await js(`$t('.nfc-tag .btn', 'Save').click();`);
-    const file = `${uid.replace(/[^0-9a-f]/gi, '').toUpperCase()}.json`;
+    const base = `/sd/nfc/nfc_${uid.replace(/[^0-9a-f]/gi, '').toUpperCase()}`;
     await sleep(500);
-    const nfcSaved = await (await call('GET', `/api/files/content?path=${encodeURIComponent('/sd/data/nfc/' + file)}`)).json().catch(() => null);
-    check('Save keeps the tag on the card', nfcSaved?.uid === uid, nfcSaved);
-    made.push(`/sd/data/nfc/${file}`);
+    const nfcGet = async (p) => { const r = await call('GET', `/api/files/content?path=${encodeURIComponent(p)}`); return r.ok ? r.text() : null; };
+    const nfcSaved = await nfcGet(`${base}.txt`);
+    check('Save keeps the tag in the watch\'s /nfc catalog', !!nfcSaved?.startsWith('NFC capture') && nfcSaved.includes(`uid: ${uid}`), nfcSaved);
+    const nfcReplay = await nfcGet(`${base}.replay`);
+    check('with a replay line NFC Card can re-emit', /^(URL|TEXT)\|.+/.test(nfcReplay || ''), nfcReplay);
+    made.push(`${base}.txt`, `${base}.replay`, '/sd/nfc/_last.replay');
     await js(`$t('.win .btn', 'Stop').click();`);
     check('Stop turns the reader off', await waitFor('$t(".win .btn", "Scan")'));
     await shot('14-nfc');

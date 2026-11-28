@@ -17,6 +17,6 @@ Layout (relative to the card root):
   data/music/                    drop your own .mp3 files here (scanned from the
                                  whole card, but this keeps them tidy)
   data/evilportal/portals/       custom captive-portal .html templates
-  data/ir/ data/gnss/ data/nfc/  where the watch's tools save captures
+  data/ir/ data/gnss/            where the watch's tools save captures
   data/recordings/ data/lora/
   data/sniffer/ data/link/

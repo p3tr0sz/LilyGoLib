@@ -66,7 +66,7 @@ static char replay_ssid[64];
 static char replay_pass[64];
 static LilyGoNfcEmulationKind replay_kind = LILYGO_NFC_EMULATION_URL;
 
-static char capture_names[MAX_CAPTURES][64];   /* base names of /nfc/*.replay */
+static char capture_names[MAX_CAPTURES][64];   /* base names of /nfc/*.txt */
 static int capture_count_n = 0;
 
 /* The watch's plain words, or the original text on other boards. */
@@ -539,13 +539,16 @@ static void wifi_btn_cb(lv_event_t *e)
     start_template(LILYGO_NFC_EMULATION_WIFI);
 }
 
-/* Rescan /nfc for saved *.replay captures and fill the picker dropdown. */
+/* Rescan /nfc for saved captures and fill the picker dropdown. Every saved card
+ * has a .txt dump; only cards with a URL/Text/Wi-Fi record also have a .replay, so
+ * listing by .txt shows UID-only cards too (replaying one says it has no data). */
 static void scan_captures(void)
 {
-    capture_count_n = capture_list(NFC_CATALOG, ".replay", capture_names, MAX_CAPTURES);
+    capture_count_n = capture_list(NFC_CATALOG, ".txt", capture_names, MAX_CAPTURES);
     if (!capture_dropdown) return;
     if (capture_count_n == 0) {
         lv_dropdown_set_options(capture_dropdown, "No captures");
+        lv_obj_send_event(capture_dropdown, LV_EVENT_VALUE_CHANGED, NULL);
         return;
     }
     char opts[MAX_CAPTURES * 65];
@@ -558,6 +561,9 @@ static void scan_captures(void)
     }
     lv_dropdown_set_options(capture_dropdown, opts);
     lv_dropdown_set_selected(capture_dropdown, 0);
+    /* The watch's picker row shows the choice in its own label, which only
+     * follows the dropdown on VALUE_CHANGED: setting options alone left it stale. */
+    lv_obj_send_event(capture_dropdown, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
 /* Parse a capture file ("URL|...", "TEXT|...", "WIFI|ssid|pass") into the replay
@@ -628,8 +634,13 @@ static void start_replay(void)
         if (idx < (uint16_t)capture_count_n) basename = capture_names[idx];
     }
     if (!load_replay(basename)) {
-        set_label_text(hint_value, pick_text("Read a tag first",
-                                             "No saved capture to replay. Read a tag first."));
+        if (basename) {
+            set_label_text(hint_value, pick_text("Nothing to share on this card",
+                                                 "This card has no link, text or Wi-Fi to replay."));
+        } else {
+            set_label_text(hint_value, pick_text("Read a tag first",
+                                                 "No saved capture to replay. Read a tag first."));
+        }
         return;
     }
 
