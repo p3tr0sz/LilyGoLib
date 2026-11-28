@@ -1210,14 +1210,21 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_set_style_text_color(title_label, UI_COLOR_TEXT_PRIMARY, 0);
     lv_obj_center(title_label);
 #if FACTORY_WATCH_UI
-    /* Leave room for the clock on the right */
+    /* Title on the left, clock on the right, both inside the corner cuts. The
+     * title is one line (a fixed height makes LONG_DOT end it with dots instead of
+     * wrapping out of the bar) and stops short of the clock. */
+    const int32_t nav_inset = UI_NAV_CORNER_INSET - 8;   /* nav pads 8 itself */
+    const int32_t clock_w = 58;                          /* "00:00" at 20 px */
     lv_label_set_long_mode(title_label, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_max_width(title_label, lv_display_get_horizontal_resolution(NULL) - 220, 0);
+    lv_obj_set_height(title_label, lv_font_get_line_height(title_font));
+    lv_obj_set_style_max_width(title_label, lv_display_get_horizontal_resolution(NULL)
+                               - 2 * UI_NAV_CORNER_INSET - clock_w - 8, 0);
+    lv_obj_align(title_label, LV_ALIGN_LEFT_MID, nav_inset, 0);
 
     lv_obj_t *clock_label = lv_label_create(nav);
     lv_obj_set_style_text_font(clock_label, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(clock_label, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_align(clock_label, LV_ALIGN_RIGHT_MID, -24, 0);
+    lv_obj_align(clock_label, LV_ALIGN_RIGHT_MID, -nav_inset, 0);
     ui_app_page_clock_update(clock_label);
     lv_timer_t *clock_timer = lv_timer_create(ui_app_page_clock_timer_cb, 1000, clock_label);
     lv_obj_add_event_cb(clock_label, ui_app_page_clock_delete_cb, LV_EVENT_DELETE, clock_timer);
@@ -1890,6 +1897,61 @@ lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *ti
     return ui_create_card_item(card, icon, title, btn);
 }
 
+#if FACTORY_WATCH_UI
+/* An info row's value sits right of its title while it fits on that one line. A
+ * value too long for the room left (a network name, a status sentence) used to
+ * wrap inside that narrow column, breaking mid-word ("4669474 / 9"); it now moves
+ * to its own line under the title and wraps only at the row's full width. Runs on
+ * the label's size changes, which is when its text or its room changed. */
+static void ui_info_value_fit_cb(lv_event_t *e)
+{
+    lv_obj_t *lbl = lv_event_get_target_obj(e);
+    lv_obj_t *row = lv_obj_get_parent(lbl);
+    if (!row) return;
+
+    const int32_t gap = lv_obj_get_style_pad_column(row, LV_PART_MAIN);
+    int32_t lead = 0;                       /* icon + title, with their gaps */
+    const int32_t index = lv_obj_get_index(lbl);
+    for (int32_t i = 0; i < index; i++) {
+        lv_obj_t *sib = lv_obj_get_child(row, i);
+        if (lv_obj_has_flag(sib, LV_OBJ_FLAG_HIDDEN)) continue;
+        lead += lv_obj_get_width(sib) + gap;
+    }
+    const int32_t row_w = lv_obj_get_content_width(row);
+    if (row_w <= 0) return;                 /* not laid out yet */
+
+    const lv_font_t *font = lv_obj_get_style_text_font(lbl, LV_PART_MAIN);
+    lv_point_t size;
+    lv_text_get_size(&size, lv_label_get_text(lbl), font,
+                     lv_obj_get_style_text_letter_space(lbl, LV_PART_MAIN),
+                     lv_obj_get_style_text_line_space(lbl, LV_PART_MAIN),
+                     LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+
+    const bool stack = size.x > row_w - lead;
+    if (stack == lv_obj_has_flag(lbl, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK)) return;
+    if (stack) {
+        /* Under the title, starting where the title starts. Its width follows the
+         * text, so a later, shorter value changes the size and lands back here. */
+        const int32_t indent = index > 1 ? lv_obj_get_width(lv_obj_get_child(row, 0)) + gap : 0;
+        lv_obj_add_flag(lbl, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_style_pad_row(row, 4, 0);
+        lv_obj_set_flex_grow(lbl, 0);
+        lv_obj_set_width(lbl, LV_SIZE_CONTENT);
+        lv_obj_set_style_max_width(lbl, row_w - indent, 0);
+        lv_obj_set_style_margin_left(lbl, indent, 0);
+        lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_LEFT, 0);
+    } else {
+        lv_obj_remove_flag(lbl, LV_OBJ_FLAG_FLEX_IN_NEW_TRACK);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_max_width(lbl, LV_COORD_MAX, 0);
+        lv_obj_set_style_margin_left(lbl, 0, 0);
+        lv_obj_set_flex_grow(lbl, 1);
+        lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_RIGHT, 0);
+    }
+}
+#endif
+
 lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *title, const char *value)
 {
     lv_obj_t *lbl = lv_label_create(lv_obj_create(card));
@@ -1900,6 +1962,9 @@ lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *titl
         lv_obj_set_style_text_font(lbl, UI_FONT_CAPTION, 0);
     }
     lv_obj_set_flex_grow(lbl, 1);
+#if FACTORY_WATCH_UI
+    lv_obj_add_event_cb(lbl, ui_info_value_fit_cb, LV_EVENT_SIZE_CHANGED, NULL);
+#endif
 
     return ui_create_card_item(card, icon, title, lbl);
 }

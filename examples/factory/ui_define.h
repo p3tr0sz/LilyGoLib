@@ -211,6 +211,10 @@ LV_FONT_DECLARE(font_latin_48)
  * Ultra's display has rounded corners, so content stays this far from the edge. */
 #define UI_SCREEN_MARGIN      24
 #define UI_APP_PAD_HOR        UI_SCREEN_MARGIN
+/* The Ultra's glass cuts the display's top corners off diagonally, deeper than
+ * UI_SCREEN_MARGIN at the header's height: the header's title and clock stay this
+ * far from the left and right edges, or the cut hides them. */
+#define UI_NAV_CORNER_INSET   64
 #define UI_CARD_PAD_HOR       16   /* Card edge to its caption, icons, values and dividers */
 #define UI_ROW_ICON_W         30   /* A card row's icon column */
 #else
