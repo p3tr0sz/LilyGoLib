@@ -1100,11 +1100,13 @@ static lv_obj_t *prov_status_label = NULL;
 static lv_obj_t *prov_hint_label = NULL;
 static lv_obj_t *prov_loading_box = NULL;
 static lv_timer_t *prov_timer = NULL;
+static lv_timer_t *prov_boot_timer = NULL;
 
 static void prov_page_delete_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     if (prov_timer) { lv_timer_delete(prov_timer); prov_timer = NULL; }
+    if (prov_boot_timer) { lv_timer_delete(prov_boot_timer); prov_boot_timer = NULL; }
     prov_page = NULL;
     prov_status_label = NULL;
     prov_hint_label = NULL;
@@ -1183,36 +1185,35 @@ static void prov_build_content(lv_obj_t *content)
     prov_timer = lv_timer_create(prov_timer_cb, 1000, NULL);
 }
 
-/* Runs one tick AFTER the loading screen is on display, so the spinner and
- * "Starting…" message are painted before web_provision_start() blocks the UI
- * thread for the few seconds it takes to raise the SoftAP + captive server. */
+static void prov_fail(void)
+{
+    if (prov_boot_timer) { lv_timer_delete(prov_boot_timer); prov_boot_timer = NULL; }
+    if (prov_loading_box) { lv_obj_delete(prov_loading_box); prov_loading_box = NULL; }
+    lv_obj_t *err = lv_label_create(prov_page);
+    lv_label_set_long_mode(err, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(err, LV_PCT(100));
+    lv_obj_set_style_text_color(err, lv_color_hex(0xFF6B35), 0);
+    lv_label_set_text(err, "Could not start Wi-Fi setup. Go back and try again.");
+    ui_toast("Could not start Wi-Fi setup");
+}
+
+/* Runs once the page has finished sliding in, so the spinner and message are on
+ * screen before the start blocks the UI thread for a moment. */
 static void prov_boot_cb(lv_timer_t *t)
 {
-    lv_timer_delete(t);
-    if (!prov_page) return;                 /* user left during loading */
-
-    bool ok = web_provision_start();        /* blocks a few seconds */
-    if (!prov_page) return;                 /* left while it was starting */
-
+    LV_UNUSED(t);
+    if (!prov_page) return;
+    if (!web_provision_start()) { prov_fail(); return; }
+    lv_timer_delete(prov_boot_timer);
+    prov_boot_timer = NULL;
     if (prov_loading_box) { lv_obj_delete(prov_loading_box); prov_loading_box = NULL; }
-
-    if (!ok) {
-        lv_obj_t *err = lv_label_create(prov_page);
-        lv_label_set_long_mode(err, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(err, LV_PCT(100));
-        lv_obj_set_style_text_color(err, lv_color_hex(0xFF6B35), 0);
-        lv_label_set_text(err, "Could not start Wi-Fi setup. Go back and try again.");
-        ui_toast("Could not start Wi-Fi setup");
-        return;
-    }
     prov_build_content(prov_page);
 }
 
 static void open_provision_page(void)
 {
-    /* Show the page with a spinner immediately; the actual (blocking) SoftAP +
-     * server bring-up is deferred to prov_boot_cb so the user sees progress
-     * instead of a frozen screen. */
+    /* Show the page with a spinner immediately; the SoftAP + server bring-up runs
+     * from prov_boot_cb once the page is on screen. */
     lv_obj_t *content = ui_push_page(page_container, "Set up from phone");
     prov_page = content;
     lv_obj_add_event_cb(content, prov_page_delete_cb, LV_EVENT_DELETE, NULL);
@@ -1238,8 +1239,8 @@ static void open_provision_page(void)
     lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
     lv_label_set_text(lbl, "Starting Wi-Fi setup…\nThis takes a few seconds.");
 
-    lv_timer_t *boot = lv_timer_create(prov_boot_cb, 60, NULL);
-    lv_timer_set_repeat_count(boot, 1);
+    /* Wait out the page's slide-in (200 ms) before doing any work. */
+    prov_boot_timer = lv_timer_create(prov_boot_cb, 280, NULL);
 }
 
 static void prov_start_cb(lv_event_t *e)
@@ -1326,7 +1327,7 @@ void ui_wireless_exit(lv_obj_t *parent)
 #if FACTORY_WATCH_UI && FACTORY_WEB
     /* Belt and braces: if the app is torn down by any path that skips the setup
      * page's delete handler, make sure the setup AP is still released. */
-    if (web_provision_active()) web_provision_stop();
+    web_provision_stop();
 #endif
 }
 

@@ -176,6 +176,8 @@ static int64_t clock_epoch(void)
     return (int64_t)mktime(&t);
 }
 
+static bool s_quick_start = false;    /* web_server_start_quick() is in progress */
+
 static void read_sd_snapshot(void)
 {
     web_sd_info_t sd;
@@ -861,7 +863,8 @@ void web_api_ws_closed(int conn)
 static void monitor_timer_cb(lv_timer_t *t)
 {
     LV_UNUSED(t);
-    web_plat_net_tick(s_running);
+    /* Phone setup owns the SoftAP while it runs; the fallback AP waits its turn. */
+    if (!web_provision_busy()) web_plat_net_tick(s_running);
 
     /* Turn the server off after the idle time with no desktop and no request. */
     if (t && s_running) {
@@ -925,7 +928,9 @@ static void monitor_timer_cb(lv_timer_t *t)
         s_sd = sd;
         s_have_snapshot = true;
     }
-    if (sd_changed) read_sd_snapshot();
+    /* A quick start leaves the card's space unread: it is a full FAT scan (~10 s on a
+     * large card) on the UI thread. The desktop's own SD requests read it on demand. */
+    if (sd_changed && !(first && s_quick_start)) read_sd_snapshot();
     /* A card was mounted (or the server just started with one): the watch makes sure its desktop is there. */
     if (s_running && sd.mounted && !s_card_seen) web_desktop_card_mounted();
     s_card_seen = sd.mounted;
@@ -1241,6 +1246,14 @@ void web_api_handle(web_req_t *r)
 }
 
 /* ---------------------------------------------------------------- start / stop */
+
+bool web_server_start_quick(void)
+{
+    s_quick_start = true;
+    bool ok = web_server_start();
+    s_quick_start = false;
+    return ok;
+}
 
 bool web_server_start(void)
 {

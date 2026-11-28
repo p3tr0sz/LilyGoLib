@@ -30,14 +30,17 @@ enum web_prov_state_t {
     WEB_PROV_FAILED,        /* the join failed (wrong password, out of range, timeout) */
 };
 
-/* Raise the setup AP and start serving the captive page. Returns false if the radio
- * could not be claimed or the AP could not start. Safe to call when already active. */
+/* Raise the setup AP and start serving the captive page. Blocks for about a second
+ * while the radio switches mode. Returns false if the radio could not be claimed, the
+ * AP could not start, or the web server could not start. Safe to call when active. */
 bool web_provision_start(void);
 
 /* Tear the setup AP down and stop serving. Safe to call when not active. */
 void web_provision_stop(void);
 
 bool web_provision_active(void);
+/* Active or in the middle of starting: the SoftAP is spoken for. */
+bool web_provision_busy(void);
 web_prov_state_t web_provision_state(void);
 
 /* The setup AP's name and PIN (its WPA2 passphrase), and the address the page lives at,

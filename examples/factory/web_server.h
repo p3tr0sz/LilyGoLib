@@ -24,6 +24,8 @@ void web_server_init(void);
 
 /* Start the server (idempotent). Call from the UI thread after the GUI is set up. */
 bool web_server_start(void);
+/* The same, without reading the SD card's free space up front (slow on a large card). */
+bool web_server_start_quick(void);
 void web_server_stop(void);
 bool web_server_running(void);
 

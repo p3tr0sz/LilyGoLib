@@ -39,6 +39,7 @@
 #define PROV_RADIO_OWNER   "provision"
 #define PROV_AP_SSID       "T-Watch-Setup"
 #define PROV_CONNECT_MS    25000      /* give the join this long before calling it failed */
+#define PROV_MIN_FREE_INTERNAL (12 * 1024)   /* below this the setup AP is not attempted */
 #define PROV_SCAN_STALE_MS 20000      /* re-scan if the last results are older than this */
 
 static bool             s_active;
@@ -52,6 +53,7 @@ static uint32_t         s_last_scan_ms;
 static bool             s_scan_kicked;
 static bool             s_started_server;   /* we turned the web transport on just for setup */
 static lv_timer_t      *s_timer;
+static bool             s_starting;         /* inside web_provision_start() */
 
 #ifdef ARDUINO
 static DNSServer        s_dns;
@@ -225,6 +227,56 @@ static void serve_page(web_req_t *r)
 
 /* ---------------------------------------------------------------- tick: DNS + join progress */
 
+#ifdef ARDUINO
+/* Internal RAM is the scarce resource here (about 29 KB free with Wi-Fi up), and both
+ * the AP and the web server want it. malloc() normally keeps anything under 4 KB
+ * internal; while setup runs, send everything but the smallest blocks to PSRAM so the
+ * driver's own internal-only allocations (and task stacks) have room. */
+#define PROV_EXTMEM_LIMIT     64
+#define DEFAULT_EXTMEM_LIMIT  4096      /* CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL */
+
+static void log_heap(const char *when)
+{
+    web_plat_log("[prov] %s: free_int=%u largest_int=%u", when,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+}
+
+/* Switch the radio to AP+STA and raise the setup AP. */
+static bool ap_bringup(void)
+{
+    IPAddress gw(192, 168, 4, 1);
+    /* The Wi-Fi driver does not survive running out of internal RAM while it builds
+     * the AP (it faults inside hostap_init and the watch restarts), so refuse cleanly
+     * when there is clearly not enough left. */
+    log_heap("before softAP");
+    if (heap_caps_get_free_size(MALLOC_CAP_INTERNAL) < PROV_MIN_FREE_INTERNAL) {
+        web_plat_log("[prov] not enough internal RAM for the setup AP");
+        return false;
+    }
+    bool mode_ok = WiFi.mode(WIFI_AP_STA);
+    bool cfg_ok  = WiFi.softAPConfig(gw, gw, IPAddress(255, 255, 255, 0));
+    bool ap_ok   = WiFi.softAP(PROV_AP_SSID, s_psk, 1, 0, 4);
+    web_plat_log("[prov] softAP: mode_ok=%d cfg_ok=%d ap_ok=%d", (int)mode_ok, (int)cfg_ok, (int)ap_ok);
+    log_heap("after softAP");
+    return cfg_ok && ap_ok;
+}
+#endif
+
+/* Give back everything start took: the AP, the radio, and the server if it was ours. */
+static void release_all(void)
+{
+#ifdef ARDUINO
+    WiFi.softAPdisconnect(true);
+    tools_wifi_release(PROV_RADIO_OWNER);
+#endif
+    if (s_started_server) { web_server_stop(); s_started_server = false; }
+#ifdef ARDUINO
+    heap_caps_malloc_extmem_enable(DEFAULT_EXTMEM_LIMIT);
+#endif
+    s_state = WEB_PROV_IDLE;
+}
+
 static void prov_tick(lv_timer_t *t)
 {
     LV_UNUSED(t);
@@ -260,7 +312,11 @@ bool web_provision_start(void)
     s_result_ip[0] = 0;
     s_last_scan_ms = 0;
     s_scan_kicked = false;
-    s_state = WEB_PROV_WAITING;
+    s_started_server = false;
+
+    /* Busy from here on, so a web server started below does not raise the desktop's
+     * fallback AP on its first tick. */
+    s_starting = true;
 
 #ifdef ARDUINO
     web_plat_log("[prov] start: desktop_running=%d free_int=%u free_psram=%u wifi_mode=%d",
@@ -268,14 +324,38 @@ bool web_provision_start(void)
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                  (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
                  (int)WiFi.getMode());
+
+    std::string err;
+    if (!tools_wifi_claim(PROV_RADIO_OWNER, err)) {
+        web_plat_log("[prov] radio busy: %s", err.c_str());
+        s_starting = false;
+        return false;
+    }
+    heap_caps_malloc_extmem_enable(PROV_EXTMEM_LIMIT);
+
+    /* The web desktop raises its own fallback AP when no network is joined. Two owners
+     * reconfiguring the one SoftAP crashes the Wi-Fi driver, so take that one down
+     * first; web_provision_busy() keeps it down until setup is over. */
+    web_plat_net_stop();
+
+    /* AP before the web server: the driver faults if it runs short while building the
+     * AP, whereas the server just fails to start, which we can report. */
+    if (!ap_bringup()) {
+        web_plat_log("[prov] could not start the setup AP");
+        release_all();
+        s_starting = false;
+        return false;
+    }
 #endif
 
-    /* The captive page is served by the web transport; bring it up if it is off. */
-    s_started_server = false;
+    /* The captive page is served by the web transport; bring it up if it is off.
+     * Quick start: setup has no use for the card's free space, and reading it is a
+     * scan of the whole FAT that freezes the watch for ~10 s. */
     if (!web_server_running()) {
-        if (!web_server_start()) {
+        if (!web_server_start_quick()) {
             web_plat_log("[prov] web server did not start");
-            s_state = WEB_PROV_IDLE;
+            release_all();
+            s_starting = false;
             return false;
         }
         s_started_server = true;
@@ -285,36 +365,17 @@ bool web_provision_start(void)
     }
 
 #ifdef ARDUINO
-    std::string err;
-    if (!tools_wifi_claim(PROV_RADIO_OWNER, err)) {
-        web_plat_log("[prov] radio busy: %s", err.c_str());
-        if (s_started_server) { web_server_stop(); s_started_server = false; }
-        s_state = WEB_PROV_IDLE;
-        return false;
-    }
-    IPAddress gw(192, 168, 4, 1);
-    bool mode_ok = WiFi.mode(WIFI_AP_STA);
-    bool cfg_ok  = WiFi.softAPConfig(gw, gw, IPAddress(255, 255, 255, 0));
-    bool ap_ok   = WiFi.softAP(PROV_AP_SSID, s_psk, 1, 0, 4);
-    web_plat_log("[prov] softAP: mode_ok=%d cfg_ok=%d ap_ok=%d free_int=%u",
-                 (int)mode_ok, (int)cfg_ok, (int)ap_ok,
-                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
-    if (!cfg_ok || !ap_ok) {
-        WiFi.softAPdisconnect(true);
-        tools_wifi_release(PROV_RADIO_OWNER);
-        if (s_started_server) { web_server_stop(); s_started_server = false; }
-        web_plat_log("[prov] could not start the setup AP");
-        s_state = WEB_PROV_IDLE;
-        return false;
-    }
     strncpy(s_ap_ip, WiFi.softAPIP().toString().c_str(), sizeof(s_ap_ip) - 1);
     s_ap_ip[sizeof(s_ap_ip) - 1] = 0;
-    s_dns.start(53, "*", gw);
+    s_dns.start(53, "*", IPAddress(192, 168, 4, 1));
+    log_heap("ready");
 #else
     strcpy(s_ap_ip, "192.168.4.1");
 #endif
 
+    s_starting = false;
     s_active = true;
+    s_state = WEB_PROV_WAITING;
     if (!s_timer) s_timer = lv_timer_create(prov_tick, 200, NULL);
     else lv_timer_resume(s_timer);
     web_plat_log("[prov] setup AP \"%s\" up, PIN %s", PROV_AP_SSID, s_psk);
@@ -328,14 +389,12 @@ void web_provision_stop(void)
     if (s_timer) lv_timer_pause(s_timer);
 #ifdef ARDUINO
     s_dns.stop();
-    WiFi.softAPdisconnect(true);
-    tools_wifi_release(PROV_RADIO_OWNER);
 #endif
-    if (s_started_server) { web_server_stop(); s_started_server = false; }
-    s_state = WEB_PROV_IDLE;
+    release_all();
 }
 
 bool web_provision_active(void)            { return s_active; }
+bool web_provision_busy(void)              { return s_active || s_starting; }
 web_prov_state_t web_provision_state(void) { return s_state; }
 const char *web_provision_ap_ssid(void)    { return PROV_AP_SSID; }
 const char *web_provision_ap_psk(void)     { return s_psk; }
