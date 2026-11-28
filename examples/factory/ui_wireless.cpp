@@ -1098,6 +1098,7 @@ static void back_event_handler(lv_event_t *e)
 static lv_obj_t *prov_page = NULL;
 static lv_obj_t *prov_status_label = NULL;
 static lv_obj_t *prov_hint_label = NULL;
+static lv_obj_t *prov_loading_box = NULL;
 static lv_timer_t *prov_timer = NULL;
 
 static void prov_page_delete_cb(lv_event_t *e)
@@ -1107,6 +1108,7 @@ static void prov_page_delete_cb(lv_event_t *e)
     prov_page = NULL;
     prov_status_label = NULL;
     prov_hint_label = NULL;
+    prov_loading_box = NULL;
     web_provision_stop();
 }
 
@@ -1138,16 +1140,10 @@ static void prov_timer_cb(lv_timer_t *t)
     }
 }
 
-static void open_provision_page(void)
+/* Builds the real setup UI (AP name, PIN, QR) once the SoftAP + captive server
+ * are up. Split out so it runs AFTER the loading screen, not before it. */
+static void prov_build_content(lv_obj_t *content)
 {
-    if (!web_provision_start()) {
-        ui_toast("Could not start Wi-Fi setup");
-        return;
-    }
-    lv_obj_t *content = ui_push_page(page_container, "Set up from phone");
-    prov_page = content;
-    lv_obj_add_event_cb(content, prov_page_delete_cb, LV_EVENT_DELETE, NULL);
-
     lv_obj_t *card = ui_create_card(content, NULL);
     ui_create_card_info(card, LV_SYMBOL_WIFI, "Network", web_provision_ap_ssid());
     ui_create_card_info(card, LV_SYMBOL_SETTINGS, "Password", web_provision_ap_psk());
@@ -1185,6 +1181,65 @@ static void open_provision_page(void)
     lv_obj_set_style_text_color(prov_status_label, UI_COLOR_TEXT_SECONDARY, 0);
 
     prov_timer = lv_timer_create(prov_timer_cb, 1000, NULL);
+}
+
+/* Runs one tick AFTER the loading screen is on display, so the spinner and
+ * "Starting…" message are painted before web_provision_start() blocks the UI
+ * thread for the few seconds it takes to raise the SoftAP + captive server. */
+static void prov_boot_cb(lv_timer_t *t)
+{
+    lv_timer_delete(t);
+    if (!prov_page) return;                 /* user left during loading */
+
+    bool ok = web_provision_start();        /* blocks a few seconds */
+    if (!prov_page) return;                 /* left while it was starting */
+
+    if (prov_loading_box) { lv_obj_delete(prov_loading_box); prov_loading_box = NULL; }
+
+    if (!ok) {
+        lv_obj_t *err = lv_label_create(prov_page);
+        lv_label_set_long_mode(err, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(err, LV_PCT(100));
+        lv_obj_set_style_text_color(err, lv_color_hex(0xFF6B35), 0);
+        lv_label_set_text(err, "Could not start Wi-Fi setup. Go back and try again.");
+        ui_toast("Could not start Wi-Fi setup");
+        return;
+    }
+    prov_build_content(prov_page);
+}
+
+static void open_provision_page(void)
+{
+    /* Show the page with a spinner immediately; the actual (blocking) SoftAP +
+     * server bring-up is deferred to prov_boot_cb so the user sees progress
+     * instead of a frozen screen. */
+    lv_obj_t *content = ui_push_page(page_container, "Set up from phone");
+    prov_page = content;
+    lv_obj_add_event_cb(content, prov_page_delete_cb, LV_EVENT_DELETE, NULL);
+
+    prov_loading_box = lv_obj_create(content);
+    lv_obj_remove_style_all(prov_loading_box);
+    lv_obj_set_size(prov_loading_box, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_flow(prov_loading_box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(prov_loading_box, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(prov_loading_box, 18, 0);
+    lv_obj_remove_flag(prov_loading_box, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *spin = lv_spinner_create(prov_loading_box);
+    lv_obj_set_size(spin, 48, 48);
+    lv_obj_set_style_arc_color(spin, UI_COLOR_TRACK, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(spin, UI_COLOR_ACCENT, LV_PART_INDICATOR);
+
+    lv_obj_t *lbl = lv_label_create(prov_loading_box);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(lbl, LV_PCT(85));
+    lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
+    lv_label_set_text(lbl, "Starting Wi-Fi setup…\nThis takes a few seconds.");
+
+    lv_timer_t *boot = lv_timer_create(prov_boot_cb, 60, NULL);
+    lv_timer_set_repeat_count(boot, 1);
 }
 
 static void prov_start_cb(lv_event_t *e)

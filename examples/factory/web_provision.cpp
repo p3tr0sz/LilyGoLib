@@ -33,6 +33,7 @@
 #ifdef ARDUINO
 #include <WiFi.h>
 #include <DNSServer.h>
+#include <esp_heap_caps.h>
 #endif
 
 #define PROV_RADIO_OWNER   "provision"
@@ -261,6 +262,14 @@ bool web_provision_start(void)
     s_scan_kicked = false;
     s_state = WEB_PROV_WAITING;
 
+#ifdef ARDUINO
+    web_plat_log("[prov] start: desktop_running=%d free_int=%u free_psram=%u wifi_mode=%d",
+                 (int)web_server_running(),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+                 (int)WiFi.getMode());
+#endif
+
     /* The captive page is served by the web transport; bring it up if it is off. */
     s_started_server = false;
     if (!web_server_running()) {
@@ -270,6 +279,9 @@ bool web_provision_start(void)
             return false;
         }
         s_started_server = true;
+        web_plat_log("[prov] web server up (started by prov)");
+    } else {
+        web_plat_log("[prov] reusing already-running web server");
     }
 
 #ifdef ARDUINO
@@ -281,9 +293,13 @@ bool web_provision_start(void)
         return false;
     }
     IPAddress gw(192, 168, 4, 1);
-    WiFi.mode(WIFI_AP_STA);
-    if (!WiFi.softAPConfig(gw, gw, IPAddress(255, 255, 255, 0)) ||
-        !WiFi.softAP(PROV_AP_SSID, s_psk, 1, 0, 4)) {
+    bool mode_ok = WiFi.mode(WIFI_AP_STA);
+    bool cfg_ok  = WiFi.softAPConfig(gw, gw, IPAddress(255, 255, 255, 0));
+    bool ap_ok   = WiFi.softAP(PROV_AP_SSID, s_psk, 1, 0, 4);
+    web_plat_log("[prov] softAP: mode_ok=%d cfg_ok=%d ap_ok=%d free_int=%u",
+                 (int)mode_ok, (int)cfg_ok, (int)ap_ok,
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+    if (!cfg_ok || !ap_ok) {
         WiFi.softAPdisconnect(true);
         tools_wifi_release(PROV_RADIO_OWNER);
         if (s_started_server) { web_server_stop(); s_started_server = false; }
