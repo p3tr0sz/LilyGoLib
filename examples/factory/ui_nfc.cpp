@@ -204,10 +204,11 @@ static lv_obj_t *filename_ta = NULL;
 static lv_obj_t *save_btn = NULL;
 static lv_obj_t *save_status = NULL;
 
-/* Build a one-line, machine-parseable replay record from the first NDEF record
- * that the card emulator can re-emit (URL / Text / Wi-Fi). Returns false when the
- * card has nothing replayable (e.g. a UID-only access card — its UID can't be
- * emulated anyway). Control characters are flattened so the line stays single. */
+/* Build a one-line, machine-parseable replay record the NFC Card app can re-emit.
+ * The first NDEF record that emulates cleanly wins (URL / Text / Wi-Fi); failing
+ * that, an NFC-A card falls back to "UID|<hex>", which re-presents the card's UID
+ * (works only where the reader checks the UID alone). Returns false when there is
+ * nothing to emit. Control characters are flattened so the line stays single. */
 static bool nfc_build_replay_line(const LilyGoNfcReaderResult &result, char *out, size_t out_len)
 {
     out[0] = '\0';
@@ -225,6 +226,12 @@ static bool nfc_build_replay_line(const LilyGoNfcReaderResult &result, char *out
         for (char *p = out; *p; ++p) {
             if (*p == '\n' || *p == '\r') *p = ' ';
         }
+        return true;
+    }
+    /* UID fallback: NFC-A UIDs are 4, 7 or 10 bytes; uidText is spaced hex. */
+    if ((result.uidLen == 4 || result.uidLen == 7 || result.uidLen == 10) &&
+            result.uidText[0] && strcmp(result.uidText, "--") != 0) {
+        snprintf(out, out_len, "UID|%s", result.uidText);
         return true;
     }
     return false;

@@ -13,6 +13,7 @@
 
 #include <SD.h>
 #include <string.h>
+#include <ctype.h>
 #include "capture_store.h"
 
 #define NFC_CATALOG "nfc"
@@ -64,6 +65,8 @@ static char replay_url[256];
 static char replay_text[256];
 static char replay_ssid[64];
 static char replay_pass[64];
+static uint8_t replay_uid[10];              /* captured UID for UID replay (NFC-A) */
+static uint8_t replay_uid_len = 0;
 static LilyGoNfcEmulationKind replay_kind = LILYGO_NFC_EMULATION_URL;
 
 static char capture_names[MAX_CAPTURES][64];   /* base names of /nfc/*.txt */
@@ -271,9 +274,32 @@ static const char *template_short_name(LilyGoNfcEmulationKind kind)
         return "Text";
     case LILYGO_NFC_EMULATION_WIFI:
         return pick_text("Wi-Fi", "WiFi");
+    case LILYGO_NFC_EMULATION_UID:
+        return pick_text("Card ID", "UID");
     default:
         return "--";
     }
+}
+
+/* Parse up to 10 hex UID bytes from "04 A1 B2" / "04:a1:b2" / "04A1B2" into out.
+ * Returns the byte count (0 on none); NFC-A UIDs are 4, 7 or 10 bytes. */
+static uint8_t parse_uid_hex(const char *s, uint8_t *out, uint8_t max)
+{
+    uint8_t n = 0;
+    while (*s && n < max) {
+        while (*s && !isxdigit((unsigned char)*s)) s++;
+        if (!*s) break;
+        char h = *s++;
+        if (!isxdigit((unsigned char)*s)) break;   /* need a full byte */
+        char l = *s++;
+        auto nib = [](char c) -> int {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            return c - 'A' + 10;
+        };
+        out[n++] = (uint8_t)((nib(h) << 4) | nib(l));
+    }
+    return n;
 }
 
 static const char *event_state_text(LilyGoNfcEvent event, const LilyGoNfcEmulationStatus &status)
@@ -577,6 +603,25 @@ static bool load_replay(const char *basename)
         snprintf(path, sizeof(path), "/%s/_last.replay", NFC_CATALOG);
     }
     File f = SD.open(path, FILE_READ);
+    if (!f && basename && basename[0]) {
+        /* No replay sidecar (an ID-only card, or one saved before UID replay
+         * existed): fall back to the .txt dump and present its UID. */
+        char txt[96];
+        capture_path(NFC_CATALOG, basename, ".txt", txt, sizeof(txt));
+        File tf = SD.open(txt, FILE_READ);
+        if (!tf) return false;
+        char dump[512];
+        size_t dn = tf.readBytes(dump, sizeof(dump) - 1);
+        tf.close();
+        dump[dn] = '\0';
+        char *u = strstr(dump, "uid:");
+        if (!u) return false;
+        uint8_t len = parse_uid_hex(u + 4, replay_uid, sizeof(replay_uid));
+        if (len != 4 && len != 7 && len != 10) return false;
+        replay_uid_len = len;
+        replay_kind = LILYGO_NFC_EMULATION_UID;
+        return true;
+    }
     if (!f) return false;
     char buf[400];
     size_t n = f.readBytes(buf, sizeof(buf) - 1);
@@ -606,6 +651,11 @@ static bool load_replay(const char *basename)
         replay_ssid[sizeof(replay_ssid) - 1] = '\0';
         strncpy(replay_pass, bar2 + 1, sizeof(replay_pass) - 1);
         replay_pass[sizeof(replay_pass) - 1] = '\0';
+    } else if (strcmp(buf, "UID") == 0) {
+        uint8_t len = parse_uid_hex(rest, replay_uid, sizeof(replay_uid));
+        if (len != 4 && len != 7 && len != 10) return false;
+        replay_uid_len = len;
+        replay_kind = LILYGO_NFC_EMULATION_UID;
     } else {
         return false;
     }
@@ -624,6 +674,7 @@ static void start_replay(void)
         return;
     }
     if (!hw_is_sd_insert()) {
+        set_label_text(state_value, pick_text("Can't replay", "Idle"));
         set_label_text(hint_value, pick_text("Insert an SD card",
                                              "Insert an SD card to replay a capture."));
         return;
@@ -634,8 +685,11 @@ static void start_replay(void)
         if (idx < (uint16_t)capture_count_n) basename = capture_names[idx];
     }
     if (!load_replay(basename)) {
+        set_label_text(state_value, pick_text("Can't replay", "Idle"));
         if (basename) {
-            set_label_text(hint_value, pick_text("Nothing to share on this card",
+            /* A card saved with only its ID: there is no link, text or Wi-Fi to
+             * put on the emulated tag, and the ID itself can't be emulated. */
+            set_label_text(hint_value, pick_text("This card holds only an ID, no link, text or Wi-Fi",
                                                  "This card has no link, text or Wi-Fi to replay."));
         } else {
             set_label_text(hint_value, pick_text("Read a tag first",
@@ -664,6 +718,10 @@ static void start_replay(void)
         config.wifiAuthenticationType = 0x0020U;
         config.wifiEncryptionType = 0x0010U;
         break;
+    case LILYGO_NFC_EMULATION_UID:
+        config.uid = replay_uid;
+        config.uidLen = replay_uid_len;
+        break;
     default:
         return;
     }
@@ -674,7 +732,10 @@ static void start_replay(void)
 #endif
     set_label_text(state_value, "Starting");
     set_label_text(template_value, template_short_name(replay_kind));
-    set_label_text(hint_value, pick_text("Replaying capture", "Replaying saved capture..."));
+    set_label_text(hint_value, replay_kind == LILYGO_NFC_EMULATION_UID
+                   ? pick_text("Presenting card ID — works only on ID-only readers",
+                               "Presenting UID. Works only where the reader checks the UID alone.")
+                   : pick_text("Replaying capture", "Replaying saved capture..."));
     update_controls();
 
     const bool started = hw_start_nfc_emulation(config);
@@ -691,6 +752,9 @@ static void replay_btn_cb(lv_event_t *e)
 {
     (void)e;
     start_replay();
+    /* The row sits below the fold and the status card is the page's first: bring
+     * it into view, or a tap on Replay looks like it did nothing. */
+    if (page_container) lv_obj_scroll_to_y(page_container, 0, LV_ANIM_ON);
 }
 
 #if FACTORY_WATCH_UI

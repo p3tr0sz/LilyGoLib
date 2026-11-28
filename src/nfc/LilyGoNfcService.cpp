@@ -746,7 +746,12 @@ bool LilyGoNfcService::beginEmulation(const LilyGoNfcEmulationConfig &config)
     }
 
     uint16_t techs = RFAL_NFC_LISTEN_TECH_F;
-    if (_emulationConfig.tech == LILYGO_NFC_EMULATION_TECH_NFCA_T4T) {
+    if (_emulationConfig.kind == LILYGO_NFC_EMULATION_UID) {
+        /* A captured UID is an NFC-A property; present it in NFC-A listen only.
+         * Succeeds only against readers that accept the card on its UID alone. */
+        techs = RFAL_NFC_LISTEN_TECH_A;
+        _emulationStatus.experimental = true;
+    } else if (_emulationConfig.tech == LILYGO_NFC_EMULATION_TECH_NFCA_T4T) {
         techs = RFAL_NFC_LISTEN_TECH_A;
     } else if (_emulationConfig.tech == LILYGO_NFC_EMULATION_TECH_MIXED) {
         techs = RFAL_NFC_LISTEN_TECH_A | RFAL_NFC_LISTEN_TECH_F;
@@ -904,11 +909,31 @@ void LilyGoNfcService::configureEmulationDiscovery(uint16_t techs)
     _emulationDiscover.ap2pBR = RFAL_BR_424;
     _emulationDiscover.notifyCb = notifyStatic;
 
-    _emulationDiscover.lmConfigPA.nfcidLen = RFAL_LM_NFCID_LEN_04;
-    memcpy(_emulationDiscover.lmConfigPA.nfcid, nfcid1, sizeof(nfcid1));
-    _emulationDiscover.lmConfigPA.SENS_RES[0] = 0x02;
-    _emulationDiscover.lmConfigPA.SENS_RES[1] = 0x00;
-    _emulationDiscover.lmConfigPA.SEL_RES = 0x20;
+    if (_emulationConfig.kind == LILYGO_NFC_EMULATION_UID &&
+            _emulationConfig.uid && _emulationConfig.uidLen) {
+        /* Present the captured UID instead of the built-in one. The UID length
+         * drives the cascade level (ATQA bits b7..b6: 0=4B, 1=7B, 2=10B) and
+         * SAK 0x00 says "UID complete, not ISO-DEP" so a UID-only reader stops
+         * after anticollision and takes the UID. */
+        uint8_t len = _emulationConfig.uidLen;
+        rfalLmNfcidLen enc;
+        uint8_t sizeBits;
+        if (len >= 10) { len = 10; enc = RFAL_LM_NFCID_LEN_10; sizeBits = 0x80; }
+        else if (len >= 7) { len = 7; enc = RFAL_LM_NFCID_LEN_07; sizeBits = 0x40; }
+        else { len = 4; enc = RFAL_LM_NFCID_LEN_04; sizeBits = 0x00; }
+        _emulationDiscover.lmConfigPA.nfcidLen = enc;
+        memset(_emulationDiscover.lmConfigPA.nfcid, 0, sizeof(_emulationDiscover.lmConfigPA.nfcid));
+        memcpy(_emulationDiscover.lmConfigPA.nfcid, _emulationConfig.uid, len);
+        _emulationDiscover.lmConfigPA.SENS_RES[0] = 0x04 | sizeBits;
+        _emulationDiscover.lmConfigPA.SENS_RES[1] = 0x00;
+        _emulationDiscover.lmConfigPA.SEL_RES = 0x00;
+    } else {
+        _emulationDiscover.lmConfigPA.nfcidLen = RFAL_LM_NFCID_LEN_04;
+        memcpy(_emulationDiscover.lmConfigPA.nfcid, nfcid1, sizeof(nfcid1));
+        _emulationDiscover.lmConfigPA.SENS_RES[0] = 0x02;
+        _emulationDiscover.lmConfigPA.SENS_RES[1] = 0x00;
+        _emulationDiscover.lmConfigPA.SEL_RES = 0x20;
+    }
 
     _emulationDiscover.lmConfigPF.SC[0] = 0x12;
     _emulationDiscover.lmConfigPF.SC[1] = 0xFC;
@@ -1709,6 +1734,21 @@ bool LilyGoNfcService::configureEmulationNdef(const LilyGoNfcEmulationConfig &co
         break;
     }
 
+    case LILYGO_NFC_EMULATION_UID: {
+        /* No NDEF: the UID itself is the whole payload, presented in listen mode
+         * (see configureEmulationDiscovery). Keep the NDEF file empty and preview
+         * the UID so the status card shows what is being presented. */
+        if (!config.uid || config.uidLen == 0) {
+            return false;
+        }
+        char hex[sizeof(_emulationStatus.payloadPreview)];
+        bytesToHex(config.uid, config.uidLen, hex, sizeof(hex));
+        snprintf(_emulationStatus.payloadPreview, sizeof(_emulationStatus.payloadPreview),
+                 "UID %s", hex);
+        _emulationStatus.ndefFileLen = 0;
+        return true;
+    }
+
     default:
         return false;
     }
@@ -1869,6 +1909,8 @@ const char *lilygoNfcEmulationKindName(LilyGoNfcEmulationKind kind)
         return "Text";
     case LILYGO_NFC_EMULATION_WIFI:
         return "WiFi";
+    case LILYGO_NFC_EMULATION_UID:
+        return "UID";
     default:
         return "Unknown";
     }

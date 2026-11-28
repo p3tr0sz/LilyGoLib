@@ -87,6 +87,7 @@ enum LilyGoNfcEmulationKind : uint8_t {
     LILYGO_NFC_EMULATION_URL = 0, /**< Emulate a URL NDEF record. */
     LILYGO_NFC_EMULATION_TEXT,    /**< Emulate a text NDEF record. */
     LILYGO_NFC_EMULATION_WIFI,    /**< Emulate a Wi-Fi handover NDEF record. */
+    LILYGO_NFC_EMULATION_UID,     /**< Present a captured NFC-A UID (no NDEF). */
 };
 
 /**
@@ -224,6 +225,8 @@ struct LilyGoNfcEmulationConfig {
     const char *text;                      /**< Text payload for text emulation. */
     const char *wifiSsid;                  /**< Wi-Fi SSID for Wi-Fi emulation. */
     const char *wifiPassword;              /**< Wi-Fi password for Wi-Fi emulation. */
+    const uint8_t *uid;                    /**< Captured UID bytes for UID emulation (NFC-A). */
+    uint8_t uidLen;                        /**< UID length: 4, 7 or 10 bytes. */
     uint16_t wifiAuthenticationType;       /**< NDEF Wi-Fi authentication type. */
     uint16_t wifiEncryptionType;           /**< NDEF Wi-Fi encryption type. */
     uint16_t discoveryDurationMs;          /**< Discovery duration in milliseconds. */

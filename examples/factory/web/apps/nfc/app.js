@@ -58,6 +58,12 @@ export function mount(el, ctx) {
       if (r.kind === 'uri') return `URL|${oneLine(r.value)}`;
       if (r.kind === 'text') return `TEXT|${oneLine(r.value)}`;
     }
+    // No replayable record: fall back to the UID so the watch's NFC Card app can
+    // re-present it (NFC-A, 4/7/10 bytes; works only on UID-only readers).
+    const bytes = (tag.uid || '').match(/[0-9a-f]{2}/gi) || [];
+    if (bytes.length === 4 || bytes.length === 7 || bytes.length === 10) {
+      return `UID|${bytes.join(' ').toUpperCase()}`;
+    }
     return null;
   }
   function renderTag() {
