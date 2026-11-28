@@ -17,6 +17,7 @@ ui_styles_t ui_styles;
 
 /* Static per-object-type styles (shared, updated on theme change) */
 static lv_style_t s_btn;
+static lv_style_t s_btn_pressed;
 static lv_style_t s_switch_off, s_switch_on, s_switch_knob, s_dropdown, s_dropdown_list;
 static bool styles_initialized = false;
 
@@ -73,6 +74,7 @@ static void update_style_colors(void)
     /* Shared styles — only update color properties */
     lv_style_set_bg_color(&ui_styles.card, UI_COLOR_CARD_BG);
     lv_style_set_bg_color(&ui_styles.accent_btn, UI_COLOR_ACCENT);
+    lv_style_set_bg_color(&s_btn_pressed, UI_COLOR_ACCENT);
     lv_style_set_border_color(&ui_styles.accent_focus_ring, UI_COLOR_ACCENT_FOCUS_BORDER);
     lv_style_set_outline_color(&ui_styles.accent_focus_ring, UI_COLOR_ACCENT_FOCUS_OUTLINE);
     lv_style_set_border_color(&ui_styles.focus_glow, UI_COLOR_ACCENT);
@@ -198,6 +200,15 @@ void ui_styles_refresh(void)
     lv_style_set_border_width(&s_btn, 0);
     lv_style_set_shadow_width(&s_btn, 0);
 
+    /* Pressed button: the accent fill, but NO radius. A state style outranks a
+     * button's own default-state radius, so carrying one here (as accent_btn does)
+     * squared off every pill and round button for as long as it was held. */
+    lv_style_init(&s_btn_pressed);
+    lv_style_set_bg_color(&s_btn_pressed, UI_COLOR_ACCENT);
+    lv_style_set_bg_opa(&s_btn_pressed, LV_OPA_COVER);
+    lv_style_set_text_color(&s_btn_pressed, lv_color_white());
+    lv_style_set_border_width(&s_btn_pressed, 0);
+
     lv_style_init(&s_switch_off);
     lv_style_set_bg_color(&s_switch_off, UI_COLOR_TRACK);
     lv_style_set_bg_opa(&s_switch_off, LV_OPA_COVER);
@@ -290,7 +301,7 @@ static void new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj)
         lv_obj_add_style(obj, &s_btn, LV_PART_MAIN);
         lv_obj_add_style(obj, &ui_styles.focus_glow, LV_STATE_FOCUSED);
         lv_obj_add_style(obj, &ui_styles.focus_glow, LV_STATE_FOCUS_KEY);
-        lv_obj_add_style(obj, &ui_styles.accent_btn, LV_STATE_PRESSED);
+        lv_obj_add_style(obj, &s_btn_pressed, LV_STATE_PRESSED);
     }
 
     /* Slider */
