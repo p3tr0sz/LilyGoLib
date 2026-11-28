@@ -198,28 +198,44 @@ static void face_slot_create(face_slot_t *slot, uint32_t index)
     /* Shortcuts and Wi-Fi need no words; an app without an icon keeps its name. */
     bool icon_only = (slot->type == WATCH_SLOT_APP && entry->icon) ||
                      slot->type == WATCH_SLOT_WIFI;
+    /* Short values (battery, steps, calories) read fine stacked in a round chip,
+     * so they match the icon circles instead of sitting in a wide pill. The date
+     * ("Sat, Nov") and a named app still need the wider pill. */
+    bool round_value = slot->type == WATCH_SLOT_BATTERY ||
+                       slot->type == WATCH_SLOT_STEPS ||
+                       slot->type == WATCH_SLOT_CALORIES;
+    bool round = icon_only || round_value;
 
     lv_obj_t *obj = lv_obj_create(face_ui.root);
     slot->obj = obj;
-    if (icon_only) lv_obj_set_size(obj, FACE_ROUND_SLOT_SIZE, FACE_ROUND_SLOT_SIZE);
+    if (round) lv_obj_set_size(obj, FACE_ROUND_SLOT_SIZE, FACE_ROUND_SLOT_SIZE);
     else lv_obj_set_size(obj, FACE_SLOT_W, FACE_SLOT_H);
     lv_obj_add_style(obj, &ui_styles.card, 0);     /* Follows the theme */
     lv_obj_set_style_bg_color(obj, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(obj, 0, 0);
     lv_obj_set_style_radius(obj, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_pad_hor(obj, icon_only ? 0 : 16, 0);
     lv_obj_set_style_pad_ver(obj, 0, 0);
-    lv_obj_set_style_pad_column(obj, 10, 0);
-    lv_obj_set_flex_flow(obj, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(obj, icon_only ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    if (round_value) {
+        /* Icon stacked over the value, centred in the circle. */
+        lv_obj_set_style_pad_hor(obj, 0, 0);
+        lv_obj_set_style_pad_row(obj, 2, 0);
+        lv_obj_set_flex_flow(obj, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(obj, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+    } else {
+        lv_obj_set_style_pad_hor(obj, icon_only ? 0 : 16, 0);
+        lv_obj_set_style_pad_column(obj, 10, 0);
+        lv_obj_set_flex_flow(obj, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(obj, icon_only ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START,
+                              LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    }
     lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);   /* Lets a swipe up start on a slot */
     int32_t x = (index % 2 == 0) ? FACE_SLOT_MARGIN_X : -FACE_SLOT_MARGIN_X;
     /* Round slots share their centre line with a pill in the same row. */
     int32_t margin_y = FACE_SLOT_MARGIN_Y -
-                       (icon_only ? (FACE_ROUND_SLOT_SIZE - FACE_SLOT_H) / 2 : 0);
+                       (round ? (FACE_ROUND_SLOT_SIZE - FACE_SLOT_H) / 2 : 0);
     int32_t y = (index < 2) ? margin_y : -margin_y;
     lv_obj_align(obj, face_slot_align[index], x, y);
     /* Slots without an app stay clickable, so a long press can still pick them. */
@@ -256,12 +272,18 @@ static void face_slot_create(face_slot_t *slot, uint32_t index)
     slot->value = lv_label_create(obj);
     lv_obj_set_style_text_font(slot->value, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(slot->value, UI_COLOR_TEXT_PRIMARY, 0);
-    lv_label_set_long_mode(slot->value, LV_LABEL_LONG_DOT);
-    lv_obj_set_width(slot->value, 1);
-    lv_obj_set_flex_grow(slot->value, 1);
-    lv_obj_set_height(slot->value, lv_font_get_line_height(&lv_font_montserrat_20));
-    if (slot->type == WATCH_SLOT_APP) {
-        lv_label_set_text(slot->value, entry->name);
+    if (round_value) {
+        /* Sized to its text and centred under the icon in the circle. */
+        lv_obj_set_width(slot->value, LV_SIZE_CONTENT);
+        lv_obj_set_style_text_align(slot->value, LV_TEXT_ALIGN_CENTER, 0);
+    } else {
+        lv_label_set_long_mode(slot->value, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(slot->value, 1);
+        lv_obj_set_flex_grow(slot->value, 1);
+        lv_obj_set_height(slot->value, lv_font_get_line_height(&lv_font_montserrat_20));
+        if (slot->type == WATCH_SLOT_APP) {
+            lv_label_set_text(slot->value, entry->name);
+        }
     }
 }
 
@@ -297,9 +319,10 @@ static void face_slot_update(face_slot_t *slot, const monitor_params_t &params,
         if (!hw_get_step_count(steps)) {
             lv_label_set_text(slot->value, "--");
         } else if (slot->type == WATCH_SLOT_STEPS) {
-            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32 " steps", steps);
+            /* Number only — the round chip is narrow and the track icon says "steps". */
+            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32, steps);
         } else {
-            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32 " kcal",
+            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32,
                                   steps * FACE_KCAL_PER_100_STEPS / 100);
         }
         break;
