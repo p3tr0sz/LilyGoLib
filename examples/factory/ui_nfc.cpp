@@ -240,6 +240,80 @@ static void nfc_set_default_name(void)
 }
 
 /* Remember the latest read so Save can write it, and prompt the user to save. */
+/* ── Explicit read ──
+ * The reader no longer polls from the moment the app opens. "Read card" turns the
+ * field on; it goes off again when a card has been read, when the user taps Stop,
+ * or after NFC_READ_TIMEOUT_MS with no card, so the field is only up on request. */
+#define NFC_READ_TIMEOUT_MS 30000
+
+static lv_obj_t *read_btn_label = NULL;
+static lv_timer_t *read_timer = NULL;
+
+static void stop_nfc_page();
+
+static void nfc_read_end(const char *button_text)
+{
+    if (read_timer) { lv_timer_delete(read_timer); read_timer = NULL; }
+    stop_nfc_page();
+    set_label_text(read_btn_label, button_text);
+}
+
+static void read_timeout_cb(lv_timer_t *t)
+{
+    LV_UNUSED(t);
+    read_timer = NULL;                      /* one-shot: LVGL deletes it after this */
+    nfc_read_end("Read card");
+    set_label_text(state_value, "No card found");
+    set_label_text(ndef_value, "--");
+    clear_records("No card found. Tap Read card to try again.");
+}
+
+static void nfc_read_begin(void)
+{
+    bool started = hw_start_nfc_discovery();
+    nfc_page_running = started;
+    if (!started) {
+        set_label_text(state_value, "Start failed");
+        set_label_text(ndef_value, "NFC init failed");
+        set_label_text(hint_value, "NFC init failed. Check SD/SPI sharing, then try again.");
+        clear_records("NFC init failed");
+        set_label_text(read_btn_label, "Read card");
+        return;
+    }
+    set_label_text(read_btn_label, "Stop");
+    set_label_text(state_value, "Polling");
+    set_label_text(uid_value, "--");
+    set_label_text(tech_value, "--");
+    set_label_text(ndef_value, "Ready");
+    set_label_text(raw_value, "--");
+    set_label_text(hint_value, NFC_TIPS_STRING);
+    clear_records("Waiting for card");
+    read_timer = lv_timer_create(read_timeout_cb, NFC_READ_TIMEOUT_MS, NULL);
+    lv_timer_set_repeat_count(read_timer, 1);
+}
+
+static void read_btn_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    if (nfc_page_running) {
+        nfc_read_end("Read card");
+        set_label_text(state_value, "Stopped");
+        clear_records("Tap Read card to read a card.");
+    } else {
+        nfc_read_begin();
+    }
+}
+
+/* A read has completed. Deferred out of the reader's event callback, which runs
+ * inside the NFC driver's loop — the driver must not be stopped from in there. */
+static void nfc_read_done_async(void *arg)
+{
+    LV_UNUSED(arg);
+    if (!page_container || !nfc_page_running) return;
+    nfc_read_end("Read again");
+    set_label_text(state_value, "Card read");
+}
+
 static void nfc_capture_latest(const LilyGoNfcReaderResult &result)
 {
     if (!result.uidText[0] || strcmp(result.uidText, "--") == 0) return;
@@ -423,8 +497,12 @@ static void update_result_view(LilyGoNfcEvent event, const LilyGoNfcReaderResult
         if (is_uid_only_result(result)) nfc_capture_latest(result);
         break;
     default:
-        break;
+        return;
     }
+    if (event == LILYGO_NFC_EVENT_CARD_DETECTED && !is_uid_only_result(result)) return;
+    /* That was a complete read: turn the field off until the next "Read". */
+    lv_async_call_cancel(nfc_read_done_async, NULL);
+    lv_async_call(nfc_read_done_async, NULL);
 }
 
 static void goto_connect_wifi_event_cb(lv_event_t *e)
@@ -473,6 +551,9 @@ static void stop_nfc_page()
 
 static void back_event_handler(lv_event_t *e)
 {
+    lv_async_call_cancel(nfc_read_done_async, NULL);
+    if (read_timer) { lv_timer_delete(read_timer); read_timer = NULL; }
+    read_btn_label = NULL;
     stop_nfc_page();
     if (page_container) {
         ui_destroy_app_page(page_container);
@@ -496,8 +577,15 @@ void ui_nfc_enter(lv_obj_t *parent)
 {
     page_container = ui_create_app_page(parent, "NFC Reader", back_event_handler);
 
+    /* The one verb, first on the page: nothing is read until it is tapped. */
+    lv_obj_t *read_card = ui_create_card(page_container, NULL);
+    lv_obj_t *read_row = ui_create_card_button(read_card, LV_SYMBOL_REFRESH, "Reader", "Read card", read_btn_cb);
+    lv_obj_t *read_btn = read_row ? lv_obj_get_child(read_row, -1) : NULL;
+    read_btn_label = read_btn ? lv_obj_get_child(read_btn, 0) : NULL;
+    if (read_btn_label && !lv_obj_check_type(read_btn_label, &lv_label_class)) read_btn_label = NULL;
+
     lv_obj_t *status_card = ui_create_card(page_container, "Status");
-    state_value = create_value_label(status_card, LV_SYMBOL_REFRESH, "State", "Starting");
+    state_value = create_value_label(status_card, LV_SYMBOL_REFRESH, "State", "Ready");
     uid_value = create_value_label(status_card, LV_SYMBOL_LIST, "ID", "--");
     tech_value = create_value_label(status_card, LV_SYMBOL_SETTINGS, "Card", "--");
     ndef_value = create_value_label(status_card, LV_SYMBOL_OK, "NDEF", "--");
@@ -513,7 +601,7 @@ void ui_nfc_enter(lv_obj_t *parent)
     lv_obj_set_style_pad_row(record_body, 4, 0);
     lv_obj_set_flex_flow(record_body, LV_FLEX_FLOW_COLUMN);
     lv_obj_remove_flag(record_body, LV_OBJ_FLAG_SCROLLABLE);
-    clear_records("Waiting for card");
+    clear_records("Tap Read card to read a card.");
 
     lv_obj_t *raw_card = ui_create_card(page_container, "Raw NDEF");
     raw_value = create_value_label(raw_card, LV_SYMBOL_LIST, "Hex", "--");
@@ -550,7 +638,7 @@ void ui_nfc_enter(lv_obj_t *parent)
     lv_obj_center(save_lbl);
 
     save_status = lv_label_create(save_card);
-    lv_label_set_text(save_status, "Read a card, then Save.");
+    lv_label_set_text(save_status, "Tap Read card, then Save.");
     lv_obj_set_width(save_status, LV_PCT(100));
     lv_label_set_long_mode(save_status, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_color(save_status, UI_COLOR_TEXT_SECONDARY, 0);
@@ -559,19 +647,14 @@ void ui_nfc_enter(lv_obj_t *parent)
     lv_obj_t *hint_card = ui_create_card(page_container, "Hint");
     hint_value = create_value_label(hint_card, LV_SYMBOL_WIFI, "Place", NFC_TIPS_STRING);
 
-    bool nfc_started = hw_start_nfc_discovery();
-    nfc_page_running = nfc_started;
-    if (!nfc_started) {
-        set_label_text(state_value, "Start failed");
-        set_label_text(ndef_value, "NFC init failed");
-        set_label_text(hint_value, "NFC init failed. Check SD/SPI sharing, then re-enter.");
-        clear_records("NFC init failed");
-    }
+    nfc_page_running = false;       /* the field stays off until "Read card" */
 }
 
 void ui_nfc_exit(lv_obj_t *parent)
 {
     (void)parent;
+    lv_async_call_cancel(nfc_read_done_async, NULL);
+    if (read_timer) { lv_timer_delete(read_timer); read_timer = NULL; }
     stop_nfc_page();
 }
 
