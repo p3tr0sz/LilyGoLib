@@ -152,6 +152,12 @@ void tools_wifi_release(const char *owner)
     if (s_wifi_owner && !strcmp(s_wifi_owner, owner)) s_wifi_owner = NULL;
 }
 
+const char *tools_wifi_owner(void)
+{
+    std::lock_guard<std::mutex> lk(s_wifi_mx);
+    return s_wifi_owner;                /* the owners are string literals: safe after the unlock */
+}
+
 const char *tools_current_app(void)
 {
     {

@@ -12,7 +12,8 @@
 
 #include <stdio.h>
 
-static const app_resource_t *const wifi_runner_parts[] = { &wifi_radio, &wifi_rejoin, &wifi_web_link, NULL };
+static const app_resource_t *const wifi_runner_parts[] = { &wifi_radio, &wifi_rejoin, &wifi_web_link,
+                                                           &wifi_pause_notice, NULL };
 static const app_resource_t wifi_runner = { "Wi-Fi", resource_chain_acquire, resource_chain_release,
                                             (void *)wifi_runner_parts };
 

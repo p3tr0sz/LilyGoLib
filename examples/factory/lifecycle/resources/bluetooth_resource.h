@@ -6,8 +6,8 @@
  * - bluetooth_stack_resource: the shared stack, counted and locked (locked_resource.h), so any
  *   thread may take it: watch apps on the UI thread, the web BLE scan and Sentinel from their tasks.
  * - bluetooth_resource: what a Bluetooth watch app holds — the stack, composed (resource_chain)
- *   with what must happen first (the split coexistence policy: Wi-Fi yields to a Bluetooth
- *   watch app; added with the Wi-Fi gate).
+ *   after what must happen first: wifi_yields_to_bluetooth (the split coexistence policy: Wi-Fi
+ *   pauses while the app is open; refused while a web Wi-Fi tool holds the radio).
  * - bluetooth_app_resources: the list a Bluetooth watch app puts in app_t.resources.
  * - bluetooth_web_tool_resources: the list the web desktop's BLE tools hold while they scan —
  *   the stack alone, so Wi-Fi stays up (they need both radios), behind ble_guard's RAM check.

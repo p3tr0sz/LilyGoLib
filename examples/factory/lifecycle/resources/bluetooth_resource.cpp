@@ -7,6 +7,7 @@
 #include "../locked_resource.h"
 #include "../resource_chain.h"
 #include "../resource_counter.h"
+#include "wifi_resource.h"
 
 #include <mutex>
 
@@ -27,8 +28,10 @@ const app_resource_t bluetooth_stack_resource = {
     "Bluetooth", locked_resource_acquire, locked_resource_release, (void *)&s_stack_locked,
 };
 
-/* What has to be in place for a Bluetooth watch app, in acquire order. */
+/* What has to be in place for a Bluetooth watch app, in acquire order: Wi-Fi yields first (the
+ * split coexistence policy), so the controller starts with Wi-Fi's RAM free; back after the stack. */
 static const app_resource_t *const s_bluetooth_app_parts[] = {
+    &wifi_yields_to_bluetooth,
     &bluetooth_stack_resource,
     NULL,
 };

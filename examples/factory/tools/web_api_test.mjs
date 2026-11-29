@@ -1280,15 +1280,38 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     lines.slice(-6));
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
+  // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
+  // hushed in Bluetooth's name), and the desktop is told why before its link goes down (the
+  // simulator's link stays up, so the suite can watch).
+  const wifiOf = (j) => j?.gates?.['Wi-Fi'];
+  const logLines = async () => ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
+  const seatMsgs = [];
+  const seat = new WebSocket(wsUrl, { headers: { cookie } });
+  seat.onmessage = (e) => { try { seatMsgs.push(JSON.parse(e.data)); } catch {} };
+  await new Promise((done) => { seat.onopen = done; seat.onerror = done; setTimeout(done, 3000); });
   r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
   check('BLE Scanner opens holding Bluetooth',
     r.json?.app === 'BLE Scanner' && r.json.held?.includes('Bluetooth') && r.json.holders?.Bluetooth === 1, r.json);
+  check('Wi-Fi pauses while it is open: the gate is hushed by Bluetooth, the wants wait',
+    wifiOf(r.json)?.running === false && wifiOf(r.json).hushes === 1 && wifiOf(r.json).wanted === 2, r.json?.gates);
+  let pausing = null;
+  for (const end = Date.now() + 2000; !pausing && Date.now() < end; await sleep(100)) pausing = seatMsgs.find((m) => m.t === 'system.wifi.pausing');
+  check('the desktop is told why: system.wifi.pausing {by, app}',
+    pausing?.d?.by === 'Bluetooth' && pausing.d.app === 'BLE Scanner', seatMsgs.map((m) => m.t));
+  seat.close();
   s = await closeApp();
   check('closing BLE Scanner gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0, s);
+  check('...and Wi-Fi comes back', wifiOf(s)?.running === true && wifiOf(s).hushes === 0, s?.gates);
+  let wifiLog = await logLines();
+  check('the pause and the return are logged',
+    wifiLog.includes("wifi: paused for 'BLE Scanner' (Bluetooth)") && wifiLog.includes("wifi: back after 'BLE Scanner'"),
+    wifiLog.slice(-6));
   // Refused: the app doesn't open, says why, and the next tap works.
   await call('POST', '/api/_dev/refuse', { resource: 'Bluetooth' });
   r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
   check('Bluetooth refused: BLE Scanner does not open', r.json?.app === '' && r.json.holders?.Bluetooth === 0, r.json);
+  check('...and Wi-Fi is back at once (the pause is rolled back)',
+    wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json?.gates);
   const refusals = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
   check('the refusal is logged with its reason',
     refusals.includes("refused 'BLE Scanner': Bluetooth refused (simulator test)."), refusals.slice(-4));
@@ -1305,6 +1328,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     await call('POST', '/api/ble/scan', { seconds: 2 });
     s = await waitFor(lifecycle, (j) => j?.holders?.Bluetooth === 1, 1500);
     check('a web BLE scan holds Bluetooth while it scans', s?.app === '' && s.holders?.Bluetooth === 1, s);
+    check('...and keeps Wi-Fi up (the desktop needs both radios)', wifiOf(s)?.running === true && wifiOf(s).hushes === 0, s?.gates);
     s = await waitFor(lifecycle, (j) => j?.holders?.Bluetooth === 0, 6000);
     check('and gives it back when the scan ends', s?.holders?.Bluetooth === 0, s);
     await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
@@ -1314,11 +1338,31 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     s = await closeApp();
     check('BLE Scanner closed again', s?.app === '' && s.holders?.Bluetooth === 0, s);
   }
+  // A web Wi-Fi tool holds the radio: a Bluetooth app is refused rather than cut it off.
+  if (caps.includes('wifi.sniffer')) {
+    r = await call('POST', '/api/sniffer/start', { channel: 1 });
+    check('the web Sniffer holds the radio', r.status === 200, r.json);
+    r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+    check('BLE Scanner refused while the Sniffer runs, and Wi-Fi keeps running',
+      r.json?.app === '' && r.json.holders?.Bluetooth === 0 && wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json);
+    wifiLog = await logLines();
+    check('the refusal names the tool to stop', wifiLog.includes("refused 'BLE Scanner': Stop Wi-Fi Sniffer first."), wifiLog.slice(-3));
+    await new Promise((x) => setTimeout(x, 400));
+    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
+    await new Promise((x) => setTimeout(x, 600));
+    await call('POST', '/api/sniffer/stop', {});
+    r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+    check('once the Sniffer stops, BLE Scanner opens and Wi-Fi pauses',
+      r.json?.app === 'BLE Scanner' && r.json.holders?.Bluetooth === 1 && wifiOf(r.json)?.hushes === 1, r.json);
+    s = await closeApp();
+    check('...and closes with Wi-Fi back', s?.app === '' && wifiOf(s)?.running === true && wifiOf(s).hushes === 0, s);
+  }
   // Sentinel on the watch is a Bluetooth watch app too.
   r = await call('POST', '/api/_dev/launch', { name: 'Sentinel' });
-  check('Sentinel opens holding Bluetooth', r.json?.app === 'Sentinel' && r.json.holders?.Bluetooth === 1, r.json);
+  check('Sentinel opens holding Bluetooth, Wi-Fi paused',
+    r.json?.app === 'Sentinel' && r.json.holders?.Bluetooth === 1 && wifiOf(r.json)?.hushes === 1, r.json);
   s = await closeApp();
-  check('closing Sentinel gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0, s);
+  check('closing Sentinel gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0 && wifiOf(s)?.hushes === 0, s);
 
   // NFC: NFC and NFC Card hold the NFC front-end while open, the web reader while it scans. One
   // owner at a time, and the watch wins: an NFC app opening stops the desktop's scan. The last
