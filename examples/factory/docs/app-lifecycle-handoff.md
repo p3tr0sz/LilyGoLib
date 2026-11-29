@@ -103,12 +103,16 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   (promiscuous callbacks, the deauth/sentinel scan tasks) already used their own mutexes. TSan over two
   full suite runs now shows none of the six `web_tool_*` files. Host 108, sim 485/485, mock 417/417,
   UI 202/202, `twatch_ultra` flash 63.9 % (RAM unchanged). Not run on a watch.
-- **TSan races still open (not the security tools, each its own subsystem):** `crash_record` —
-  `hw_current_app()` reads a static char buffer off the UI thread (every `tools_busy` call) while
-  `menu_show()` writes it (`hal_interface.cpp`); `s_stack_holders` — the `/api/_dev/resources` dev hook
-  reads `resource_counter_holders` off the UI thread while a web BLE scan task acquires the counter
-  (dev/sim only); `s_listen_fd` — the simulator's `web_transport_stop` vs `accept_thread`
-  (`web_transport_posix.cpp`, sim only). `crash_record` is the one that matters on the watch.
+- **`crash_record` is fixed** (2026-11-29): `hw_current_app()`/`hw_crash_note_app()` now guard
+  `crash_record.app` with a mutex and `hw_current_app()` returns a per-thread copy, so the web server
+  task can read the open app's name (every `tools_busy` call, `lifecycle_json`) while the UI thread
+  writes it (`menu_show`). The crash-path readers stay lock-free (terminal / boot-only). `twatch_ultra`
+  builds (thread_local + `std::mutex` on ESP32; flash 63.9 %, RAM unchanged); TSan clean over two runs.
+- **One TSan race still open, simulator/dev only (never on the watch):** `s_stack_holders` — the
+  `/api/_dev/resources` dev hook (`web_tool_lifecycle_dev.cpp`, `#ifndef ARDUINO`) reads
+  `resource_counter_holders` off the UI thread while a web BLE scan task acquires the counter. Not
+  compiled into the firmware. Fix if wanted by making `resource_counter_t::count` atomic (touches the
+  block's host tests). The sim transport's `s_listen_fd` (`web_transport_posix.cpp`) is also sim-only.
 - Audio start needs a free 16.7 KB internal block: with Bluetooth up a beep/track can be dropped
   (logged). FIDO builds: the web FIDO2 route is tight on the fixed 6 KB httpd stack.
 - The LilyGoLib library powers the NFC chip on again at boot and at every screen wake

@@ -13,6 +13,7 @@
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
+#include <mutex>
 #include <lvgl.h>
 #include <string.h>
 #include <strings.h>
@@ -5006,8 +5007,15 @@ static volatile bool ui_watchdog_paused = false;
 static crash_record_t crash_record;
 #endif
 
+/* The open app's name is set on the UI thread (menu_show, ui_launch_app) and read on the web
+ * server task (tools_busy, lifecycle_json), so these two accessors guard crash_record.app. The
+ * crash-path readers (hw_crash_restart, hw_crash_take_report) do not lock: the first is terminal
+ * and the second runs once at boot before any other task. */
+static std::mutex s_crash_app_mx;
+
 void hw_crash_note_app(const char *name)
 {
+    std::lock_guard<std::mutex> lk(s_crash_app_mx);
     crash_record.magic = CRASH_MAGIC;
     crash_record.forced = 0;
     snprintf(crash_record.app, sizeof(crash_record.app), "%s", name ? name : "");
@@ -5015,7 +5023,11 @@ void hw_crash_note_app(const char *name)
 
 const char *hw_current_app(void)
 {
-    return crash_record.magic == CRASH_MAGIC ? crash_record.app : "";
+    /* A per-thread copy, so the caller's pointer stays valid while the buffer is rewritten. */
+    static thread_local char copy[sizeof(crash_record.app)];
+    std::lock_guard<std::mutex> lk(s_crash_app_mx);
+    snprintf(copy, sizeof(copy), "%s", crash_record.magic == CRASH_MAGIC ? crash_record.app : "");
+    return copy;
 }
 
 void hw_crash_restart(const char *reason)
