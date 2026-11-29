@@ -1,0 +1,70 @@
+/**
+ * @file      ble_guard.cpp
+ * @brief     Start the NimBLE stack only when internal RAM can hold it.
+ */
+#include "ble_guard.h"
+
+#include <stdio.h>
+
+#if defined(ARDUINO) && __has_include(<NimBLEDevice.h>)
+#include <NimBLEDevice.h>
+#include <esp_heap_caps.h>
+#include <esp_log.h>
+
+/* What the controller and the NimBLE host task take from internal RAM on start
+ * (the host's pools are in PSRAM: CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL),
+ * with headroom: below this the controller's own allocations run dry and it
+ * asserts. The log lines below report the real cost. */
+#define BLE_MIN_FREE_INTERNAL      (36 * 1024)
+#define BLE_MIN_LARGEST_INTERNAL   (12 * 1024)
+
+static const char *TAG = "ble";
+
+bool ble_stack_begin(const char *name, char *why, size_t why_len)
+{
+    if (NimBLEDevice::isInitialized()) return true;
+
+    const size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    const size_t big_int  = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    ESP_LOGE(TAG, "start '%s': free_internal=%u largest_internal=%u",
+             name, (unsigned)free_int, (unsigned)big_int);
+
+    if (free_int < BLE_MIN_FREE_INTERNAL || big_int < BLE_MIN_LARGEST_INTERNAL) {
+        if (why && why_len) {
+            snprintf(why, why_len, "Not enough memory for Bluetooth (%u KB free).",
+                     (unsigned)(free_int / 1024));
+        }
+        ESP_LOGE(TAG, "refused: needs %u free / %u contiguous internal",
+                 (unsigned)BLE_MIN_FREE_INTERNAL, (unsigned)BLE_MIN_LARGEST_INTERNAL);
+        return false;
+    }
+
+    if (!NimBLEDevice::init(name)) {
+        if (why && why_len) snprintf(why, why_len, "Bluetooth failed to start.");
+        return false;
+    }
+    ESP_LOGE(TAG, "started: free_internal=%u",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    return true;
+}
+
+void ble_stack_end(void)
+{
+    if (!NimBLEDevice::isInitialized() || NimBLEDevice::getServer()) return;
+    NimBLEDevice::deinit(true);
+    ESP_LOGE(TAG, "stopped: free_internal=%u",
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+}
+
+#else
+
+bool ble_stack_begin(const char *name, char *why, size_t why_len)
+{
+    (void)name;
+    if (why && why_len) snprintf(why, why_len, "Bluetooth is not available.");
+    return false;
+}
+
+void ble_stack_end(void) {}
+
+#endif

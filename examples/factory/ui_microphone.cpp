@@ -8,6 +8,7 @@
  * Scrolling microphone oscilloscope with level-reactive glow.
  */
 #include "ui_define.h"
+#include "psram_static.h"
 #include "hal_es7210_microphone.h"
 #include "hal_microphone_waveform.h"
 
@@ -25,7 +26,8 @@ static lv_obj_t *wave_lines[MIC_UI_MAX_CHANNELS];
 static lv_obj_t *wave_glows[MIC_UI_MAX_CHANNELS];
 static lv_obj_t *wave_labels[MIC_UI_MAX_CHANNELS];
 static lv_obj_t *es7210_mic_buttons[ES7210_MIC_CHANNELS];
-static lv_point_precise_t wave_points[MIC_UI_MAX_CHANNELS][MIC_UI_WAVE_POINTS];
+static lv_point_precise_t (&wave_points)[MIC_UI_MAX_CHANNELS][MIC_UI_WAVE_POINTS] =
+    psram_array<lv_point_precise_t[MIC_UI_WAVE_POINTS], MIC_UI_MAX_CHANNELS>();
 static int16_t wave_history[MIC_UI_MAX_CHANNELS][MIC_UI_WAVE_POINTS];
 static float wave_levels[MIC_UI_MAX_CHANNELS];
 static uint8_t visible_mic_mask = 0;

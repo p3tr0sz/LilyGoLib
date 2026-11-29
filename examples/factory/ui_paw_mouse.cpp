@@ -15,6 +15,7 @@
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <NimBLEDevice.h>
+#include "ble_guard.h"
 #include <NimBLEHIDDevice.h>
 #include <NimBLEAdvertising.h>
 #include <NimBLEAdvertisementData.h>
@@ -103,7 +104,7 @@ public:
         log_ble_heap("begin");
         if (!NimBLEDevice::isInitialized()) {
             LILYGO_LOG_PRINTF("PAWMOUSE BLE init begin name=%s\n", device_name);
-            if (!NimBLEDevice::init(device_name)) {
+            if (!ble_stack_begin(device_name)) {
                 LILYGO_LOG_PRINTF("PAWMOUSE BLE init failed\n");
                 return false;
             }

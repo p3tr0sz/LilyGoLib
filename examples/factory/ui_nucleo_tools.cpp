@@ -7,6 +7,7 @@
  * checked; failures stay visible beside the action that failed.
  */
 #include "ui_define.h"
+#include "psram_static.h"
 #include "web_tools.h"
 
 #if !defined(EXCLUDE_NUCLEO_TOOLS) && defined(FACTORY_WEB)
@@ -263,7 +264,7 @@ static lv_obj_t *sent_state, *sent_count, *sent_persistent, *sent_error, *sent_s
 static void sentinel_refresh(lv_timer_t *)
 {
     drive_native(sentinel_ui);
-    static web_hw_sentinel_t st;
+    static web_hw_sentinel_t &st = psram_object<web_hw_sentinel_t>();   /* ~3 KB: PSRAM */
     web_hw_sentinel_status(&st);
     int persistent = 0;
     for (int i = 0; i < st.device_count; i++) if (st.devices[i].stalking) persistent++;
@@ -323,7 +324,7 @@ static const int ALARM_DURATION_VALUES[] = { 10, 30, 60, 120 };
 static void presence_refresh(lv_timer_t *)
 {
     drive_native(presence_ui);
-    static web_hw_presence_t st;
+    static web_hw_presence_t &st = psram_object<web_hw_presence_t>();   /* ~9 KB: PSRAM */
     web_hw_presence_status(&st);
     web_hw_csi_presence_t csi;
     web_hw_presence_csi_status(&csi);

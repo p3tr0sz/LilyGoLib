@@ -13,6 +13,7 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"
+#include "ble_guard.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -691,7 +692,7 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
     out.clear();
     bool started_stack = false;
     if (!NimBLEDevice::isInitialized()) {
-        if (!NimBLEDevice::init("T-Watch")) return false;
+        if (!ble_stack_begin("T-Watch")) return false;
         started_stack = true;
     }
     NimBLEScan *scan = NimBLEDevice::getScan();

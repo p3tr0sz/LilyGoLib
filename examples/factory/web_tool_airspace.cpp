@@ -4,6 +4,7 @@
  *            possible evil twins and beacon floods. Never transmits.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -37,7 +38,7 @@ static std::map<std::string, std::set<std::string>> s_ssid_bssids;
 static std::set<std::string> s_twin_alerts;
 
 #ifdef ARDUINO
-static uint8_t s_air_buf[AIR_QUEUE_LEN][AIR_FRAME_MAX];
+static uint8_t (&s_air_buf)[AIR_QUEUE_LEN][AIR_FRAME_MAX] = psram_array<uint8_t[AIR_FRAME_MAX], AIR_QUEUE_LEN>();
 static size_t s_air_len[AIR_QUEUE_LEN];
 static int s_air_rssi[AIR_QUEUE_LEN];
 static int s_air_w = 0, s_air_r = 0;

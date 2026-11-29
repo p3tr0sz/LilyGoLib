@@ -6,6 +6,7 @@
  * permission to test. Starting it disconnects the watch's normal Wi-Fi link.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -48,7 +49,8 @@ typedef struct {
 
 static bool s_active = false;
 static bool s_campaign_active = false;
-static deauth_campaign_target_t s_campaign[DEAUTH_CAMPAIGN_MAX];
+static deauth_campaign_target_t (&s_campaign)[DEAUTH_CAMPAIGN_MAX] =
+    psram_array<deauth_campaign_target_t, DEAUTH_CAMPAIGN_MAX>();
 static int s_campaign_count = 0;
 static int s_campaign_index = 0;
 static uint32_t s_campaign_goal = 100;

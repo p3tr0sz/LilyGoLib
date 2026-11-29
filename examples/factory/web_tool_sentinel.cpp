@@ -4,6 +4,7 @@
  *            persistence is a heuristic, not proof of hostile intent.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -35,7 +36,7 @@ static bool s_active = false, s_scanning = false;
 static long long s_started = 0;
 static uint32_t s_last_scan_ms = 0;
 static char s_error[128] = "";
-static sentinel_device_t s_devices[SENTINEL_MAX_DEVICES];
+static sentinel_device_t (&s_devices)[SENTINEL_MAX_DEVICES] = psram_array<sentinel_device_t, SENTINEL_MAX_DEVICES>();
 static int s_device_count = 0;
 static std::mutex s_dev_mx;
 #ifndef ARDUINO

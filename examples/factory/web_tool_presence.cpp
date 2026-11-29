@@ -7,6 +7,7 @@
  * result is a motion/presence estimate, never a person count or a location.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -50,10 +51,12 @@
 
 static bool s_active = false;
 static long long s_started = 0;
-static web_hw_presence_peer_t s_peers[PRESENCE_MAX_PEERS];
+static web_hw_presence_peer_t (&s_peers)[PRESENCE_MAX_PEERS] =
+    psram_array<web_hw_presence_peer_t, PRESENCE_MAX_PEERS>();
 static int s_peer_count = 0;
 static uint32_t s_peer_total = 0;
-static web_hw_presence_history_t s_history[PRESENCE_HISTORY_MAX];
+static web_hw_presence_history_t (&s_history)[PRESENCE_HISTORY_MAX] =
+    psram_array<web_hw_presence_history_t, PRESENCE_HISTORY_MAX>();
 static int s_history_count = 0;
 static uint32_t s_poll_last_ms = 0;
 static char s_error[128] = "";

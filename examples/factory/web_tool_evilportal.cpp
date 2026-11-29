@@ -8,6 +8,7 @@
  *            WARNING: Only use on networks you own or have explicit permission to test.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -211,7 +212,7 @@ typedef struct {
     char clients[KARMA_CLIENT_LIMIT][18];
     int client_count;
 } karma_probe_t;
-static karma_probe_t s_karma_probes[KARMA_PROBE_LIMIT];
+static karma_probe_t (&s_karma_probes)[KARMA_PROBE_LIMIT] = psram_array<karma_probe_t, KARMA_PROBE_LIMIT>();
 static int s_karma_count = 0;
 static std::mutex s_karma_mx;
 

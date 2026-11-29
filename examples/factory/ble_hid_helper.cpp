@@ -8,6 +8,7 @@
  */
 #include "ble_hid_helper.h"
 #include "hal_interface.h"
+#include "ble_guard.h"
 
 #if defined(ARDUINO) && !defined(EXCLUDE_BLE_HID)
 
@@ -87,7 +88,7 @@ public:
         logHeap("begin");
         if (!NimBLEDevice::isInitialized()) {
             LILYGO_LOG_PRINTF("BLEHID init begin name=%s\n", deviceName);
-            if (!NimBLEDevice::init(deviceName)) {
+            if (!ble_stack_begin(deviceName)) {
                 LILYGO_LOG_PRINTF("BLEHID init failed\n");
                 return false;
             }

@@ -7,6 +7,7 @@
  *
  */
 #include <LilyGoLog.h>
+#include "psram_static.h"
 #include "ui_define.h"
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC)
@@ -197,7 +198,7 @@ static void update_record_view(const LilyGoNfcReaderResult &result)
  * after a read has completed — check on hardware it doesn't disturb discovery. */
 #define NFC_CATALOG "nfc"
 
-static LilyGoNfcReaderResult captured_result;   /* the read waiting to be saved */
+static LilyGoNfcReaderResult &captured_result = psram_object<LilyGoNfcReaderResult>();   /* the read waiting to be saved */
 static bool have_capture = false;
 static int nfc_counter = 1;
 static lv_obj_t *filename_ta = NULL;

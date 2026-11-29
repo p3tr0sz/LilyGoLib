@@ -7,6 +7,7 @@
  * normal filesystem layer so this works on both the watch and the simulator.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -74,7 +75,7 @@ struct capture_packet_t {
     int rssi;
     uint32_t ts_sec, ts_usec;
 };
-static capture_packet_t s_queue[SNIFFER_QUEUE_LEN];
+static capture_packet_t (&s_queue)[SNIFFER_QUEUE_LEN] = psram_array<capture_packet_t, SNIFFER_QUEUE_LEN>();
 static int s_queue_w = 0, s_queue_r = 0;
 static std::mutex s_queue_mx;
 

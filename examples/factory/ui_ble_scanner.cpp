@@ -16,6 +16,7 @@
 
 #ifdef ARDUINO
 #include <NimBLEDevice.h>
+#include "ble_guard.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #if CONFIG_BT_ENABLED && CONFIG_BT_NIMBLE_ROLE_OBSERVER
@@ -533,8 +534,9 @@ static void schedule_next_auto_scan(uint32_t delay_ms)
 static bool ensure_ble_stack(void)
 {
     if (!NimBLEDevice::isInitialized()) {
-        if (!NimBLEDevice::init("LilyGo BLE Scanner")) {
-            set_status("NimBLE init failed.", lv_color_hex(0xFF4444));
+        char why[64];
+        if (!ble_stack_begin("LilyGo BLE Scanner", why, sizeof(why))) {
+            set_status(why, lv_color_hex(0xFF4444));
             return false;
         }
     }
@@ -1099,6 +1101,7 @@ static void cleanup(void)
     }
 #if BLE_SCANNER_HAS_NIMBLE
     stop_scan();
+    ble_stack_end();            /* Bluetooth off again: its memory back for other apps */
     device_snapshot.clear();
     selected_address.clear();
 #endif
