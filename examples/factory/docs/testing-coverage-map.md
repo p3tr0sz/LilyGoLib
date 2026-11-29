@@ -48,6 +48,19 @@ full runs. See the `web-testing-gotchas` memory.
 
 **This is where ~80% of bugs live** (state machines, JSON shape, UI wiring) and they're caught in seconds.
 
+### App resource lifecycle ([app-lifecycle-plan.md](app-lifecycle-plan.md))
+- **Host (pure blocks, seconds):** `tools/run_lifecycle_host_test.sh` builds every `lifecycle/*.cpp`
+  with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
+  (an 8-thread race on a shared counter), refusal switch, RAM log.
+- **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
+  `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
+  `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
+  resource; `POST /api/_dev/refuse` makes the next acquire fail (the app stays closed, the refusal
+  is logged). Covers light apps, BLE Scanner, Sentinel, the web BLE scan sharing the stack, busy
+  refusals by the names the watch shows.
+- **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
+  `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)
