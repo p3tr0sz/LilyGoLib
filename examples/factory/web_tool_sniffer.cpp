@@ -522,7 +522,7 @@ static int begin_capture(int channel, uint32_t max_bytes, const char *api_path, 
     return 0;
 }
 
-static void respond_begin(web_req_t *r, int rc)
+static void respond_begin(web_req_t *r, int rc, const char *error)
 {
     if (!rc) {
         web_resp_ok(r);
@@ -530,14 +530,15 @@ static void respond_begin(web_req_t *r, int rc)
     }
     const char *code = rc == 400 ? "bad_request" : rc == 409 ? "conflict" :
                        rc == 503 && !web_fs_sd_mounted() ? "sd_missing" : rc == 503 ? "busy" : "io_error";
-    web_resp_error(r, rc, code, s_error);
+    web_resp_error(r, rc, code, error);
 }
 
 /* ---------------------------------------------------------------- API */
 
 static const char *const APPS[] = { "WiFi Sniffer", "Wi-Fi Sniffer", NULL };
 
-static void get_status(web_req_t *r)
+/* UI thread. */
+static std::string status_text(void)
 {
     std::string j = std::string("{\"active\":") + (s_active ? "true" : "false") +
         ",\"channel\":" + (s_channel > 0 ? tools_int(s_channel) : "null") +
@@ -571,7 +572,13 @@ static void get_status(web_req_t *r)
     j += ",\"file\":";
     if (s_path[0]) web_json_str(j, s_path); else j += "null";
     j += "}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void get_status(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = status_text(); })) web_resp_json(r, 200, j);
 }
 
 static void start_capture(web_req_t *r)
@@ -593,16 +600,20 @@ static void start_capture(web_req_t *r)
     if (!filter_parse(filter_text, &filter)) {
         web_resp_error(r, 400, "bad_request", "filter must be all, management, data, beacons, probes or eapol"); return;
     }
-    respond_begin(r, begin_capture((int)channel, (uint32_t)max_bytes, path.empty() ? NULL : path.c_str(), filter));
+    int rc = 0;
+    char err[128] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = begin_capture((int)channel, (uint32_t)max_bytes, path.empty() ? NULL : path.c_str(), filter);
+        snprintf(err, sizeof(err), "%s", s_error);
+    })) return;
+    respond_begin(r, rc, err);
 }
 
 static void stop_capture(web_req_t *r)
 {
-    if (!s_active) {
-        web_resp_error(r, 409, "conflict", "not capturing");
-        return;
-    }
-    finish_capture(NULL, true);
+    bool was_active = false;
+    if (!tools_on_ui(r, [&] { was_active = s_active; if (was_active) finish_capture(NULL, true); })) return;
+    if (!was_active) { web_resp_error(r, 409, "conflict", "not capturing"); return; }
     web_resp_ok(r);
 }
 
@@ -610,7 +621,6 @@ static bool handle(web_req_t *r)
 {
 #ifndef ARDUINO
     if (tools_is(r, "POST", "/api/_dev/sniffer")) {
-        if (!s_active) { web_resp_error(r, 409, "conflict", "start a capture first"); return true; }
         std::string body, kind = "beacon";
         double count = 1, msg = 0;
         if (!tools_read_json(r, body)) return true;
@@ -653,11 +663,16 @@ static bool handle(web_req_t *r)
             else hi = 0x03;               /* MIC + Secure */
             e[5] = hi;
         }
-        for (int i = 0; i < (int)count && s_active; i++) {
-            int rc = capture_frame(frame, flen, s_channel > 0 ? s_channel : 1, -50,
-                                   (uint32_t)tools_epoch(), 0);
-            if (rc) { finish_capture(rc == 1 ? "max_bytes" : "io_error", true); break; }
-        }
+        bool was_active = true;
+        if (!tools_on_ui(r, [&] {
+            if (!s_active) { was_active = false; return; }
+            for (int i = 0; i < (int)count && s_active; i++) {
+                int rc = capture_frame(frame, flen, s_channel > 0 ? s_channel : 1, -50,
+                                       (uint32_t)tools_epoch(), 0);
+                if (rc) { finish_capture(rc == 1 ? "max_bytes" : "io_error", true); break; }
+            }
+        })) return true;
+        if (!was_active) { web_resp_error(r, 409, "conflict", "start a capture first"); return true; }
         web_resp_ok(r);
         return true;
     }

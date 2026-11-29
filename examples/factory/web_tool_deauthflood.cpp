@@ -471,7 +471,8 @@ static void campaign_fail_current(const char *reason)
 
 static const char *const APPS[] = { "Deauth Flood", NULL };
 
-static void status_json(web_req_t *r)
+/* UI thread. */
+static std::string status_text(void)
 {
     std::string j = std::string("{\"active\":") + ((s_active || s_campaign_active) ? "true" : "false") +
         ",\"targetBssid\":";
@@ -508,7 +509,13 @@ static void status_json(web_req_t *r)
         j += "}";
     }
     j += "]}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void status_json(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = status_text(); })) web_resp_json(r, 200, j);
 }
 
 static void start_flood(web_req_t *r)
@@ -529,8 +536,10 @@ static void start_flood(web_req_t *r)
     if (!web_json_get_bool(body, "authorized", &approved) || !approved) {
         web_resp_error(r, 400, "authorization_required", "Confirm that you own or may test this network"); return;
     }
-    int rc = begin_flood(bssid.c_str(), station.c_str(), (int)channel, (int)rate);
-    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", s_error);
+    int rc = 0;
+    char err[160] = "";
+    if (!tools_on_ui(r, [&] { rc = begin_flood(bssid.c_str(), station.c_str(), (int)channel, (int)rate); snprintf(err, sizeof(err), "%s", s_error); })) return;
+    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", err);
     else web_resp_ok(r);
 }
 
@@ -555,14 +564,21 @@ static void start_campaign(web_req_t *r)
     if (!parse_campaign_targets(body, targets, parse_error)) {
         web_resp_error(r, 400, "bad_request", parse_error.c_str()); return;
     }
-    int rc = begin_campaign(targets, station.c_str(), (int)frames, (int)rate);
-    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", s_error);
-    else web_resp_ok(r, ("\"active\":" + std::string(s_campaign_active ? "true" : "false")).c_str());
+    int rc = 0;
+    bool campaign_active = false;
+    char err[160] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = begin_campaign(targets, station.c_str(), (int)frames, (int)rate);
+        campaign_active = s_campaign_active;
+        snprintf(err, sizeof(err), "%s", s_error);
+    })) return;
+    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", err);
+    else web_resp_ok(r, ("\"active\":" + std::string(campaign_active ? "true" : "false")).c_str());
 }
 
 static void stop_flood(web_req_t *r)
 {
-    finish_flood();
+    if (!tools_on_ui(r, [&] { finish_flood(); })) return;
     web_resp_ok(r);
 }
 
@@ -604,12 +620,16 @@ static bool handle(web_req_t *r)
         if (!tools_read_json(r, body)) return true;
         web_json_get_str(body, "action", action);
         if (action == "fail-target") {
-            if (!s_campaign_active) web_resp_error(r, 409, "conflict", "no campaign target is running");
-            else { campaign_fail_current("Simulator injection failure"); web_resp_ok(r); }
+            bool campaign_active = false;
+            if (!tools_on_ui(r, [&] { campaign_active = s_campaign_active; if (campaign_active) campaign_fail_current("Simulator injection failure"); })) return true;
+            if (!campaign_active) web_resp_error(r, 409, "conflict", "no campaign target is running");
+            else web_resp_ok(r);
             return true;
         }
-        int rc = begin_flood("02:00:00:00:00:01", "ff:ff:ff:ff:ff:ff", 1, 10);
-        if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "conflict", s_error);
+        int rc = 0;
+        char err[160] = "";
+        if (!tools_on_ui(r, [&] { rc = begin_flood("02:00:00:00:00:01", "ff:ff:ff:ff:ff:ff", 1, 10); snprintf(err, sizeof(err), "%s", s_error); })) return true;
+        if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "conflict", err);
         else web_resp_ok(r);
         return true;
     }

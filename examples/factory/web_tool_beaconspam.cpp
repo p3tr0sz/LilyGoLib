@@ -386,7 +386,8 @@ static void campaign_fail_current(const char *reason)
 
 static const char *const APPS[] = { "Beacon Spam", NULL };
 
-static void status_json(web_req_t *r)
+/* UI thread. */
+static std::string status_text(void)
 {
     std::string j = std::string("{\"active\":") + (s_active ? "true" : "false") +
         ",\"channel\":" + tools_int(s_channel) +
@@ -429,7 +430,13 @@ static void status_json(web_req_t *r)
         }
     }
     j += "]}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void status_json(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = status_text(); })) web_resp_json(r, 200, j);
 }
 
 static void start_spam(web_req_t *r)
@@ -453,8 +460,10 @@ static void start_spam(web_req_t *r)
     if (!web_json_get_bool(body, "authorized", &approved) || !approved) {
         web_resp_error(r, 400, "authorization_required", "Confirm that you own or may test this environment"); return;
     }
-    int rc = begin_spam((int)channel, (int)count, prefix.c_str(), mode == "custom");
-    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", s_error);
+    int rc = 0;
+    char err[160] = "";
+    if (!tools_on_ui(r, [&] { rc = begin_spam((int)channel, (int)count, prefix.c_str(), mode == "custom"); snprintf(err, sizeof(err), "%s", s_error); })) return;
+    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", err);
     else web_resp_ok(r);
 }
 
@@ -482,30 +491,40 @@ static void start_campaign(web_req_t *r)
     if (mode != "generated" && mode != "custom") {
         web_resp_error(r, 400, "bad_request", "mode: generated or custom"); return;
     }
-    int rc = begin_campaign((int)channel, (int)count, prefix.c_str(), mode == "custom", (int)frames);
-    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", s_error);
-    else web_resp_ok(r, ("\"active\":" + std::string(s_campaign_active ? "true" : "false")).c_str());
+    int rc = 0;
+    bool campaign_active = false;
+    char err[160] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = begin_campaign((int)channel, (int)count, prefix.c_str(), mode == "custom", (int)frames);
+        campaign_active = s_campaign_active;
+        snprintf(err, sizeof(err), "%s", s_error);
+    })) return;
+    if (rc) web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "internal", err);
+    else web_resp_ok(r, ("\"active\":" + std::string(campaign_active ? "true" : "false")).c_str());
 }
 
 static void stop_spam(web_req_t *r)
 {
-    finish_spam();
+    if (!tools_on_ui(r, [&] { finish_spam(); })) return;
     web_resp_ok(r);
 }
 
 static void set_custom_ssids(web_req_t *r)
 {
-    if (s_active) { web_resp_error(r, 409, "conflict", "stop beacon spam before editing SSIDs"); return; }
     std::string body;
     if (!web_read_body(r, body, 4096)) { web_resp_error(r, 400, "bad_request", "body too large"); return; }
     std::vector<std::string> values;
     std::string error;
     if (!parse_ssid_array(body, values, error)) { web_resp_error(r, 400, "bad_request", error.c_str()); return; }
-    {
+    bool was_active = false;
+    if (!tools_on_ui(r, [&] {
+        was_active = s_active;
+        if (was_active) return;
         std::lock_guard<std::mutex> lk(s_custom_mx);
         s_custom_count = (int)values.size();
         for (int i = 0; i < s_custom_count; i++) snprintf(s_custom_ssids[i], 33, "%s", values[i].c_str());
-    }
+    })) return;
+    if (was_active) { web_resp_error(r, 409, "conflict", "stop beacon spam before editing SSIDs"); return; }
     web_resp_ok(r, ("\"count\":" + tools_int((long long)values.size())).c_str());
 }
 
@@ -517,12 +536,16 @@ static bool handle(web_req_t *r)
         if (!tools_read_json(r, body)) return true;
         web_json_get_str(body, "action", action);
         if (action == "fail-target") {
-            if (!s_campaign_active) web_resp_error(r, 409, "conflict", "no campaign SSID is running");
-            else { campaign_fail_current("Simulator injection failure"); web_resp_ok(r); }
+            bool campaign_active = false;
+            if (!tools_on_ui(r, [&] { campaign_active = s_campaign_active; if (campaign_active) campaign_fail_current("Simulator injection failure"); })) return true;
+            if (!campaign_active) web_resp_error(r, 409, "conflict", "no campaign SSID is running");
+            else web_resp_ok(r);
             return true;
         }
-        int rc = begin_spam(1, 20, "FreeNet", false);
-        if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "conflict", s_error);
+        int rc = 0;
+        char err[160] = "";
+        if (!tools_on_ui(r, [&] { rc = begin_spam(1, 20, "FreeNet", false); snprintf(err, sizeof(err), "%s", s_error); })) return true;
+        if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "conflict", err);
         else web_resp_ok(r);
         return true;
     }
