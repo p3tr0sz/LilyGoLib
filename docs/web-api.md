@@ -530,6 +530,7 @@ Compiled only without `ARDUINO`; the watch never has them.
 | `POST /api/_dev/evilportal` | `{action:"creds"|"client"}` injects portal activity; `{action:"probe", ssid, mac?, hits?:1-100, rssi?, channel?}` injects directed probes; `{action:"clone", ok}` completes a clone; `{action:"verify", valid?, error?}` resolves the pending PSK check |
 | `POST /api/_dev/deauthflood` | `{action:"fail-target"}` fails only the running campaign target |
 | `POST /api/_dev/beaconspam` | `{action:"fail-target"}` fails only the running campaign SSID |
+| `POST /api/_dev/network` | `{down_ms, emit?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers (simulator only) |
 
 The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots.
 

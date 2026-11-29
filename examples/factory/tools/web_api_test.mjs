@@ -1272,6 +1272,55 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
 }
 
+// ---- network link (simulator dev hook): Wi-Fi pauses without stopping the web server ----
+// web_server_link_down() takes only the network side down (on the watch also mDNS and the access
+// point): automation keeps firing, the paired browsers and the PIN stay, and up brings it back.
+// The mock has no network link: the probe (no down_ms) is a 400 in the simulator, a 404 there.
+const reachable = async () => { try { return (await fetch(`${BASE}/api/caps`)).ok; } catch { return false; } };
+if (DEV && (await call('POST', '/api/_dev/network', {})).status === 400) {
+  console.log('network link');
+  const LINK_RULE = 'selftest-linkdown', LINK_NOTE = 'rule fired while the link was down';
+  const rules = caps.includes('automation');
+  if (rules) {
+    await call('POST', '/api/automation/delete', { id: LINK_RULE });
+    await call('POST', '/api/automation/save',
+      { id: LINK_RULE, enabled: true, on: 'automation.selftest.linkdown', do: [{ notify: { title: LINK_NOTE } }] });
+  }
+  const pinBefore = (await call('GET', '/api/_dev/pin')).json?.pin;
+  const logMark = (await call('GET', '/api/logs')).json?.next ?? 0;
+  const desk = new WebSocket(wsUrl, { headers: { cookie } });
+  const deskOpen = await new Promise((done) => { desk.onopen = () => done(true); desk.onerror = () => done(false); setTimeout(() => done(false), 3000); });
+  const deskClosed = new Promise((done) => { desk.onclose = () => done(true); setTimeout(() => done(false), 4000); });
+  r = await call('POST', '/api/_dev/network', { down_ms: 1500, emit: 'automation.selftest.linkdown' });
+  check('network link: the hook takes it down', r.status === 200 && r.json?.ok === true, r.json);
+  check('network link down: the desktop socket closes', deskOpen && await deskClosed, { deskOpen });
+  check('network link down: the server is off the network', !(await reachable()));
+  let back = false;
+  for (const end = Date.now() + 8000; !back && Date.now() < end; await sleep(100)) back = await reachable();
+  check('network link up: the server answers again', back);
+  r = await call('GET', '/api/auth');
+  check('network link up: the browser is still paired', r.json?.paired === true, r.json);
+  const pinAfter = (await call('GET', '/api/_dev/pin')).json?.pin;
+  check('network link up: the PIN is unchanged', !!pinBefore && pinAfter === pinBefore, { pinBefore, pinAfter });
+  const again = new WebSocket(wsUrl, { headers: { cookie } });
+  const hello = await new Promise((done) => {
+    again.onmessage = (e) => { try { done(JSON.parse(e.data).t === 'hello'); } catch { done(false); } };
+    again.onerror = () => done(false);
+    setTimeout(() => done(false), 3000);
+  });
+  again.close();
+  check('network link up: the desktop reconnects without a PIN', hello);
+  if (rules) {
+    const lines = ((await call('GET', `/api/logs?after=${logMark}`)).json?.lines || []).map((l) => l.text);
+    const down = lines.indexOf('[web] network link down'), up = lines.indexOf('[web] network link up');
+    const fired = lines.indexOf(`[web] notification: ${LINK_NOTE}`);
+    check('automation fires while the link is down', down >= 0 && down < fired && fired < up, lines.slice(-8));
+    await call('POST', '/api/automation/delete', { id: LINK_RULE });
+  }
+} else if (DEV) {
+  console.log('network link: /api/_dev/network absent (mock) — skipped');
+}
+
 // ---- SD removal (mock only) ----
 if (args.includes('--dev-pin') && ROOT === '/sd') {
   console.log('sd removal (mock)');

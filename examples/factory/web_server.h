@@ -29,6 +29,16 @@ bool web_server_start_quick(void);
 void web_server_stop(void);
 bool web_server_running(void);
 
+/* The network side alone, for when Wi-Fi pauses (the Wi-Fi gate, lifecycle/resources/). Down
+ * stops the transport (the HTTP server and the desktop's socket), mDNS and the watch's own access
+ * point; everything else keeps running: the tools and their timer (automation rules still fire),
+ * the paired browsers and the PIN. While it is down the monitor raises no access point and the
+ * idle-off clock stands still; a server started meanwhile stays off the network. Up brings the
+ * transport back and restarts the idle-off clock; false when it did not start (still down, the
+ * next up tries again). Both do nothing when already in that state. UI thread. */
+void web_server_link_down(void);
+bool web_server_link_up(void);
+
 /* The 6-digit pairing PIN, regenerated at every start. */
 const char *web_server_pin(void);
 

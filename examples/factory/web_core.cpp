@@ -42,6 +42,7 @@ struct web_session_t {
 
 static std::recursive_mutex s_lock;
 static bool s_running = false;
+static bool s_link_down = false;         /* web_server_link_down(): off the network, still running */
 static char s_pin[7] = "000000";
 static std::vector<web_session_t> s_sessions;
 static int s_misses = 0;
@@ -863,11 +864,13 @@ void web_api_ws_closed(int conn)
 static void monitor_timer_cb(lv_timer_t *t)
 {
     LV_UNUSED(t);
-    /* Phone setup owns the SoftAP while it runs; the fallback AP waits its turn. */
-    if (!web_provision_busy()) web_plat_net_tick(s_running);
+    /* Phone setup owns the SoftAP while it runs; the fallback AP waits its turn. While the link
+     * is held down there is no fallback AP either. */
+    if (!web_provision_busy() && !s_link_down) web_plat_net_tick(s_running);
 
-    /* Turn the server off after the idle time with no desktop and no request. */
-    if (t && s_running) {
+    /* Turn the server off after the idle time with no desktop and no request. Time with the
+     * link held down is not idle time (web_server_link_up() restarts the clock). */
+    if (t && s_running && !s_link_down) {
         uint32_t idle_s;
         int seat;
         {
@@ -1255,6 +1258,24 @@ bool web_server_start_quick(void)
     return ok;
 }
 
+static uint16_t server_port(void)
+{
+#ifdef ARDUINO
+    return WEB_PORT_DEVICE;
+#else
+    const char *port_env = getenv("TWATCH_SIM_WEB_PORT");     /* run a second simulator next to the first */
+    if (port_env && atoi(port_env) > 0) return (uint16_t)atoi(port_env);
+    return WEB_PORT_SIMULATOR;
+#endif
+}
+
+static bool start_transport(uint16_t port)
+{
+    if (web_transport_start(port)) return true;
+    web_plat_log("[web] server did not start on port %u", (unsigned)port);
+    return false;
+}
+
 bool web_server_start(void)
 {
     if (s_running) return true;
@@ -1263,17 +1284,10 @@ bool web_server_start(void)
     if (!s_ui_timer) s_ui_timer = lv_timer_create(ui_timer_cb, 10, NULL);
     monitor_timer_cb(NULL);              /* first snapshot, on the UI thread */
     if (!s_monitor_timer) s_monitor_timer = lv_timer_create(monitor_timer_cb, 1000, NULL);
-#ifdef ARDUINO
-    uint16_t port = WEB_PORT_DEVICE;
-#else
-    uint16_t port = WEB_PORT_SIMULATOR;
-    const char *port_env = getenv("TWATCH_SIM_WEB_PORT");     /* run a second simulator next to the first */
-    if (port_env && atoi(port_env) > 0) port = (uint16_t)atoi(port_env);
-#endif
-    if (!web_transport_start(port)) {
-        web_plat_log("[web] server did not start on port %u", (unsigned)port);
-        return false;
-    }
+    const uint16_t port = server_port();
+    /* With the link held down the server runs off the network; web_server_link_up() starts
+     * the transport. */
+    if (!s_link_down && !start_transport(port)) return false;
     s_running = true;
 #ifndef ARDUINO
     static bool s_tap_subscribed = false;
@@ -1282,7 +1296,8 @@ bool web_server_start(void)
     web_tools_start();
     s_last_request_ms = now_ms();
     s_card_seen = false;                /* the monitor checks the desktop on the card */
-    web_plat_log("[web] server on port %u", (unsigned)port);
+    if (s_link_down) web_plat_log("[web] server on, off the network until its link is up");
+    else web_plat_log("[web] server on port %u", (unsigned)port);
     return true;
 }
 
@@ -1303,6 +1318,28 @@ void web_server_stop(void)
         s_have_snapshot = false;
     }
     s_running = false;
+}
+
+/* ---------------------------------------------------------------- network link (Wi-Fi pauses) */
+
+void web_server_link_down(void)
+{
+    if (s_link_down) return;
+    s_link_down = true;
+    if (!s_running) return;
+    web_transport_stop();               /* the HTTP server, its sockets (the desktop's too) and mDNS */
+    web_plat_net_stop();                /* the watch's own access point */
+    web_plat_log("[web] network link down");
+}
+
+bool web_server_link_up(void)
+{
+    if (!s_link_down) return true;
+    if (s_running && !start_transport(server_port())) return false;     /* still down */
+    s_link_down = false;
+    s_last_request_ms = now_ms();       /* the idle-off clock starts again */
+    if (s_running) web_plat_log("[web] network link up");
+    return true;
 }
 
 bool web_server_running(void)

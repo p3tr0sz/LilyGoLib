@@ -8,6 +8,10 @@
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
+ *            POST /api/_dev/network {down_ms, emit?} → after this answer the web desktop's
+ *                                              network link goes down (web_server_link_down),
+ *                                              `emit` is published while it is down, and the
+ *                                              link comes back after down_ms
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
@@ -109,11 +113,49 @@ static void dev_refuse(web_req_t *r)
     web_resp_ok(r);
 }
 
+/* The network link drop, on the UI thread: the timers run once each. */
+static uint32_t s_network_down_ms;
+static std::string s_network_emit;
+
+static void network_back_up(lv_timer_t *timer)
+{
+    LV_UNUSED(timer);
+    if (!web_server_link_up()) web_plat_log("[dev] the network link did not come back");
+}
+
+static void network_go_down(lv_timer_t *timer)
+{
+    LV_UNUSED(timer);
+    web_server_link_down();
+    if (!s_network_emit.empty()) web_events_publish(s_network_emit.c_str(), "{}");
+    lv_timer_set_repeat_count(lv_timer_create(network_back_up, s_network_down_ms, NULL), 1);
+}
+
+static void dev_network(web_req_t *r)
+{
+    std::string body, emit;
+    double down_ms = 0;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_num(body, "down_ms", &down_ms) || down_ms < 100 || down_ms > 10000) {
+        web_resp_error(r, 400, "bad_request", "down_ms: 100-10000");
+        return;
+    }
+    web_json_get_str(body, "emit", emit);
+    web_ui_run([&] {
+        s_network_down_ms = (uint32_t)down_ms;
+        s_network_emit = emit;
+        /* After this answer has gone out: the drop closes every connection. */
+        lv_timer_set_repeat_count(lv_timer_create(network_go_down, 50, NULL), 1);
+    });
+    web_resp_ok(r);
+}
+
 bool web_lifecycle_dev_handle(web_req_t *r)
 {
     if (tools_is(r, "GET", "/api/_dev/resources")) return web_resp_json(r, 200, lifecycle_json()), true;
     if (tools_is(r, "POST", "/api/_dev/launch")) return dev_launch(r), true;
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
+    if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
     return false;
 }
 
