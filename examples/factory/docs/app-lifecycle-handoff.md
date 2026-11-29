@@ -92,13 +92,23 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   file listing together (4 sockets).
 
 ## Known risks and findings
-- **Data races TSan still reports (pre-existing, none in LVGL):** the web security tools' routes
-  (Sniffer, Airspace, Sentinel, Deauth flood, Beacon spam, Evil Portal: start/stop/status) write and
-  read the state their UI-thread `tick` uses without a shared lock, some of it `std::vector<std::string>`
-  (the deauth/beacon campaigns) — the same on the watch (httpd task vs UI task). Fix by making the
-  routes' state changes `web_ui_call` jobs, or a lock per tool. Minor: `lifecycle_json` reads
-  `hw_current_app()` (a static buffer) off the UI thread; the simulator's `web_transport_stop` sets
-  `s_listen_fd` while `accept_thread` reads it.
+- **The web security tools' data races are fixed** (2026-11-29, found/verified with the TSan build
+  above). The state of Sniffer, Airspace, Deauth Flood, Beacon Spam and Evil Portal lives on the UI
+  thread (that is where their `tick`/`second` run), so each HTTP route now does its state read/change
+  inside `tools_on_ui(r, [&]{…})` (a new `web_tools` helper around `web_ui_call`, which answers 503 if
+  the UI thread is busy > 3 s) and keeps the body read and the response on the server task; the Evil
+  Portal captive handler does the same through `web_ui_call`, with `s_active` made atomic for its
+  server-task fast path. Sentinel already guarded everything with `s_dev_mx`; only its `s_active` (read
+  off the lock by the tick, scan task and dev hook) was made atomic. The tools' worker threads
+  (promiscuous callbacks, the deauth/sentinel scan tasks) already used their own mutexes. TSan over two
+  full suite runs now shows none of the six `web_tool_*` files. Host 108, sim 485/485, mock 417/417,
+  UI 202/202, `twatch_ultra` flash 63.9 % (RAM unchanged). Not run on a watch.
+- **TSan races still open (not the security tools, each its own subsystem):** `crash_record` —
+  `hw_current_app()` reads a static char buffer off the UI thread (every `tools_busy` call) while
+  `menu_show()` writes it (`hal_interface.cpp`); `s_stack_holders` — the `/api/_dev/resources` dev hook
+  reads `resource_counter_holders` off the UI thread while a web BLE scan task acquires the counter
+  (dev/sim only); `s_listen_fd` — the simulator's `web_transport_stop` vs `accept_thread`
+  (`web_transport_posix.cpp`, sim only). `crash_record` is the one that matters on the watch.
 - Audio start needs a free 16.7 KB internal block: with Bluetooth up a beep/track can be dropped
   (logged). FIDO builds: the web FIDO2 route is tight on the fixed 6 KB httpd stack.
 - The LilyGoLib library powers the NFC chip on again at boot and at every screen wake
