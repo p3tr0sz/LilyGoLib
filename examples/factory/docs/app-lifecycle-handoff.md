@@ -5,7 +5,7 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
 
 ## Where things are
 - **`refactor/app-lifecycle`** (off `dev`; `dev` = `fc93cf4`, later steps fast-forward it again):
-  Steps 0–10, 12, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
+  Steps 0–10, 12–15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
   audio, NFC, Wi-Fi and `wip/ui-job-queue` branches. Verified at `baa9d5a`: host tests 101/101
   (`examples/factory/tools/run_lifecycle_host_test.sh`), `twatch_ultra` + `emulator_watch_ultra`
   build (flash 63.7 %, static RAM 130436 B), simulator `web_api_test.mjs` 465/465 on fresh
@@ -55,8 +55,10 @@ for reports where a thread other than the main one has `lv_*` frames.
    web BLE tools keep both radios. Not covered: the ESP-NOW link (`web_tool_link`) and the Wi-Fi
    watch apps don't claim the radio, so a pause cuts the link off; nothing refuses a Wi-Fi tool
    claim during a pause (no path reaches one now: the desktop's link is down, one app at a time).
-3. **Step 13 — Wi-Fi apps declare `require`** on the gate; the quick-settings toggle as a persisted
-   want (driver off when nobody wants Wi-Fi) is a visible change: confirm with the user first.
+3. ~~Step 13 — Wi-Fi apps require Wi-Fi; the saved Wi-Fi switch~~ — done (plan, Step 13 "Done
+   as"). The user chose "off unless still needed": the tile's off gives back only its own want; the
+   web desktop keeps the radio while it runs (on its own access point, as with no network), Wi-Fi
+   apps while open; the station rejoins only while the switch is on.
 4. **Step 16 — cleanup** after a device run: lower `lifecycle_log`'s serial level
    (`lifecycle/platform/lifecycle_platform_esp.cpp`, ESP_LOGE now) and set ble_guard's thresholds
    (36 KB free / 12 KB block) from the measured cost.
@@ -79,6 +81,12 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   `wifi: back after 'BLE Scanner'`, the saved network rejoined, the desktop reconnects without a
   PIN. Note the internal RAM gained while paused. An automation rule fires during the pause.
   With the web Sniffer running, BLE Scanner shows "Stop Wi-Fi Sniffer first." and Wi-Fi stays.
+- **Wi-Fi switch (Step 13):** with the web desktop off (Settings), turn the tile off: the radio
+  goes off (`/api/monitor` shows the RAM come back), the tile stays off after a reboot and the
+  watch doesn't rejoin; WiFi/Analyzer/a Security app still scan while open, and the radio is off
+  again after closing. With the web desktop on, off leaves the network and the desktop falls back
+  to its own access point (~20 s). Joining from the WiFi app, an NFC tag or phone setup turns the
+  tile on. A watch upgraded from before the switch boots with it on (no `wifi_switch.json`).
 - **Wi-Fi / web:** boot with and without a saved network (`stack=6144 socks=4`, fallback AP after
   ~20 s), "Set up from phone", quick-settings toggle, idle-off, each security tool, mirroring +
   file listing together (4 sockets).

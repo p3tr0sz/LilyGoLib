@@ -59,7 +59,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–10, 12, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue` done (2026-11-29); next steps and the
+Status: Steps 0–10, 12–15, the Wi-Fi gate groundwork and `ui_job_queue` done (2026-11-29); next steps and the
 device checklist: [`app-lifecycle-handoff.md`](app-lifecycle-handoff.md). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
@@ -464,6 +464,16 @@ The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with noth
   `wifi_radio_resource`; release restores the web desktop's mode.
 - One commit per 2–3 apps (keep diffs small). Sim API suite per commit.
 - Commit(s): `feat(lifecycle): <apps> hold the Wi-Fi radio through their lease`
+
+- **Done as (2026-11-29):** 13a — `wifi_app_resources` (a require on the gate) on WiFi, WiFi
+  Analyzer, WiFi Tools, Wardrive, Net Radio and the six Wi-Fi Security apps (Walkie Talkie is LoRa,
+  not Wi-Fi). 13b, the user's choice "off unless still needed": `saved_want` (a pure block) makes
+  the user's Wi-Fi switch a want saved in `config/wifi_switch.json` (no file = on), replacing boot's
+  permanent want; off gives back only that want, so the radio stops once the web desktop (while it
+  runs) and Wi-Fi apps (while open) don't want it either. The station rejoins only while the switch
+  is on. The quick-settings tile shows and drives the switch; the WiFi app's switch, its connect,
+  an NFC Wi-Fi tag and phone setup turn it on/off too. Sim hook `POST /api/_dev/wifi-switch`.
+  Tests: host `saved_want` (6); sim API 485/485; the real tile tapped on the simulator screen.
 
 ### Step 14 — NFC resource
 - Goal: NFC front-end initialised only while an NFC app (or web NFC tool scope) holds it;
