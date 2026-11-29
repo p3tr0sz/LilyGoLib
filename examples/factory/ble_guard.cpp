@@ -4,12 +4,13 @@
  */
 #include "ble_guard.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 
 #if defined(ARDUINO) && __has_include(<NimBLEDevice.h>)
 #include <NimBLEDevice.h>
 #include <esp_heap_caps.h>
-#include <esp_log.h>
+#include "lifecycle/lifecycle_log.h"
 
 /* What the controller and the NimBLE host task take from internal RAM on start
  * (the host's pools are in PSRAM: CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL),
@@ -18,8 +19,20 @@
 #define BLE_MIN_FREE_INTERNAL      (36 * 1024)
 #define BLE_MIN_LARGEST_INTERNAL   (12 * 1024)
 
-static const char *TAG = "ble";
 static uint32_t s_generation = 0;
+
+/* "ble: …" on the lifecycle log: serial, and the web desktop's log (GET /api/logs), so the
+ * stack's real cost can be read without a USB cable. */
+static void ble_log(const char *format, ...) __attribute__((format(printf, 1, 2)));
+static void ble_log(const char *format, ...)
+{
+    char line[112] = "ble: ";
+    va_list args;
+    va_start(args, format);
+    vsnprintf(line + 5, sizeof(line) - 5, format, args);
+    va_end(args);
+    lifecycle_log(line);
+}
 
 uint32_t ble_stack_generation(void)
 {
@@ -32,26 +45,29 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
 
     const size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const size_t big_int  = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    ESP_LOGE(TAG, "start '%s': free_internal=%u largest_internal=%u",
-             name, (unsigned)free_int, (unsigned)big_int);
+    ble_log("start '%s': free_internal=%u largest_internal=%u",
+            name, (unsigned)free_int, (unsigned)big_int);
 
     if (free_int < BLE_MIN_FREE_INTERNAL || big_int < BLE_MIN_LARGEST_INTERNAL) {
         if (why && why_len) {
             snprintf(why, why_len, "Not enough memory for Bluetooth (%u KB free).",
                      (unsigned)(free_int / 1024));
         }
-        ESP_LOGE(TAG, "refused: needs %u free / %u contiguous internal",
-                 (unsigned)BLE_MIN_FREE_INTERNAL, (unsigned)BLE_MIN_LARGEST_INTERNAL);
+        ble_log("refused: needs %u free / %u contiguous internal",
+                (unsigned)BLE_MIN_FREE_INTERNAL, (unsigned)BLE_MIN_LARGEST_INTERNAL);
         return false;
     }
 
     if (!NimBLEDevice::init(name)) {
         if (why && why_len) snprintf(why, why_len, "Bluetooth failed to start.");
+        ble_log("init failed: free_internal=%u",
+                (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
         return false;
     }
     s_generation++;
-    ESP_LOGE(TAG, "started: free_internal=%u",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    ble_log("started: free_internal=%u largest_internal=%u",
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     return true;
 }
 
@@ -59,8 +75,9 @@ void ble_stack_end(void)
 {
     if (!NimBLEDevice::isInitialized()) return;
     NimBLEDevice::deinit(true);
-    ESP_LOGE(TAG, "stopped: free_internal=%u",
-             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    ble_log("stopped: free_internal=%u largest_internal=%u",
+            (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 }
 
 #else
