@@ -872,6 +872,9 @@ if (DEV) {
   check('sentinel reports tracker kind and persistence', r.json?.device_count === 1 && tracked?.kind === 'Find My' && tracked.sightings === 4 && tracked.stalking === true, tracked);
   check('sentinel persistent alert event', msgs.some(m => m.t === 'sentinel' && m.d?.type === 'stalking' && m.d?.kind === 'Find My'), msgs.filter(m => m.t === 'sentinel').slice(-2));
   await call('POST', '/api/sentinel/stop', {});
+  // A scan in flight (3 s) still finishes after the stop and holds Bluetooth until then, as on
+  // the watch: wait for it, so later sections start with Bluetooth free.
+  for (let i = 0; i < 60 && (await call('GET', '/api/sentinel')).json?.scanning; i++) await new Promise(x => setTimeout(x, 100));
   if (caps.includes('presence.csi')) {
     console.log('CSI presence');
     r = await call('POST', '/api/presence/csi/start', { threshold: 2 });
