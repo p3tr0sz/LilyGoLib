@@ -32,8 +32,10 @@ uint32_t ui_app_registry_count(void);
 const ui_app_entry_t *ui_app_registry_get(uint32_t index);
 const ui_app_entry_t *ui_app_registry_find(const char *name);
 
-/* Build the app on the app tile and switch to it. */
-void ui_launch_app(app_t *app);
+/* Take the app's resources (app_t.resources), build it on the app tile and switch to it.
+ * false: it was not opened and nothing changed on screen (its resources were refused, or the
+ * screen is off); true otherwise — also when setup failed and the launcher went back. */
+bool ui_launch_app(app_t *app);
 
 #if FACTORY_WATCH_UI
 

@@ -25,6 +25,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include <time.h>
 #include <string.h>
 #include "hal_interface.h"
+#include "lifecycle/app_resource.h"
 
 #if defined(LILYGO_FACTORY_ENABLE_WALKIE) && LILYGO_FACTORY_ENABLE_WALKIE
 #define FACTORY_HAS_WALKIE_DEPS 1
@@ -261,6 +262,10 @@ typedef struct {
     app_func_t setup_func_cb;
     app_func_t exit_func_cb;
     void *user_data;
+    /* What the app holds while it is open (lifecycle/app_resource_sets.h): a NULL-terminated
+     * list the launcher acquires before setup and releases in menu_show() after the app's own
+     * cleanup. NULL: a light app that holds nothing. */
+    const app_resource_t *const *resources;
 } app_t;
 
 

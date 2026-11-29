@@ -89,6 +89,7 @@ bool web_tools_handle(web_req_t *r)
         web_resp_ok(r);
         return true;
     }
+    if (web_lifecycle_dev_handle(r)) return true;
 #endif
     for (const web_tool_t *t : TOOLS) {
         if (t->handle(r)) return true;

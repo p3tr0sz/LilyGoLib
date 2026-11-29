@@ -80,6 +80,12 @@ void wardrive_stop(void);
 bool wardrive_scan_async(void);
 int  wardrive_export(std::string &path_out, int *skipped);
 
+#ifndef ARDUINO
+/* Simulator-only app-lifecycle test hooks: /api/_dev/resources, /api/_dev/launch
+ * (web_tool_lifecycle_dev.cpp). */
+bool web_lifecycle_dev_handle(web_req_t *r);
+#endif
+
 /* ---------------------------------------------------------------- shared helpers (web_tools.cpp) */
 
 uint32_t tools_now_ms(void);

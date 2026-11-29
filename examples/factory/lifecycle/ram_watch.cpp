@@ -25,6 +25,16 @@ void ram_watch_app_opened(const char *app)
     lifecycle_log(line);
 }
 
+void ram_watch_app_refused(const char *reason)
+{
+    if (!s_open) return;
+    s_open = false;
+
+    char line[128];
+    snprintf(line, sizeof(line), "refused '%s': %s", s_app, reason ? reason : "");
+    lifecycle_log(line);
+}
+
 void ram_watch_app_closed(void)
 {
     if (!s_open) return;

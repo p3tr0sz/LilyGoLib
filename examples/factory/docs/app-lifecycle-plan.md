@@ -26,12 +26,14 @@ Where the two disagree, the design notes' code references win; this plan's step 
 - **BLE HID never stops Bluetooth**: `ble_stack_end` skips while a GATT server exists
   (`ble_guard.cpp:53`), and its async start task races with stop (`ble_hid_helper.cpp:456,478`).
   Step 8 must delete the server and join the start task before release.
-- **Coexistence — two candidates, ask the user before Step 12:**
-  (a) this plan: pause Wi-Fi *only when RAM is short*;
-  (b) design notes: Wi-Fi *always* yields while a watch app holds Bluetooth (frees Wi-Fi buffers
-  before the BT controller allocates, so it can't fail later under Wi-Fi traffic; automation keeps
-  running; Bluetooth refused while a web Wi-Fi tool runs; the web BLE scan keeps both radios with
-  the existing memory check). (b) is the more robust; recommended.
+- **Coexistence — decided (user, 2026-11-29): the split policy, (b).** Only the web desktop's own
+  BLE tools (BLE Scan window, Sentinel from the browser) need both radios at once. So: Wi-Fi
+  *always* yields while a **watch app** holds Bluetooth (driver and web link down, automation keeps
+  running, back on close; frees Wi-Fi buffers before the BT controller allocates, so it can't fail
+  later under Wi-Fi traffic; Bluetooth refused while a web Wi-Fi tool runs), and the **web BLE
+  tools** keep both radios behind the existing memory check. Steps 11–13 follow the design notes'
+  stages 6–9 (`resource_gate`, `web_server_link_down/up`, `wifi_yields_to_bluetooth`), not the
+  RAM-gated `radio_coexistence` below. (Rejected: (a) pause Wi-Fi only when RAM is short.)
 - **Step 1 first**: the design notes start with measurement (internal-RAM logging,
   `/api/monitor` free/largest-block fields, `internal_ram_report.py`) and simulator routes
   `/api/_dev/resources`, `/api/_dev/launch`, `/api/_dev/refuse` for integration tests — fold these
@@ -54,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–1b done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–5 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -317,6 +319,11 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
   close 5 apps via `/api/input` and screenshot.
 - Manual: open/close Timer, Settings, NFC, BLE Scanner on the watch.
 - Commit: `refactor(lifecycle): launcher opens and closes apps through app_launch`
+- Done as: `lifecycle/open_app_lease.{h,cpp}` (the launcher's one lease) taken in `ui_launch_app`
+  (now `bool`: false = refused, nothing changed; `watch_shell_launch` then keeps its view) and
+  returned in `menu_show()`, then the RAM log. Sim hooks in `web_tool_lifecycle_dev.cpp`:
+  `GET /api/_dev/resources` → `{app, held}`, `POST /api/_dev/launch {name}`; back is the
+  `/api/input` swipe after the open slide. `web_api_test.mjs` "app lifecycle" section.
 
 ### Step 6 — `ui_resource_notice`
 - Goal: when a lease fails, show the reason and don't open the app.

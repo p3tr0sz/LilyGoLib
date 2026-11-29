@@ -15,6 +15,7 @@ BLOCKS=(
     "$ROOT/lifecycle/resource_counter.cpp"
     "$ROOT/lifecycle/resource_chain.cpp"
     "$ROOT/lifecycle/app_lease.cpp"
+    "$ROOT/lifecycle/open_app_lease.cpp"
     "$ROOT/lifecycle/ram_watch.cpp"
 )
 TESTS=(
@@ -25,6 +26,7 @@ TESTS=(
     "$ROOT/tools/lifecycle_test_resource_chain.cpp"
     "$ROOT/tools/lifecycle_test_app_lease.cpp"
     "$ROOT/tools/lifecycle_test_resource_scope.cpp"
+    "$ROOT/tools/lifecycle_test_open_app_lease.cpp"
     "$ROOT/tools/lifecycle_test_ram_watch.cpp"
 )
 

@@ -3,15 +3,19 @@
  * @brief Logs internal RAM when an app opens and when it closes, with the change since it opened.
  *
  * An app that gives back everything it took closes within a few hundred bytes of where it opened;
- * a bigger drop is a leak. Called by the launcher: opened before the app's setup runs, closed in
- * menu_show() after the app's own cleanup.
+ * a bigger drop is a leak. Called by the launcher: opened before the app's resources are taken,
+ * closed in menu_show() after the app's cleanup and the release of its resources.
  *
  *   open 'BLE Scan': free_internal=40960 largest_internal=20480
  *   close 'BLE Scan': free_internal=40912 (-48 since open) largest_internal=20480
+ *   refused 'BLE Scan': Not enough memory for Bluetooth (31 KB free).
  */
 #pragma once
 
 void ram_watch_app_opened(const char *app);
+
+/* The app could not take its resources and did not open. Does nothing unless one was opened. */
+void ram_watch_app_refused(const char *reason);
 
 /* Does nothing unless an app was opened. */
 void ram_watch_app_closed(void);

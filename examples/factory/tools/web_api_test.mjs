@@ -1226,6 +1226,49 @@ await new Promise((x) => setTimeout(x, 300));
 check('a second desktop takes the seat (seat.lost)', msgs.some((m) => m.t === 'seat.lost'), msgs.map((m) => m.t));
 ws.close(); ws2.close();
 
+// ---- app lifecycle (simulator dev hooks: open an app as a tap does; back is the /api/input swipe) ----
+// The launcher takes the app's resources (app_t.resources) before it opens and gives them back in
+// menu_show(); RAM is logged at both ends. The mock has no watch apps, so it skips this section.
+const waitFor = async (read, ok, ms = 3000) => {
+  let v;
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((x) => setTimeout(x, 100))) {
+    v = await read();
+    if (ok(v)) break;
+  }
+  return v;
+};
+const lifecycle = () => call('GET', '/api/_dev/resources').then((x) => x.json);
+// Back, as on the watch: a left-to-right swipe, once the app's open slide has finished (a swipe
+// during the slide doesn't count). Returns the lifecycle state after it.
+const closeApp = async () => {
+  let s;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await new Promise((x) => setTimeout(x, 400));
+    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
+    s = await waitFor(lifecycle, (j) => j?.app === '', 1500);
+    if (s?.app === '') break;
+  }
+  return s;
+};
+if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
+  console.log('app lifecycle');
+  r = await call('GET', '/api/_dev/resources');
+  check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0, r.json);
+  r = await call('POST', '/api/_dev/launch', { name: 'No Such App' });
+  check('launch of an unknown app: 404', r.status === 404 && r.json?.error === 'not_found', r.json);
+  r = await call('POST', '/api/_dev/launch', { name: 'Timer' });
+  check('a light app opens holding nothing', r.json?.app === 'Timer' && r.json.held?.length === 0, r.json);
+  let s = await closeApp();
+  check('back closes it', s?.app === '' && s.held?.length === 0, s);
+  const lines = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
+  check('internal RAM logged at open and close',
+    lines.some((t) => /^open 'Timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
+    lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
+    lines.slice(-6));
+} else if (DEV) {
+  console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
+}
+
 // ---- SD removal (mock only) ----
 if (args.includes('--dev-pin') && ROOT === '/sd') {
   console.log('sd removal (mock)');

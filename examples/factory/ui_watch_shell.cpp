@@ -217,9 +217,12 @@ void watch_shell_launch(app_t *app, watch_view_t return_view)
      * second app UI into the same container, stacking them. Ignore launches
      * while an app is already open/opening; exiting resets `view`. */
     if (view == WATCH_VIEW_APP) return;
+    const watch_view_t tapped_from = view;
     app_return_view = return_view;
     view = WATCH_VIEW_APP;
-    ui_launch_app(app);   /* pushes the app's category accent (Vivid/Expressive) */
+    /* Pushes the app's category accent (Vivid/Expressive). Not opened (its resources were
+     * refused): stay on the view that was tapped, so the next tap works. */
+    if (!ui_launch_app(app)) view = tapped_from;
 }
 
 static void app_screen_on(void);

@@ -9,6 +9,7 @@
 #include <LilyGoLog.h>
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "lifecycle/open_app_lease.h"
 #include "lifecycle/ram_watch.h"
 #if defined(ARDUINO)
 #include "esp_arduino_version.h"
@@ -634,7 +635,9 @@ bool get_enter_low_power_flag()
 
 void menu_show()
 {
-    ram_watch_app_closed();     /* after the app's own cleanup: what it gave back */
+    /* Every app's way out, after its own cleanup: the scan has stopped, now Bluetooth goes. */
+    open_app_lease_return();
+    ram_watch_app_closed();     /* what the app and its resources gave back */
     hw_crash_note_app(NULL);
     set_default_group(menu_g);
 #if FACTORY_WATCH_UI
@@ -731,18 +734,29 @@ static void show_app_stopped(const char *name, bool restarted)
                   "Back on the watch face.");
 }
 
-void ui_launch_app(app_t *app)
+/* What the app holds while it is open (app_t.resources), taken before anything changes on
+ * screen. Refused: the app does not open. menu_show() gives it back. */
+static bool take_app_resources(app_t *app, const char *name)
 {
-    if (lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN)) return;
+    ram_watch_app_opened(name);
+    resource_error_t error;
+    if (open_app_lease_take(app ? app->resources : NULL, &error)) return true;
+    ram_watch_app_refused(error.message);
+    return false;
+}
+
+bool ui_launch_app(app_t *app)
+{
+    if (lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN)) return false;
+    const char *name = app_name_of(app);
+    if (!take_app_resources(app, name)) return false;
 
     set_default_group(app_g);
     hw_feedback();
     if (app && app->setup_func_cb) {
         lv_obj_t *parent = lv_obj_get_child(main_screen, 1);
-        const char *name = app_name_of(app);
         /* Remembered across a crash restart, so the face can say which app it was. */
         hw_crash_note_app(name);
-        ram_watch_app_opened(name);
         /* Vivid/Expressive: the app wears its category accent while it's open. */
         ui_app_accent_push(ui_app_category_for(name));
         try {
@@ -764,10 +778,11 @@ void ui_launch_app(app_t *app)
             watch_shell_show_face(false);
 #endif
             show_app_stopped(name, false);
-            return;
+            return true;   /* not opened, but the launcher has taken the screen back */
         }
     }
     menu_hidden();
+    return true;
 }
 
 /* ── Grid icon button callbacks ── */

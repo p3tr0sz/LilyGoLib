@@ -63,6 +63,19 @@ TEST(second_close_logs_nothing)
     EXPECT_STREQ(test_platform_log(), "");
 }
 
+TEST(refusal_logs_the_reason_and_ends_the_open)
+{
+    fresh();
+    ram_watch_app_opened("BLE Scan");
+    test_platform_clear_log();
+    ram_watch_app_refused("Not enough memory for Bluetooth (31 KB free).");
+    EXPECT_STREQ(test_platform_log(), "refused 'BLE Scan': Not enough memory for Bluetooth (31 KB free).\n");
+    test_platform_clear_log();
+    ram_watch_app_closed();                      /* nothing was open any more */
+    ram_watch_app_refused("again");
+    EXPECT_STREQ(test_platform_log(), "");
+}
+
 TEST(long_app_name_is_cut_not_overflowed)
 {
     fresh();
