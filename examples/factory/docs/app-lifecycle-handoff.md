@@ -90,6 +90,12 @@ RAM figures, the radio coexistence and the sleep/boot paths have only been reaso
      `/sd` (append), and have a background task prune entries older than ~1 week (time/size bound).
      Would make crash-reboots (BLE-open, setup-mode) diagnosable without serial, which is otherwise
      unavailable (`CORE_DEBUG_LEVEL=0`, IDF console not on the USB this session can read).
+   - **Wi-Fi / config is wiped on every firmware flash (roadmap).** Credentials live in the FATFS
+     `<flash>/config` (mirrored to `/sd/config`), not the firmware — they survive reboots but not a
+     `-t upload` (observed twice, 2026-11-29: each flash dropped the watch back to setup mode). Likely
+     an `FFat` reformat-on-mount-fail, or the upload clearing the data partition. Make config survive
+     a flash (don't reformat a mountable FATFS; restore from `/sd/config` when `<flash>/config` is
+     empty). Root-cause via `partitions.csv` + the FFat mount path. Painful for device testing.
 
 ### Device run (2026-11-29, first real T-Watch Ultra run — found two blocking RAM regressions)
 Flashed `042cf20` (dev == this, with the redaction + atomic-counter follow-ups). Reached the watch's
