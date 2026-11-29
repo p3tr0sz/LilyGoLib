@@ -134,8 +134,14 @@ void web_plat_io_unlock(void);
 
 /* ---------------------------------------------------------------- core services */
 
-/* Run fn on the LVGL/UI thread and wait for it (up to timeout_ms). false on timeout. */
+/* Run fn on the LVGL/UI thread and wait for it (up to timeout_ms). false on timeout, and the job
+ * still runs later: only for jobs that use nothing of the caller's frame (no [&]) — a reboot, a
+ * stop, a static. lifecycle/ui_job_queue.h. */
 bool web_ui_run(std::function<void()> fn, uint32_t timeout_ms = 3000);
+/* The same for a job that uses the caller's locals ([&]): one that has not started by the
+ * timeout is taken back and never runs, so it can't write to a returned frame (false); one the
+ * UI thread has started is waited for. Use this whenever the job captures by reference. */
+bool web_ui_call(std::function<void()> fn, uint32_t timeout_ms = 3000);
 
 /* Screen, input and display routes (web_screen.cpp). true when the path was one of them. */
 bool web_screen_handle(web_req_t *r);

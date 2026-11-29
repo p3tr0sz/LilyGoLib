@@ -128,7 +128,7 @@ static void cmd_status(std::string &out)
 {
     web_dev_info_t d;
     web_hw_monitor_t m;
-    web_ui_run([&] { web_plat_dev_info(&d); web_hw_monitor(&m); });
+    web_ui_call([&] { web_plat_dev_info(&d); web_hw_monitor(&m); });
     const char *app = tools_current_app();
     out_line(out, "uptime   " + tools_int(tools_now_ms() / 1000) + " s");
     out_line(out, "cpu      " + tools_int(m.cpu_mhz) + " MHz");
@@ -142,7 +142,7 @@ static void cmd_free(std::string &out)
 {
     web_dev_info_t d;
     web_hw_monitor_t m;
-    web_ui_run([&] { web_plat_dev_info(&d); web_hw_monitor(&m); });
+    web_ui_call([&] { web_plat_dev_info(&d); web_hw_monitor(&m); });
     out_line(out, "heap   " + tools_int(d.heap_free) + " free  " + tools_int(m.heap_min) + " min  " + tools_int(m.heap_total) + " total");
     out_line(out, "psram  " + tools_int(d.psram_free) + " free  " + tools_int(m.psram_total) + " total");
 }

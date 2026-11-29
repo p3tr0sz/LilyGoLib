@@ -353,7 +353,7 @@ static void play_route(web_req_t *r)
     if (tools_busy(r, APPS)) return;
     std::string fs_path = path.substr(1 + root.size());     /* "/sd/data/x.wav" -> "/data/x.wav" */
     bool ok = false;
-    web_ui_run([&] { ok = web_hw_audio_play(root.c_str(), fs_path.c_str(), host.c_str()); });
+    web_ui_call([&] { ok = web_hw_audio_play(root.c_str(), fs_path.c_str(), host.c_str()); });
     if (!ok) {
         web_resp_error(r, 500, "internal", "the player did not start");
         return;
@@ -372,7 +372,7 @@ static void patch_route(web_req_t *r)
             web_resp_error(r, 400, "bad_request", "volume 0-100");
             return;
         }
-        web_ui_run([&] { web_hw_audio_set_volume((int)v); s_volume = web_hw_audio_volume(); });
+        web_ui_call([&] { web_hw_audio_set_volume((int)v); s_volume = web_hw_audio_volume(); });
         web_events_publish("audio", audio_json().c_str());
     }
     web_resp_json(r, 200, audio_json());

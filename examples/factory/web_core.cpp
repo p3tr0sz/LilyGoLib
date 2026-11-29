@@ -10,6 +10,7 @@
 
 #include "ui_define.h"          /* the watch's theme: ui_active_accent, ui_theme_presets */
 #include "lifecycle/resources/wifi_resource.h"
+#include "lifecycle/ui_job_queue.h"
 
 #include <lvgl.h>
 #include <string.h>
@@ -101,41 +102,22 @@ static uint32_t now_ms(void)
 
 /* ---------------------------------------------------------------- UI thread queue */
 
-struct ui_job_t {
-    std::function<void()> fn;
-    bool done = false;
-};
-static std::mutex s_ui_mutex;
-static std::condition_variable s_ui_cv;
-static std::deque<std::shared_ptr<ui_job_t>> s_ui_jobs;
-
+/* The queue itself is lifecycle/ui_job_queue: web_ui_run may run a job late, web_ui_call takes
+ * a late one back (web_internal.h). */
 bool web_ui_run(std::function<void()> fn, uint32_t timeout_ms)
 {
-    auto job = std::make_shared<ui_job_t>();
-    job->fn = std::move(fn);
-    std::unique_lock<std::mutex> lk(s_ui_mutex);
-    s_ui_jobs.push_back(job);
-    return s_ui_cv.wait_for(lk, std::chrono::milliseconds(timeout_ms), [&] { return job->done; });
+    return ui_job_run(std::move(fn), timeout_ms);
+}
+
+bool web_ui_call(std::function<void()> fn, uint32_t timeout_ms)
+{
+    return ui_job_call(std::move(fn), timeout_ms);
 }
 
 static void ui_timer_cb(lv_timer_t *t)
 {
     LV_UNUSED(t);
-    for (;;) {
-        std::shared_ptr<ui_job_t> job;
-        {
-            std::lock_guard<std::mutex> lk(s_ui_mutex);
-            if (s_ui_jobs.empty()) break;
-            job = s_ui_jobs.front();
-            s_ui_jobs.pop_front();
-        }
-        job->fn();
-        {
-            std::lock_guard<std::mutex> lk(s_ui_mutex);
-            job->done = true;
-        }
-        s_ui_cv.notify_all();
-    }
+    ui_job_drain();
 }
 
 /* ---------------------------------------------------------------- helpers */
@@ -595,7 +577,7 @@ static void handle_time(web_req_t *r)
     }
     bool has_tz = web_json_get_str(body, "tz", tz) && !tz.empty() && tz.size() < 48;
     bool ok = false;
-    web_ui_run([&] {
+    web_ui_call([&] {
         if (has_offset) hw_set_timezone_offset((int32_t)offset * 60, 0);
         time_t e = (time_t)epoch;
         struct tm t;
@@ -635,7 +617,7 @@ static int pct_to_level(int pct)
 static std::string settings_json(void)
 {
     user_setting_params_t s;
-    web_ui_run([&] { hw_get_user_setting(s); });
+    web_ui_call([&] { hw_get_user_setting(s); });
     char b[160];
     uint32_t idle;
     {
@@ -695,7 +677,7 @@ static void handle_settings_patch(web_req_t *r)
         }
         idle = (long)v;
     }
-    web_ui_run([&] {
+    web_ui_call([&] {
         user_setting_params_t s;
         hw_get_user_setting(s);
         if (brightness >= 0) {
@@ -745,7 +727,7 @@ bool web_fs_sd_mounted(void)
 static void handle_sd_mount(web_req_t *r, bool mount)
 {
     bool ok = true;
-    web_ui_run([&] {
+    web_ui_call([&] {
         if (mount) {
             web_sd_info_t sd;
             web_plat_sd_info(&sd, false);
@@ -1136,7 +1118,7 @@ void web_api_handle(web_req_t *r)
         bool open = true;
         web_read_body(r, body, 256);
         web_json_get_bool(body, "open", &open);
-        web_ui_run([&] { web_server_set_pairing(open); });
+        web_ui_call([&] { web_server_set_pairing(open); });
         web_resp_ok(r);
         return;
     }
@@ -1148,7 +1130,7 @@ void web_api_handle(web_req_t *r)
             web_resp_error(r, 400, "bad_request", "preset");
             return;
         }
-        web_ui_run([&] { ui_apply_theme_preset((uint8_t)preset); });
+        web_ui_call([&] { ui_apply_theme_preset((uint8_t)preset); });
         web_resp_ok(r);
         return;
     }
@@ -1161,7 +1143,7 @@ void web_api_handle(web_req_t *r)
             web_resp_error(r, 400, "bad_request", "style");
             return;
         }
-        web_ui_run([&] { ui_apply_style((uint8_t)style); });
+        web_ui_call([&] { ui_apply_style((uint8_t)style); });
         web_resp_ok(r);
         return;
     }
@@ -1196,7 +1178,7 @@ void web_api_handle(web_req_t *r)
         bool present = true;
         web_read_body(r, body, 256);
         web_json_get_bool(body, "present", &present);
-        web_ui_run([&] {
+        web_ui_call([&] {
             web_sim_set_sd_present(present);
             if (present) web_plat_sd_mount(); else web_plat_sd_unmount();
             read_sd_snapshot();

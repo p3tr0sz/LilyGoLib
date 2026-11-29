@@ -144,7 +144,7 @@ static void type_route(web_req_t *r)
     }
     if (tools_busy(r, APPS)) return;
     bool ok = false;
-    web_ui_run([&] { if (web_hw_hid_available()) ok = web_hw_hid_text(text.c_str()); });
+    web_ui_call([&] { if (web_hw_hid_available()) ok = web_hw_hid_text(text.c_str()); });
     if (!ok) {
         web_resp_error(r, 503, "hid_unavailable", "plug the watch into a computer first");
         return;
@@ -201,7 +201,7 @@ static void run_route(web_req_t *r)
     }
     if (tools_busy(r, APPS)) return;
     bool avail = false;
-    web_ui_run([&] { avail = web_hw_hid_available(); });
+    web_ui_call([&] { avail = web_hw_hid_available(); });
     if (!avail) {
         web_resp_error(r, 503, "hid_unavailable", "plug the watch into a computer first");
         return;
@@ -235,7 +235,7 @@ static void dev_hid(web_req_t *r)
     bool on = true;
     web_read_body(r, body, 128);
     web_json_get_bool(body, "available", &on);
-    web_ui_run([&] { web_hw_sim_hid_available(on); });
+    web_ui_call([&] { web_hw_sim_hid_available(on); });
     web_events_publish("hid", hid_json().c_str());
     web_resp_ok(r);
 }

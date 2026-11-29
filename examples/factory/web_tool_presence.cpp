@@ -1282,6 +1282,56 @@ static void disarm_alarm(web_req_t *r)
     web_resp_ok(r);
 }
 
+#ifndef ARDUINO
+/* The simulator's CSI frames for one zone, fed and stepped where the watch's presence_tick feeds
+ * and steps the radio's: on the UI thread, because a triggered alarm pops up a message box and
+ * LVGL is not thread-safe (called from a web request it corrupted LVGL's heap). */
+static void dev_feed_csi(const std::string &pattern, const std::string &zone, std::string mac,
+                         int count, uint32_t advance_ms, int rssi)
+{
+    std::lock_guard<std::mutex> lk(s_csi_mx);
+    if (zone == "faro") {
+        if (mac.empty()) mac = "02:00:00:00:00:f1";
+        if (!s_faro_discovered || strcmp(s_faro_mac, mac.c_str())) {
+            snprintf(s_faro_mac, sizeof(s_faro_mac), "%s", mac.c_str());
+            memset(&s_faro_zone, 0, sizeof(s_faro_zone));
+            s_faro_zone.threshold = s_csi.threshold;
+            s_faro_samples = s_faro_rate = s_faro_rate_samples = 0;
+            csi_reset_detector(s_faro_zone, s_csi_sim_ms);
+            s_faro_discovered = true;
+            s_faro_linked = false;
+        }
+    }
+    for (int frame = 0; frame < count; frame++) {
+        int8_t raw[CSI_RAW_MAX] = {};
+        for (int tone = 0; tone < 26; tone++) {
+            int indices[2] = { tone + 1, 32 + 6 + tone };
+            for (int side = 0; side < 2; side++) {
+                int i = indices[side];
+                float shape = 12 + (tone % 7) * 2 + (side ? 3 : 0);
+                if (pattern == "motion") {
+                    float phase = (frame % 20) * 0.314159f;
+                    shape *= 0.55f + 0.9f * (0.5f + 0.5f * sinf(phase + tone * 0.7f + side));
+                }
+                float gain = 1.0f + (frame % 5) * 0.15f;
+                raw[i * 2] = (int8_t)(shape * gain * 0.6f);
+                raw[i * 2 + 1] = (int8_t)(shape * gain * 0.8f);
+            }
+        }
+        s_csi_sim_ms += 20;
+        if (zone == "faro") {
+            s_faro_seen_ms = s_csi_sim_ms;
+            if (csi_feed_detector_locked(s_faro_zone, "faro", raw, sizeof(raw), rssi, false, s_csi_sim_ms)) s_faro_samples++;
+        } else if (csi_feed_detector_locked(s_csi, "router", raw, sizeof(raw), rssi, false, s_csi_sim_ms)) {
+            s_csi_samples++;
+        }
+        csi_step_locked(s_csi_sim_ms);
+    }
+    s_csi_sim_ms += advance_ms;
+    csi_step_locked(s_csi_sim_ms);
+}
+#endif
+
 static bool handle(web_req_t *r)
 {
 #ifndef ARDUINO
@@ -1301,46 +1351,10 @@ static bool handle(web_req_t *r)
         if (count < 0 || count > 500 || advance_ms < 0 || advance_ms > 600000) {
             web_resp_error(r, 400, "bad_request", "count: 0-500; advance_ms: 0-600000"); return true;
         }
-        std::lock_guard<std::mutex> lk(s_csi_mx);
-        if (zone == "faro") {
-            if (mac.empty()) mac = "02:00:00:00:00:f1";
-            if (!s_faro_discovered || strcmp(s_faro_mac, mac.c_str())) {
-                snprintf(s_faro_mac, sizeof(s_faro_mac), "%s", mac.c_str());
-                memset(&s_faro_zone, 0, sizeof(s_faro_zone));
-                s_faro_zone.threshold = s_csi.threshold;
-                s_faro_samples = s_faro_rate = s_faro_rate_samples = 0;
-                csi_reset_detector(s_faro_zone, s_csi_sim_ms);
-                s_faro_discovered = true;
-                s_faro_linked = false;
-            }
+        if (!web_ui_call([&] { dev_feed_csi(pattern, zone, mac, (int)count, (uint32_t)advance_ms, (int)rssi); })) {
+            web_resp_error(r, 503, "busy", "the watch is busy; try again");
+            return true;
         }
-        for (int frame = 0; frame < (int)count; frame++) {
-            int8_t raw[CSI_RAW_MAX] = {};
-            for (int tone = 0; tone < 26; tone++) {
-                int indices[2] = { tone + 1, 32 + 6 + tone };
-                for (int side = 0; side < 2; side++) {
-                    int i = indices[side];
-                    float shape = 12 + (tone % 7) * 2 + (side ? 3 : 0);
-                    if (pattern == "motion") {
-                        float phase = (frame % 20) * 0.314159f;
-                        shape *= 0.55f + 0.9f * (0.5f + 0.5f * sinf(phase + tone * 0.7f + side));
-                    }
-                    float gain = 1.0f + (frame % 5) * 0.15f;
-                    raw[i * 2] = (int8_t)(shape * gain * 0.6f);
-                    raw[i * 2 + 1] = (int8_t)(shape * gain * 0.8f);
-                }
-            }
-            s_csi_sim_ms += 20;
-            if (zone == "faro") {
-                s_faro_seen_ms = s_csi_sim_ms;
-                if (csi_feed_detector_locked(s_faro_zone, "faro", raw, sizeof(raw), (int)rssi, false, s_csi_sim_ms)) s_faro_samples++;
-            } else if (csi_feed_detector_locked(s_csi, "router", raw, sizeof(raw), (int)rssi, false, s_csi_sim_ms)) {
-                s_csi_samples++;
-            }
-            csi_step_locked(s_csi_sim_ms);
-        }
-        s_csi_sim_ms += (uint32_t)advance_ms;
-        csi_step_locked(s_csi_sim_ms);
         web_resp_ok(r);
         return true;
     }

@@ -119,7 +119,7 @@ static void handle_screen(web_req_t *r)
     std::vector<uint16_t> px;
     int w = 0, h = 0;
     bool ok = false;
-    if (!web_ui_run([&] { ok = capture(px, w, h); }, 5000) || !ok) {
+    if (!web_ui_call([&] { ok = capture(px, w, h); }, 5000) || !ok) {
         web_resp_error(r, 503, "busy", "could not capture the screen");
         return;
     }
@@ -214,7 +214,7 @@ static void handle_input(web_req_t *r)
         return;
     }
     int32_t w = 0, h = 0;
-    web_ui_run([&] {
+    web_ui_call([&] {
         lv_display_t *d = lv_display_get_default();
         w = lv_display_get_horizontal_resolution(d);
         h = lv_display_get_vertical_resolution(d);
@@ -255,7 +255,7 @@ static void handle_input(web_req_t *r)
             web_resp_error(r, 400, "bad_request", "name: power_menu or wake");
             return;
         }
-        web_ui_run([&] {
+        web_ui_call([&] {
             if (name == "power_menu") lilygo_power_menu_request();
 #if FACTORY_WATCH_UI
             else watch_shell_wake();
@@ -300,7 +300,7 @@ static void handle_display(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "brightness 0-100");
         return;
     }
-    web_ui_run([&] {
+    web_ui_call([&] {
         if (has_on && !on) {
             hw_set_disp_backlight(0);
         } else if (has_on && on) {

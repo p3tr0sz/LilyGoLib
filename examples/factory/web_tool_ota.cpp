@@ -48,7 +48,7 @@ static void upload_route(web_req_t *r)
     }
     long long total = r->content_length;
     bool begun = false;
-    web_ui_run([&] { begun = web_hw_ota_begin(total); });
+    web_ui_call([&] { begun = web_hw_ota_begin(total); });
     if (!begun) {
         web_resp_error(r, 413, "too_large", "the image does not fit the spare slot");
         return;
@@ -66,7 +66,7 @@ static void upload_route(web_req_t *r)
         }
         if (n == 0) break;
         bool w = false;
-        web_ui_run([&] { w = web_hw_ota_write((const uint8_t *)buf.get(), (size_t)n); });
+        web_ui_call([&] { w = web_hw_ota_write((const uint8_t *)buf.get(), (size_t)n); });
         if (!w) {
             io_ok = false;
             break;
@@ -78,7 +78,7 @@ static void upload_route(web_req_t *r)
         }
     }
     int rc = -1;
-    web_ui_run([&] {
+    web_ui_call([&] {
         int e = web_hw_ota_end();       /* always finish, to release the slot */
         rc = (io_ok && got == total) ? e : -1;
     });

@@ -64,7 +64,7 @@ static void get_monitor(web_req_t *r)
     web_dev_info_t d;
     web_hw_monitor_t m;
     internal_ram_t ram;
-    web_ui_run([&] {
+    web_ui_call([&] {
         web_plat_dev_info(&d);
         web_hw_monitor(&m);
         ram = internal_ram_now();
@@ -159,7 +159,7 @@ void web_notify_raise(const std::string &title, const std::string &body, const s
     }
     int lv = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
     if (on_ui_thread) web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate);
-    else web_ui_run([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate); });
+    else web_ui_call([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate); });
     web_plat_log("[web] notification: %s", n.title.c_str());
     web_events_publish("notify", note_json(n).c_str());
 }
@@ -184,7 +184,7 @@ static void post_notify(web_req_t *r)
         while (s_notes.size() > NOTIFY_KEEP) s_notes.pop_back();
     }
     int level = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
-    web_ui_run([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), level, vibrate); });
+    web_ui_call([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), level, vibrate); });
     web_plat_log("[web] notification: %s", n.title.c_str());
     web_events_publish("notify", note_json(n).c_str());
     std::string extra = "\"id\":";

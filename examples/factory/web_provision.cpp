@@ -77,7 +77,7 @@ static void handle_scan(web_req_t *r)
     uint32_t now = lv_tick_get();
     bool stale = (s_last_scan_ms == 0) || (now - s_last_scan_ms > PROV_SCAN_STALE_MS);
 
-    web_ui_run([&] {
+    web_ui_call([&] {
         scanning = hw_get_wifi_scanning();
         if (!scanning && (stale || !s_scan_kicked)) {
             hw_set_wifi_scan();
@@ -136,7 +136,7 @@ static void handle_connect(web_req_t *r)
     s_state = WEB_PROV_CONNECTING;
     s_connect_deadline = lv_tick_get() + PROV_CONNECT_MS;
 
-    web_ui_run([&] { hw_set_wifi_connect(params); });
+    web_ui_call([&] { hw_set_wifi_connect(params); });
     web_plat_log("[prov] joining \"%s\"", s_target);
     web_resp_ok(r);
 }
