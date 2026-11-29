@@ -35,7 +35,7 @@ LV_IMAGE_DECLARE(img_watch_lap);
 #define STOPWATCH_REFRESH_MS    50
 #define TIMER_REFRESH_MS        200
 #define ROUND_BTN               96
-#define PRESET_BTN              112
+#define PRESET_BTN              112     /* Largest preset circle; smaller when 3 don't fit */
 #define PRESET_GAP              28
 #define TIMER_ARC_SIZE          220
 #define ALARM_ROW_H             96
@@ -167,6 +167,7 @@ static struct {
     digits_t left;
     lv_obj_t *main_icon;
     lv_obj_t *recents;      /* Last custom lengths, in the idle view */
+    int32_t preset_size;    /* Preset circle size: three fit the content width */
     bool idle_shown;
     lv_timer_t *refresh;
 } tmr_ui;
@@ -734,12 +735,10 @@ static void format_duration_round(char *out, size_t size, uint32_t seconds)
 }
 
 /* Round buttons in three columns, the same for presets and recent lengths. */
+/* Three round buttons to a row, inside the page's side margins. */
 static lv_obj_t *round_grid(lv_obj_t *parent)
 {
-    lv_obj_t *grid = plain_box(parent, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_width(grid, 3 * PRESET_BTN + 2 * PRESET_GAP);
-    lv_obj_set_style_pad_column(grid, PRESET_GAP, 0);
+    lv_obj_t *grid = ui_create_grid(parent, PRESET_GAP);
     lv_obj_set_style_pad_row(grid, 16, 0);
     return grid;
 }
@@ -762,7 +761,7 @@ static void tmr_recents_build(void)
         }
         char text[32];
         format_duration_round(text, sizeof(text), seconds);
-        lv_obj_t *btn = round_button(tmr_ui.recents, PRESET_BTN, text, &lv_font_montserrat_24, false, NULL);
+        lv_obj_t *btn = round_button(tmr_ui.recents, tmr_ui.preset_size, text, &lv_font_montserrat_24, false, NULL);
         lv_obj_add_event_cb(btn, tmr_recent_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)seconds);
     }
     lv_obj_set_flag(tmr_ui.recents, LV_OBJ_FLAG_HIDDEN, !any);
@@ -884,10 +883,11 @@ static void timer_build(lv_obj_t *content)
     tmr_ui.presets = plain_box(content, LV_FLEX_FLOW_COLUMN);
     lv_obj_t *grid = round_grid(tmr_ui.presets);
     lv_obj_set_style_pad_top(grid, 8, 0);
+    tmr_ui.preset_size = ui_grid_cell_size(grid, 3, PRESET_BTN);
     for (uint16_t minutes : timer_presets_min) {
         char text[16];
         lv_snprintf(text, sizeof(text), "%u\nmin", (unsigned)minutes);
-        lv_obj_t *btn = round_button(grid, PRESET_BTN, text, &lv_font_montserrat_24, false, NULL);
+        lv_obj_t *btn = round_button(grid, tmr_ui.preset_size, text, &lv_font_montserrat_24, false, NULL);
         lv_obj_add_event_cb(btn, tmr_preset_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)minutes);
     }
     tmr_ui.recents = round_grid(tmr_ui.presets);

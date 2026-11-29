@@ -1210,21 +1210,26 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_set_style_text_color(title_label, UI_COLOR_TEXT_PRIMARY, 0);
     lv_obj_center(title_label);
 #if FACTORY_WATCH_UI
-    /* Title on the left, clock on the right, both inside the corner cuts. The
-     * title is one line (a fixed height makes LONG_DOT end it with dots instead of
-     * wrapping out of the bar) and stops short of the clock. */
+    /* Title on the left, clock on the right, both inside the corner curve: they sit
+     * at the bottom of the bar, where the curve is shallowest, and stay
+     * UI_NAV_CORNER_INSET from the edges. The title is one line (a fixed height
+     * makes LONG_DOT end it with dots instead of wrapping out of the bar) and stops
+     * short of the clock. */
     const int32_t nav_inset = UI_NAV_CORNER_INSET - 8;   /* nav pads 8 itself */
+    const int32_t nav_bottom = -4;                       /* text bottom above the divider */
     const int32_t clock_w = 58;                          /* "00:00" at 20 px */
     lv_label_set_long_mode(title_label, LV_LABEL_LONG_DOT);
     lv_obj_set_height(title_label, lv_font_get_line_height(title_font));
     lv_obj_set_style_max_width(title_label, lv_display_get_horizontal_resolution(NULL)
                                - 2 * UI_NAV_CORNER_INSET - clock_w - 8, 0);
-    lv_obj_align(title_label, LV_ALIGN_LEFT_MID, nav_inset, 0);
+    lv_obj_align(title_label, LV_ALIGN_BOTTOM_LEFT, nav_inset, nav_bottom);
 
     lv_obj_t *clock_label = lv_label_create(nav);
     lv_obj_set_style_text_font(clock_label, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(clock_label, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_align(clock_label, LV_ALIGN_RIGHT_MID, -nav_inset, 0);
+    /* Bottom-aligned too, nudged so its baseline meets the bigger title's. */
+    lv_obj_align(clock_label, LV_ALIGN_BOTTOM_RIGHT, -nav_inset,
+                 nav_bottom - (title_font->base_line - lv_font_montserrat_20.base_line));
     ui_app_page_clock_update(clock_label);
     lv_timer_t *clock_timer = lv_timer_create(ui_app_page_clock_timer_cb, 1000, clock_label);
     lv_obj_add_event_cb(clock_label, ui_app_page_clock_delete_cb, LV_EVENT_DELETE, clock_timer);
@@ -1382,6 +1387,30 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title)
     }
 
     return card;
+}
+
+lv_obj_t *ui_create_grid(lv_obj_t *parent, int32_t gap)
+{
+    lv_obj_t *grid = lv_obj_create(parent);
+    lv_obj_remove_style_all(grid);
+    lv_obj_set_size(grid, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(grid, gap, 0);
+    lv_obj_set_style_pad_row(grid, gap, 0);
+    lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    return grid;
+}
+
+int32_t ui_grid_cell_size(lv_obj_t *grid, uint8_t cols, int32_t max_cell)
+{
+    if (cols == 0) cols = 1;
+    /* The grid's width comes from its parents' layout: settle it first. */
+    lv_obj_update_layout(grid);
+    const int32_t gap = lv_obj_get_style_pad_column(grid, LV_PART_MAIN);
+    int32_t cell = (lv_obj_get_content_width(grid) - (cols - 1) * gap) / cols;
+    if (max_cell > 0 && cell > max_cell) cell = max_cell;
+    return cell > 1 ? cell : 1;
 }
 
 /* Active theme colors — default to Mint preset */

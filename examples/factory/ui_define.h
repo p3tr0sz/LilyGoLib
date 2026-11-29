@@ -206,15 +206,18 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_FONT_CAPTION       (&lv_font_montserrat_22)   /* was 12 px */
 #define UI_FONT_SMALL         (&lv_font_montserrat_24)   /* was 14 px */
 #define UI_ROW_MIN_H          88   /* 3.1: 82 px (44 pt) is the comfortable target */
-#define UI_APP_NAV_H          44
+/* Taller than the 44 px the header needs, so its title and clock sit low in it,
+ * under the deepest part of the display's top corner curve. */
+#define UI_APP_NAV_H          56
 /* One side margin for every watch screen (app list, app pages, sheets): the
  * Ultra's display has rounded corners, so content stays this far from the edge. */
 #define UI_SCREEN_MARGIN      24
 #define UI_APP_PAD_HOR        UI_SCREEN_MARGIN
-/* The Ultra's glass cuts the display's top corners off diagonally, deeper than
+/* The Ultra's top corners are a large curve (about 130 px radius), far deeper than
  * UI_SCREEN_MARGIN at the header's height: the header's title and clock stay this
- * far from the left and right edges, or the cut hides them. */
-#define UI_NAV_CORNER_INSET   64
+ * far from the left and right edges, or the curve hides them. 64 px still cut the
+ * first letter of the title and the clock's last digit. */
+#define UI_NAV_CORNER_INSET   80
 #define UI_CARD_PAD_HOR       16   /* Card edge to its caption, icons, values and dividers */
 #define UI_ROW_ICON_W         30   /* A card row's icon column */
 #else
@@ -332,6 +335,13 @@ void ui_destroy_app_page(lv_obj_t *content);
 void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
 void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
 lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);
+/* A grid of equal cells that stays inside its parent's side margins: a row-wrapping
+ * box at the parent's full content width with `gap` between cells. Size each child
+ * with ui_grid_cell_size(), so `cols` of them fill a row exactly instead of a
+ * hard-coded tile size running past the screen's edges. */
+lv_obj_t *ui_create_grid(lv_obj_t *parent, int32_t gap);
+/* Cell size for `cols` cells per row of `grid`, at most `max_cell` (0: no cap). */
+int32_t ui_grid_cell_size(lv_obj_t *grid, uint8_t cols, int32_t max_cell = 0);
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *title, lv_obj_t *widget);
 lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title,
                                  int32_t min, int32_t max, int32_t val, lv_event_cb_t cb);
