@@ -84,6 +84,29 @@ RAM figures, the radio coexistence and the sleep/boot paths have only been reaso
    - **`tlora_pager` doesn't build** (pre-existing: `ui_nucleo_tools.cpp` used without `FACTORY_WEB`,
      `ui_nrf24.cpp`'s `save_nrf24_capture`). Not touched by this refactor.
    - **FIDO builds are tight on the fixed 6 KB httpd stack** for the web FIDO2 route.
+   - **Persist the log to SD for post-crash diagnosis (roadmap).** The `/api/logs` ring buffer is
+     RAM-only, so a crash reboot loses the very lines that explain it — this blocked diagnosing the
+     BLE-open crash on device (2026-11-29). When an SD card is present, flush the log to a file on
+     `/sd` (append), and have a background task prune entries older than ~1 week (time/size bound).
+     Would make crash-reboots (BLE-open, setup-mode) diagnosable without serial, which is otherwise
+     unavailable (`CORE_DEBUG_LEVEL=0`, IDF console not on the USB this session can read).
+
+### Device run (2026-11-29, first real T-Watch Ultra run — found two blocking RAM regressions)
+Flashed `042cf20` (dev == this, with the redaction + atomic-counter follow-ups). Reached the watch's
+web API over the LAN (`192.168.1.37`, paired). Two confirmed hardware crashes, both internal-RAM:
+- **Opening BLE Scanner crash-reboots the watch** instead of `ble_guard` refusing. The chain pauses
+  Wi-Fi then checks `ble_guard` (`free≥36 KB && largest≥12 KB`, `ble_guard.cpp:51`) and calls
+  `NimBLEDevice::init`, whose BT controller **aborts internally** under fragmented RAM (crash seen at
+  `free=24 KB / largest=13.8 KB`; a fresh boot is `36.7 / 26.6`). The `36/12` thresholds are the
+  **placeholders Step 16 was meant to tune from a device measurement** — now shown too low. Fix:
+  retune from the real `ble: started free/largest` cost + check the controller's memory class; make
+  it a graceful "Can't open BLE Scanner".
+- **Setup/provisioning mode reboot-loops** (no saved network): `WiFi.scanNetworks` from `/prov/scan`
+  has **no RAM guard** (BLE does), at ~31 KB free / 21 KB largest. Fix: guard the scan (degrade to
+  "retrying…"); gate idle-off by `web_provision_busy()` (`web_core.cpp:856`). Joining from the watch's
+  own WiFi app works (STA scan is lighter) and boots to the stable web-desktop mode.
+- Blocker for next iteration: **no crash visibility** (RAM-only logs, suppressed serial). First fix =
+  expose `esp_reset_reason()` + `crashed_app` in `/api/monitor` so the next run is diagnosable.
 
 ## Device checklist (no watch was connected)
 Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/largest`.
