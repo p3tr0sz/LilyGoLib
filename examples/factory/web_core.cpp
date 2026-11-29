@@ -853,7 +853,7 @@ static void monitor_timer_cb(lv_timer_t *t)
 
     /* Turn the server off after the idle time with no desktop and no request. Time with the
      * link held down is not idle time (web_server_link_up() restarts the clock). */
-    if (t && s_running && !s_link_down) {
+    if (t && s_running && !s_link_down && !web_provision_busy()) {
         uint32_t idle_s;
         int seat;
         {
