@@ -1,0 +1,101 @@
+# Testing coverage map — what can be tested without the watch
+
+The factory firmware has ~70 screen apps and ~40 web tools. "Test the watch" is really three
+separate problems; mixing them is what makes it feel impossible. Sort every module into one of three
+tiers and you know *how* to cover it — and which slice only a physical T-Watch can confirm.
+
+The three planes (see [web-dev.md](web-dev.md) and the dual-plane loop):
+
+- **Mock plane** — `node tools/web_mock_device.mjs --dev` + `node tools/web_api_test.mjs --dev-pin`.
+  Fast, deterministic, no firmware build. Hardware is stubbed; everything *around* it is real.
+- **Sim plane** — `emulator_watch_ultra` (real `ui_*.cpp` + LVGL + task scheduler, fake hardware).
+  Run the same `web_api_test.mjs --url http://localhost:8080 --dev-pin` against it.
+- **Hardware plane** — the physical watch. The only plane with real radios and sensors.
+
+The key mental shift: you are **not** testing "does Bluetooth / LoRa / the heart-rate sensor work" —
+that is the chip vendor's job. You are testing *your state machine, JSON contract and UI* around a
+driver that the sim stubs. That part is fully knowable from the code.
+
+---
+
+## Tier A — Contract-testable on mock + sim (no hardware needed)
+
+Every module with a `web_tool_*.cpp` API handler. The handler (~150 lines) is the spec: endpoints,
+state, events. **All of these already have checks in `tools/web_api_test.mjs`** — every advertised
+cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(...)` block.
+
+| Cap / area | Tool file | What the contract test proves (hardware-independent) |
+|---|---|---|
+| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
+| `wardrive` | `web_tool_wardrive.cpp` | start/stop gating; logs networks w/ GNSS fix; dedupe by BSSID |
+| `wifi.sniffer` | `web_tool_sniffer.cpp` | capture lifecycle; PCAP written; `max_bytes` stop reason |
+| `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
+| `deauth.*`, `beacon.*` | `web_tool_deauthflood.cpp`, `web_tool_beaconspam.cpp` | target scan, per-target health counters, campaign state |
+| `airspace`, `sentinel`, `presence.*` | `web_tool_airspace/sentinel/presence.cpp` | detector feeds via dev hooks; CSI calibration; alarm zones* |
+| `nfc.*` | `web_tool_nfc.cpp` | scan seconds validation; `nfc.state`/`nfc.tag` events; busy gating |
+| `lora.rx` | `web_tool_lora.cpp` | send/receive loop (mock echoes `ack: <text>`) |
+| `link.espnow` | `web_tool_link.cpp` | enable/peers/transfer; incoming-file event |
+| `usb.hid` | `web_tool_hid.cpp` | host-availability gating; type/script line counters |
+| `sensors.imu`, `gnss.fix` | `web_tool_sensors.cpp` | reading shape + event stream |
+| `audio.play`, `recorder` | `web_tool_audio.cpp` | playback/record state; file written |
+| `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
+| `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
+| `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape; rule engine match/fire; sh-DSL exit status |
+
+\* The presence **Faro frame-counter / alarm-zone** checks and a few evilportal/link checks are
+**known-flaky** (async-settle races, shift between runs) — not regressions. Restart the mock between
+full runs. See the `web-testing-gotchas` memory.
+
+**This is where ~80% of bugs live** (state machines, JSON shape, UI wiring) and they're caught in seconds.
+
+---
+
+## Tier B — Screen-only apps (no web API)
+
+LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over HTTP. Options:
+
+1. **Compile + register check** — the cheapest guard: does it build and appear in the launcher?
+   (cf. [eval-loadable-native-apps.md](eval-loadable-native-apps.md)).
+2. **Drive the native screen** via `/api/screen` + `/api/input` on the sim — possible but **flaky**
+   (gesture over-travel, tab taps miss); see the `drive-native-sim-screen` memory. Use for a smoke
+   click-through, not precise assertions.
+3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
+
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+`music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
+`vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
+`quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).
+
+---
+
+## Tier C — Needs physical hardware (real RF / sensors / peripherals)
+
+The sim stubs the driver, so the **contract** layer is Tier-A testable, but "does it actually
+transmit / receive / read a real value" is **only** confirmable on the watch. For these, the mock/sim
+proves your code is correct; a short hardware pass proves the radio/sensor is wired right.
+
+| Hardware | Driver | Modules | What only the watch confirms |
+|---|---|---|---|
+| ESP32 Wi-Fi | (SoC) | scan, analyzer, sniffer, deauth, beacon, evilportal, wardrive, airspace, sentinel, presence | sees/affects real APs; RSSI; packet injection |
+| BLE | (SoC) | ble_scanner, ble_hid | sees real devices; HID pairing |
+| LoRa | `hw_sx1262/sx1280/lr1121` | lora, lorawan, lora_hub, walkie | real RF link, range, join |
+| Sub-GHz | `hw_cc1101` | cc1101_tool | 433/868 capture + replay |
+| 2.4 GHz | `hw_nrf2401` | nrf24 | nRF24 channels/packets |
+| FM/AM | `hw_si4735` | radio, si4735_radio_wf, net_radio | real tuning / audio |
+| NFC | PN532 | nfc, nfc_emulation, pn532 | reads/emulates a real card |
+| IR | IR LED/RX | ir_player, ir_recorder | captures/replays a real remote |
+| GPS | GNSS | gnss, navigation, track_logger, sensor_logger | real fix |
+| Sensors | IMU, MAX30102, INA219, thermal, mic | sensor, max30102, ina219, thermal, microphone, recorder | real readings |
+| Peripherals | USB, vibration motor, WS2812 | bad_usb, usb_disk, vibration, ws2812 | host enumeration; physical output |
+
+---
+
+## Recipe for any module you don't understand
+
+1. Read its `web_tool_*.cpp` (not the 1000-line `ui_*.cpp`) — the handler is the spec.
+2. Write the contract as 3–5 plain assertions (start→running, stop→idle, double-start→joins, finish→event).
+3. Run on the **mock** (seconds).
+4. Run the same on the **sim** (real UI/task code).
+5. Flag what only hardware can confirm and leave that for the physical watch.
+
+If a module is Tier B (no `web_tool_`), the fastest honest coverage is compile+register, then unit the logic.
