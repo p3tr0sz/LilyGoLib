@@ -39,7 +39,16 @@
 extern void instanceLockTake();
 extern void instanceLockGive();
 
-#define WEB_ESP_MAX_SOCKETS     12
+/* One lean httpd configuration, whatever is free when it starts. Its task stack and sessions take
+ * internal RAM, which Wi-Fi and Bluetooth need too, and with Wi-Fi up only ~40 KB is free: this is
+ * the configuration the watch has always run with Wi-Fi up (12 KB and 12 sockets were taken only
+ * when it started with the radio off and 80 KB free, and then left the fallback access point
+ * short). No request lives on this stack: web_req_t and the answers are on the heap, screen and
+ * SD work runs on the UI thread, the desktop install on its own task, and the deepest handlers
+ * keep 1 KB buffers. With LRU purge off, a connection beyond the sockets waits in the listen
+ * backlog until one closes. */
+#define WEB_ESP_STACK_SIZE      (6 * 1024)
+#define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
 static httpd_handle_t s_server = NULL;
@@ -310,25 +319,13 @@ bool web_transport_start(uint16_t port)
     cfg.uri_match_fn = httpd_uri_match_wildcard;
     cfg.max_uri_handlers = 8;
     cfg.max_resp_headers = 12;
-    cfg.stack_size = 12 * 1024;
+    cfg.stack_size = WEB_ESP_STACK_SIZE;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 10;
     cfg.close_fn = on_close;
 
-    /* On a feature-packed build the internal heap is tight once Wi-Fi is up
-     * (~30 KB free, fragmented). httpd's control/listen sockets and — above all —
-     * its task stack must come from internal RAM, and the 12 KB contiguous stack
-     * above will not fit, so the server (and "Set up from phone", which needs one
-     * on top of Wi-Fi) fails to start. When internal RAM is low, start lean: a
-     * smaller stack and fewer sockets still serve the desktop and the captive
-     * page, and the handlers build responses on the heap so the stack is safe.
-     * Applied LAST so it overrides the generous defaults above. */
     size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     size_t big_int  = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-    if (free_int < 80 * 1024) {
-        cfg.stack_size       = 6 * 1024;
-        cfg.max_open_sockets = 4;
-    }
     web_plat_log("[web] httpd start port=%u free_int=%u largest_int=%u stack=%u socks=%u",
                  (unsigned)port, (unsigned)free_int, (unsigned)big_int,
                  (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
