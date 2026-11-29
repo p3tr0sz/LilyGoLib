@@ -261,6 +261,7 @@ function startDesktop() {
   }));
   teardown.push(events.on('net', (d) => { if (state.device) { state.device.net = { ...state.device.net, ...d }; renderBar(); } }));
   teardown.push(events.on('notify', (d) => pushNote(d.title || 'Notification', d.text || d.body || '')));
+  teardown.push(events.on('system.wifi.pausing', onWifiPausing));
   teardown.push(events.on('hello', () => refreshDevice()));
   teardown.push(events.on('theme', (t) => { applyTheme(t); if (state.device) state.device.theme = t; }));
   const clockTimer = setInterval(renderClock, 1000);
@@ -470,6 +471,12 @@ function renderClock() {
 
 let linkBanner = null;
 let closedSince = 0;
+let wifiPausedFor = '';       // the watch app Wi-Fi paused for (system.wifi.pausing), until back
+// A Bluetooth app on the watch pauses Wi-Fi: the watch says so just before the link goes down.
+function onWifiPausing(d) {
+  wifiPausedFor = d?.app || d?.by || 'an app';
+  pushNote('Wi-Fi paused', `${wifiPausedFor} on the watch needs Bluetooth, so its Wi-Fi is off. The desktop reconnects when it closes.`, 'warn');
+}
 function onLinkStatus(s) {
   if (!barEls) return;
   barEls.linkDot.className = `link-dot ${s === 'open' ? 'on' : s === 'connecting' ? '' : 'off'}`;
@@ -483,12 +490,14 @@ function onLinkStatus(s) {
     closedSince = closedSince || Date.now();
     setTimeout(() => {
       if (events.status === 'closed' && Date.now() - closedSince >= 3000 && !linkBanner && barEls) {
-        linkBanner = h('div', { class: 'banner' }, h('span', {}, 'Reconnecting to the watch…'));
+        const why = wifiPausedFor ? `Wi-Fi is paused while ${wifiPausedFor} is open on the watch. Reconnecting when it closes…` : 'Reconnecting to the watch…';
+        linkBanner = h('div', { class: 'banner' }, h('span', {}, why));
         barEls.desk.append(linkBanner);
       }
     }, 3100);
   } else if (s === 'open') {
     closedSince = 0;
+    wifiPausedFor = '';
   }
 }
 
