@@ -56,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–9 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–9 and 14 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -433,6 +433,18 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Goal: NFC front-end initialised only while an NFC app (or web NFC tool scope) holds it;
   `LilyGoNfc` buffers via `psram_object` / allocated on acquire.
 - Commit: `feat(lifecycle): NFC front-end held only while an NFC app is open`
+- Done as: `lifecycle/owner_claim.{h,cpp}` (pure: a counted resource one owner at a time may
+  hold; another owner is refused, "NFC is in use by the web desktop.", unless the holder's claim
+  has a `let_go`, which is asked first). `lifecycle/resources/nfc_resource.{h,cpp}` + `_esp`/`_sim`
+  halves: the counted `nfc_resource` "NFC" over the front-end. Taking it is ownership only (no
+  power change: the apps still switch the field on per read / per share); the last release runs
+  `hw_stop_nfc()` (stop + power off) and logs "NFC stopped and powered off". NFC and NFC Card
+  declare `nfc_app_resources` (an open app can't be asked to let go). The web NFC reader holds its
+  own claim while it scans, with `let_go` = its `reader_stop`, so an NFC app opening ends the
+  desktop's scan first ("The watch UI wins", docs/web-api.md); `tools_busy`/`APPS` stay beside it.
+  `LilyGoNfc` (9.9 KB .bss) is not moved: its buffers are touched only by the CPU in the loop task
+  (SPI through `SPIClass::transfer`, CPU FIFO; the IRQ only flags the driver object), so PSRAM
+  looks safe, but it is a library global (`src/nfc`): its own commit, checked on a watch.
 
 ### Step 15 — Web server stack sizing
 - Goal: remove the "≥ 80 KB free → 12 KB stack" growth in `web_transport_esp.cpp:326-331`

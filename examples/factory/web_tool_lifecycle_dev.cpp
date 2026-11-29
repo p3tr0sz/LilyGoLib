@@ -21,6 +21,7 @@
 #include "lifecycle/refusal_switch.h"
 #include "lifecycle/resource_counter.h"
 #include "lifecycle/resources/bluetooth_resource.h"
+#include "lifecycle/resources/nfc_resource.h"
 
 #include <chrono>
 #include <memory>
@@ -30,6 +31,9 @@
  * adds itself here; only resource_counter resources belong in this list. */
 static const app_resource_t *const COUNTED_RESOURCES[] = {
     &bluetooth_stack_counted,
+#if FACTORY_HAS_NFC
+    &nfc_resource,
+#endif
     NULL,
 };
 
