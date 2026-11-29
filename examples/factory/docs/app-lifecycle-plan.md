@@ -59,7 +59,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–10, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue` done (2026-11-29); next steps and the
+Status: Steps 0–10, 12, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue` done (2026-11-29); next steps and the
 device checklist: [`app-lifecycle-handoff.md`](app-lifecycle-handoff.md). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
@@ -448,6 +448,16 @@ The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with noth
 - Tests: host — with fake probe/wifi hooks: `pauses_and_resumes`, `does_not_resume_if_not_paused`.
   Sim — web desktop reconnects after closing BLE Scanner.
 - Commit: `feat(lifecycle): Bluetooth apps pause Wi-Fi when internal RAM is short`
+- **Done as (2026-11-29), the split policy instead of the RAM gate above:** `bluetooth_resource` =
+  chain [`wifi_yields_to_bluetooth`, stack]; `wifi_yields_to_bluetooth` = chain [`stop_first` on the
+  web Wi-Fi tool claim ("Stop Wi-Fi Sniffer first."), the Wi-Fi gate's hush in Bluetooth's name].
+  The runner's new last part `wifi_pause_notice` publishes `system.wifi.pausing {by, app}` while the
+  link is still up and logs `wifi: paused for '<app>' (Bluetooth)` / `wifi: back after '<app>'`;
+  `open_app_lease` now records its app's name for it. The web BLE tools keep the stack alone. The
+  desktop puts a "Wi-Fi paused" note in its tray and names the app in the reconnect banner.
+  Tests: host `stop_first` (5) and lease names (3); sim API 476/476 (pause, event, return,
+  rollback on a refused stack, web BLE scan keeps Wi-Fi, refused while the Sniffer runs); sim UI
+  202/202. Not run on a watch.
 
 ### Step 13 — Wi-Fi tool apps
 - Goal: Sniffer, Airspace, Sentinel, Presence, Deauth, Beacon, Evil Portal, WiFi Analyzer hold

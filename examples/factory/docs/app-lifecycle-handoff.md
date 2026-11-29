@@ -4,8 +4,8 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
 "Findings outside the steps"). Design: [`app-lifecycle-design.md`](app-lifecycle-design.md).
 
 ## Where things are
-- **`refactor/app-lifecycle`** (off `dev`, not merged into it; `dev` has not moved since, so it
-  fast-forwards): Steps 0–10, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
+- **`refactor/app-lifecycle`** (off `dev`; `dev` = `fc93cf4`, later steps fast-forward it again):
+  Steps 0–10, 12, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
   audio, NFC, Wi-Fi and `wip/ui-job-queue` branches. Verified at `baa9d5a`: host tests 101/101
   (`examples/factory/tools/run_lifecycle_host_test.sh`), `twatch_ultra` + `emulator_watch_ultra`
   build (flash 63.7 %, static RAM 130436 B), simulator `web_api_test.mjs` 465/465 on fresh
@@ -27,10 +27,9 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
   ~250 ms window); a scan in flight outlives the stop and holds Bluetooth for up to 3 s, so the
   suite now waits for `scanning:false` after stopping Sentinel (the inline scan hid this by blocking
   the UI thread).
-- Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` and `wip/ui-job-queue` are merged; their
-  worktrees in `/Users/piotrbartkiewicz/Development/lifecycle-wt/` can go: `git worktree remove
-  <path>` for each LilyGoLib and LilyGoLib-PlatformIO worktree, then delete the folder. The `wifi`
-  one holds the local TSan env (below, uncommitted) and has `wip/ui-job-queue` checked out.
+- Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` and `wip/ui-job-queue` are merged and
+  deleted (also `origin/wip/ui-job-queue`), and their worktrees (`lifecycle-wt/`) removed.
+  `dev` was fast-forwarded to `refactor/app-lifecycle` at `fc93cf4` (2026-11-29, user's call).
 
 ### ThreadSanitizer build of the simulator (how the crash was found)
 In a LilyGoLib-PlatformIO checkout add an env (local, not committed) and a two-line extra script:
@@ -50,13 +49,12 @@ for reports where a thread other than the main one has `lv_*` frames.
 
 ## Next steps, in order
 1. ~~Fix and merge `wip/ui-job-queue`~~ — done (above).
-2. **Step 12 — Wi-Fi yields to Bluetooth watch apps** (the split policy the user chose): add a part
-   `wifi_yields_to_bluetooth` in front of the stack in `lifecycle/resources/bluetooth_resource.cpp`
-   (`s_bluetooth_app_parts`): acquire refuses while a web Wi-Fi tool holds the radio
-   (`tools_wifi_claim` owner → "Stop <tool> first."), else `resource_gate_hush(&wifi_gate,
-   "Bluetooth", …)`; release unhushes. Publish `system.wifi.pausing {app}` before the link goes
-   down. The web BLE tools keep `bluetooth_web_tool_resources` (stack only, Wi-Fi stays up). Sim
-   test: open BLE Scanner → `gates["Wi-Fi"].hushes == 1`, close → 0, refused while a claim is held.
+2. ~~Step 12 — Wi-Fi yields to Bluetooth watch apps~~ — done (plan, Step 12 "Done as"): a
+   Bluetooth watch app pauses Wi-Fi (refused with "Stop Wi-Fi Sniffer first." while a web Wi-Fi
+   tool holds the radio), the desktop gets `system.wifi.pausing {by, app}` and a tray note, the
+   web BLE tools keep both radios. Not covered: the ESP-NOW link (`web_tool_link`) and the Wi-Fi
+   watch apps don't claim the radio, so a pause cuts the link off; nothing refuses a Wi-Fi tool
+   claim during a pause (no path reaches one now: the desktop's link is down, one app at a time).
 3. **Step 13 — Wi-Fi apps declare `require`** on the gate; the quick-settings toggle as a persisted
    want (driver off when nobody wants Wi-Fi) is a visible change: confirm with the user first.
 4. **Step 16 — cleanup** after a device run: lower `lifecycle_log`'s serial level
@@ -75,6 +73,12 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   while playing.
 - **NFC:** read a card, NFC Card share/replay, "NFC stopped and powered off" on close, web scan
   stops when an NFC app opens, 503 while one is open.
+- **Wi-Fi pause (Step 12):** with the desktop open, open BLE Scanner: the desktop shows "Wi-Fi
+  paused" (tray) and "Wi-Fi is paused while BLE Scanner is open…" (banner); logs `wifi: paused
+  for 'BLE Scanner' (Bluetooth)`, then `ble: started`; `/api/monitor` after closing: RAM back,
+  `wifi: back after 'BLE Scanner'`, the saved network rejoined, the desktop reconnects without a
+  PIN. Note the internal RAM gained while paused. An automation rule fires during the pause.
+  With the web Sniffer running, BLE Scanner shows "Stop Wi-Fi Sniffer first." and Wi-Fi stays.
 - **Wi-Fi / web:** boot with and without a saved network (`stack=6144 socks=4`, fallback AP after
   ~20 s), "Set up from phone", quick-settings toggle, idle-off, each security tool, mirroring +
   file listing together (4 sockets).
