@@ -741,7 +741,7 @@ static bool take_app_resources(app_t *app, const char *name)
 {
     ram_watch_app_opened(name);
     resource_error_t error;
-    if (open_app_lease_take(app ? app->resources : NULL, &error)) return true;
+    if (open_app_lease_take(name, app ? app->resources : NULL, &error)) return true;
     ram_watch_app_refused(error.message);
     ui_resource_notice_show(name, error.message);
     return false;
