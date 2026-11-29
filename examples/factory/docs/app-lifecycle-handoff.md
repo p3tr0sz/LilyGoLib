@@ -97,22 +97,65 @@ RAM figures, the radio coexistence and the sleep/boot paths have only been reaso
      a flash (don't reformat a mountable FATFS; restore from `/sd/config` when `<flash>/config` is
      empty). Root-cause via `partitions.csv` + the FFat mount path. Painful for device testing.
 
-### Device run (2026-11-29, first real T-Watch Ultra run — found two blocking RAM regressions)
-Flashed `042cf20` (dev == this, with the redaction + atomic-counter follow-ups). Reached the watch's
-web API over the LAN (`192.168.1.37`, paired). Two confirmed hardware crashes, both internal-RAM:
-- **Opening BLE Scanner crash-reboots the watch** instead of `ble_guard` refusing. The chain pauses
-  Wi-Fi then checks `ble_guard` (`free≥36 KB && largest≥12 KB`, `ble_guard.cpp:51`) and calls
-  `NimBLEDevice::init`, whose BT controller **aborts internally** under fragmented RAM (crash seen at
-  `free=24 KB / largest=13.8 KB`; a fresh boot is `36.7 / 26.6`). The `36/12` thresholds are the
-  **placeholders Step 16 was meant to tune from a device measurement** — now shown too low. Fix:
-  retune from the real `ble: started free/largest` cost + check the controller's memory class; make
-  it a graceful "Can't open BLE Scanner".
-- **Setup/provisioning mode reboot-loops** (no saved network): `WiFi.scanNetworks` from `/prov/scan`
-  has **no RAM guard** (BLE does), at ~31 KB free / 21 KB largest. Fix: guard the scan (degrade to
-  "retrying…"); gate idle-off by `web_provision_busy()` (`web_core.cpp:856`). Joining from the watch's
-  own WiFi app works (STA scan is lighter) and boots to the stable web-desktop mode.
-- Blocker for next iteration: **no crash visibility** (RAM-only logs, suppressed serial). First fix =
-  expose `esp_reset_reason()` + `crashed_app` in `/api/monitor` so the next run is diagnosable.
+### Device run (2026-11-29, first real T-Watch Ultra run — found + fixed two RAM crashes)
+Flashed the branch, reached the watch's web API over the LAN (`192.168.1.37`, paired with the
+Settings > Web desktop PIN; `/api/monitor`, `/api/logs`, `/api/input`). Found two blocking
+internal-RAM crashes, fixed all three items below, and re-verified on hardware. Fixes are on
+`origin/dev` (`80ef936`..`d025773`), host-tested (114/114) + `twatch_ultra` built, flashed, retested:
+- **BLE-open crash → fixed.** Chain pauses Wi-Fi then `ble_guard` → `NimBLEDevice::init`, whose BT
+  controller **aborts internally** under a fragmented heap (crash seen at `free=24 KB/largest=13.8 KB`).
+  The `36/12 KB` floors were Step-16 placeholders, too low. Raised to **40 KB free / 20 KB largest + a
+  12 KB DMA-largest check** (`ble_guard.cpp`); `ble_stack_begin` now logs `largest_dma`. After the fix
+  BLE Scanner opened + scanned + detected devices over two cycles, **no crash**. The refuse path
+  (`largest < 20 KB`) is covered but wasn't re-triggered (the Wi-Fi pause kept lifting largest back
+  over the floor). The `40/20/12` values are still interim — see the measured cost below.
+- **Setup/provisioning reboot-loop → fixed.** `/prov/scan`'s `WiFi.scanNetworks` had no RAM guard
+  (BLE does). Added a free/largest guard (`web_provision.cpp`) that degrades to "retrying…"; gated
+  idle-off by `web_provision_busy()` (`web_core.cpp`). Joining from the watch's own WiFi app is the
+  reliable path (STA scan is lighter; boots to the stable web-desktop mode).
+- **Crash visibility → added.** `/api/monitor` now carries `"reset":{reason,crashed,crashed_app}`
+  (`esp_reset_reason` + the boot crash report), so the next crash reboot is diagnosable. Serial stays
+  blind (`CORE_DEBUG_LEVEL=0`, IDF console not on the readable USB).
+
+**Measured Bluetooth cost (the real Step-16 numbers).** Open → Wi-Fi pause frees ~21.5 KB internal;
+the BT stack init costs **~37 KB free** (`free 78.7→41.4 KB` across init), `largest 38.9→32.8 KB`,
+`largest_dma 38.9→32.8 KB`. So `40 KB free` is tight-but-covered given the pause, and the crash was a
+**contiguous-block** failure — the `20 KB largest` floor is the real fix.
+
+**Root cause — heap fragmentation (deeper finding).** Each BLE open/close (the Wi-Fi pause→BT→resume
+cycle) permanently shrinks the largest contiguous internal block and doesn't fully return free:
+largest **38.9 → 24.6 → 20.5 → 18.4 → 17.4 KB** over two cycles (free −5.5 KB then −1 KB). After enough
+cycles / a long session the largest block drops below the BT controller's need → the controller
+aborts → the original crash. `ble_guard` now refuses gracefully before that point; the deeper fix is
+the fragmentation itself (Memory headroom roadmap).
+
+### Memory headroom roadmap (internal RAM is the hard constraint)
+Internal DRAM is 320 KB; ~130 KB is static firmware, and at runtime (web desktop up) only **~27 KB is
+free / ~17 KB in the largest contiguous block** — that's the ceiling for anything heavy. PSRAM
+(~7.7 MB free) can't absorb it: task stacks and `.bss` can't live there, and the BT/Wi-Fi controllers
+need internal DMA-capable RAM. NimBLE's *host* pools are already external
+(`CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=1`); the ~37 KB BT cost is mostly the controller, which
+can't move. In priority order:
+1. **Right-size the big task stacks from measured high-water marks.** Arduino loop task 30 KB, httpd
+   6 KB, web workers 12 KB each — all stuck internal (stacks can't be PSRAM here; item 4). If the loop
+   task only uses ~15 KB, reclaim the rest safely, no PSRAM, no config change. Expose
+   `uxTaskGetStackHighWaterMark` for the key tasks in `/api/monitor` to measure, then trim. Easiest
+   safe win (~10–15 KB).
+2. **Reserve a contiguous internal pool for the BT controller** so each enable reuses the same block
+   instead of carving a fresh hole — fixes the per-cycle largest-block fragmentation (the root cause
+   above). A running TLSF heap can't be defragmented (fixed pointers), so reservation is the only lever.
+3. **Move resident `.bss`/static objects to PSRAM** via the existing `psram_object<T>`, after an
+   ISR/DMA-safety audit of each (PSRAM is unsafe from an ISR / while the flash cache is disabled, and
+   can't back DMA): `LilyGoNfc` ~9.9 KB (already vetted CPU-only), `g_cnxMgr` ~3.8 KB, `ftm_initiator`
+   ~2.8 KB, `NFCReader`/`s_custom_ssids` ~2 KB each → ~15–20 KB total.
+4. **`CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` is NOT a quick win.** It's an IDF sdkconfig option
+   baked into Arduino 2.0.17's precompiled libs (can't set via `build_flags`; needs an
+   `esp32-arduino-lib-builder` rebuild or arduino-as-IDF-component). And even enabled it wouldn't move
+   the stacks that matter: a PSRAM stack crashes while the flash cache is disabled (flash writes, NVS,
+   FATFS/SD, some ISRs), which the loop/httpd/worker tasks all do. Only flash-free, non-ISR,
+   non-perf-critical tasks could use it — none of the big ones here.
+5. **Long-term:** a core / IDF-5.x upgrade has genuinely better PSRAM-stack support — the real fix for
+   the stack pressure, but a large, risky migration.
 
 ## Device checklist (no watch was connected)
 Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/largest`.
