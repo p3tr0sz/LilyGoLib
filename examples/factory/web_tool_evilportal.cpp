@@ -21,6 +21,7 @@
 #include <dirent.h>
 #include <string>
 #include <vector>
+#include <atomic>
 #include <mutex>
 #include <algorithm>
 
@@ -165,7 +166,11 @@ static const char *SSID_PRESETS[] = {
 
 /* ═══════════════════════════════════════════════ State ══════════════════════ */
 
-static bool s_active = false;
+/* s_active is read on the server task by the captive path (web_evilportal_captive and the probe
+ * counters) while it is written on the UI thread (portal_begin/portal_finish), so it is atomic;
+ * the other portal state is touched on the UI thread (routes go through tools_on_ui, the captive
+ * handler's state through web_ui_call). */
+static std::atomic<bool> s_active{false};
 static int  s_mode = EP_MODE_STANDALONE;
 static char s_ssid[33] = "";
 static char s_gateway[16] = "192.168.4.1";
@@ -436,93 +441,102 @@ static int classify_user_agent(const char *ua)
     return 5;
 }
 
+/* Runs on the server task. The portal state (counters, captures, the active template) lives on the
+ * UI thread, so each touch of it is a web_ui_call; the body read, the HTML response and the SD log
+ * stay here. */
 static void handle_captive_request(web_req_t *r)
 {
-    if (!s_active) return;
-    s_probes_total++;
-    int vendor = classify_user_agent(r->user_agent);
-    if (vendor >= 0 && vendor < 6) s_vendor_counts[vendor]++;
+    const int vendor = classify_user_agent(r->user_agent);
+    const bool is_login = !strcmp(r->method, "POST") && !strcmp(r->path, "/login");
 
-    if (!strcmp(r->method, "POST") && !strcmp(r->path, "/login")) {
-        std::string body;
-        if (!web_read_body(r, body, 2048)) {
-            web_resp_html(r, 400, "<!doctype html><title>Login error</title><p>Form too large or incomplete. Go back and try again.</p>");
-            return;
-        }
-        capture_t cap;
-        memset(&cap, 0, sizeof(cap));
-        cap.ts = tools_epoch();
-        snprintf(cap.url, sizeof(cap.url), "%s", r->path);
-        const char *p = body.c_str();
-        while (*p) {
-            while (*p == '&' || *p == ' ') p++;
-            if (!*p) break;
-            const char *pe = strchr(p, '&');
-            size_t len = pe ? (size_t)(pe - p) : strlen(p);
-            if (!strncmp(p, "username=", 9)) url_decode(cap.username, sizeof(cap.username), p + 9, len - 9);
-            else if (!strncmp(p, "password=", 9)) url_decode(cap.password, sizeof(cap.password), p + 9, len - 9);
-            p += len;
-        }
-        if (!cap.username[0] || !cap.password[0]) {
-            web_resp_html(r, 400, "<!doctype html><title>Login error</title><p>Username and password are required. Go back and try again.</p>");
-            return;
-        }
-
-        cap.verify = (s_verify && s_mode == EP_MODE_TWIN) ? CAP_VERIFY_QUEUED : CAP_VERIFY_OFF;
-        bool stored = false;
-        {
-            std::lock_guard<std::mutex> lk(s_captures_mx);
-            if (s_captures.size() < MAX_CAPTURES) {
-                for (const auto &c : s_captures) {
-                    if (!strcmp(c.password, cap.password) && !strcmp(c.username, cap.username)) {
-                        s_confirmed++;
-                        break;
-                    }
-                }
-                s_captures.push_back(cap);
-                s_attempts++;
-                stored = true;
-            }
-        }
-        if (!stored) {
-            web_resp_html(r, 409, "<!doctype html><title>Capture full</title><p>Capture storage is full. Ask the test operator to clear it.</p>");
-            return;
-        }
-
-#ifdef ARDUINO
-        if (s_logpath[0]) {
-            web_plat_io_lock();
-            FILE *f = fopen(s_logpath, "a");
-            web_plat_io_unlock();
-            if (!f) set_error("Could not append to the SD capture log");
-            else {
-                fprintf(f, "%lld", (long long)cap.ts);
-                const char *fields[] = {cap.username, cap.password};
-                for (const char *field : fields) {
-                    fputc(',', f);
-                    if (*field == '=' || *field == '+' || *field == '-' || *field == '@') fputc('\'', f);
-                    fputc('"', f);
-                    for (const char *q = field; *q; q++) {
-                        if (*q == '"') fputc('"', f);
-                        fputc(*q, f);
-                    }
-                    fputc('"', f);
-                }
-                fputc('\n', f);
-                fclose(f);
-            }
-        }
-#endif
-        serve_captive_html(r, SUCCESS_HTML);
+    /* Count the probe, and for a page request take a stable copy of the active template. */
+    bool active = false;
+    std::string tpl;
+    web_ui_call([&] {
+        if (!s_active) return;
+        active = true;
+        s_probes_total++;
+        if (vendor >= 0 && vendor < 6) s_vendor_counts[vendor]++;
+        if (!is_login) tpl = s_active_template ? s_active_template : TEMPLATE_DEFAULT;
+    });
+    if (!active) return;        /* the portal stopped between the route check and here */
+    if (!is_login) {
+        serve_captive_html(r, tpl.c_str());
         return;
     }
-    /* Copy the template bytes before serving. The lifecycle (auto-stop runs on the main-loop
-     * task) can null or replace s_active_template concurrently with this HTTP-task read; copying
-     * up front means the send works from stable local bytes. A torn read at worst serves the
-     * default page. (A full fix would guard the s_active/s_active_template/s_custom_html trio with
-     * a mutex; that is left as a reviewed follow-up.) */
-    std::string tpl = s_active_template ? s_active_template : TEMPLATE_DEFAULT;
-    serve_captive_html(r, tpl.c_str());
+
+    std::string body;
+    if (!web_read_body(r, body, 2048)) {
+        web_resp_html(r, 400, "<!doctype html><title>Login error</title><p>Form too large or incomplete. Go back and try again.</p>");
+        return;
+    }
+    capture_t cap;
+    memset(&cap, 0, sizeof(cap));
+    cap.ts = tools_epoch();
+    snprintf(cap.url, sizeof(cap.url), "%s", r->path);
+    const char *p = body.c_str();
+    while (*p) {
+        while (*p == '&' || *p == ' ') p++;
+        if (!*p) break;
+        const char *pe = strchr(p, '&');
+        size_t len = pe ? (size_t)(pe - p) : strlen(p);
+        if (!strncmp(p, "username=", 9)) url_decode(cap.username, sizeof(cap.username), p + 9, len - 9);
+        else if (!strncmp(p, "password=", 9)) url_decode(cap.password, sizeof(cap.password), p + 9, len - 9);
+        p += len;
+    }
+    if (!cap.username[0] || !cap.password[0]) {
+        web_resp_html(r, 400, "<!doctype html><title>Login error</title><p>Username and password are required. Go back and try again.</p>");
+        return;
+    }
+
+    bool stored = false;
+    char logpath[sizeof(s_logpath)] = "";
+    web_ui_call([&] {
+        cap.verify = (s_verify && s_mode == EP_MODE_TWIN) ? CAP_VERIFY_QUEUED : CAP_VERIFY_OFF;
+        std::lock_guard<std::mutex> lk(s_captures_mx);
+        if (s_captures.size() < MAX_CAPTURES) {
+            for (const auto &c : s_captures) {
+                if (!strcmp(c.password, cap.password) && !strcmp(c.username, cap.username)) {
+                    s_confirmed++;
+                    break;
+                }
+            }
+            s_captures.push_back(cap);
+            s_attempts++;
+            stored = true;
+        }
+        snprintf(logpath, sizeof(logpath), "%s", s_logpath);
+    });
+    if (!stored) {
+        web_resp_html(r, 409, "<!doctype html><title>Capture full</title><p>Capture storage is full. Ask the test operator to clear it.</p>");
+        return;
+    }
+
+#ifdef ARDUINO
+    if (logpath[0]) {
+        web_plat_io_lock();
+        FILE *f = fopen(logpath, "a");
+        web_plat_io_unlock();
+        if (!f) web_ui_call([] { set_error("Could not append to the SD capture log"); });
+        else {
+            fprintf(f, "%lld", (long long)cap.ts);
+            const char *fields[] = {cap.username, cap.password};
+            for (const char *field : fields) {
+                fputc(',', f);
+                if (*field == '=' || *field == '+' || *field == '-' || *field == '@') fputc('\'', f);
+                fputc('"', f);
+                for (const char *q = field; *q; q++) {
+                    if (*q == '"') fputc('"', f);
+                    fputc(*q, f);
+                }
+                fputc('"', f);
+            }
+            fputc('\n', f);
+            fclose(f);
+        }
+    }
+#endif
+    serve_captive_html(r, SUCCESS_HTML);
 }
 
 /* ═══════════════════════════════════════════════ Vendor names ══════════════ */
@@ -543,7 +557,8 @@ static const char *vendor_name(int id)
 
 static const char *const APPS[] = { "Evil Portal", NULL };
 
-static void status_json(web_req_t *r)
+/* UI thread. */
+static std::string status_text(void)
 {
     std::string j = "{\"active\":" + std::string(s_active ? "true" : "false");
     if (s_active) {
@@ -611,7 +626,13 @@ static void status_json(web_req_t *r)
     j += ",\"logPath\":"; web_json_str(j, s_logpath);
     j += "}";
     j += "}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void status_json(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = status_text(); })) web_resp_json(r, 200, j);
 }
 
 /* ── Shared portal lifecycle (HTTP and native watch UI) ── */
@@ -747,11 +768,17 @@ static void start_standalone(web_req_t *r)
         web_resp_error(r, 400, "authorization_required", "Confirm that you own or may test this network"); return;
     }
     if (ssid.empty()) ssid = "Free Wi-Fi";
-    int rc = portal_begin(EP_MODE_STANDALONE, ssid.c_str(), (int)template_idx,
+    int rc = 0;
+    char err[160] = "", ssid_out[33] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = portal_begin(EP_MODE_STANDALONE, ssid.c_str(), (int)template_idx,
                           gateway.empty() ? NULL : gateway.c_str(), NULL, 1, false);
-    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "ap_failed", s_error); return; }
+        snprintf(err, sizeof(err), "%s", s_error);
+        snprintf(ssid_out, sizeof(ssid_out), "%s", s_ssid);
+    })) return;
+    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "ap_failed", err); return; }
     std::string j = "{\"ok\":true,\"ssid\":";
-    web_json_str(j, s_ssid);
+    web_json_str(j, ssid_out);
     j += ",\"mode\":\"standalone\"}";
     web_resp_json(r, 200, j);
 }
@@ -789,12 +816,18 @@ static void start_twin(web_req_t *r)
                &bytes[0], &bytes[1], &bytes[2], &bytes[3], &bytes[4], &bytes[5], &used) != 6 || used != 17) {
         web_resp_error(r, 400, "bad_request", "invalid BSSID format"); return;
     }
-    int rc = portal_begin(EP_MODE_TWIN, ssid.c_str(), (int)template_idx,
+    int rc = 0;
+    char err[160] = "", ssid_out[33] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = portal_begin(EP_MODE_TWIN, ssid.c_str(), (int)template_idx,
                           gateway.empty() ? NULL : gateway.c_str(), bssid.c_str(), (int)channel, coherent,
                           psk.empty() ? NULL : psk.c_str());
-    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "unavailable" : "ap_failed", s_error); return; }
+        snprintf(err, sizeof(err), "%s", s_error);
+        snprintf(ssid_out, sizeof(ssid_out), "%s", s_ssid);
+    })) return;
+    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "unavailable" : "ap_failed", err); return; }
     std::string j = "{\"ok\":true,\"mode\":\"twin\",\"ssid\":";
-    web_json_str(j, s_ssid);
+    web_json_str(j, ssid_out);
     j += "}";
     web_resp_json(r, 200, j);
 }
@@ -831,16 +864,25 @@ static void start_karma(web_req_t *r)
     if (web_json_has(body, "channel") && (!web_json_get_num(body, "channel", &channel) || channel < 1 || channel > 13)) {
         web_resp_error(r, 400, "bad_request", "channel must be 1-13"); return;
     }
-    char ssid[33];
-    if (!best_karma_ssid(wanted, ssid)) {
+    int rc = 0;
+    bool found = false;
+    char err[160] = "", ssid_out[33] = "";
+    if (!tools_on_ui(r, [&] {
+        char ssid[33];
+        found = best_karma_ssid(wanted, ssid);
+        if (!found) return;
+        finish_karma_scan();
+        rc = portal_begin(EP_MODE_KARMA, ssid, (int)template_idx,
+                          gateway.empty() ? NULL : gateway.c_str(), NULL, (int)channel, false);
+        snprintf(err, sizeof(err), "%s", s_error);
+        snprintf(ssid_out, sizeof(ssid_out), "%s", s_ssid);
+    })) return;
+    if (!found) {
         web_resp_error(r, 409, "conflict", wanted.empty() ? "Run probe discovery first" : "Requested SSID was not discovered"); return;
     }
-    finish_karma_scan();
-    int rc = portal_begin(EP_MODE_KARMA, ssid, (int)template_idx,
-                          gateway.empty() ? NULL : gateway.c_str(), NULL, (int)channel, false);
-    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "ap_failed", s_error); return; }
+    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "ap_failed", err); return; }
     std::string j = "{\"ok\":true,\"mode\":\"karma\",\"ssid\":";
-    web_json_str(j, s_ssid);
+    web_json_str(j, ssid_out);
     j += "}";
     web_resp_json(r, 200, j);
 }
@@ -849,23 +891,22 @@ static void start_karma(web_req_t *r)
 
 static void stop_portal(web_req_t *r)
 {
-    finish_clone();
-    finish_karma_scan();
-    portal_finish();
+    if (!tools_on_ui(r, [&] { finish_clone(); finish_karma_scan(); portal_finish(); })) return;
     web_resp_ok(r);
 }
 
 static void reload_templates(web_req_t *r)
 {
-    int rejected = 0;
-    int count = scan_custom_templates(&rejected);
+    int rejected = 0, count = 0;
+    if (!tools_on_ui(r, [&] { count = scan_custom_templates(&rejected); })) return;
     std::string extra = "\"count\":" + tools_int(count) + ",\"rejected\":" + tools_int(rejected);
     web_resp_ok(r, extra.c_str());
 }
 
 /* ── Captures ── */
 
-static void get_captures(web_req_t *r)
+/* UI thread. */
+static std::string captures_text(void)
 {
     std::lock_guard<std::mutex> lk(s_captures_mx);
     std::string j = "{\"captures\":[";
@@ -893,19 +934,27 @@ static void get_captures(web_req_t *r)
         j += ",\"ts\":" + tools_int(s_captures[i].ts) + "}";
     }
     j += "]}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void get_captures(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = captures_text(); })) web_resp_json(r, 200, j);
 }
 
 static void clear_captures(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_captures_mx);
-    s_captures.clear(); s_attempts = 0; s_confirmed = 0;
-    s_verified_ok = s_verified_bad = 0;
-    s_verify_cancel = s_verify_running;
+    if (!tools_on_ui(r, [&] {
+        std::lock_guard<std::mutex> lk(s_captures_mx);
+        s_captures.clear(); s_attempts = 0; s_confirmed = 0;
+        s_verified_ok = s_verified_bad = 0;
+        s_verify_cancel = s_verify_running;
 #ifdef ARDUINO
-    if (s_logpath[0]) remove(s_logpath);
-    s_logpath[0] = 0;
+        if (s_logpath[0]) remove(s_logpath);
+        s_logpath[0] = 0;
 #endif
+    })) return;
     web_resp_ok(r);
 }
 
@@ -917,39 +966,54 @@ static void update_settings(web_req_t *r)
     double number;
     bool flag;
     if (!tools_read_json(r, body)) return;
+    /* Validate and gather on this thread; apply on the UI thread (where the portal state lives). */
+    bool has_pwd = false, has_verify = false, has_gateway = false, has_debug = false, has_base = false, has_ext = false;
+    int pwd_mode = 0; bool verify = false, debug = false; uint16_t base_s = 0, ext_s = 0;
     if (web_json_has(body, "pwdMode")) {
         if (!web_json_get_num(body, "pwdMode", &number) || number < EP_PWD_FULL || number > EP_PWD_LENGTH) {
             web_resp_error(r, 400, "bad_request", "pwdMode must be 0-3"); return;
         }
-        s_pwd_mode = (int)number;
+        pwd_mode = (int)number; has_pwd = true;
     }
     if (web_json_has(body, "verify")) {
         if (!web_json_get_bool(body, "verify", &flag)) {
             web_resp_error(r, 400, "bad_request", "verify must be boolean"); return;
         }
-        s_verify = flag;
+        verify = flag; has_verify = true;
     }
     if (web_json_get_str(body, "gateway", gateway)) {
         if (!valid_ipv4(gateway.c_str())) { web_resp_error(r, 400, "bad_request", "invalid gateway IPv4 address"); return; }
-        if (s_active) { web_resp_error(r, 409, "conflict", "stop the portal before changing gateway"); return; }
-        snprintf(s_gateway, sizeof(s_gateway), "%s", gateway.c_str());
+        has_gateway = true;
     }
     if (web_json_has(body, "debug")) {
         web_json_get_bool(body, "debug", &flag);
-        s_debug = flag;
+        debug = flag; has_debug = true;
     }
     if (web_json_has(body, "autoStopBase")) {
         if (!web_json_get_num(body, "autoStopBase", &number) || number < 0 || number > 3600) {
             web_resp_error(r, 400, "bad_request", "autoStopBase: 0-3600 seconds"); return;
         }
-        s_auto_base_s = (uint16_t)number;
+        base_s = (uint16_t)number; has_base = true;
     }
     if (web_json_has(body, "autoStopExtended")) {
         if (!web_json_get_num(body, "autoStopExtended", &number) || number < 0 || number > 3600) {
             web_resp_error(r, 400, "bad_request", "autoStopExtended: 0-3600 seconds"); return;
         }
-        s_auto_extended_s = (uint16_t)number;
+        ext_s = (uint16_t)number; has_ext = true;
     }
+    bool gateway_rejected = false;
+    if (!tools_on_ui(r, [&] {
+        if (has_pwd) s_pwd_mode = pwd_mode;
+        if (has_verify) s_verify = verify;
+        if (has_gateway) {
+            if (s_active) { gateway_rejected = true; return; }
+            snprintf(s_gateway, sizeof(s_gateway), "%s", gateway.c_str());
+        }
+        if (has_debug) s_debug = debug;
+        if (has_base) s_auto_base_s = base_s;
+        if (has_ext) s_auto_extended_s = ext_s;
+    })) return;
+    if (gateway_rejected) { web_resp_error(r, 409, "conflict", "stop the portal before changing gateway"); return; }
     web_resp_ok(r);
 }
 
@@ -1070,17 +1134,20 @@ static void karma_scan(web_req_t *r)
     if (web_json_has(body, "seconds") && (!web_json_get_num(body, "seconds", &seconds) || seconds < 1 || seconds > 120)) {
         web_resp_error(r, 400, "bad_request", "seconds must be 1-120"); return;
     }
-    int rc = begin_karma_scan((int)seconds);
+    int rc = 0;
+    char err[160] = "";
+    if (!tools_on_ui(r, [&] { rc = begin_karma_scan((int)seconds); snprintf(err, sizeof(err), "%s", s_error); })) return;
     if (rc) {
         web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : rc == 503 ? "busy" : "unavailable",
-                       rc == 409 ? "Stop the portal or current probe discovery first" : s_error);
+                       rc == 409 ? "Stop the portal or current probe discovery first" : err);
         return;
     }
     std::string j = "{\"ok\":true,\"scanning\":true,\"seconds\":" + tools_int((long long)seconds) + "}";
     web_resp_json(r, 202, j);
 }
 
-static void karma_list(web_req_t *r)
+/* UI thread. */
+static std::string karma_text(void)
 {
     std::lock_guard<std::mutex> lk(s_karma_mx);
     std::string j = std::string("{\"scanning\":") + (s_karma_scanning ? "true" : "false") + ",\"probes\":[";
@@ -1096,7 +1163,13 @@ static void karma_list(web_req_t *r)
         j += "}";
     }
     j += "]}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void karma_list(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = karma_text(); })) web_resp_json(r, 200, j);
 }
 
 /* ── Clone an authorized open lab AP's already-safe captive page ── */
@@ -1219,10 +1292,16 @@ static void clone_page(web_req_t *r)
         web_resp_error(r, 400, "authorization_required", "Confirm that you own or may clone this open lab network"); return;
     }
     web_json_get_str(body, "ssid", ssid);
-    int rc = begin_clone(ssid.c_str());
-    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : "unavailable", s_error); return; }
+    int rc = 0;
+    char err[160] = "", clone_ssid[33] = "";
+    if (!tools_on_ui(r, [&] {
+        rc = begin_clone(ssid.c_str());
+        snprintf(err, sizeof(err), "%s", s_error);
+        snprintf(clone_ssid, sizeof(clone_ssid), "%s", s_clone_ssid);
+    })) return;
+    if (rc) { web_resp_error(r, rc, rc == 400 ? "bad_request" : rc == 409 ? "conflict" : "unavailable", err); return; }
     std::string j = "{\"ok\":true,\"cloning\":true,\"ssid\":";
-    web_json_str(j, s_clone_ssid);
+    web_json_str(j, clone_ssid);
     j += "}";
     web_resp_json(r, 202, j);
 }
@@ -1308,45 +1387,21 @@ static bool handle(web_req_t *r)
         std::string body, action;
         if (!tools_read_json(r, body)) return true;
         web_json_get_str(body, "action", action);
+        /* Validate input on this thread; apply state on the UI thread. rc: 0 ok, else the HTTP
+         * status, with msg the message. */
+        std::string user, pass, ssid, client;
+        bool valid = false, verr = false, success = true;
+        double hits = 1, rssi = -60, channel = 1;
         if (action == "creds") {
-            if (!s_active) { web_resp_error(r, 409, "conflict", "start the portal first"); return true; }
-            capture_t cap = {};
-            cap.ts = tools_epoch();
-            snprintf(cap.url, sizeof(cap.url), "/login");
-            std::string user, pass;
             web_json_get_str(body, "username", user);
             web_json_get_str(body, "password", pass);
             if (user.empty() || pass.empty()) { web_resp_error(r, 400, "bad_request", "username and password required"); return true; }
-            snprintf(cap.username, sizeof(cap.username), "%s", user.c_str());
-            snprintf(cap.password, sizeof(cap.password), "%s", pass.c_str());
-            cap.verify = (s_verify && s_mode == EP_MODE_TWIN) ? CAP_VERIFY_QUEUED : CAP_VERIFY_OFF;
-            std::lock_guard<std::mutex> lk(s_captures_mx);
-            if (s_captures.size() >= MAX_CAPTURES) { web_resp_error(r, 409, "conflict", "capture store full"); return true; }
-            s_captures.push_back(cap);
-            s_attempts++;
-        } else if (action == "client") {
-            if (s_clients < 16) s_clients++;
         } else if (action == "clone") {
-            if (!s_cloning) { web_resp_error(r, 409, "conflict", "start page cloning first"); return true; }
-            bool success = true;
             web_json_get_bool(body, "ok", &success);
-            if (success) {
-                std::string html = std::string("<!doctype html><html><head><title>Cloned lab portal</title></head><body><h1>Cloned: ") + s_clone_ssid +
-                    "</h1><form method='post' action='/login'><input name='username'><input type='password' name='password'></form></body></html>";
-                int saved = save_cloned_template(html);
-                if (saved > 0) s_clone_bytes = saved;
-            } else set_error("Simulator clone request failed");
-            finish_clone();
         } else if (action == "verify") {
-            if (!s_verify_running) { web_resp_error(r, 409, "conflict", "no PSK verification is pending"); return true; }
-            bool valid = false, error = false;
             web_json_get_bool(body, "valid", &valid);
-            web_json_get_bool(body, "error", &error);
-            complete_verification(valid, error);
+            web_json_get_bool(body, "error", &verr);
         } else if (action == "probe") {
-            if (!s_karma_scanning) { web_resp_error(r, 409, "conflict", "start probe discovery first"); return true; }
-            std::string ssid, client;
-            double hits = 1, rssi = -60, channel = 1;
             web_json_get_str(body, "ssid", ssid);
             web_json_get_str(body, "mac", client);
             web_json_get_num(body, "hits", &hits);
@@ -1356,11 +1411,45 @@ static bool handle(web_req_t *r)
             if (ssid.empty() || ssid.size() > 32 || hits < 1 || hits > 100) {
                 web_resp_error(r, 400, "bad_request", "ssid: 1-32 bytes; hits: 1-100"); return true;
             }
-            for (int i = 0; i < (int)hits; i++) record_probe(ssid.c_str(), client.c_str(), (int)rssi, (int)channel);
-        } else {
+        } else if (action != "client") {
             web_resp_error(r, 400, "bad_request", "unknown simulator action"); return true;
         }
-        web_resp_ok(r);
+        int rc = 0;
+        const char *msg = NULL;
+        if (!tools_on_ui(r, [&] {
+            if (action == "creds") {
+                if (!s_active) { rc = 409; msg = "start the portal first"; return; }
+                capture_t cap = {};
+                cap.ts = tools_epoch();
+                snprintf(cap.url, sizeof(cap.url), "/login");
+                snprintf(cap.username, sizeof(cap.username), "%s", user.c_str());
+                snprintf(cap.password, sizeof(cap.password), "%s", pass.c_str());
+                cap.verify = (s_verify && s_mode == EP_MODE_TWIN) ? CAP_VERIFY_QUEUED : CAP_VERIFY_OFF;
+                std::lock_guard<std::mutex> lk(s_captures_mx);
+                if (s_captures.size() >= MAX_CAPTURES) { rc = 409; msg = "capture store full"; return; }
+                s_captures.push_back(cap);
+                s_attempts++;
+            } else if (action == "client") {
+                if (s_clients < 16) s_clients++;
+            } else if (action == "clone") {
+                if (!s_cloning) { rc = 409; msg = "start page cloning first"; return; }
+                if (success) {
+                    std::string html = std::string("<!doctype html><html><head><title>Cloned lab portal</title></head><body><h1>Cloned: ") + s_clone_ssid +
+                        "</h1><form method='post' action='/login'><input name='username'><input type='password' name='password'></form></body></html>";
+                    int saved = save_cloned_template(html);
+                    if (saved > 0) s_clone_bytes = saved;
+                } else set_error("Simulator clone request failed");
+                finish_clone();
+            } else if (action == "verify") {
+                if (!s_verify_running) { rc = 409; msg = "no PSK verification is pending"; return; }
+                complete_verification(valid, verr);
+            } else if (action == "probe") {
+                if (!s_karma_scanning) { rc = 409; msg = "start probe discovery first"; return; }
+                for (int i = 0; i < (int)hits; i++) record_probe(ssid.c_str(), client.c_str(), (int)rssi, (int)channel);
+            }
+        })) return true;
+        if (rc) web_resp_error(r, rc, "conflict", msg);
+        else web_resp_ok(r);
         return true;
     }
 #endif
