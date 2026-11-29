@@ -11,11 +11,15 @@ OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
 # The pure blocks under test, then their tests (one tools/lifecycle_test_<block>.cpp each) and the
 # fake platform half (internal RAM, log) that stands in for lifecycle_platform_{esp,sim}.cpp.
 BLOCKS=(
+    "$ROOT/lifecycle/app_resource.cpp"
+    "$ROOT/lifecycle/resource_counter.cpp"
     "$ROOT/lifecycle/ram_watch.cpp"
 )
 TESTS=(
     "$ROOT/tools/lifecycle_host_test.cpp"
     "$ROOT/tools/lifecycle_test_platform.cpp"
+    "$ROOT/tools/lifecycle_test_fakes.cpp"
+    "$ROOT/tools/lifecycle_test_resource_counter.cpp"
     "$ROOT/tools/lifecycle_test_ram_watch.cpp"
 )
 
