@@ -25,7 +25,7 @@ static uint32_t s_imu_asked = 0;
 static void get_sensors(web_req_t *r)
 {
     web_hw_imu_t v;
-    web_ui_run([&] {
+    web_ui_call([&] {
         if (!s_imu_on) {
             web_hw_imu_power(true);
             s_imu_on = true;

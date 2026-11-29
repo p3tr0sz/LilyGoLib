@@ -117,7 +117,7 @@ static void scan_route(web_req_t *r)
     if (tools_busy(r, APPS)) return;
     bool ok = false;
     resource_error_t refused = {};
-    web_ui_run([&] {
+    web_ui_call([&] {
         ok = scanning() || reader_start(&refused);
         if (!ok) return;
         s_until = tools_now_ms() + (uint32_t)(secs * 1000);

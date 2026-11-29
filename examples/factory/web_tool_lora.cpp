@@ -205,12 +205,12 @@ static void config_route(web_req_t *r, bool patch)
 {
     if (tools_busy(r, APPS)) return;
     web_hw_lora_cfg_t c;
-    web_ui_run([&] { cfg_load(); c = s_cfg; });
+    web_ui_call([&] { cfg_load(); c = s_cfg; });
     if (patch) {
         std::string body;
         if (!tools_read_json(r, body) || !cfg_merge(r, body, c)) return;
         bool ok = false;
-        web_ui_run([&] {
+        web_ui_call([&] {
             s_cfg = c;
             cfg_save();
             ok = s_owned = web_hw_lora_apply(s_cfg);
@@ -239,7 +239,7 @@ static void send_route(web_req_t *r)
         return;
     }
     bool ok = false, full = false;
-    web_ui_run([&] {
+    web_ui_call([&] {
         full = s_tx_queue.size() >= TX_QUEUE;
         if (full || !radio_take()) return;
         s_tx_queue.push_back(data);         /* lora_tick sends it */
@@ -284,7 +284,7 @@ static void dev_inject(web_req_t *r)
     web_json_get_num(body, "snr", &snr);
     web_hw_sim_lora_inject(data, (int)rssi, (int)snr);
     bool received = false;
-    web_ui_run([&] { received = s_owned && s_cfg.listen; });
+    web_ui_call([&] { received = s_owned && s_cfg.listen; });
     web_resp_ok(r, received ? "\"received\":true" : "\"received\":false");
 }
 #endif

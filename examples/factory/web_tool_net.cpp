@@ -26,7 +26,7 @@ static bool s_scanning = false;
 static void get_net(web_req_t *r)
 {
     web_hw_net_t n;
-    web_ui_run([&] { web_hw_net_info(&n); });
+    web_ui_call([&] { web_hw_net_info(&n); });
     std::string j = std::string("{\"connected\":") + (n.connected ? "true" : "false") + ",\"ssid\":";
     web_json_str(j, n.ssid);
     j += ",\"ip\":";
@@ -53,7 +53,7 @@ static void resolve_route(web_req_t *r)
     }
     char ip[16] = "";
     int ms = 0, rc = -1;
-    web_ui_run([&] { rc = web_hw_net_resolve(host.c_str(), ip, sizeof(ip), &ms); });
+    web_ui_call([&] { rc = web_hw_net_resolve(host.c_str(), ip, sizeof(ip), &ms); });
     if (rc < 0) {
         web_resp_error(r, 409, "offline", "the watch is not on Wi-Fi");
         return;
@@ -74,7 +74,7 @@ static void tcp_route(web_req_t *r)
         return;
     }
     int ms = 0, rc = -1;
-    web_ui_run([&] { rc = web_hw_net_tcp(host.c_str(), (int)port, &ms); });
+    web_ui_call([&] { rc = web_hw_net_tcp(host.c_str(), (int)port, &ms); });
     if (rc < 0) {
         web_resp_error(r, 409, "offline", "the watch is not on Wi-Fi");
         return;

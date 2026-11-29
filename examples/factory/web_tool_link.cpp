@@ -64,7 +64,7 @@ static std::string link_json(void)
 static void get_link(web_req_t *r)
 {
     std::string j;
-    web_ui_run([&] { j = link_json(); });
+    web_ui_call([&] { j = link_json(); });
     web_resp_json(r, 200, j);
 }
 
@@ -78,7 +78,7 @@ static void enable_route(web_req_t *r)
         return;
     }
     bool enabled = false;
-    web_ui_run([&] { web_hw_link_set_enabled(on); enabled = web_hw_link_enabled(); });
+    web_ui_call([&] { web_hw_link_set_enabled(on); enabled = web_hw_link_enabled(); });
     web_plat_log("[web] ESP-NOW link %s", enabled ? "on" : "off");
     web_resp_ok(r, enabled ? "\"enabled\":true" : "\"enabled\":false");
 }
@@ -104,7 +104,7 @@ static void send_route(web_req_t *r)
     const char *slash = strrchr(path.c_str(), '/');
     std::string name = slash ? slash + 1 : path;
     int rc = 0;
-    web_ui_run([&] { rc = web_hw_link_send(host.c_str(), name.c_str(), mac.c_str()); });
+    web_ui_call([&] { rc = web_hw_link_send(host.c_str(), name.c_str(), mac.c_str()); });
     if (rc == 404) web_resp_error(r, 404, "not_found", "no such peer");
     else if (rc == 409) web_resp_error(r, 409, "conflict", "a transfer is already in flight");
     else if (rc == 503) web_resp_error(r, 503, "sd_missing", "could not read the file");
@@ -157,11 +157,11 @@ static bool link_handle(web_req_t *r)
         std::string body, name;
         web_read_body(r, body, 512);
         if (web_json_has(body, "rx")) {                     /* the inner {name,size} is the mock's; the sim uses a default */
-            web_ui_run([&] { web_hw_sim_link_rx("incoming.bin", 4096); });
+            web_ui_call([&] { web_hw_sim_link_rx("incoming.bin", 4096); });
         } else {
             name = "T-Watch-9F2A";
             web_json_get_str(body, "peer", name);
-            web_ui_run([&] { web_hw_sim_link_peer(name.c_str()); });
+            web_ui_call([&] { web_hw_sim_link_peer(name.c_str()); });
         }
         web_resp_ok(r);
         return true;
