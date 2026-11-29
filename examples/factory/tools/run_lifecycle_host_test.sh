@@ -24,6 +24,7 @@ TESTS=(
     "$ROOT/tools/lifecycle_test_resource_counter.cpp"
     "$ROOT/tools/lifecycle_test_resource_chain.cpp"
     "$ROOT/tools/lifecycle_test_app_lease.cpp"
+    "$ROOT/tools/lifecycle_test_resource_scope.cpp"
     "$ROOT/tools/lifecycle_test_ram_watch.cpp"
 )
 
