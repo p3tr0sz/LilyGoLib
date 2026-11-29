@@ -1288,8 +1288,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
   check('after a refusal the next launch opens it', r.json?.app === 'BLE Scanner' && r.json.holders?.Bluetooth === 1, r.json);
   s = await closeApp();
-  check('and closing gives Bluetooth back again', s?.app === '' && s.holders?.Bluetooth === 0, s);
-} else if (DEV) {
+  check('and closing gives Bluetooth back again', s?.app === '' && s.holders?.Bluetooth === 0, s);} else if (DEV) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
 }
 

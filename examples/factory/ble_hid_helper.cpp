@@ -39,16 +39,9 @@ constexpr uint8_t MOUSE_REPORT_ID = 2;
 constexpr uint32_t KEYBOARD_REPORT_DELAY_MS = 7;
 constexpr uint32_t MOUSE_CLICK_REPORT_DELAY_MS = 7;
 
-volatile bool connected = false;
+volatile bool connected = false;   /* written by NimBLE's host task */
 volatile bool active = false;
-volatile bool appActive = false;
-volatile bool starting = false;
-volatile bool startFailed = false;
-volatile bool startTimedOut = false;
-uint32_t startMs = 0;
-uint32_t startTimeoutMs = 0;
-TaskHandle_t startTaskHandle = nullptr;
-char advertisedName[32] = "BLE HID";
+bool startFailed = false;
 
 void logHeap(const char *stage)
 {
@@ -70,7 +63,7 @@ class ServerCallbacks : public NimBLEServerCallbacks
     void onDisconnect(NimBLEServer *, NimBLEConnInfo &, int) override
     {
         connected = false;
-        if (active && appActive) {
+        if (active) {
             NimBLEDevice::startAdvertising();
         }
     }
@@ -87,15 +80,10 @@ public:
 
         logHeap("begin");
         if (!NimBLEDevice::isInitialized()) {
-            LILYGO_LOG_PRINTF("BLEHID init begin name=%s\n", deviceName);
-            if (!ble_stack_begin(deviceName)) {
-                LILYGO_LOG_PRINTF("BLEHID init failed\n");
-                return false;
-            }
-            LILYGO_LOG_PRINTF("BLEHID init ok\n");
-        } else {
-            LILYGO_LOG_PRINTF("BLEHID reuse existing NimBLE stack\n");
+            LILYGO_LOG_PRINTF("BLEHID Bluetooth is not up (the app's lease starts it)\n");
+            return false;
         }
+        forgetObjectsOfAnEarlierStack();
 
         connected = false;
         active = true;
@@ -115,6 +103,7 @@ public:
                 active = false;
                 return false;
             }
+            hidGeneration = ble_stack_generation();
             keyboardInput = hid->getInputReport(KEYBOARD_REPORT_ID);
             keyboardOutput = hid->getOutputReport(KEYBOARD_REPORT_ID);
             mouseInput = hid->getInputReport(MOUSE_REPORT_ID);
@@ -162,6 +151,7 @@ public:
                 }
             }
         }
+        server = nullptr;   /* NimBLE owns it; start() asks for it again */
         started = false;
         mouseButtons = 0;
     }
@@ -187,7 +177,7 @@ public:
         }
         connected = false;
 
-        if (started && active && appActive) {
+        if (started && active) {
             NimBLEDevice::startAdvertising();
         }
         LILYGO_LOG_PRINTF("BLEHID disconnect and forget peers=%u result=%d\n",
@@ -223,6 +213,22 @@ public:
     }
 
 private:
+    /* The HID services and characteristics live in the stack's GATT server, which
+     * NimBLEDevice::deinit(true) deletes when the last Bluetooth holder lets go.
+     * Objects from an earlier stack are gone: drop the pointers (NimBLEHIDDevice
+     * itself owns nothing) and build them again. */
+    void forgetObjectsOfAnEarlierStack()
+    {
+        if (!hid || hidGeneration == ble_stack_generation()) {
+            return;
+        }
+        delete hid;
+        hid = nullptr;
+        keyboardInput = nullptr;
+        keyboardOutput = nullptr;
+        mouseInput = nullptr;
+    }
+
     bool startAdvertising(const char *deviceName)
     {
         if (!server) {
@@ -380,6 +386,7 @@ private:
     NimBLECharacteristic *keyboardInput = nullptr;
     NimBLECharacteristic *keyboardOutput = nullptr;
     NimBLECharacteristic *mouseInput = nullptr;
+    uint32_t hidGeneration = 0;   /* the stack generation hid was built on */
     bool started = false;
     uint8_t mouseButtons = 0;
 };
@@ -409,86 +416,28 @@ const uint16_t CompositeHid::REPORT_MAP_LENGTH = sizeof(CompositeHid::REPORT_MAP
 
 ServerCallbacks CompositeHid::callbacks;
 CompositeHid compositeHid;
-
-void startTask(void *)
-{
-    LILYGO_LOG_PRINTF("BLEHID start task\n");
-    logHeap("task");
-    const bool startedOk = compositeHid.begin(advertisedName);
-    if (!appActive) {
-        compositeHid.end();
-    }
-    startFailed = !startedOk;
-    startTimedOut = false;
-    starting = false;
-    startTaskHandle = nullptr;
-    LILYGO_LOG_PRINTF("BLEHID start task done ok=%d\n", startedOk ? 1 : 0);
-    vTaskDelete(nullptr);
-}
-
-bool waitForStartTask(uint32_t timeoutMs)
-{
-    const uint32_t waitStart = millis();
-    while (startTaskHandle && millis() - waitStart < timeoutMs) {
-        delay(10);
-    }
-    return startTaskHandle == nullptr;
-}
 } // namespace
 
-bool startAsync(const char *deviceName, uint32_t timeoutMs)
+bool start(const char *deviceName)
 {
-    if (startTaskHandle) {
-        startFailed = true;
-        startTimedOut = true;
-        starting = false;
-        return false;
-    }
-
-    snprintf(advertisedName, sizeof(advertisedName), "%s",
-             deviceName && deviceName[0] ? deviceName : "BLE HID");
-    appActive = true;
-    startFailed = false;
-    startTimedOut = false;
-    starting = true;
-    startMs = millis();
-    startTimeoutMs = timeoutMs;
-    const BaseType_t result = xTaskCreatePinnedToCore(
-                                  startTask, "bleHid", 6144, nullptr,
-                                  tskIDLE_PRIORITY + 1, &startTaskHandle, 0);
-    if (result != pdPASS) {
-        startTaskHandle = nullptr;
-        starting = false;
-        startFailed = true;
-        return false;
-    }
-    return true;
-}
-
-void poll()
-{
-    if (starting && startTimeoutMs && millis() - startMs > startTimeoutMs) {
-        startTimedOut = true;
-        starting = false;
-        LILYGO_LOG_PRINTF("BLEHID start timeout after %lu ms\n",
-                          static_cast<unsigned long>(millis() - startMs));
-    }
-}
-
-void stop(uint32_t waitMs)
-{
-    appActive = false;
-    if (!startTaskHandle || waitForStartTask(waitMs)) {
+    const bool ok = compositeHid.begin(deviceName && deviceName[0] ? deviceName : "BLE HID");
+    if (!ok) {
         compositeHid.end();
     }
-    starting = false;
+    startFailed = !ok;
+    LILYGO_LOG_PRINTF("BLEHID start ok=%d\n", ok ? 1 : 0);
+    return ok;
+}
+
+void stop()
+{
+    compositeHid.end();
+    startFailed = false;
 }
 
 State state()
 {
-    if (startTimedOut) return State::TIMEOUT;
     if (startFailed) return State::FAILED;
-    if (starting) return State::STARTING;
     if (connected) return State::CONNECTED;
     if (compositeHid.isStarted()) return State::ADVERTISING;
     return State::STOPPED;
@@ -497,11 +446,9 @@ State state()
 const char *stateText()
 {
     switch (state()) {
-    case State::STARTING: return "Starting";
     case State::ADVERTISING: return "Advertising";
     case State::CONNECTED: return "Connected";
     case State::FAILED: return "BLE Failed";
-    case State::TIMEOUT: return "BLE Timeout";
     case State::UNAVAILABLE: return "N.A";
     default: return "Stopped";
     }
@@ -543,9 +490,8 @@ void typeChar(char character)
 
 namespace ble_hid_helper
 {
-bool startAsync(const char *, uint32_t) { return false; }
-void poll() {}
-void stop(uint32_t) {}
+bool start(const char *) { return false; }
+void stop() {}
 State state() { return State::UNAVAILABLE; }
 const char *stateText() { return "N.A"; }
 bool isStarted() { return false; }

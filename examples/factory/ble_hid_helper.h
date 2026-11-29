@@ -15,17 +15,20 @@ namespace ble_hid_helper
 
 enum class State : uint8_t {
     STOPPED,
-    STARTING,
     ADVERTISING,
     CONNECTED,
     FAILED,
-    TIMEOUT,
     UNAVAILABLE,
 };
 
-bool startAsync(const char *deviceName, uint32_t timeoutMs);
-void poll();
-void stop(uint32_t waitMs = 1500);
+/* Bluetooth is already up — the BLE HID app holds it through its lease
+ * (bluetooth_app_resources) — so this only builds the HID server and starts
+ * advertising as deviceName, on the UI thread. false: state() is FAILED. */
+bool start(const char *deviceName);
+
+/* Stop advertising and drop the connections. The GATT server stays with the
+ * stack: the lease's release deletes both, and start() rebuilds after that. */
+void stop();
 
 State state();
 const char *stateText();

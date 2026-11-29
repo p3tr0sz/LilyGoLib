@@ -12,10 +12,17 @@
 
 #include <stddef.h>
 
+#include <stdint.h>
+
 /* Initialise NimBLE as `name` (no-op when it already runs). On refusal or
  * failure returns false and, when `why` is given, a one-line reason. */
 bool ble_stack_begin(const char *name, char *why = NULL, size_t why_len = 0);
 
-/* An app done with Bluetooth: stop the stack and give its memory back, unless a
- * GATT server (BLE HID, PAW Mouse) still runs on it. */
+/* Stop the stack and give its memory back; NimBLE deletes the GATT server and
+ * every service with it. Called only by the shared Bluetooth resource
+ * (lifecycle/resources/bluetooth_resource.h) when its last holder lets go. */
 void ble_stack_end(void);
+
+/* Counts the starts: a GATT object kept from an earlier generation was deleted
+ * with that stack and must be rebuilt, not reused. */
+uint32_t ble_stack_generation(void);

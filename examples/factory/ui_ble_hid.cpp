@@ -11,6 +11,7 @@
 #include <LilyGoLog.h>
 #include "ble_hid_helper.h"
 #include "ui_define.h"
+#include "lifecycle/resources/bluetooth_resource.h"
 
 #if !defined(EXCLUDE_BLE_HID)
 
@@ -19,7 +20,6 @@ static constexpr int32_t BLE_HID_SENS_MAX = 64;
 static constexpr int32_t BLE_HID_SENS_DEFAULT = 8;
 static constexpr uint32_t BLE_HID_MOUSE_PERIOD_MS = 10;
 static constexpr uint32_t BLE_HID_UI_PERIOD_MS = 250;
-static constexpr uint32_t BLE_HID_START_TIMEOUT_MS = 8000;
 
 static lv_obj_t *page_container = nullptr;
 static lv_timer_t *mouse_timer = nullptr;
@@ -49,43 +49,6 @@ static uint32_t button_count = 0;
 static char key_text[16] = "--";
 static char button_text[16] = "--";
 static char hid_device_name[32] = "BLE HID";
-
-static void make_hid_device_name(char *name, size_t name_size)
-{
-    if (!name || name_size == 0) {
-        return;
-    }
-
-#if defined(ARDUINO_T_LORA_PAGER)
-    static constexpr const char *BOARD_NAME = "T-LoRa-Pager";
-#elif defined(ARDUINO_T_DECK_V2)
-    static constexpr const char *BOARD_NAME = "T-Deck-V2";
-#elif defined(ARDUINO_T_DECK)
-    static constexpr const char *BOARD_NAME = "T-Deck";
-#elif defined(ARDUINO_T_WATCH_S3_ULTRA)
-    static constexpr const char *BOARD_NAME = "T-Watch-Ultra";
-#elif defined(ARDUINO_T_WATCH_S3)
-    static constexpr const char *BOARD_NAME = "T-Watch-S3";
-#elif defined(ARDUINO_TWATCH_2020_V3)
-    static constexpr const char *BOARD_NAME = "T-Watch-2020-V3";
-#elif defined(ARDUINO_TWATCH_BASE)
-    static constexpr const char *BOARD_NAME = "T-Watch";
-#else
-    static constexpr const char *BOARD_NAME = "BLE-HID";
-#endif
-
-    uint8_t mac[6] = {};
-    if (hw_get_mac(mac)) {
-        // Three bytes provide a useful per-device suffix while keeping the
-        // advertised name short enough for active BLE scan responses.
-        snprintf(name, name_size, "%s-%02X%02X%02X", BOARD_NAME,
-                 static_cast<unsigned>(mac[3]),
-                 static_cast<unsigned>(mac[4]),
-                 static_cast<unsigned>(mac[5]));
-    } else {
-        snprintf(name, name_size, "%s", BOARD_NAME);
-    }
-}
 
 static bool keyboard_available()
 {
@@ -211,7 +174,6 @@ static void mouse_timer_cb(lv_timer_t *)
 
 static void ui_timer_cb(lv_timer_t *)
 {
-    ble_hid_helper::poll();
     set_label(state_label, ble_hid_helper::stateText());
     set_label(keyboard_label, keyboard_available() ? "Ready" : "Not detected");
     set_label(mouse_label, hw_pointer_available() ? "Ready" : "Not detected");
@@ -326,7 +288,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
     }
 
     cleanup();
-    make_hid_device_name(hid_device_name, sizeof(hid_device_name));
+    bluetooth_device_name(hid_device_name, sizeof(hid_device_name));
     page_container = ui_create_app_page(parent, "BLE HID", back_event_handler);
 
     lv_obj_t *status_card = ui_create_card(page_container, "Status");
@@ -417,7 +379,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
     }
     ui_timer = lv_timer_create(ui_timer_cb, BLE_HID_UI_PERIOD_MS, nullptr);
 
-    ble_hid_helper::startAsync(hid_device_name, BLE_HID_START_TIMEOUT_MS);
+    ble_hid_helper::start(hid_device_name);   /* Bluetooth is up: the app's lease started it */
     ui_timer_cb(ui_timer);
 }
 
@@ -430,6 +392,7 @@ app_t ui_ble_hid_main = {
     .setup_func_cb = ui_ble_hid_enter,
     .exit_func_cb = ui_ble_hid_exit,
     .user_data = nullptr,
+    .resources = bluetooth_app_resources,
 };
 
 #endif

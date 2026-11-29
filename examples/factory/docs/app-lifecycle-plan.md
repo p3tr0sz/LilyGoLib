@@ -56,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–7 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–8 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -366,6 +366,16 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Files: `ble_hid_helper.cpp`, `ui_paw_mouse.cpp` (+ whatever Step 0 found), app registrations.
 - Manual: pair as keyboard, close app, BLE Scanner still opens afterwards (stack was released).
 - Commit: `feat(lifecycle): BLE HID and PAW Mouse release Bluetooth on exit`
+- Done as: BLE HID declares `bluetooth_app_resources`; the lease starts the stack synchronously, so
+  `ble_hid_helper` lost its 6 KB start task, its timed wait and the STARTING/TIMEOUT states
+  (`start()` / `stop()` on the UI thread). `ble_stack_end` no longer skips while a GATT server
+  exists — the counter decides now — and `deinit(true)` deletes the server with the stack; HID keeps
+  its GATT objects only within one stack generation (`ble_stack_generation()`) and rebuilds them
+  after a deinit. HID advertises `bluetooth_device_name()` (same name as before). BLE HID is
+  compiled out on boards with neither keyboard nor trackball — the Ultra and its simulator — so it
+  was compile-checked on `tlora_pager` (its objects build; that env's link fails in
+  `ui_nucleo_tools.cpp` / `ui_nrf24.cpp`, pre-existing and untouched here). PAW Mouse is not
+  registered (`ui_main.cpp`), left as is.
 
 ### Step 9 — Web BLE scan through `ResourceScope`
 - Goal: `web_hw_ble_scan` (`web_tools_hw.cpp`) uses `ResourceScope` instead of its own

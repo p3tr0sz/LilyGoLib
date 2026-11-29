@@ -19,6 +19,12 @@
 #define BLE_MIN_LARGEST_INTERNAL   (12 * 1024)
 
 static const char *TAG = "ble";
+static uint32_t s_generation = 0;
+
+uint32_t ble_stack_generation(void)
+{
+    return s_generation;
+}
 
 bool ble_stack_begin(const char *name, char *why, size_t why_len)
 {
@@ -43,6 +49,7 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
         if (why && why_len) snprintf(why, why_len, "Bluetooth failed to start.");
         return false;
     }
+    s_generation++;
     ESP_LOGE(TAG, "started: free_internal=%u",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
     return true;
@@ -50,7 +57,7 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
 
 void ble_stack_end(void)
 {
-    if (!NimBLEDevice::isInitialized() || NimBLEDevice::getServer()) return;
+    if (!NimBLEDevice::isInitialized()) return;
     NimBLEDevice::deinit(true);
     ESP_LOGE(TAG, "stopped: free_internal=%u",
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
@@ -66,5 +73,10 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
 }
 
 void ble_stack_end(void) {}
+
+uint32_t ble_stack_generation(void)
+{
+    return 0;
+}
 
 #endif
