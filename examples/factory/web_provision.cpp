@@ -42,6 +42,14 @@
 #define PROV_CONNECT_MS    25000      /* give the join this long before calling it failed */
 #define PROV_MIN_FREE_INTERNAL (12 * 1024)   /* below this the setup AP is not attempted */
 #define PROV_SCAN_STALE_MS 20000      /* re-scan if the last results are older than this */
+/* A fresh scan allocates result buffers while the SoftAP and the phone's association already draw
+ * on internal RAM; WiFi.scanNetworks() aborts the chip (OOM reboot) instead of failing when it runs
+ * dry. Below this floor the scan is not kicked, so the page shows "No networks found. Retrying…"
+ * rather than the watch rebooting mid-setup. Conservative interim values — this mode already sits
+ * near 31 KB free / 21 KB largest, so these sit above that; tune on the T-Watch Ultra from the
+ * device's free/largest at scan time. */
+#define PROV_SCAN_MIN_FREE_INTERNAL    (40 * 1024)
+#define PROV_SCAN_MIN_LARGEST_INTERNAL (16 * 1024)
 
 static bool             s_active;
 static web_prov_state_t s_state = WEB_PROV_IDLE;
@@ -78,9 +86,16 @@ static void handle_scan(web_req_t *r)
     uint32_t now = lv_tick_get();
     bool stale = (s_last_scan_ms == 0) || (now - s_last_scan_ms > PROV_SCAN_STALE_MS);
 
+    /* Refuse to kick a scan when internal RAM is too low (sim returns fakes, so never gate there). */
+    bool ram_ok = true;
+#ifdef ARDUINO
+    ram_ok = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= PROV_SCAN_MIN_FREE_INTERNAL &&
+             heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= PROV_SCAN_MIN_LARGEST_INTERNAL;
+#endif
+
     web_ui_call([&] {
         scanning = hw_get_wifi_scanning();
-        if (!scanning && (stale || !s_scan_kicked)) {
+        if (!scanning && ram_ok && (stale || !s_scan_kicked)) {
             hw_set_wifi_scan();
             s_scan_kicked = true;
             s_last_scan_ms = lv_tick_get();
