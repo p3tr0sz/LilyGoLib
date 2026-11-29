@@ -10,6 +10,33 @@ Research notes with verified file:line references (launcher, app→resource tabl
 consumers): [`app-lifecycle-design.md`](app-lifecycle-design.md) — use it to tick off Step 0.
 Where the two disagree, the design notes' code references win; this plan's step order stands.
 
+### Corrections from the research (override the steps below)
+- **No launcher exit hook exists.** The launcher never calls `exit_func_cb` on a normal close
+  (only on the crash-during-setup path, `ui_main.cpp:755`). Every app's back handler does its
+  own cleanup and then calls `menu_show()` (`ui_main.cpp:630`). So in Step 5: **acquire the lease
+  in `ui_launch_app`, release it in `menu_show()`** — not around `setup_func_cb`/`exit_func_cb`.
+  The new `app_t` field is named `needs` in the design notes; pick one name and use it everywhere.
+- **Never pause Wi-Fi with `web_server_stop()`.** It also stops the web tools timer
+  (`web_core.cpp:1291`), which runs the automation rule engine; the web monitor would start the
+  fallback AP and the idle-off timer would treat the pause as idle. Step 12 must add
+  `web_server_link_down()` / `web_server_link_up()` that drop only the network link (see the
+  design notes' "Wi-Fi gate": soft want / hard require / hush as separate functions).
+- **Nobody owns Wi-Fi today**: the driver starts at boot (`factory.ino:137`) and is never turned
+  off; quick settings only join/leave a network.
+- **BLE HID never stops Bluetooth**: `ble_stack_end` skips while a GATT server exists
+  (`ble_guard.cpp:53`), and its async start task races with stop (`ble_hid_helper.cpp:456,478`).
+  Step 8 must delete the server and join the start task before release.
+- **Coexistence — two candidates, ask the user before Step 12:**
+  (a) this plan: pause Wi-Fi *only when RAM is short*;
+  (b) design notes: Wi-Fi *always* yields while a watch app holds Bluetooth (frees Wi-Fi buffers
+  before the BT controller allocates, so it can't fail later under Wi-Fi traffic; automation keeps
+  running; Bluetooth refused while a web Wi-Fi tool runs; the web BLE scan keeps both radios with
+  the existing memory check). (b) is the more robust; recommended.
+- **Step 1 first**: the design notes start with measurement (internal-RAM logging,
+  `/api/monitor` free/largest-block fields, `internal_ram_report.py`) and simulator routes
+  `/api/_dev/resources`, `/api/_dev/launch`, `/api/_dev/refuse` for integration tests — fold these
+  into Steps 0–1 and 5–6.
+
 Branch: work on a branch off `dev` (e.g. `refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
