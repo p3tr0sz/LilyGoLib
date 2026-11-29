@@ -1,6 +1,9 @@
 # App resource lifecycle: design
 
-Status: design only, nothing built. Branch `refactor/app-lifecycle`.
+Status: design notes; the build follows [`app-lifecycle-plan.md`](app-lifecycle-plan.md). Branch
+`refactor/app-lifecycle`. The code uses the readable names from the plan's "Names" table
+(`app_resource_t` for `resource_t`, `resource_counter` for `res_counted`, `app_t.resources` for
+`needs`, …); the structure below is unchanged.
 
 Goal: a heavy app (Bluetooth, Wi-Fi, NFC, audio) takes its hardware when it opens and gives it
 back when it closes, the way NucleoOS does on the Cardputer. Light apps don't change. Internal

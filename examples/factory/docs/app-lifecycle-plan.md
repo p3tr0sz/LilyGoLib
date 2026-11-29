@@ -37,8 +37,24 @@ Where the two disagree, the design notes' code references win; this plan's step 
   `/api/_dev/resources`, `/api/_dev/launch`, `/api/_dev/refuse` for integration tests — fold these
   into Steps 0–1 and 5–6.
 
-Branch: work on a branch off `dev` (e.g. `refactor/app-lifecycle`), one commit per step,
+### Names (decided in Step 0; the design notes' blocks, with readable names)
+The code follows the design notes' model — a resource is `{ name, acquire, release, context }` and
+bigger resources are composed from ready-made acquire/release pairs — under these names:
+
+| Design notes | Code | File |
+|---|---|---|
+| `resource_t`, `res_why_t` | `app_resource_t`, `resource_error_t { char message[80]; }` | `lifecycle/app_resource.h` |
+| `res_counted`, `res_count_t` | `resource_counter_acquire/release`, `resource_counter_t` | `lifecycle/resource_counter.{h,cpp}` |
+| `res_chain` | `resource_chain_acquire/release` (+ `_list` forms) | `lifecycle/resource_chain.{h,cpp}` |
+| `app_lease` | `app_lease_t` + `app_lease_acquire/release`; the launcher's one lease: `open_app_lease_take/return` | `lifecycle/app_lease.{h,cpp}`, `lifecycle/open_app_lease.{h,cpp}` |
+| `app_t.needs` | `app_t.resources` | `ui_define.h` |
+| `res_gate`, `coex_wifi_yields`, `worker_state` | `resource_gate`, `wifi_yields_to_bluetooth`, `worker_state` | `lifecycle/…` |
+| `res_bluetooth.cpp`, `res_nfc.cpp`, `res_sim.cpp` | `lifecycle/resources/<name>_resource.cpp`, simulator halves in `<name>_sim.cpp` | `lifecycle/resources/` |
+
+Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
+
+Status: Step 0 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -85,7 +101,8 @@ firmware.elf`, DRAM range 0x3FC88000–0x3FD00000, plus task stacks):
 | `ftm_initiator` | 2.8 KB | Wi-Fi FTM tool | yes |
 | `NFCReader` | 2.0 KB | NFC | yes |
 | `s_custom_ssids`, `s_pcm_buffer` | 2 KB each | beacon spam, audio | yes |
-| BT controller + NimBLE host task | ~30–40 KB (Step 0: measure) | `ble_guard.cpp` | while BLE runs |
+| BT controller + NimBLE host task | ~30–40 KB, not measured yet (needs the watch on USB; the `ble: start …` / `ble: started …` lines in `ble_guard.cpp` give it) | `ble_guard.cpp` | while BLE runs |
+| `fido2` task stack | 10 KB | `fido2_device.cpp:133` | FIDO builds only |
 
 ### What exists already (building blocks to reuse)
 - `ble_guard.{h,cpp}`: `ble_stack_begin(name, why, len)` checks internal RAM (36 KB free /
@@ -96,25 +113,43 @@ firmware.elf`, DRAM range 0x3FC88000–0x3FD00000, plus task stacks):
 - `CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=1` in `LilyGoLib-PlatformIO/platformio.ini`
   (`[env:twatch_ultra]`): NimBLE host pools in PSRAM.
 
-### App model today
+### App model today (verified in Step 0)
 - `app_t { app_func_t setup_func_cb; app_func_t exit_func_cb; void *user_data; }` —
-  `ui_define.h` (~line 258).
-- `register_app(name, icon, app_t *)` — `ui_main.cpp` (~line 1242), fills `app_registry[]`.
-- Launch / exit path: launcher in `ui_app_list.cpp` + watch shell (`ui_watch_shell.h`) calls
-  `setup_func_cb(parent)`; back / edge-swipe calls `exit_func_cb`. **Step 0: confirm the single
-  place where setup and exit are invoked** — that is where the lease hooks in.
+  `ui_define.h:260-264`. Initialisers are designated (`{ .setup_func_cb = … }`) or positional
+  `{ NULL, NULL, NULL }` (`ui_nucleo_tools.cpp:972`); a new last field stays NULL in both.
+- `register_app(name, icon, app_t *)` — `ui_main.cpp:1242`, fills `app_registry[]`.
+- **Open — one place.** `ui_launch_app` (`ui_main.cpp:732`) is the only caller of
+  `setup_func_cb`. Every watch launch reaches it through `watch_shell_launch`
+  (`ui_watch_shell.cpp:213`): the app list (`ui_app_list.cpp:189`), face slots
+  (`ui_watch_face.cpp:109`), quick settings (`ui_quick_settings.cpp:183`), the face editor
+  (`ui_watch_face_edit.cpp:331`) and the simulator's `FACTORY_SIM_APP` (`ui_main.cpp:2565`). The
+  grid UI of the other boards calls it from `grid_icon_click_cb` (`ui_main.cpp:771`).
+- **Close — one place.** The launcher calls `exit_func_cb` only when setup throws
+  (`ui_main.cpp:755`). On a normal close (back button or edge swipe) the app's own back handler
+  runs its cleanup and then `menu_show()` (`ui_main.cpp:634`), which calls
+  `watch_shell_on_app_exit()` (`ui_watch_shell.cpp:227`). The throw path also ends in
+  `menu_show()`. So the lease is taken in `ui_launch_app` and returned in `menu_show()`.
+- **Other paths.** Screen off / light sleep keep the app open (no exit; `hw_sleep` only deletes the
+  audio task, `hal_interface.cpp:4135`). Switching apps can't happen while one is open
+  (`watch_shell_launch` returns while `view == WATCH_VIEW_APP`). A crash reboots the watch.
 
-### App → resource table (partly known; Step 0 completes it)
-| App(s) | Bluetooth | Wi-Fi radio | NFC | Audio task | Notes |
-|---|---|---|---|---|---|
-| BLE Scanner | ✔ | | | | stops BLE on exit today |
-| BLE HID, PAW Mouse | ✔ (GATT server) | | | | verify they stop their server on exit |
-| Wi-Fi Sniffer, Airspace, Sentinel, Presence, Deauth, Beacon, Evil Portal, WiFi Analyzer | | ✔ (promiscuous / AP) | | | Step 0: who restores the web desktop's Wi-Fi mode? |
-| NFC Reader, NFC Card | | | ✔ | | Step 0: does NFC power down on exit? |
-| Music Player, Net Radio, Recorder, Walkie | | (Net Radio) | | ✔ | |
-| FIDO2 Key | ? | | | | Step 0 |
-| Timer, Stopwatch, Calculator, Compass, Settings, … | | | | | light — no change |
-| Web desktop (always on) | (BLE scan tool) | ✔ | (NFC tools) | | runs outside app lifecycle |
+### App → resource table (verified in Step 0)
+| App(s) | Resource | Starts | Stops on exit? |
+|---|---|---|---|
+| BLE Scan | NimBLE | `ble_stack_begin` at the first scan (`ui_ble_scanner.cpp:538`) | yes — `ble_stack_end` in `cleanup()` (`:1104`) |
+| BLE HID | NimBLE + GATT server, 6 KB start task | `startAsync` task (`ble_hid_helper.cpp:456`) → `ble_stack_begin` (`:91`) | **no** — `stop()` (`:478`) ends advertising only; `ble_stack_end` skips while a server exists (`ble_guard.cpp:53`); the start task races with `stop()` |
+| PAW Mouse | NimBLE + GATT server | — | not registered (`ui_main.cpp:2306` commented out) |
+| Sentinel (watch + web) | NimBLE, a passive scan every few seconds | `web_hw_ble_scan` from a spawned task (`web_tool_sentinel.cpp:134`) | each scan inits and deinits the stack itself (`web_tools_hw.cpp:695,719`) |
+| Web BLE scan | NimBLE | `web_tools_hw.cpp:695` (spawned task, not the UI thread) | deinit when it started the stack (`:719`) |
+| WiFi Sniffer, Airspace, Presence, Evil Portal, Deauth Flood, Beacon Spam | Wi-Fi promiscuous / AP / ESP-NOW | `tools_wifi_claim` (exclusive owner, `web_tools.cpp:135`) | each tool's stop restores STA and calls `tools_wifi_release` |
+| WiFi, WiFi Analyzer, WiFi Tools, Wardrive | Wi-Fi STA scan/join | the driver is always on | — |
+| Walkie | Wi-Fi + ESP-NOW + I2S + 2 tasks | `ui_walkie.cpp:282,312` | tasks deleted on exit |
+| NFC, NFC Card (+ web NFC) | ST25R3916 power + `LilyGoNfc` service | `hw_start_nfc_discovery/emulation` (`hal_interface.cpp:2274,2285`) | yes — `hw_stop_nfc` powers it off (`:2299`; `ui_nfc.cpp:555`, `ui_nfc_emulation.cpp:545`) |
+| Player, Net Radio, web audio, beeps (GNSS, LED, Presence), boot sound | `app/play` task, 16 KB | created at boot (`hal_interface.cpp:2381`); queue senders `hal_interface.cpp:3821-3990` | never (only `hw_sleep`) |
+| Recorder, Mic, I2S Test, Music Eyes | I2S in + own task | per app | per app |
+| FIDO2 Key | `fido2` task, 10 KB (`fido2_device.cpp:133`) | at boot in FIDO builds | never; no Bluetooth |
+| Timer, Stopwatch, Calculator, Compass, Settings, … | — | — | light — no change |
+| Web desktop (always on) | Wi-Fi STA (+ fallback AP), httpd | `factory.ino:137,181,183` | never — nobody owns Wi-Fi |
 
 ---
 
@@ -197,18 +232,21 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 
 ### Step 0 — Verify inventory (doc only)
 - Goal: replace every "Step 0" / "?" in section 1 with facts.
-- Checklist:
-  - [ ] The single launcher function(s) that call `setup_func_cb` / `exit_func_cb` (file:line);
+- Checklist (done — facts in section 1 and in the design notes):
+  - [x] The single launcher function(s) that call `setup_func_cb` / `exit_func_cb` (file:line);
         whether exit runs on every path (back button, edge swipe, sleep, app switch, crash recovery).
-  - [ ] For each heavy app: which resources it starts, and whether it stops them on exit.
-  - [ ] BLE HID / PAW Mouse: do they delete their GATT server on exit? (`ble_stack_end` skips
-        deinit while `NimBLEDevice::getServer()` is non-NULL.)
-  - [ ] Wi-Fi ownership: who starts STA/AP at boot (web desktop, provisioning, fallback AP in
+  - [x] For each heavy app: which resources it starts, and whether it stops them on exit.
+  - [x] BLE HID / PAW Mouse: do they delete their GATT server on exit? (`ble_stack_end` skips
+        deinit while `NimBLEDevice::getServer()` is non-NULL.) — BLE HID: no; PAW Mouse is not
+        registered.
+  - [x] Wi-Fi ownership: who starts STA/AP at boot (web desktop, provisioning, fallback AP in
         `web_transport_esp.cpp`), how Wi-Fi tool apps change the mode, who restores it.
-  - [ ] NFC: what `LilyGoNfc` (9.9 KB) holds, whether the ST25R3916 is powered down on exit.
-  - [ ] Audio: every caller that queues to `playerQueue` (`hal_interface.cpp`).
+  - [x] NFC: what `LilyGoNfc` (9.9 KB) holds, whether the ST25R3916 is powered down on exit — yes.
+  - [x] Audio: every caller that queues to `playerQueue` (`hal_interface.cpp`) — apps, the web
+        audio tool, beeps and the boot sound, so the task must come up on demand, not per app.
   - [ ] Measure BT cost: flash current `dev`, open BLE Scanner, read the `ble: start …` /
-        `ble: started …` lines → real internal-RAM cost of the BT stack.
+        `ble: started …` lines → real internal-RAM cost of the BT stack. **Pending**: no watch on
+        USB during Step 0. Step 1's launch/close RAM log records it on the next device run.
 - Commit: `docs(lifecycle): verified app→resource inventory and BT memory cost`
 
 ### Step 1 — Host test harness
