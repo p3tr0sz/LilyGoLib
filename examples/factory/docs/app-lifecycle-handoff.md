@@ -26,6 +26,11 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
   differently once a timed-out `web_ui_call` is taken back (its caller then runs on with results
   the job never filled in). Next: a simulator build with `LV_USE_ASSERT_MEM_INTEGRITY` /
   `-fsanitize=address`, and check each migrated caller's use of its results after a `false`.
+  **Intermittent:** re-running the suite on the WIP build gave 465/465, crash, 465/465 (2 crashes in
+  4 runs in all), while the main branch passed every run (~6). Every migrated caller was checked:
+  none touches LVGL off the UI thread after a `false`, and a taken-back job writes nothing. So
+  suspect a latent race that the change only makes likelier. First run the main branch's suite ~10
+  times to see whether it ever crashes too, then the sanitizer/integrity build.
 - Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` are merged; their worktrees in
   `/Users/piotrbartkiewicz/Development/lifecycle-wt/` can go: `git worktree remove <path>` for each
   LilyGoLib and LilyGoLib-PlatformIO worktree, then delete the folder.
