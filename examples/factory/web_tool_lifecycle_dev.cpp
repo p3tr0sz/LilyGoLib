@@ -23,6 +23,7 @@
 #include "lifecycle/resources/bluetooth_resource.h"
 
 #include <chrono>
+#include <memory>
 #include <thread>
 
 /* The shared (resource_counter) resources whose holders the hook reports. Each counted resource
@@ -32,13 +33,20 @@ static const app_resource_t *const COUNTED_RESOURCES[] = {
     NULL,
 };
 
+/* web_ui_run can time out while the UI thread is busy (the simulator's Sentinel scan sleeps on it)
+ * and still run the job later: jobs here never write to the caller's stack, only to state they
+ * share by value. */
+template <typename T, typename Fn> static bool on_ui_thread(const std::shared_ptr<T> &state, Fn fn)
+{
+    return web_ui_run([state, fn] { fn(*state); });
+}
+
 /* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1}} — read on the UI thread,
  * where the lease and the counters live. */
 static std::string lifecycle_json(void)
 {
-    std::string j = "{\"app\":";
-    web_json_str(j, web_hw_current_app());
-    web_ui_run([&] {
+    auto ui_part = std::make_shared<std::string>();
+    const bool read = on_ui_thread(ui_part, [](std::string &j) {
         j += ",\"held\":[";
         const app_resource_t *const *held = open_app_lease_held();
         for (size_t i = 0; held && held[i]; i++) {
@@ -53,6 +61,9 @@ static std::string lifecycle_json(void)
         }
         j += "}";
     });
+    std::string j = "{\"app\":";
+    web_json_str(j, web_hw_current_app());
+    if (read) j += *ui_part;
     return j + "}";
 }
 
@@ -75,27 +86,27 @@ static void dev_launch(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "name: an app list name");
         return;
     }
-    bool known = false;
-    web_ui_run([&] {
-        known = ui_app_registry_find(name.c_str()) != NULL;
+    auto known = std::make_shared<bool>(false);
+    on_ui_thread(known, [name](bool &found) {
+        found = ui_app_registry_find(name.c_str()) != NULL;
 #if FACTORY_WATCH_UI
-        if (known) watch_shell_wake();          /* screen on, as the tap would find it */
+        if (found) watch_shell_wake();          /* screen on, as the tap would find it */
 #endif
     });
-    if (!known) {
+    if (!*known) {
         web_resp_error(r, 404, "not_found", "no app with that name");
         return;
     }
 #if FACTORY_WATCH_UI
     /* A wake ignores taps for a moment, as on the watch: launch once that has passed. */
     for (int i = 0; i < 40; i++) {
-        bool guarded = false;
-        web_ui_run([&] { guarded = watch_shell_input_guard_active(); });
-        if (!guarded) break;
+        auto guarded = std::make_shared<bool>(true);
+        on_ui_thread(guarded, [](bool &g) { g = watch_shell_input_guard_active(); });
+        if (!*guarded) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
 #endif
-    web_ui_run([&] { launch_like_a_tap(name.c_str()); });
+    web_ui_run([name] { launch_like_a_tap(name.c_str()); });
     web_resp_json(r, 200, lifecycle_json());
 }
 
@@ -107,7 +118,7 @@ static void dev_refuse(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "resource: a resource name, e.g. \"Bluetooth\"");
         return;
     }
-    web_ui_run([&] { refusal_switch_arm(resource.c_str()); });
+    web_ui_run([resource] { refusal_switch_arm(resource.c_str()); });
     web_resp_ok(r);
 }
 
