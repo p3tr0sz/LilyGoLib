@@ -16,7 +16,8 @@ struct counted_fake {
     counted_fake()
     {
         fake_init(&inner, "A");
-        counter = { &inner.resource, 0 };
+        counter.inner = &inner.resource;   /* resource_counter_t is not assignable (atomic holders) */
+        counter.holders = 0;
         shared = { "Shared A", resource_counter_acquire, resource_counter_release, &counter };
         fake_calls_clear();
     }

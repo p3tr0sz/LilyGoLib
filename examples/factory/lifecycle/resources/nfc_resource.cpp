@@ -6,7 +6,7 @@
 
 #include "../resource_counter.h"
 
-static resource_counter_t s_front_end_holders = { &nfc_front_end, 0 };
+static resource_counter_t s_front_end_holders = { &nfc_front_end, {0} };
 const app_resource_t nfc_resource = { "NFC", resource_counter_acquire, resource_counter_release,
                                       &s_front_end_holders };
 

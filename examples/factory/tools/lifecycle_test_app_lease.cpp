@@ -94,7 +94,7 @@ TEST(two_leases_share_one_acquire)
 {
     fake_resource_t stack;
     fake_init(&stack, "Stack");
-    resource_counter_t counter = { &stack.resource, 0 };
+    resource_counter_t counter = { &stack.resource, {0} };
     const app_resource_t shared = { "Bluetooth", resource_counter_acquire, resource_counter_release, &counter };
     const app_resource_t *list[] = { &shared, nullptr };
     fake_calls_clear();

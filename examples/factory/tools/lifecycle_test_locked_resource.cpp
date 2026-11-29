@@ -74,7 +74,7 @@ static void up_release(const app_resource_t *)
 TEST(threads_share_a_locked_counter_safely)
 {
     const app_resource_t stack = { "Stack", up_acquire, up_release, nullptr };
-    resource_counter_t counter = { &stack, 0 };
+    resource_counter_t counter = { &stack, {0} };
     const app_resource_t counted = { "Bluetooth", resource_counter_acquire, resource_counter_release, &counter };
     locked_resource_t locked = { &counted, counter_lock, counter_unlock };
     const app_resource_t shared = { "Bluetooth", locked_resource_acquire, locked_resource_release, &locked };

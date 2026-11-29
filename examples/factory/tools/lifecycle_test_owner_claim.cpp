@@ -40,7 +40,8 @@ struct nfc_like {
     nfc_like()
     {
         fake_init(&front_end, "F");
-        counter = { &front_end.resource, 0 };
+        counter.inner = &front_end.resource;   /* resource_counter_t is not assignable (atomic holders) */
+        counter.holders = 0;
         counted = { "NFC", resource_counter_acquire, resource_counter_release, &counter };
         owner = { &counted, nullptr };
         app_claim = { &owner, "an app on the watch", nullptr };

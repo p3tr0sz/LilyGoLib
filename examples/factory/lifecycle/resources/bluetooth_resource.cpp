@@ -12,7 +12,7 @@
 #include <mutex>
 
 /* Counted: the stack is up while anyone holds it. */
-static resource_counter_t s_stack_holders = { &bluetooth_stack_hardware, 0 };
+static resource_counter_t s_stack_holders = { &bluetooth_stack_hardware, {0} };
 
 const app_resource_t bluetooth_stack_counted = {
     "Bluetooth", resource_counter_acquire, resource_counter_release, &s_stack_holders,
