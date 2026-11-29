@@ -7,6 +7,8 @@
 
 #if FACTORY_WEB
 
+#include "ui_define.h"
+#include "ui_watch_shell.h"     /* ui_app_register_name */
 #include <lvgl.h>
 #include <string.h>
 #include <stdio.h>
@@ -163,20 +165,23 @@ const char *tools_holder(const char *const *apps)
 {
     const char *app = tools_current_app();
     if (!app || !*app) return NULL;
+    /* The lists use register_app names; the watch shows a few apps under another name
+     * ("Walkie" as "Walkie Talkie"): match either. */
+    const char *registered = ui_app_register_name(app);
     for (int i = 0; apps[i]; i++) {
-        if (!strcmp(app, apps[i])) return apps[i];
+        if (!strcmp(app, apps[i]) || !strcmp(registered, apps[i])) return apps[i];
     }
     return NULL;
 }
 
 bool tools_busy(web_req_t *r, const char *const *apps)
 {
-    const char *app = tools_holder(apps);
-    if (!app) return false;
+    if (!tools_holder(apps)) return false;
+    const std::string app = tools_current_app();      /* the name the watch shows */
     std::string extra = "\"app\":";
-    web_json_str(extra, app);
+    web_json_str(extra, app.c_str());
     char msg[96];
-    snprintf(msg, sizeof(msg), "Close %s on the watch to use it here", app);
+    snprintf(msg, sizeof(msg), "Close %s on the watch to use it here", app.c_str());
     web_resp_error(r, 503, "busy", msg, extra.c_str());
     return true;
 }

@@ -14,7 +14,7 @@
 #include <mutex>
 #include <vector>
 
-static const char *const APPS[] = { "Network Tools", "Wi-Fi Analyzer", NULL };
+static const char *const APPS[] = { "Network Tools", "Wi-Fi Analyzer", "WiFi Tools", "WiFi Analyzer", NULL };
 
 static std::mutex s_mx;
 static std::vector<web_hw_wifi_t> s_aps;        /* the last channel scan */

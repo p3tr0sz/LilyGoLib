@@ -1244,19 +1244,22 @@ static const char *app_help_lookup(const char *name)
     return NULL;
 }
 
+const char *ui_app_register_name(const char *name)
+{
+#if FACTORY_WATCH_UI
+    /* The registry stores the watch display name (register_app remaps it): reverse the remap. */
+    for (size_t i = 0; name && i < sizeof(watch_app_names) / sizeof(watch_app_names[0]); i++) {
+        if (strcmp(name, watch_app_names[i].watch_name) == 0) return watch_app_names[i].name;
+    }
+#endif
+    return name;
+}
+
 const char *ui_app_help_for(const char *name)
 {
     if (!name) return NULL;
     const char *blurb = app_help_lookup(name);
-    if (blurb) return blurb;
-#if FACTORY_WATCH_UI
-    /* The registry stores the watch display name (register_app remaps it), but
-     * app_help[] is keyed on the raw register_app name. Reverse the remap. */
-    for (size_t i = 0; i < sizeof(watch_app_names) / sizeof(watch_app_names[0]); i++) {
-        if (strcmp(name, watch_app_names[i].watch_name) == 0) return app_help_lookup(watch_app_names[i].name);
-    }
-#endif
-    return NULL;
+    return blurb ? blurb : app_help_lookup(ui_app_register_name(name));   /* keyed on raw names */
 }
 
 static void register_app(const char *name, const lv_img_dsc_t *img, app_t *app_fun)

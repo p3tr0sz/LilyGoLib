@@ -28,6 +28,11 @@ const char *ui_app_category_for(const char *name);
  * /sd/web/help.txt, which describes the web windows rather than these screens. */
 const char *ui_app_help_for(const char *name);
 
+/* The name an app was registered under (register_app) for the name the registry shows: the watch
+ * renames a few ("BLE Scan" shows as "BLE Scanner", watch_app_names in ui_main.cpp). Any other
+ * name comes back unchanged. */
+const char *ui_app_register_name(const char *name);
+
 uint32_t ui_app_registry_count(void);
 const ui_app_entry_t *ui_app_registry_get(uint32_t index);
 const ui_app_entry_t *ui_app_registry_find(const char *name);

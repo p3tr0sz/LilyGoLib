@@ -11,8 +11,7 @@
 #include <algorithm>
 #include <mutex>
 
-/* "BLE Scanner" is BLE Scan's name on the watch (watch_app_names in ui_main.cpp). */
-static const char *const BLE_APPS[] = { "BLE Scan", "BLE Scanner", "BLE HID", NULL };
+static const char *const BLE_APPS[] = { "BLE Scan", "BLE HID", NULL };
 
 /* One scanner's state; T is the hardware's result type. */
 template <typename T>

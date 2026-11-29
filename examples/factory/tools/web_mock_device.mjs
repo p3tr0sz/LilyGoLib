@@ -1342,9 +1342,14 @@ function log(text) {
 let watchApp = '';
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
   audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
-  hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer'] };
+  hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
+// The watch shows a few apps under another name (watch_app_names in ui_main.cpp); the lists use
+// the register_app names, so a list matches either (ui_app_register_name in the firmware).
+const REGISTER_NAME = { 'BLE Scanner': 'BLE Scan', 'I2C Scanner': 'I2C Scan', 'SD Card': 'SD Info',
+  'Files': 'File Manager', 'QR Code': 'QRCode', 'Display Test': 'DisplayTest', 'LoRa Hub': 'LoRa',
+  'Sensor': 'IMU', 'IR Recorder': 'IR Record', 'IR Player': 'IR Play', 'Walkie Talkie': 'Walkie' };
 function busy(res, tool) {
-  if (!BUSY[tool].includes(watchApp)) return false;
+  if (!BUSY[tool].includes(watchApp) && !BUSY[tool].includes(REGISTER_NAME[watchApp])) return false;
   fail(res, 503, 'busy', `${watchApp} is open on the watch`, { app: watchApp });
   return true;
 }

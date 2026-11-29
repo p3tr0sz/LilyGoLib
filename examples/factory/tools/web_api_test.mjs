@@ -437,6 +437,7 @@ if (caps.includes('lora')) {
   check('GET /api/lora/log', r.status === 200 && pk.some((p) => p.dir === 'tx' && Buffer.from(p.data_b64, 'base64').toString() === 'hello lora' && p.rssi === null), pk.slice(-4));
   check('lora log: oldest first', pk.every((p, i) => !i || p.n > pk[i - 1].n), pk.map((p) => p.n));
   await busyCheck('lora', 'LoRa', 'POST', '/api/lora/send', { text: 'x' });
+  await busyCheck('lora', 'LoRa Hub', 'POST', '/api/lora/send', { text: 'x' });   // LoRa's name on the watch
   if (cfg) await call('PATCH', '/api/lora/config', { sf: cfg.sf, bw: cfg.bw, listen: cfg.listen });
 }
 
@@ -470,6 +471,7 @@ if (caps.includes('recorder')) {
   r = await call('POST', '/api/recorder/stop', {});
   check('recorder: stop when idle 409', r.status === 409, r.status);
   await busyCheck('recorder', 'Recorder', 'POST', '/api/recorder/start', { path: RP });
+  await busyCheck('recorder', 'Walkie Talkie', 'POST', '/api/recorder/start', { path: RP });   // Walkie's name on the watch
   r = await call('POST', '/api/recorder/start', { path: RP, max_s: 5 });
   check('POST /api/recorder/start', r.status === 200 && r.json?.path === RP, r.json);
   r = await call('POST', '/api/recorder/start', { path: RP });
@@ -529,6 +531,7 @@ if (caps.includes('ble.scan')) {
   r = await call('POST', '/api/ble/scan', { seconds: 99 });
   check('ble scan: bad seconds 400', r.status === 400, r.status);
   await busyCheck('ble', 'BLE Scan', 'POST', '/api/ble/scan', { seconds: 1 });
+  await busyCheck('ble', 'BLE Scanner', 'POST', '/api/ble/scan', { seconds: 1 });   // BLE Scan's name on the watch
   // A second POST while a scan is running JOINS it rather than starting another: still 202, and only
   // one result event lands (web_tool_scan.cpp begin() returns false for the second caller).
   const bleEvents = () => msgs.filter((m) => m.t === 'ble.scan' && m.d.scanning === false).length;
@@ -628,6 +631,7 @@ if (caps.includes('wifi.tools')) {
   r = await call('POST', '/api/net/tcp', { host: 'example.com', port: 80 });
   check('POST /api/net/tcp', r.status === 200 && typeof r.json?.ok === 'boolean' && typeof r.json.ms === 'number', r.json);
   await busyCheck('net', 'Wi-Fi Analyzer', 'GET', '/api/net/channels');
+  await busyCheck('net', 'WiFi Analyzer', 'GET', '/api/net/channels');   // as the watch registers it
   r = await call('GET', '/api/net/channels');
   check('GET /api/net/channels', r.status === 200 && typeof r.json?.best === 'number' && Array.isArray(r.json.channels) &&
     r.json.channels.length >= 11 && r.json.channels.every((c) => typeof c.channel === 'number' && typeof c.count === 'number' && typeof c.score === 'number') &&
