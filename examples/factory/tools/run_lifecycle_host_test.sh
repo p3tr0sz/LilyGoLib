@@ -8,11 +8,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
 
-# The pure blocks under test, then their tests (one tools/lifecycle_test_<block>.cpp each).
+# The pure blocks under test, then their tests (one tools/lifecycle_test_<block>.cpp each) and the
+# fake platform half (internal RAM, log) that stands in for lifecycle_platform_{esp,sim}.cpp.
 BLOCKS=(
+    "$ROOT/lifecycle/ram_watch.cpp"
 )
 TESTS=(
     "$ROOT/tools/lifecycle_host_test.cpp"
+    "$ROOT/tools/lifecycle_test_platform.cpp"
+    "$ROOT/tools/lifecycle_test_ram_watch.cpp"
 )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \

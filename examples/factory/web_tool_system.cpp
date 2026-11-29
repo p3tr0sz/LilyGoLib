@@ -6,6 +6,7 @@
 
 #if FACTORY_WEB
 
+#include "lifecycle/memory_probe.h"
 #include <string.h>
 #include <stdlib.h>
 #include <deque>
@@ -62,9 +63,11 @@ static void get_monitor(web_req_t *r)
 {
     web_dev_info_t d;
     web_hw_monitor_t m;
+    internal_ram_t ram;
     web_ui_run([&] {
         web_plat_dev_info(&d);
         web_hw_monitor(&m);
+        ram = internal_ram_now();
     });
     std::string j = "{\"uptime_s\":" + tools_int(tools_now_ms() / 1000) + ",\"cpu_mhz\":" + tools_int(m.cpu_mhz) + ",\"app\":";
     web_json_str(j, tools_current_app());
@@ -74,7 +77,9 @@ static void get_monitor(web_req_t *r)
          ",\"vbus_mv\":" + (m.has_vbus ? tools_int(m.vbus_mv) : "null") + "}";
     j += ",\"mem\":{\"heap_free\":" + tools_int(d.heap_free) + ",\"heap_min\":" + tools_int(m.heap_min) +
          ",\"heap_total\":" + tools_int(m.heap_total) + ",\"psram_free\":" + tools_int(d.psram_free) +
-         ",\"psram_total\":" + tools_int(m.psram_total) + "}}";
+         ",\"psram_total\":" + tools_int(m.psram_total) +
+         ",\"heap_internal_free\":" + tools_int(ram.free) +
+         ",\"heap_internal_largest\":" + tools_int(ram.largest) + "}}";
     web_resp_json(r, 200, j);
 }
 

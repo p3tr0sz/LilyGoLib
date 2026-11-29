@@ -105,10 +105,14 @@ Each tool has its capability; the desktop shows an app only when the watch lists
 ```json
 { "uptime_s": 812, "cpu_mhz": 240, "app": "GNSS",
   "battery": { "percent": 76, "charging": false, "mv": 3968, "ma": -85, "temp_c": 27.5, "vbus_mv": 0 },
-  "mem": { "heap_free": 182000, "heap_min": 150000, "heap_total": 320000, "psram_free": 6100000, "psram_total": 8388608 } }
+  "mem": { "heap_free": 182000, "heap_min": 150000, "heap_total": 320000, "psram_free": 6100000, "psram_total": 8388608,
+           "heap_internal_free": 40960, "heap_internal_largest": 20480 } }
 ```
 
 `app` is the app open on the watch, `""` on the face or the app list. A value the watch cannot measure is `null`.
+`heap_internal_free` and `heap_internal_largest` are the internal RAM left (bytes free, largest free block):
+the only RAM the Bluetooth controller, Wi-Fi and task stacks can use, so it decides whether a Bluetooth app
+can open. The simulator reports a typical watch's figure.
 
 ### Notifications (`notify`)
 

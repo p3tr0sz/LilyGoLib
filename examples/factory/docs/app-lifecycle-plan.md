@@ -54,7 +54,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Step 0 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–1b done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -258,6 +258,16 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Tests: `harness_reports_failure` (a deliberately failing check makes the binary exit non-zero —
   run as a sub-check in the script).
 - Commit: `test(lifecycle): host test harness for lifecycle building blocks`
+
+### Step 1b — Measurement (from the design notes' stage 1)
+- `lifecycle/memory_probe.h` (`internal_ram_now()`), `lifecycle/lifecycle_log.h`, implemented per
+  platform in `lifecycle/lifecycle_platform_{esp,sim}.cpp`; the host tests link a fake
+  (`tools/lifecycle_test_platform.cpp`). `lifecycle/ram_watch.{h,cpp}` logs internal RAM when an
+  app opens (`ui_launch_app`) and closes (`menu_show`), with the change since open — on serial and
+  in the web desktop's `GET /api/logs`, so the BT cost can be read without USB.
+- `/api/monitor` `mem.heap_internal_free` / `mem.heap_internal_largest` (sim, mock, docs, test).
+- `tools/internal_ram_report.py`: static symbols ≥ 1 KB in internal DRAM, largest first.
+- Commit: `feat(lifecycle): log internal RAM at app open and close, report it in /api/monitor`
 
 ### Step 2 — `app_resource.h` + `resource_counter`
 - Goal: the resource descriptor and a reference counter.

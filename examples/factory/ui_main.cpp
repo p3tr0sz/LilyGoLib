@@ -9,6 +9,7 @@
 #include <LilyGoLog.h>
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "lifecycle/ram_watch.h"
 #if defined(ARDUINO)
 #include "esp_arduino_version.h"
 #endif
@@ -633,6 +634,7 @@ bool get_enter_low_power_flag()
 
 void menu_show()
 {
+    ram_watch_app_closed();     /* after the app's own cleanup: what it gave back */
     hw_crash_note_app(NULL);
     set_default_group(menu_g);
 #if FACTORY_WATCH_UI
@@ -740,6 +742,7 @@ void ui_launch_app(app_t *app)
         const char *name = app_name_of(app);
         /* Remembered across a crash restart, so the face can say which app it was. */
         hw_crash_note_app(name);
+        ram_watch_app_opened(name);
         /* Vivid/Expressive: the app wears its category accent while it's open. */
         ui_app_accent_push(ui_app_category_for(name));
         try {

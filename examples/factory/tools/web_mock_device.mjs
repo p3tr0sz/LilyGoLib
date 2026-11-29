@@ -1355,7 +1355,8 @@ function monitor() {
     uptime_s: Math.floor(t), cpu_mhz: 240, app: watchApp,
     battery: { ...battery, ma: battery.charging ? 320 : Math.round(-85 - 20 * Math.sin(t / 7)), temp_c: 27.5, vbus_mv: battery.charging ? 5020 : 0 },
     mem: { heap_free: 182000 + Math.round(6000 * Math.sin(t / 5)), heap_min: 150000, heap_total: 320000,
-      psram_free: 6100000 - Math.round(40000 * (1 + Math.sin(t / 11))), psram_total: 8388608 },
+      psram_free: 6100000 - Math.round(40000 * (1 + Math.sin(t / 11))), psram_total: 8388608,
+      heap_internal_free: 40960, heap_internal_largest: 20480 },
   };
 }
 

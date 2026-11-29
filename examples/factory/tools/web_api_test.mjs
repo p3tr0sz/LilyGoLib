@@ -359,6 +359,9 @@ if (caps.includes('monitor')) {
   r = await call('GET', '/api/monitor');
   check('GET /api/monitor', r.status === 200 && typeof r.json?.uptime_s === 'number' && typeof r.json.mem?.heap_free === 'number' &&
     typeof r.json.battery?.percent === 'number' && typeof r.json.app === 'string', r.json);
+  check('monitor reports internal RAM (free, largest block)',
+    Number.isInteger(r.json?.mem?.heap_internal_free) && Number.isInteger(r.json.mem.heap_internal_largest) &&
+    r.json.mem.heap_internal_largest <= r.json.mem.heap_internal_free, r.json?.mem);
   r = await call('GET', '/api/logs');
   check('GET /api/logs', r.status === 200 && Array.isArray(r.json?.lines) && typeof r.json.next === 'number', r.json);
   const next = r.json?.next ?? 0;
