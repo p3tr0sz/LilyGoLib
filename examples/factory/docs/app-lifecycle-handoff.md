@@ -4,14 +4,18 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
 "Findings outside the steps"). Design: [`app-lifecycle-design.md`](app-lifecycle-design.md).
 
 ## Where things are
-- **`refactor/app-lifecycle`** (off `dev`; `dev` = `fc93cf4`, later steps fast-forward it again):
-  Steps 0–10, 12–15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
-  audio, NFC, Wi-Fi and `wip/ui-job-queue` branches. Verified at `baa9d5a`: host tests 101/101
-  (`examples/factory/tools/run_lifecycle_host_test.sh`), `twatch_ultra` + `emulator_watch_ultra`
-  build (flash 63.7 %, static RAM 130436 B), simulator `web_api_test.mjs` 465/465 on fresh
-  simulators: 3/3 on the merge, 10/10 with the suite's Sentinel wait (below), 8/10 before it (2 ×
-  464: that timing), 2/2 under TSan; no crash in any of them. Mock 417/417.
-  Nothing has run on a watch yet.
+- **`refactor/app-lifecycle` and `dev` are both at `b9f9644`** (`dev` has been fast-forwarded to the
+  branch after every verified step; pushed to origin). Steps 0–15 are done — all the design's steps
+  except 11, which the split coexistence policy (Step 12) replaced. That covers: the resource blocks
+  (`lifecycle/`), the Bluetooth/NFC/audio/Wi-Fi resources, `ui_job_queue`, the Wi-Fi gate + the split
+  Bluetooth/Wi-Fi policy (Step 12), the Wi-Fi apps + saved Wi-Fi switch (Step 13), and the web
+  security tools' + `crash_record` data-race fixes.
+- **Verified at `b9f9644` (host/simulator only — nothing has run on a watch):** host tests 114/114
+  (`examples/factory/tools/run_lifecycle_host_test.sh`), `twatch_ultra` + `emulator_watch_ultra` build
+  (flash 63.9 %, static RAM 130532 B), simulator `web_api_test.mjs` 485/485 on fresh simulators (many
+  runs incl. 2 under TSan, no crash), mock `web_api_test.mjs` 417/417, desktop UI `web_ui_test.mjs`
+  202/202. TSan clean across the six security tools and the crash-note path (one sim/dev-only race
+  left, below).
 - **`ui_job_queue` (merged):** `web_ui_call` takes back a by-reference job that timed out (41
   callers moved); `web_ui_run` stays for fire-and-forget jobs.
 - **The simulator segfault is fixed — it was not `ui_job_queue`.** A ThreadSanitizer build of the
@@ -47,21 +51,39 @@ build_flags = ${env:emulator_watch_ultra.build_flags}
 A clean build takes ~40 s. Run it with `TSAN_OPTIONS="halt_on_error=0 log_path=<dir>/tsan"`; look
 for reports where a thread other than the main one has `lv_*` frames.
 
-## Next steps, in order
-1. ~~Fix and merge `wip/ui-job-queue`~~ — done (above).
-2. ~~Step 12 — Wi-Fi yields to Bluetooth watch apps~~ — done (plan, Step 12 "Done as"): a
-   Bluetooth watch app pauses Wi-Fi (refused with "Stop Wi-Fi Sniffer first." while a web Wi-Fi
-   tool holds the radio), the desktop gets `system.wifi.pausing {by, app}` and a tray note, the
-   web BLE tools keep both radios. Not covered: the ESP-NOW link (`web_tool_link`) and the Wi-Fi
-   watch apps don't claim the radio, so a pause cuts the link off; nothing refuses a Wi-Fi tool
-   claim during a pause (no path reaches one now: the desktop's link is down, one app at a time).
-3. ~~Step 13 — Wi-Fi apps require Wi-Fi; the saved Wi-Fi switch~~ — done (plan, Step 13 "Done
-   as"). The user chose "off unless still needed": the tile's off gives back only its own want; the
-   web desktop keeps the radio while it runs (on its own access point, as with no network), Wi-Fi
-   apps while open; the station rejoins only while the switch is on.
-4. **Step 16 — cleanup** after a device run: lower `lifecycle_log`'s serial level
-   (`lifecycle/platform/lifecycle_platform_esp.cpp`, ESP_LOGE now) and set ble_guard's thresholds
-   (36 KB free / 12 KB block) from the measured cost.
+## What's left
+
+**The whole refactor is unverified on hardware.** Everything below the first item is gated on a
+watch run. The code builds for `twatch_ultra` and passes every host/simulator test, but the real
+RAM figures, the radio coexistence and the sleep/boot paths have only been reasoned about.
+
+1. **Run it on a real T-Watch Ultra — the one remaining gate.** Work through the **Device checklist**
+   below (Bluetooth, Audio, NFC, Wi-Fi pause, Wi-Fi switch, Wi-Fi/web). Flashing is the one toolchain
+   step the settings still prompt for (`pio run -e twatch_ultra … -t upload`). Capture `GET /api/logs`
+   and `/api/monitor` `mem.heap_internal_free/largest` at each open/close so Step 16 has numbers.
+2. **Step 16 — cleanup, after the device run (needs the measurements):**
+   - Lower `lifecycle_log`'s serial level in `lifecycle/platform/lifecycle_platform_esp.cpp`
+     (every line is `ESP_LOGE` now so it shows without raising the log level; drop to info/debug).
+   - Set `ble_guard`'s thresholds from the measured Bluetooth cost (the placeholders are 36 KB free /
+     12 KB largest block); confirm "Can't open BLE Scanner" shows instead of a reboot at low RAM.
+   - Commit `feat(lifecycle): tune log level and ble_guard thresholds from device measurements`.
+3. **Open follow-ups (independent of the device run; none block it):**
+   - **ESP-NOW link cut by a Wi-Fi pause.** The ESP-NOW link (`web_tool_link`) and the Wi-Fi watch
+     apps don't claim the Wi-Fi radio, so a Bluetooth watch app opening (Step 12) takes the link
+     down mid-transfer. Decide whether the link should hold `wifi_app_resources` (a require on the
+     gate) like the Wi-Fi apps, which would refuse a Bluetooth app while a transfer runs.
+   - **`hw_set_wifi_connect` logs the Wi-Fi password to serial** (`hal_interface.cpp`, the
+     `LILYGO_LOG_PRINTF` with SSID + password). Redact the password before a release.
+   - **`s_stack_holders` TSan race — simulator/dev only, never in firmware.** The
+     `/api/_dev/resources` dev hook (`web_tool_lifecycle_dev.cpp`, `#ifndef ARDUINO`) reads
+     `resource_counter_holders` off the UI thread while a web BLE scan task acquires the counter.
+     Make `resource_counter_t::count` atomic (touches the block's host tests) for a fully clean sim
+     TSan. The sim transport's `s_listen_fd` (`web_transport_posix.cpp`) is likewise sim-only.
+   - **`LilyGoNfc` (9.9 KB) to PSRAM** — a LilyGoLib library change, deferred to its own
+     device-checked commit; frees internal RAM the NFC front-end costs.
+   - **`tlora_pager` doesn't build** (pre-existing: `ui_nucleo_tools.cpp` used without `FACTORY_WEB`,
+     `ui_nrf24.cpp`'s `save_nrf24_capture`). Not touched by this refactor.
+   - **FIDO builds are tight on the fixed 6 KB httpd stack** for the web FIDO2 route.
 
 ## Device checklist (no watch was connected)
 Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/largest`.
@@ -91,33 +113,25 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   ~20 s), "Set up from phone", quick-settings toggle, idle-off, each security tool, mirroring +
   file listing together (4 sockets).
 
-## Known risks and findings
-- **The web security tools' data races are fixed** (2026-11-29, found/verified with the TSan build
-  above). The state of Sniffer, Airspace, Deauth Flood, Beacon Spam and Evil Portal lives on the UI
-  thread (that is where their `tick`/`second` run), so each HTTP route now does its state read/change
-  inside `tools_on_ui(r, [&]{…})` (a new `web_tools` helper around `web_ui_call`, which answers 503 if
-  the UI thread is busy > 3 s) and keeps the body read and the response on the server task; the Evil
-  Portal captive handler does the same through `web_ui_call`, with `s_active` made atomic for its
-  server-task fast path. Sentinel already guarded everything with `s_dev_mx`; only its `s_active` (read
-  off the lock by the tick, scan task and dev hook) was made atomic. The tools' worker threads
-  (promiscuous callbacks, the deauth/sentinel scan tasks) already used their own mutexes. TSan over two
-  full suite runs now shows none of the six `web_tool_*` files. Host 108, sim 485/485, mock 417/417,
-  UI 202/202, `twatch_ultra` flash 63.9 % (RAM unchanged). Not run on a watch.
-- **`crash_record` is fixed** (2026-11-29): `hw_current_app()`/`hw_crash_note_app()` now guard
-  `crash_record.app` with a mutex and `hw_current_app()` returns a per-thread copy, so the web server
-  task can read the open app's name (every `tools_busy` call, `lifecycle_json`) while the UI thread
-  writes it (`menu_show`). The crash-path readers stay lock-free (terminal / boot-only). `twatch_ultra`
-  builds (thread_local + `std::mutex` on ESP32; flash 63.9 %, RAM unchanged); TSan clean over two runs.
-- **One TSan race still open, simulator/dev only (never on the watch):** `s_stack_holders` — the
-  `/api/_dev/resources` dev hook (`web_tool_lifecycle_dev.cpp`, `#ifndef ARDUINO`) reads
-  `resource_counter_holders` off the UI thread while a web BLE scan task acquires the counter. Not
-  compiled into the firmware. Fix if wanted by making `resource_counter_t::count` atomic (touches the
-  block's host tests). The sim transport's `s_listen_fd` (`web_transport_posix.cpp`) is also sim-only.
+## Data races fixed (record; found/verified with the TSan build above)
+- **The six web security tools** (2026-11-29). Their state lives on the UI thread (where their
+  `tick`/`second` run), so each HTTP route now does its state read/change inside
+  `tools_on_ui(r, [&]{…})` — a `web_tools` helper around `web_ui_call` that answers 503 if the UI
+  thread is busy > 3 s — and keeps the body read and the response on the server task. The Evil Portal
+  captive handler does the same through `web_ui_call`, with `s_active` made atomic for its server-task
+  fast path. Sentinel already guarded everything with `s_dev_mx`; only its `s_active` was made atomic.
+  The worker threads (promiscuous callbacks, deauth/sentinel scan tasks) already had their own mutexes.
+  TSan over two full suite runs shows none of the six `web_tool_*` files.
+- **`crash_record`** (2026-11-29): `hw_current_app()`/`hw_crash_note_app()` guard `crash_record.app`
+  with a mutex, and `hw_current_app()` returns a per-thread copy, so the web task reading the open
+  app's name (`tools_busy`, `lifecycle_json`) can't race `menu_show` writing it; the crash-path
+  readers stay lock-free (terminal / boot-only).
+
+## Standing findings (hardware behaviour, not blockers)
 - Audio start needs a free 16.7 KB internal block: with Bluetooth up a beep/track can be dropped
-  (logged). FIDO builds: the web FIDO2 route is tight on the fixed 6 KB httpd stack.
+  (logged).
 - The LilyGoLib library powers the NFC chip on again at boot and at every screen wake
-  (`src/LilyGoWatchUltra.cpp`); `LilyGoNfc` (9.9 KB) to PSRAM deferred to a device-checked commit.
-- `tlora_pager` doesn't build (pre-existing: `ui_nucleo_tools.cpp` without `FACTORY_WEB`,
-  `ui_nrf24.cpp`). Busy lists now match the names the watch shows (fixed).
-- Claude Code settings: `~/.claude/settings.json` now allows all Bash with prompts kept for
-  `git push`, `reset --hard`, `clean`, `branch -D`, `rm -rf` and flashing; `sudo` denied.
+  (`src/LilyGoWatchUltra.cpp`) — background for the `LilyGoNfc`-to-PSRAM follow-up above.
+- Busy lists now match the names the watch shows (fixed in Step 12 groundwork).
+- Claude Code settings: `~/.claude/settings.json` allows all Bash with prompts kept for `git push`,
+  `reset --hard`, `clean`, `branch -D`, `rm -rf` and flashing; `sudo` denied.
