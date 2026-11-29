@@ -15,9 +15,19 @@
 /* What the controller and the NimBLE host task take from internal RAM on start
  * (the host's pools are in PSRAM: CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL),
  * with headroom: below this the controller's own allocations run dry and it
- * asserts. The log lines below report the real cost. */
-#define BLE_MIN_FREE_INTERNAL      (36 * 1024)
-#define BLE_MIN_LARGEST_INTERNAL   (12 * 1024)
+ * asserts (an internal abort / reboot) instead of failing, so we must refuse
+ * *before* NimBLEDevice::init() rather than rely on its return.
+ *
+ * INTERIM values, NOT yet tuned on hardware. A T-Watch Ultra crash-rebooted opening
+ * the BLE scanner with ~13.8 KB largest internal free — the old 12 KB largest floor
+ * let it through — so the floors, the largest one especially, are raised and kept
+ * deliberately high. These MUST be set from the device's "ble: started: free_internal=…
+ * largest_internal=… largest_dma=…" line (Step 16); err high, because too low is a
+ * reboot, not a clean refusal. The controller allocates from DMA-capable internal RAM,
+ * so a DMA-largest floor is checked too. */
+#define BLE_MIN_FREE_INTERNAL      (40 * 1024)
+#define BLE_MIN_LARGEST_INTERNAL   (20 * 1024)
+#define BLE_MIN_LARGEST_DMA        (12 * 1024)
 
 static uint32_t s_generation = 0;
 
@@ -45,16 +55,19 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
 
     const size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     const size_t big_int  = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    ble_log("start '%s': free_internal=%u largest_internal=%u",
-            name, (unsigned)free_int, (unsigned)big_int);
+    const size_t big_dma  = heap_caps_get_largest_free_block(MALLOC_CAP_DMA);
+    ble_log("start '%s': free_internal=%u largest_internal=%u largest_dma=%u",
+            name, (unsigned)free_int, (unsigned)big_int, (unsigned)big_dma);
 
-    if (free_int < BLE_MIN_FREE_INTERNAL || big_int < BLE_MIN_LARGEST_INTERNAL) {
+    if (free_int < BLE_MIN_FREE_INTERNAL || big_int < BLE_MIN_LARGEST_INTERNAL ||
+            big_dma < BLE_MIN_LARGEST_DMA) {
         if (why && why_len) {
             snprintf(why, why_len, "Not enough memory for Bluetooth (%u KB free).",
                      (unsigned)(free_int / 1024));
         }
-        ble_log("refused: needs %u free / %u contiguous internal",
-                (unsigned)BLE_MIN_FREE_INTERNAL, (unsigned)BLE_MIN_LARGEST_INTERNAL);
+        ble_log("refused: needs %u free / %u contiguous / %u dma internal",
+                (unsigned)BLE_MIN_FREE_INTERNAL, (unsigned)BLE_MIN_LARGEST_INTERNAL,
+                (unsigned)BLE_MIN_LARGEST_DMA);
         return false;
     }
 
@@ -65,9 +78,10 @@ bool ble_stack_begin(const char *name, char *why, size_t why_len)
         return false;
     }
     s_generation++;
-    ble_log("started: free_internal=%u largest_internal=%u",
+    ble_log("started: free_internal=%u largest_internal=%u largest_dma=%u",
             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
-            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
     return true;
 }
 
