@@ -9,6 +9,7 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"          /* the watch's theme: ui_active_accent, ui_theme_presets */
+#include "lifecycle/resources/wifi_resource.h"
 
 #include <lvgl.h>
 #include <string.h>
@@ -1289,6 +1290,7 @@ bool web_server_start(void)
      * the transport. */
     if (!s_link_down && !start_transport(port)) return false;
     s_running = true;
+    wifi_want_for_web_desktop();        /* the web desktop holds Wi-Fi while it runs */
 #ifndef ARDUINO
     static bool s_tap_subscribed = false;
     if (!s_tap_subscribed) { web_events_subscribe(dev_tap_sink, NULL); s_tap_subscribed = true; }
@@ -1318,6 +1320,7 @@ void web_server_stop(void)
         s_have_snapshot = false;
     }
     s_running = false;
+    wifi_unwant_for_web_desktop();
 }
 
 /* ---------------------------------------------------------------- network link (Wi-Fi pauses) */

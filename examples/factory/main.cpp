@@ -21,6 +21,7 @@
 #include "examples/lv_examples.h"
 
 #include "hal_interface.h"
+#include "lifecycle/resources/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
 extern void web_sim_toggle_sd(void);
@@ -120,6 +121,7 @@ extern "C" int main(void)
     web_server_init();
 #endif
     setupGui();
+    wifi_want_from_boot();      /* as on the watch; the simulator's Wi-Fi parts only start and stop */
 #if FACTORY_WEB
     SDL_AddEventWatch(sdl_sd_key_watch, NULL);
     if (web_server_enabled()) web_server_start();     /* on by default in the simulator */

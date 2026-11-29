@@ -1255,6 +1255,9 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   r = await call('GET', '/api/_dev/resources');
   check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0 &&
     r.json.holders && typeof r.json.holders === 'object' && Object.values(r.json.holders).every((n) => n === 0), r.json);
+  const wifiGate = r.json?.gates?.['Wi-Fi'];
+  check('Wi-Fi gate runs, wanted by boot and the web desktop, hushed by nothing',
+    wifiGate?.running === true && wifiGate.wanted === 2 && wifiGate.required === 0 && wifiGate.hushes === 0, r.json?.gates);
   r = await call('POST', '/api/_dev/launch', { name: 'No Such App' });
   check('launch of an unknown app: 404', r.status === 404 && r.json?.error === 'not_found', r.json);
   r = await call('POST', '/api/_dev/refuse', {});

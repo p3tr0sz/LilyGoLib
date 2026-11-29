@@ -3,8 +3,9 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders}: the open app, what its lease
- *                                              holds, and the holders of each shared resource
+ *            GET  /api/_dev/resources        → {app, held, holders, gates}: the open app, what its
+ *                                              lease holds, the holders of each shared resource
+ *                                              and the state of each gate (Wi-Fi)
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
@@ -24,6 +25,7 @@
 #include "lifecycle/open_app_lease.h"
 #include "lifecycle/refusal_switch.h"
 #include "lifecycle/resource_counter.h"
+#include "lifecycle/resources/wifi_resource.h"
 
 #include <chrono>
 #include <thread>
@@ -34,8 +36,26 @@ static const app_resource_t *const COUNTED_RESOURCES[] = {
     NULL,
 };
 
-/* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1}} — read on the UI thread,
- * where the lease and the counters live. */
+/* The gates (resource_gate) whose state the hook reports, named after their runner. */
+static resource_gate_t *const GATES[] = {
+    &wifi_gate,
+    NULL,
+};
+
+static void gate_json(std::string &j, const resource_gate_t *gate)
+{
+    web_json_str(j, gate->runner->name);
+    j += ":{\"running\":";
+    j += resource_gate_running(gate) ? "true" : "false";
+    j += ",\"wanted\":" + tools_int(gate->wanted);
+    j += ",\"required\":" + tools_int(gate->required);
+    j += ",\"hushes\":" + tools_int(resource_gate_hushes(gate));
+    j += "}";
+}
+
+/* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1},
+ *  "gates":{"Wi-Fi":{"running":true,"wanted":2,"required":0,"hushes":0}}} — read on the UI
+ * thread, where the lease, the counters and the gates live. */
 static std::string lifecycle_json(void)
 {
     std::string j = "{\"app\":";
@@ -52,6 +72,11 @@ static std::string lifecycle_json(void)
             if (i) j += ",";
             web_json_str(j, COUNTED_RESOURCES[i]->name);
             j += ":" + tools_int(resource_counter_holders(COUNTED_RESOURCES[i]));
+        }
+        j += "},\"gates\":{";
+        for (size_t i = 0; GATES[i]; i++) {
+            if (i) j += ",";
+            gate_json(j, GATES[i]);
         }
         j += "}";
     });
