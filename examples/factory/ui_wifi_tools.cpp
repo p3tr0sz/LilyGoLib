@@ -8,6 +8,7 @@
  * WiFi Analyzer: RF environment overview, channel overlap graph and AP details.
  */
 #include "ui_define.h"
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources */
 
 #if !defined(EXCLUDE_WIFI_TOOLS)
 
@@ -450,6 +451,7 @@ app_t ui_wifi_tools_main = {
     .setup_func_cb = ui_wifi_tools_enter,
     .exit_func_cb = ui_wifi_tools_exit,
     .user_data = nullptr,
+    .resources = wifi_app_resources,
 };
 
 #endif

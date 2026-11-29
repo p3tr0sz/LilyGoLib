@@ -14,6 +14,11 @@
 
 extern resource_gate_t wifi_gate;
 
+/* The list a Wi-Fi watch app puts in app_t.resources (WiFi, the Wi-Fi tools, Wardrive, Net Radio,
+ * the Wi-Fi Security apps): a requirement on the gate, so Wi-Fi runs while the app is open (it is
+ * started if it stopped) and nothing pauses it meanwhile. */
+extern const app_resource_t *const wifi_app_resources[];
+
 /* The split coexistence policy's watch-app half, the first part of bluetooth_resource: refused
  * while a web Wi-Fi tool holds the radio ("Stop Wi-Fi Sniffer first."), otherwise Wi-Fi pauses
  * (the gate is hushed in Bluetooth's name) until it is given back. wifi_yields_to_bluetooth.cpp. */

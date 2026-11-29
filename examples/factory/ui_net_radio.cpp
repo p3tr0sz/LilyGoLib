@@ -8,6 +8,7 @@
  * HTTP MP3 network radio player.
  */
 #include "ui_define.h"
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources */
 
 #if !defined(EXCLUDE_AUDIO_PLAYER)
 
@@ -375,6 +376,7 @@ app_t ui_net_radio_main = {
     .setup_func_cb = ui_net_radio_enter,
     .exit_func_cb = ui_net_radio_exit,
     .user_data = nullptr,
+    .resources = wifi_app_resources,
 };
 
 #endif /* EXCLUDE_AUDIO_PLAYER */

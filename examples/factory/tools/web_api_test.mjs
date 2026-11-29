@@ -1364,6 +1364,15 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   s = await closeApp();
   check('closing Sentinel gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0 && wifiOf(s)?.hushes === 0, s);
 
+  // Wi-Fi watch apps require Wi-Fi while open (wifi_app_resources): it runs, nothing pauses it.
+  for (const name of ['WiFi', 'WiFi Sniffer']) {
+    r = await call('POST', '/api/_dev/launch', { name });
+    check(`${name} opens requiring Wi-Fi`,
+      r.json?.app === name && r.json.held?.join() === 'Wi-Fi' && wifiOf(r.json)?.required === 1 && wifiOf(r.json).running === true, r.json);
+    s = await closeApp();
+    check(`closing ${name} gives the requirement back`, s?.app === '' && wifiOf(s)?.required === 0 && wifiOf(s).running === true, s);
+  }
+
   // NFC: NFC and NFC Card hold the NFC front-end while open, the web reader while it scans. One
   // owner at a time, and the watch wins: an NFC app opening stops the desktop's scan. The last
   // holder's release stops the front-end and powers it off (logged before the app's close line).

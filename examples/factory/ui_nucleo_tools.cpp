@@ -10,6 +10,7 @@
 #include "psram_static.h"
 #include "web_tools.h"
 #include "lifecycle/resources/bluetooth_resource.h"
+#include "lifecycle/resources/wifi_resource.h"
 
 #if !defined(EXCLUDE_NUCLEO_TOOLS) && defined(FACTORY_WEB)
 
@@ -960,16 +961,22 @@ static void exit_beaconspam(lv_obj_t *) { exit_native(beacon_ui, web_hw_beaconsp
 
 /* ================================================================ Public entries */
 
-app_t ui_sniffer_main = { .setup_func_cb = enter_sniffer, .exit_func_cb = exit_sniffer };
-app_t ui_airspace_main = { .setup_func_cb = enter_airspace, .exit_func_cb = exit_airspace };
+app_t ui_sniffer_main = { .setup_func_cb = enter_sniffer, .exit_func_cb = exit_sniffer,
+                           .resources = wifi_app_resources };
+app_t ui_airspace_main = { .setup_func_cb = enter_airspace, .exit_func_cb = exit_airspace,
+                           .resources = wifi_app_resources };
 /* Sentinel scans Bluetooth: a Bluetooth watch app while it is open (the scans share the stack). */
 app_t ui_sentinel_main = { .setup_func_cb = enter_sentinel, .exit_func_cb = exit_sentinel,
                            .resources = bluetooth_app_resources };
-app_t ui_presence_main = { .setup_func_cb = enter_presence, .exit_func_cb = exit_presence };
+app_t ui_presence_main = { .setup_func_cb = enter_presence, .exit_func_cb = exit_presence,
+                           .resources = wifi_app_resources };
 app_t ui_fido2_main = { .setup_func_cb = enter_fido2, .exit_func_cb = exit_fido2 };
-app_t ui_evilportal_main = { .setup_func_cb = enter_evilportal, .exit_func_cb = exit_evilportal };
-app_t ui_deauthflood_main = { .setup_func_cb = enter_deauthflood, .exit_func_cb = exit_deauthflood };
-app_t ui_beaconspam_main = { .setup_func_cb = enter_beaconspam, .exit_func_cb = exit_beaconspam };
+app_t ui_evilportal_main = { .setup_func_cb = enter_evilportal, .exit_func_cb = exit_evilportal,
+                           .resources = wifi_app_resources };
+app_t ui_deauthflood_main = { .setup_func_cb = enter_deauthflood, .exit_func_cb = exit_deauthflood,
+                           .resources = wifi_app_resources };
+app_t ui_beaconspam_main = { .setup_func_cb = enter_beaconspam, .exit_func_cb = exit_beaconspam,
+                           .resources = wifi_app_resources };
 
 #else
 app_t ui_sniffer_main = { NULL, NULL, NULL };

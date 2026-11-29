@@ -23,6 +23,10 @@ static const app_resource_t wifi_wanted = { "Wi-Fi", resource_gate_want_acquire,
                                             &wifi_gate };
 static const app_resource_t *const wifi_wanted_list[] = { &wifi_wanted, NULL };
 
+static const app_resource_t wifi_required = { "Wi-Fi", resource_gate_require_acquire,
+                                              resource_gate_require_release, &wifi_gate };
+const app_resource_t *const wifi_app_resources[] = { &wifi_required, NULL };
+
 static app_lease_t s_boot = APP_LEASE_EMPTY;
 static app_lease_t s_web_desktop = APP_LEASE_EMPTY;
 

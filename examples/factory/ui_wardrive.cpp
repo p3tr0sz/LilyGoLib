@@ -7,6 +7,7 @@
  *            is the big-screen view of the same list. Passive: it only logs what it already sees.
  */
 #include "ui_define.h"
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources */
 
 #if FACTORY_WEB
 
@@ -161,6 +162,7 @@ app_t ui_wardrive_main = {
     .setup_func_cb = ui_wardrive_enter,
     .exit_func_cb = ui_wardrive_exit,
     .user_data = NULL,
+    .resources = wifi_app_resources,
 };
 
 #endif /* FACTORY_WEB */
