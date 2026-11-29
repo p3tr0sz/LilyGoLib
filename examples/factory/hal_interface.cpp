@@ -5068,6 +5068,46 @@ bool hw_crash_take_report(char *app_name, size_t len)
     return crashed;
 }
 
+/* esp_reset_reason() as a short stable string, so /api/monitor can report why the watch last
+ * restarted (the on-face crash message and the RAM-only log do not survive to the web desktop).
+ * esp_reset_reason() is latched at startup, so this is safe to call at any time. */
+const char *hw_reset_reason(void)
+{
+#ifdef ARDUINO
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON:   return "POWERON";
+    case ESP_RST_SW:        return "SW";
+    case ESP_RST_PANIC:     return "PANIC";
+    case ESP_RST_INT_WDT:   return "INT_WDT";
+    case ESP_RST_TASK_WDT:  return "TASK_WDT";
+    case ESP_RST_WDT:       return "WDT";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT";
+    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
+    default:                return "OTHER";
+    }
+#else
+    return "SIM";
+#endif
+}
+
+/* hw_crash_take_report() runs once at boot and then clears the RTC record, so later readers would
+ * see nothing. setupGui() stashes its result here right after that call; hw_last_crash() hands the
+ * copy back for the rest of the run (the web desktop's /api/monitor). */
+static bool s_last_crash = false;
+static char s_last_crash_app[32];
+
+void hw_last_crash_set(bool crashed, const char *app)
+{
+    s_last_crash = crashed;
+    snprintf(s_last_crash_app, sizeof(s_last_crash_app), "%s", app ? app : "");
+}
+
+bool hw_last_crash(char *app, size_t len)
+{
+    if (app && len) snprintf(app, len, "%s", s_last_crash_app);
+    return s_last_crash;
+}
+
 /* LVGL's checks (a NULL object, a failed allocation) end here instead of halting. */
 extern "C" void lilygo_lv_assert_failed(void)
 {

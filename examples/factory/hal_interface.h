@@ -1312,6 +1312,15 @@ void hw_crash_note_app(const char *name);
 const char *hw_current_app(void);
 bool hw_crash_take_report(char *app_name, size_t len);
 void hw_crash_restart(const char *reason);
+/* esp_reset_reason() as a short stable string ("POWERON", "SW", "PANIC", "INT_WDT", "TASK_WDT",
+ * "WDT", "BROWNOUT", "DEEPSLEEP" or "OTHER"; "SIM" off-device), for /api/monitor. Any time. */
+const char *hw_reset_reason(void);
+/* The boot crash report, kept for readers that run after hw_crash_take_report() has cleared the
+ * RTC record (the web desktop's /api/monitor): setupGui() stores it with hw_last_crash_set() right
+ * after that call; hw_last_crash() returns whether the last restart was a crash and, in app, the
+ * name of the app that was open ("" if none). */
+void hw_last_crash_set(bool crashed, const char *app);
+bool hw_last_crash(char *app, size_t len);
 void hw_ui_watchdog_start(void);
 void hw_ui_watchdog_feed(void);
 

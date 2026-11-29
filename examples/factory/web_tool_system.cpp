@@ -79,7 +79,18 @@ static void get_monitor(web_req_t *r)
          ",\"heap_total\":" + tools_int(m.heap_total) + ",\"psram_free\":" + tools_int(d.psram_free) +
          ",\"psram_total\":" + tools_int(m.psram_total) +
          ",\"heap_internal_free\":" + tools_int(ram.free) +
-         ",\"heap_internal_largest\":" + tools_int(ram.largest) + "}}";
+         ",\"heap_internal_largest\":" + tools_int(ram.largest) + "}";
+    /* Why the watch last restarted, so a crash on the next device run is visible from the web
+     * desktop and not only on the face (logs are RAM-only and lost across the reboot). */
+    char crash_app[32];
+    bool crashed = hw_last_crash(crash_app, sizeof(crash_app));
+    j += ",\"reset\":{\"reason\":";
+    web_json_str(j, hw_reset_reason());
+    j += ",\"crashed\":";
+    j += crashed ? "true" : "false";
+    j += ",\"crashed_app\":";
+    web_json_str(j, crash_app);
+    j += "}}";
     web_resp_json(r, 200, j);
 }
 

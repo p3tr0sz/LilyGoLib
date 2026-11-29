@@ -2105,6 +2105,7 @@ void setupGui()
 {
     /* After a crash restart: no logo wait, no boot sound, and a message on the face. */
     crash_recovered = hw_crash_take_report(crashed_app, sizeof(crashed_app));
+    hw_last_crash_set(crash_recovered, crashed_app);   /* keep a copy for /api/monitor (web desktop) */
 
     /* Load saved theme preset */
     user_setting_params_t settings;
