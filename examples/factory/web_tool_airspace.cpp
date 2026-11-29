@@ -191,7 +191,8 @@ static void check_thresholds(void)
 
 static const char *const APPS[] = { "Airspace", NULL };
 
-static void get_status(web_req_t *r)
+/* UI thread. */
+static std::string status_text(void)
 {
     std::string j = std::string("{\"active\":") + (s_active ? "true" : "false") +
         ",\"deauth_total\":" + tools_int(s_deauth_total) +
@@ -204,7 +205,13 @@ static void get_status(web_req_t *r)
         ",\"started\":" + tools_int(s_started) + ",\"error\":";
     if (s_error[0]) web_json_str(j, s_error); else j += "null";
     j += "}";
-    web_resp_json(r, 200, j);
+    return j;
+}
+
+static void get_status(web_req_t *r)
+{
+    std::string j;
+    if (tools_on_ui(r, [&] { j = status_text(); })) web_resp_json(r, 200, j);
 }
 
 static int begin_monitor(void)
@@ -257,15 +264,18 @@ static void finish_monitor(void)
 static void start_monitor(web_req_t *r)
 {
     if (tools_busy(r, APPS)) return;
-    int rc = begin_monitor();
-    if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "internal", s_error);
+    int rc = 0;
+    char err[128] = "";
+    if (!tools_on_ui(r, [&] { rc = begin_monitor(); snprintf(err, sizeof(err), "%s", s_error); })) return;
+    if (rc) web_resp_error(r, rc, rc == 503 ? "busy" : "internal", err);
     else web_resp_ok(r);
 }
 
 static void stop_monitor(web_req_t *r)
 {
-    if (!s_active) { web_resp_error(r, 409, "conflict", "not monitoring"); return; }
-    finish_monitor();
+    bool was_active = false;
+    if (!tools_on_ui(r, [&] { was_active = s_active; if (was_active) finish_monitor(); })) return;
+    if (!was_active) { web_resp_error(r, 409, "conflict", "not monitoring"); return; }
     web_resp_ok(r);
 }
 
@@ -280,14 +290,19 @@ static bool handle(web_req_t *r)
         web_json_get_str(body, "detail", detail);
         web_json_get_str(body, "bssid", bssid);
         web_json_get_num(body, "rssi", &rssi);
-        if (!s_active) { web_resp_error(r, 409, "conflict", "start monitoring first"); return true; }
-        if (type == "deauth_flood") { s_deauth_floods++; s_deauth_total += 50; }
-        else if (type == "beacon_flood") { s_beacon_floods++; s_beacon_total += 100; }
-        else if (type == "evil_twin") s_evil_twins++;
-        else if (type == "broadcast_deauth") { s_broadcast_deauth++; s_deauth_total++; }
-        else { web_resp_error(r, 400, "bad_request", "unknown alert type"); return true; }
-        publish_alert(type.c_str(), detail.empty() ? "Injected simulator alert" : detail, bssid, (int)rssi);
-        web_resp_ok(r);
+        int rc = 0;     /* 0 ok, 409 not monitoring, 400 unknown type */
+        if (!tools_on_ui(r, [&] {
+            if (!s_active) { rc = 409; return; }
+            if (type == "deauth_flood") { s_deauth_floods++; s_deauth_total += 50; }
+            else if (type == "beacon_flood") { s_beacon_floods++; s_beacon_total += 100; }
+            else if (type == "evil_twin") s_evil_twins++;
+            else if (type == "broadcast_deauth") { s_broadcast_deauth++; s_deauth_total++; }
+            else { rc = 400; return; }
+            publish_alert(type.c_str(), detail.empty() ? "Injected simulator alert" : detail, bssid, (int)rssi);
+        })) return true;
+        if (rc == 409) web_resp_error(r, 409, "conflict", "start monitoring first");
+        else if (rc == 400) web_resp_error(r, 400, "bad_request", "unknown alert type");
+        else web_resp_ok(r);
         return true;
     }
 #endif

@@ -135,6 +135,13 @@ void web_tools_stop(void)
 static std::mutex s_wifi_mx;
 static const char *s_wifi_owner = NULL;
 
+bool tools_on_ui(web_req_t *r, std::function<void()> fn)
+{
+    if (web_ui_call(std::move(fn))) return true;
+    web_resp_error(r, 503, "busy", "the watch is busy; try again");
+    return false;
+}
+
 bool tools_wifi_claim(const char *owner, std::string &error)
 {
     std::lock_guard<std::mutex> lk(s_wifi_mx);

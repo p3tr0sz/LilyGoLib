@@ -105,6 +105,15 @@ const char *tools_holder(const char *const *apps);
 /* If one of apps holds the tool, answer 503 busy naming it and return true. */
 bool tools_busy(web_req_t *r, const char *const *apps);
 
+/* Runs fn on the UI thread (web_ui_call) and returns true once it has run. A tool's state lives on
+ * the UI thread — that is where its tick/second run — so an HTTP route (which runs on the server
+ * task) wraps every read or change of that state in this, and does its socket I/O (body, response)
+ * outside it. false, after answering 503 "busy", when the UI thread was too busy to run it in time;
+ * the route then returns without answering again. Never call it from the UI thread itself: the
+ * native web_hw_* entry points and the tick/second/stop callbacks already run there and touch the
+ * state directly. */
+bool tools_on_ui(web_req_t *r, std::function<void()> fn);
+
 /* P9 Wi-Fi tools share one radio and one promiscuous callback. Claim it before changing
  * Wi-Fi state; on failure error names the tool to stop. Works for API and native watch UI. */
 bool tools_wifi_claim(const char *owner, std::string &error);
