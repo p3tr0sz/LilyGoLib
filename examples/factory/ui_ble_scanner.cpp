@@ -11,12 +11,13 @@
 
 #ifndef EXCLUDE_BLE_SCANNER
 
+#include "lifecycle/resources/bluetooth_resource.h"
+
 #include <algorithm>
 #include <cstring>
 
 #ifdef ARDUINO
 #include <NimBLEDevice.h>
-#include "ble_guard.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #if CONFIG_BT_ENABLED && CONFIG_BT_NIMBLE_ROLE_OBSERVER
@@ -531,16 +532,13 @@ static void schedule_next_auto_scan(uint32_t delay_ms)
     next_auto_scan_ms = millis() + delay_ms;
 }
 
-static bool ensure_ble_stack(void)
+/* The launcher brought Bluetooth up before this app opened (bluetooth_app_resources) and takes it
+ * down after cleanup(); a scan only checks it is still there. */
+static bool ble_stack_ready(void)
 {
-    if (!NimBLEDevice::isInitialized()) {
-        char why[64];
-        if (!ble_stack_begin("LilyGo BLE Scanner", why, sizeof(why))) {
-            set_status(why, lv_color_hex(0xFF4444));
-            return false;
-        }
-    }
-    return true;
+    if (NimBLEDevice::isInitialized()) return true;
+    set_status("Bluetooth is off.", lv_color_hex(0xFF4444));
+    return false;
 }
 
 static bool start_scan(void)
@@ -548,7 +546,7 @@ static bool start_scan(void)
     if (!ble_scan_app_active) {
         return false;
     }
-    if (!ensure_ble_stack()) {
+    if (!ble_stack_ready()) {
         scan_running = false;
         schedule_next_auto_scan(scan_interval_ms);
         return false;
@@ -1100,8 +1098,7 @@ static void cleanup(void)
         ui_timer = NULL;
     }
 #if BLE_SCANNER_HAS_NIMBLE
-    stop_scan();
-    ble_stack_end();            /* Bluetooth off again: its memory back for other apps */
+    stop_scan();                /* before menu_show(): the launcher then turns Bluetooth off */
     device_snapshot.clear();
     selected_address.clear();
 #endif
@@ -1286,6 +1283,7 @@ app_t ui_ble_scanner_main = {
     .setup_func_cb = ui_ble_scanner_enter,
     .exit_func_cb = ui_ble_scanner_exit,
     .user_data = nullptr,
+    .resources = bluetooth_app_resources,
 };
 
 #endif /* EXCLUDE_BLE_SCANNER */

@@ -56,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–6 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–7 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -352,6 +352,14 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Manual: BLE Scanner opens and lists devices; serial shows `ble: started` on open and
   `ble: stopped` on close; reopen works.
 - Commit: `feat(lifecycle): BLE Scanner holds Bluetooth through its lease`
+- Done as: `lifecycle/resources/bluetooth_resource.{h,cpp}` — `bluetooth_stack_resource` (counted,
+  over `bluetooth_stack_hardware`: `bluetooth_stack_esp.cpp` → ble_guard on the watch,
+  `bluetooth_stack_sim.cpp` in the simulator, which honours the refusal switch),
+  `bluetooth_resource` (a chain, so the Wi-Fi-yields part slots in front later) and
+  `bluetooth_app_resources`. One Bluetooth name for the stack, `bluetooth_device_name()`
+  (`bluetooth_name.cpp`: "T-Watch-Ultra-XXXXXX", what BLE HID advertises). BLE Scanner declares
+  it; its own `ble_stack_begin/end` are gone (scan checks the stack is up). Sim test: BLE Scanner
+  holds Bluetooth while open, gives it back on close; refused → not opened, logged, next tap works.
 
 ### Step 8 — Migrate BLE HID and PAW Mouse
 - Goal: same for GATT-server apps; their exit deletes the server so release can deinit.

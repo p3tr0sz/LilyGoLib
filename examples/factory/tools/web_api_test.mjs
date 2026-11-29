@@ -1268,6 +1268,27 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     lines.some((t) => /^open 'Timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
     lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
     lines.slice(-6));
+
+  // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
+  r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+  check('BLE Scanner opens holding Bluetooth',
+    r.json?.app === 'BLE Scanner' && r.json.held?.includes('Bluetooth') && r.json.holders?.Bluetooth === 1, r.json);
+  s = await closeApp();
+  check('closing BLE Scanner gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0, s);
+  // Refused: the app doesn't open, says why, and the next tap works.
+  await call('POST', '/api/_dev/refuse', { resource: 'Bluetooth' });
+  r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+  check('Bluetooth refused: BLE Scanner does not open', r.json?.app === '' && r.json.holders?.Bluetooth === 0, r.json);
+  const refusals = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
+  check('the refusal is logged with its reason',
+    refusals.includes("refused 'BLE Scanner': Bluetooth refused (simulator test)."), refusals.slice(-4));
+  await new Promise((x) => setTimeout(x, 400));
+  await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
+  await new Promise((x) => setTimeout(x, 600));
+  r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+  check('after a refusal the next launch opens it', r.json?.app === 'BLE Scanner' && r.json.holders?.Bluetooth === 1, r.json);
+  s = await closeApp();
+  check('and closing gives Bluetooth back again', s?.app === '' && s.holders?.Bluetooth === 0, s);
 } else if (DEV) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
 }

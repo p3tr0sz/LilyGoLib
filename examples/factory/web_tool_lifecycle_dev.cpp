@@ -20,6 +20,7 @@
 #include "lifecycle/open_app_lease.h"
 #include "lifecycle/refusal_switch.h"
 #include "lifecycle/resource_counter.h"
+#include "lifecycle/resources/bluetooth_resource.h"
 
 #include <chrono>
 #include <thread>
@@ -27,6 +28,7 @@
 /* The shared (resource_counter) resources whose holders the hook reports. Each counted resource
  * adds itself here; only resource_counter resources belong in this list. */
 static const app_resource_t *const COUNTED_RESOURCES[] = {
+    &bluetooth_stack_resource,
     NULL,
 };
 
