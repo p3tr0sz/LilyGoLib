@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Build and run the host tests of the app-lifecycle building blocks (examples/factory/lifecycle/).
+#
+# Only the pure blocks are built: no ESP-IDF, Arduino or LVGL. Tests are compiled with the
+# address and undefined-behaviour sanitizers. Run from anywhere.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
+
+# The pure blocks under test, then their tests (one tools/lifecycle_test_<block>.cpp each).
+BLOCKS=(
+)
+TESTS=(
+    "$ROOT/tools/lifecycle_host_test.cpp"
+)
+
+"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+    -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+    -DLIFECYCLE_HOST_TEST -I"$ROOT" \
+    ${BLOCKS[@]+"${BLOCKS[@]}"} "${TESTS[@]}" -o "$OUT"
+
+# The harness itself: a deliberately failing check must make the binary exit non-zero.
+if "$OUT" --deliberate-failure > /dev/null; then
+    echo "  FAIL harness_reports_failure: a failing check did not fail the run"
+    exit 1
+fi
+echo "  ok   harness_reports_failure"
+
+exec "$OUT"
