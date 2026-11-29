@@ -525,7 +525,7 @@ Compiled only without `ARDUINO`; the watch never has them.
 | `POST /api/_dev/hid` | `{available}`: pretend the USB keyboard is or is not enumerated by a host |
 | `POST /api/_dev/fido2` | `{available, reset?}`: enable the fake transport or clear fake credentials |
 | `POST /api/_dev/sniffer` | `{count?}` injects fake beacon frames while capturing; `{kind:"beacon"\|"probe"\|"deauth"\|"management"\|"data"\|"eapol", msg?:1-4, count?}` injects typed frames for the filter and EAPOL handshake checks |
-| `POST /api/_dev/presence-csi` | `{zone?:"router"\|"faro", pattern:"stable"\|"motion", count?:0-500, advance_ms?:0-600000, rssi?, mac?}` drives the selected real simulator detector with synthetic CSI profiles; `advance_ms` tests holds, Faro TTL, alarm delays/timeouts and the bounded graph |
+| `POST /api/_dev/presence-csi` | `{zone?:"router"\|"faro", pattern:"stable"\|"motion", count?:0-500, advance_ms?:0-600000, rssi?, mac?}` drives the selected real simulator detector with synthetic CSI profiles, on the UI thread as on the watch (503 `busy` if it stays busy past 3 s); `advance_ms` tests holds, Faro TTL, alarm delays/timeouts and the bounded graph |
 | `POST /api/_dev/presence` | `{mac?, name?, rssi?}` injects a nearby ESP-NOW peer while peer discovery is active |
 | `POST /api/_dev/evilportal` | `{action:"creds"|"client"}` injects portal activity; `{action:"probe", ssid, mac?, hits?:1-100, rssi?, channel?}` injects directed probes; `{action:"clone", ok}` completes a clone; `{action:"verify", valid?, error?}` resolves the pending PSK check |
 | `POST /api/_dev/deauthflood` | `{action:"fail-target"}` fails only the running campaign target |

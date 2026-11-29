@@ -4,40 +4,52 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
 "Findings outside the steps"). Design: [`app-lifecycle-design.md`](app-lifecycle-design.md).
 
 ## Where things are
-- **`refactor/app-lifecycle`** (pushed): Steps 0–10, 14, 15 and the Wi-Fi gate groundwork, incl. the
-  merged audio, NFC and Wi-Fi tracks. Verified at `855111f`: host tests 95/95
+- **`refactor/app-lifecycle`** (off `dev`, not merged into it; `dev` has not moved since, so it
+  fast-forwards): Steps 0–10, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue`, incl. the merged
+  audio, NFC, Wi-Fi and `wip/ui-job-queue` branches. Verified at `baa9d5a`: host tests 101/101
   (`examples/factory/tools/run_lifecycle_host_test.sh`), `twatch_ultra` + `emulator_watch_ultra`
-  build (flash 63.7 %, static RAM 130436 B), simulator `web_api_test.mjs` 465/465, mock 417/417.
+  build (flash 63.7 %, static RAM 130436 B), simulator `web_api_test.mjs` 465/465 on fresh
+  simulators: 3/3 on the merge, 10/10 with the suite's Sentinel wait (below), 8/10 before it (2 ×
+  464: that timing), 2/2 under TSan; no crash in any of them. Mock 417/417.
   Nothing has run on a watch yet.
-- **`wip/ui-job-queue`** (on top of it, not merged): `lifecycle/ui_job_queue` + `web_ui_call`, the
-  fix for `web_ui_run` running a timed-out `[&]` job later against a returned frame (41 callers
-  moved). Host 101/101, both builds OK, but **the simulator segfaults** in `web_api_test.mjs`'s
-  "sentinel and nearby peers" section. Lead: in the simulator Sentinel's scan runs inline on the UI
-  thread for 3 s (`web_tool_sentinel.cpp` `sentinel_second` → `scan_task`), so calls time out
-  there; check `ui_job_call`'s take-back path (a job not found in the queue → `erase(end())`?) and
-  any `web_ui_call` made from the UI thread. Repro: build the simulator on that branch and run the
-  suite (`--dev-pin`) against it.
-  **Backtrace (macOS crash report `~/Library/Logs/DiagnosticReports/program-2026-11-29-141515.ips`,
-  symbolicated with `atos` against that run's binary):** SIGSEGV on the UI thread in LVGL's TLSF
-  allocator — `remove_free_block` ← `block_locate_free` ← `lv_tlsf_malloc` ← `lv_realloc` ←
-  `find_track_end` (flex layout) ← `lv_obj_update_layout` ← `lv_display_refr_timer` ←
-  `lv_timer_handler` ← `hal_loop`. So LVGL's heap was already corrupted earlier: look for LVGL
-  being touched off the UI thread, or a write through a dangling pointer, on a path that behaves
-  differently once a timed-out `web_ui_call` is taken back (its caller then runs on with results
-  the job never filled in). Next: a simulator build with `LV_USE_ASSERT_MEM_INTEGRITY` /
-  `-fsanitize=address`, and check each migrated caller's use of its results after a `false`.
-  **Intermittent:** re-running the suite on the WIP build gave 465/465, crash, 465/465 (2 crashes in
-  4 runs in all), while the main branch passed every run (~6). Every migrated caller was checked:
-  none touches LVGL off the UI thread after a `false`, and a taken-back job writes nothing. So
-  suspect a latent race that the change only makes likelier. First run the main branch's suite ~10
-  times to see whether it ever crashes too, then the sanitizer/integrity build.
-- Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` are merged; their worktrees in
-  `/Users/piotrbartkiewicz/Development/lifecycle-wt/` can go: `git worktree remove <path>` for each
-  LilyGoLib and LilyGoLib-PlatformIO worktree, then delete the folder.
+- **`ui_job_queue` (merged):** `web_ui_call` takes back a by-reference job that timed out (41
+  callers moved); `web_ui_run` stays for fire-and-forget jobs.
+- **The simulator segfault is fixed — it was not `ui_job_queue`.** A ThreadSanitizer build of the
+  simulator (below) showed `POST /api/_dev/presence-csi` stepping the CSI detector on the web
+  request's thread: a triggered presence alarm called `web_hw_notify` → `ui_msg_pop_up` →
+  `lv_msgbox_create` and `lv_display_trigger_activity` there, so LVGL allocated from two threads at
+  once and its TLSF heap broke (the UI-thread crash in `lv_tlsf_malloc`). Simulator-only: on the
+  watch `presence_tick` steps it on the UI thread. Fix `56584c6`: the hook feeds and steps inside
+  `web_ui_call`. TSan before: 5 races with LVGL off the UI thread; after: 0 in 2 suite runs. The
+  WIP branch crashed 2 of 4 runs vs the main branch 0 of 16, so the queue only changed timing.
+- **Sentinel's simulator scan runs in its own task now** (`786fe94`), as on the watch, instead of
+  3 s on the UI thread. It only happens in ~1 of 4 suite runs (the 1 s tick must land in Sentinel's
+  ~250 ms window); a scan in flight outlives the stop and holds Bluetooth for up to 3 s, so the
+  suite now waits for `scanning:false` after stopping Sentinel (the inline scan hid this by blocking
+  the UI thread).
+- Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` and `wip/ui-job-queue` are merged; their
+  worktrees in `/Users/piotrbartkiewicz/Development/lifecycle-wt/` can go: `git worktree remove
+  <path>` for each LilyGoLib and LilyGoLib-PlatformIO worktree, then delete the folder. The `wifi`
+  one holds the local TSan env (below, uncommitted) and has `wip/ui-job-queue` checked out.
+
+### ThreadSanitizer build of the simulator (how the crash was found)
+In a LilyGoLib-PlatformIO checkout add an env (local, not committed) and a two-line extra script:
+```ini
+[env:emulator_watch_ultra_tsan]
+extends = env:emulator_watch_ultra
+extra_scripts = pre:support/sdl2_paths.py
+  pre:support/openssl_paths.py
+  post:support/sdl2_build_extra.py
+  post:tsan_link.py            ; Import("env"); env.Append(LINKFLAGS=["-fsanitize=thread"])
+build_flags = ${env:emulator_watch_ultra.build_flags}
+  -fsanitize=thread
+  -g
+```
+A clean build takes ~40 s. Run it with `TSAN_OPTIONS="halt_on_error=0 log_path=<dir>/tsan"`; look
+for reports where a thread other than the main one has `lv_*` frames.
 
 ## Next steps, in order
-1. **Fix and merge `wip/ui-job-queue`** (above). Step 2 depends on it: taking the web link down
-   runs `httpd_stop` on the UI thread while a request may wait in `web_ui_run`.
+1. ~~Fix and merge `wip/ui-job-queue`~~ — done (above).
 2. **Step 12 — Wi-Fi yields to Bluetooth watch apps** (the split policy the user chose): add a part
    `wifi_yields_to_bluetooth` in front of the stack in `lifecycle/resources/bluetooth_resource.cpp`
    (`s_bluetooth_app_parts`): acquire refuses while a web Wi-Fi tool holds the radio
@@ -68,6 +80,13 @@ Read `GET /api/logs` (or serial) and `/api/monitor` `mem.heap_internal_free/larg
   file listing together (4 sockets).
 
 ## Known risks and findings
+- **Data races TSan still reports (pre-existing, none in LVGL):** the web security tools' routes
+  (Sniffer, Airspace, Sentinel, Deauth flood, Beacon spam, Evil Portal: start/stop/status) write and
+  read the state their UI-thread `tick` uses without a shared lock, some of it `std::vector<std::string>`
+  (the deauth/beacon campaigns) — the same on the watch (httpd task vs UI task). Fix by making the
+  routes' state changes `web_ui_call` jobs, or a lock per tool. Minor: `lifecycle_json` reads
+  `hw_current_app()` (a static buffer) off the UI thread; the simulator's `web_transport_stop` sets
+  `s_listen_fd` while `accept_thread` reads it.
 - Audio start needs a free 16.7 KB internal block: with Bluetooth up a beep/track can be dropped
   (logged). FIDO builds: the web FIDO2 route is tight on the fixed 6 KB httpd stack.
 - The LilyGoLib library powers the NFC chip on again at boot and at every screen wake

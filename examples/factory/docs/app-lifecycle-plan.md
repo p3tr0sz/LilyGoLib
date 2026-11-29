@@ -59,7 +59,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–10, 14, 15 and the Wi-Fi gate groundwork done (2026-11-29); next steps and the
+Status: Steps 0–10, 14, 15, the Wi-Fi gate groundwork and `ui_job_queue` done (2026-11-29); next steps and the
 device checklist: [`app-lifecycle-handoff.md`](app-lifecycle-handoff.md). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
@@ -494,12 +494,15 @@ The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with noth
   app has ("Network Tools", "Wi-Fi Analyzer"). Web tools kept running beside the watch app that
   owns the same radio. Now `ui_app_register_name()` reverses the rename and lists match either;
   the mock mirrors it.
-- **Open — `web_ui_run` can run a job after its caller gave up.** On timeout (3 s) the job stays
-  queued and runs later; ~30 callers capture locals by reference (`[&]`), so a busy UI thread
-  turns that into a write to a returned stack frame. Not changed globally: fire-and-forget callers
-  (reboot, OTA commit/rollback) rely on the late run. Fix later by splitting the API — a
-  cancel-on-timeout call for callers that read results, the current one for fire-and-forget —
-  and moving the `[&]` callers over. New lifecycle code never captures by reference.
+- **Fixed — `web_ui_run` could run a job after its caller gave up.** On timeout (3 s) the job
+  stayed queued and ran later; ~40 callers capture locals by reference (`[&]`), so a busy UI thread
+  turned that into a write to a returned stack frame. Now `lifecycle/ui_job_queue`: `web_ui_call`
+  (the `[&]` callers) takes back a job that has not started by the timeout; `web_ui_run` keeps the
+  late run for fire-and-forget jobs (reboot, OTA commit/rollback). New code never captures by
+  reference in `web_ui_run`.
+- **Fixed — the simulator's CSI dev hook built LVGL objects on a web thread** (a triggered
+  presence alarm's message box), which corrupted LVGL's heap: the intermittent simulator segfault.
+  Found with a ThreadSanitizer build (handoff). The hook now steps the detector on the UI thread.
 - **Open — `tlora_pager` doesn't build** (`ui_nucleo_tools.cpp` uses web types without
   `FACTORY_WEB`; `ui_nrf24.cpp` `save_nrf24_capture`). Pre-existing; the BLE HID objects compile there.
 - **Note — BLE HID is compiled out on the Ultra** (no keyboard or trackball: `EXCLUDE_BLE_HID` in
