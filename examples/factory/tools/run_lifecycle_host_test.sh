@@ -13,6 +13,8 @@ OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
 BLOCKS=(
     "$ROOT/lifecycle/app_resource.cpp"
     "$ROOT/lifecycle/resource_counter.cpp"
+    "$ROOT/lifecycle/resource_chain.cpp"
+    "$ROOT/lifecycle/app_lease.cpp"
     "$ROOT/lifecycle/ram_watch.cpp"
 )
 TESTS=(
@@ -20,6 +22,8 @@ TESTS=(
     "$ROOT/tools/lifecycle_test_platform.cpp"
     "$ROOT/tools/lifecycle_test_fakes.cpp"
     "$ROOT/tools/lifecycle_test_resource_counter.cpp"
+    "$ROOT/tools/lifecycle_test_resource_chain.cpp"
+    "$ROOT/tools/lifecycle_test_app_lease.cpp"
     "$ROOT/tools/lifecycle_test_ram_watch.cpp"
 )
 
