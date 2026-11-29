@@ -1,11 +1,12 @@
 /**
  * @file  wifi_resource.h
- * @brief The Wi-Fi gate (lifecycle/resource_gate.h): Wi-Fi runs while boot and the web desktop
- *        want it and nothing hushes it. Its runner is the radio, the rejoin of the newest saved
- *        network and the web desktop's network link (wifi_runner.h).
+ * @brief The Wi-Fi gate (lifecycle/resource_gate.h): Wi-Fi runs while the user's Wi-Fi switch
+ *        or the web desktop wants it, or a Wi-Fi app requires it, and nothing hushes it. Its
+ *        runner is the radio, the rejoin of the newest saved network and the web desktop's network
+ *        link (wifi_runner.h).
  *
- * Boot's want, taken where boot has always rejoined, keeps it wanted for good; what stops it is
- * a hush: the Bluetooth coexistence policy's, while a Bluetooth watch app is open
+ * With nothing wanting it the radio is off, which gives its internal RAM back. A hush stops it
+ * while held: the Bluetooth coexistence policy's, while a Bluetooth watch app is open
  * (wifi_yields_to_bluetooth). UI thread.
  */
 #pragma once
@@ -24,9 +25,17 @@ extern const app_resource_t *const wifi_app_resources[];
  * (the gate is hushed in Bluetooth's name) until it is given back. wifi_yields_to_bluetooth.cpp. */
 extern const app_resource_t wifi_yields_to_bluetooth;
 
-/* Boot's soft want, never given back: taken in setup() right after setupGui(), where the saved
- * network has always been rejoined, and that is what it does now. Taking it again does nothing. */
-void wifi_want_from_boot(void);
+/* The user's Wi-Fi switch (the quick-settings tile, the WiFi app's own switch), saved for the
+ * next boot (wifi_switch.cpp): while on it wants Wi-Fi; off gives back only its own want, so Wi-Fi
+ * stops once nothing else wants it — the web desktop keeps it while it runs, a Wi-Fi app while it
+ * is open. The station rejoins a saved network only while the switch is on. Joining or leaving a
+ * network stays with the caller (hw_wifi_autoconnect, hw_set_wifi_connect, hw_wifi_disconnect).
+ * wifi_switch_restore() runs in setup() right after setupGui(), where boot has always rejoined:
+ * on unless saved off. */
+void wifi_switch_restore(void);
+void wifi_switch_turn_on(void);
+void wifi_switch_turn_off(void);
+bool wifi_switch_is_on(void);
 
 /* The web desktop's soft want, held from web_server_start() to web_server_stop(). */
 void wifi_want_for_web_desktop(void);

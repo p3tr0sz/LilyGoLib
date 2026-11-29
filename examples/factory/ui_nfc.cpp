@@ -10,6 +10,7 @@
 #include "psram_static.h"
 #include "ui_define.h"
 #include "lifecycle/resources/nfc_resource.h"
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC)
 
@@ -525,7 +526,10 @@ static void goto_connect_wifi_event_cb(lv_event_t *e)
         if (msgbox) { destroy_msgbox(msgbox); msgbox = NULL; }
     } else {
         wifi_conn_params_t *params = (wifi_conn_params_t *)lv_event_get_user_data(e);
-        if (params) hw_set_wifi_connect(*params);
+        if (params) {
+            wifi_switch_turn_on();      /* joining the tag's network is turning Wi-Fi on */
+            hw_set_wifi_connect(*params);
+        }
         if (msgbox) { destroy_msgbox(msgbox); msgbox = NULL; }
         ui_show_wifi_process_bar();
     }

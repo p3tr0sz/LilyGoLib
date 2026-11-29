@@ -27,7 +27,6 @@ static const app_resource_t wifi_required = { "Wi-Fi", resource_gate_require_acq
                                               resource_gate_require_release, &wifi_gate };
 const app_resource_t *const wifi_app_resources[] = { &wifi_required, NULL };
 
-static app_lease_t s_boot = APP_LEASE_EMPTY;
 static app_lease_t s_web_desktop = APP_LEASE_EMPTY;
 
 /* A want that could not start Wi-Fi is not held; the next one tries again. */
@@ -39,11 +38,6 @@ static void want(app_lease_t *lease, const char *holder)
     char line[128];
     snprintf(line, sizeof(line), "Wi-Fi for %s: %s", holder, error.message);
     lifecycle_log(line);
-}
-
-void wifi_want_from_boot(void)
-{
-    want(&s_boot, "boot");
 }
 
 void wifi_want_for_web_desktop(void)

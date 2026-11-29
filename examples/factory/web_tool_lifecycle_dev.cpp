@@ -3,12 +3,15 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates}: the open app, what its
- *                                              lease holds, the holders of each shared resource
- *                                              and the state of each gate (Wi-Fi)
+ *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch}: the open
+ *                                              app, what its lease holds, the holders of each
+ *                                              shared resource, the state of each gate (Wi-Fi)
+ *                                              and of the user's Wi-Fi switch
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
+ *            POST /api/_dev/wifi-switch {on}  → the user's Wi-Fi switch (the quick-settings tile)
+ *                                              turned on or off, saved; answers as resources
  *            POST /api/_dev/network {down_ms, emit?} → after this answer the web desktop's
  *                                              network link goes down (web_server_link_down),
  *                                              `emit` is published while it is down, and the
@@ -92,7 +95,8 @@ static std::string lifecycle_json(void)
             if (i) j += ",";
             gate_json(j, GATES[i]);
         }
-        j += "}";
+        j += "},\"wifi_switch\":";
+        j += wifi_switch_is_on() ? "true" : "false";
     });
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());
@@ -140,6 +144,22 @@ static void dev_launch(web_req_t *r)
     }
 #endif
     web_ui_run([name] { launch_like_a_tap(name.c_str()); });
+    web_resp_json(r, 200, lifecycle_json());
+}
+
+static void dev_wifi_switch(web_req_t *r)
+{
+    std::string body;
+    bool on = true;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_bool(body, "on", &on)) {
+        web_resp_error(r, 400, "bad_request", "on: true or false");
+        return;
+    }
+    web_ui_run([on] {                   /* by value: a late run must not touch this frame */
+        if (on) wifi_switch_turn_on();
+        else wifi_switch_turn_off();
+    });
     web_resp_json(r, 200, lifecycle_json());
 }
 
@@ -197,6 +217,7 @@ bool web_lifecycle_dev_handle(web_req_t *r)
     if (tools_is(r, "GET", "/api/_dev/resources")) return web_resp_json(r, 200, lifecycle_json()), true;
     if (tools_is(r, "POST", "/api/_dev/launch")) return dev_launch(r), true;
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
+    if (tools_is(r, "POST", "/api/_dev/wifi-switch")) return dev_wifi_switch(r), true;
     if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
     return false;
 }

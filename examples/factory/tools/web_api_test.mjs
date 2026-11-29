@@ -1263,8 +1263,21 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0 &&
     r.json.holders && typeof r.json.holders === 'object' && Object.values(r.json.holders).every((n) => n === 0), r.json);
   const wifiGate = r.json?.gates?.['Wi-Fi'];
-  check('Wi-Fi gate runs, wanted by boot and the web desktop, hushed by nothing',
-    wifiGate?.running === true && wifiGate.wanted === 2 && wifiGate.required === 0 && wifiGate.hushes === 0, r.json?.gates);
+  check('Wi-Fi gate runs, wanted by the Wi-Fi switch and the web desktop, hushed by nothing',
+    wifiGate?.running === true && wifiGate.wanted === 2 && wifiGate.required === 0 && wifiGate.hushes === 0 &&
+    r.json.wifi_switch === true, r.json);
+  // The user's Wi-Fi switch (the quick-settings tile) is a saved want: off gives back only its
+  // own want (the web desktop's keeps Wi-Fi running here), on takes it again; both are saved.
+  const switchFile = async () => (await call('GET', `/api/files/content?path=${q('/flash/config/wifi_switch.json')}`)).text || '';
+  r = await call('POST', '/api/_dev/wifi-switch', {});
+  check('the Wi-Fi switch hook needs on', r.status === 400 && r.json?.error === 'bad_request', r.json);
+  r = await call('POST', '/api/_dev/wifi-switch', { on: false });
+  check('Wi-Fi switch off: its want given back, the web desktop keeps Wi-Fi running',
+    r.json?.wifi_switch === false && r.json.gates?.['Wi-Fi']?.wanted === 1 && r.json.gates['Wi-Fi'].running === true, r.json);
+  check('...saved for the next boot', /"on":false/.test(await switchFile()), await switchFile());
+  r = await call('POST', '/api/_dev/wifi-switch', { on: true });
+  check('Wi-Fi switch on: wanted again', r.json?.wifi_switch === true && r.json.gates?.['Wi-Fi']?.wanted === 2, r.json);
+  check('...saved on', /"on":true/.test(await switchFile()), await switchFile());
   r = await call('POST', '/api/_dev/launch', { name: 'No Such App' });
   check('launch of an unknown app: 404', r.status === 404 && r.json?.error === 'not_found', r.json);
   r = await call('POST', '/api/_dev/refuse', {});

@@ -23,6 +23,7 @@
 #include "web_internal.h"
 #include "web_tools.h"
 #include "hal_interface.h"
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #include <lvgl.h>
 #include <string>
@@ -136,7 +137,7 @@ static void handle_connect(web_req_t *r)
     s_state = WEB_PROV_CONNECTING;
     s_connect_deadline = lv_tick_get() + PROV_CONNECT_MS;
 
-    web_ui_call([&] { hw_set_wifi_connect(params); });
+    web_ui_call([&] { wifi_switch_turn_on(); hw_set_wifi_connect(params); });   /* joining = Wi-Fi on */
     web_plat_log("[prov] joining \"%s\"", s_target);
     web_resp_ok(r);
 }

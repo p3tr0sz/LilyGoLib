@@ -121,7 +121,7 @@ extern "C" int main(void)
     web_server_init();
 #endif
     setupGui();
-    wifi_want_from_boot();      /* as on the watch; the simulator's Wi-Fi parts only start and stop */
+    wifi_switch_restore();      /* as on the watch; the simulator's Wi-Fi parts only start and stop */
 #if FACTORY_WEB
     SDL_AddEventWatch(sdl_sd_key_watch, NULL);
     if (web_server_enabled()) web_server_start();     /* on by default in the simulator */

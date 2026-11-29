@@ -16,6 +16,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
 
 #if FACTORY_WATCH_UI
 
@@ -114,12 +115,26 @@ static void brightness_cb(lv_event_t *e)
 }
 
 /* ── Wi-Fi ── */
+static void wifi_turn_on(void)
+{
+    wifi_switch_turn_on();                          /* saved; brings Wi-Fi up if it was off (rejoins) */
+    if (!hw_wifi_station_wanted()) hw_wifi_autoconnect();
+}
+
+/* Off leaves the network and gives the switch's want back: the radio goes off once nothing else
+ * wants it (the web desktop while it runs, a Wi-Fi app while it is open). */
+static void wifi_turn_off(void)
+{
+    hw_wifi_disconnect();
+    wifi_switch_turn_off();
+}
+
 static void wifi_apply(bool on)
 {
     qs.wifi_on = on;
     tile_set_state(qs.wifi_tile, on);
-    if (on) hw_wifi_autoconnect();
-    else hw_wifi_disconnect();
+    if (on) wifi_turn_on();
+    else wifi_turn_off();
 }
 
 static void wifi_cb(lv_event_t *e)
@@ -279,7 +294,7 @@ void quick_settings_prepare(void)
         lv_slider_set_value(qs.bright_slider, level, LV_ANIM_OFF);
         lv_obj_send_event(qs.bright_slider, LV_EVENT_VALUE_CHANGED, NULL);
     }
-    qs.wifi_on = hw_get_wifi_connected() || qs.wifi_on;
+    qs.wifi_on = wifi_switch_is_on() || hw_get_wifi_connected();
     tile_set_state(qs.wifi_tile, qs.wifi_on);
     tile_set_state(qs.torch_tile, qs.torch_on);
 }

@@ -7,7 +7,7 @@
  * 
  */
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources */
+#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources, the saved Wi-Fi switch */
 #include "web_provision.h"
 
 #include <algorithm>
@@ -534,6 +534,7 @@ static void connect_selected_cb(lv_event_t *e)
     wifi_conn_params_t params;
     snprintf(params.ssid, sizeof(params.ssid), "%s", wifi_ssid);
     snprintf(params.password, sizeof(params.password), "%s", open_ap ? "" : pwd);
+    wifi_switch_turn_on();          /* joining a network is turning Wi-Fi on (saved) */
     hw_set_wifi_connect(params);
     set_status("Connecting...", UI_COLOR_TEXT_SECONDARY);
     close_connect_modal();
@@ -967,6 +968,7 @@ static void wifi_switch_cb(lv_event_t *e)
     hw_feedback();
 
     if (wifi_enabled) {
+        wifi_switch_turn_on();
         if (ap_list_card) lv_obj_remove_flag(ap_list_card, LV_OBJ_FLAG_HIDDEN);
         start_scan();
     } else {
@@ -983,6 +985,7 @@ static void wifi_switch_cb(lv_event_t *e)
         if (scan_summary_label) lv_label_set_text(scan_summary_label, "Off");
         if (ap_list_card) lv_obj_add_flag(ap_list_card, LV_OBJ_FLAG_HIDDEN);
         hw_wifi_disconnect();           /* the user's "off": a Wi-Fi pause won't rejoin */
+        wifi_switch_turn_off();         /* saved; the radio goes off once nothing else wants it */
         set_status("WiFi off", lv_color_hex(0xFF6B35));
         update_connection_labels();
     }

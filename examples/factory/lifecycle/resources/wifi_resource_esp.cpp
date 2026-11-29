@@ -5,6 +5,7 @@
 #ifdef ARDUINO
 
 #include "wifi_runner.h"
+#include "wifi_resource.h"     /* wifi_switch_is_on */
 
 #include "../station_rejoin.h"
 #include "../../hal_interface.h"
@@ -45,7 +46,14 @@ static bool station_on_network(void)
     return WiFi.isConnected() || hw_wifi_station_wanted();
 }
 
-static station_rejoin_t s_rejoin = STATION_REJOIN_INIT(hw_wifi_autoconnect, station_on_network);
+/* Only while the user's Wi-Fi switch is on: with it off the radio may still run for the web
+ * desktop (its own access point) or a Wi-Fi app, but the station stays off the network. */
+static void rejoin_while_switched_on(void)
+{
+    if (wifi_switch_is_on()) hw_wifi_autoconnect();
+}
+
+static station_rejoin_t s_rejoin = STATION_REJOIN_INIT(rejoin_while_switched_on, station_on_network);
 
 const app_resource_t wifi_rejoin = { "Wi-Fi rejoin", station_rejoin_acquire, station_rejoin_release, &s_rejoin };
 
