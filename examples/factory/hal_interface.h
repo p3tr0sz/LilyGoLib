@@ -819,6 +819,10 @@ void hw_wifi_autoconnect(void);
 /* Drop the current Wi-Fi connection without clearing the saved networks, so a
  * later autoconnect can rejoin. No-op on the desktop simulator. */
 void hw_wifi_disconnect(void);
+/* The user wants the watch on a network: a join was asked for (hw_set_wifi_connect, including
+ * the boot rejoin) and Wi-Fi was not turned off since (hw_wifi_disconnect). The core cannot tell
+ * a join in progress from an idle station, so this stands in for "joining". UI thread. */
+bool hw_wifi_station_wanted(void);
 
 /**
  * @brief Check if the device is connected to a WiFi network.

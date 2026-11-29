@@ -21,8 +21,11 @@ Where the two disagree, the design notes' code references win; this plan's step 
   fallback AP and the idle-off timer would treat the pause as idle. Step 12 must add
   `web_server_link_down()` / `web_server_link_up()` that drop only the network link (see the
   design notes' "Wi-Fi gate": soft want / hard require / hush as separate functions).
-- **Nobody owns Wi-Fi today**: the driver starts at boot (`factory.ino:137`) and is never turned
-  off; quick settings only join/leave a network.
+- **Nobody owns Wi-Fi today — and the driver is OFF after boot** (corrected by the Wi-Fi track):
+  `factory.ino:137-139` is `WiFi.mode(WIFI_STA); WiFi.setAutoReconnect(false); WiFi.disconnect(true)`,
+  and `disconnect(true)` deinits the driver. It comes up on demand: the rejoin of a saved network
+  (`hw_wifi_autoconnect`), a scan, the fallback access point, provisioning, the security tools —
+  and once up nothing turned it off; the quick-settings "off" only leaves the network.
 - **BLE HID never stops Bluetooth**: `ble_stack_end` skips while a GATT server exists
   (`ble_guard.cpp:53`), and its async start task races with stop (`ble_hid_helper.cpp:456,478`).
   Step 8 must delete the server and join the start task before release.
@@ -56,7 +59,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–9 and 14 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–10, 14, 15 and the Wi-Fi gate groundwork done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -95,7 +98,7 @@ firmware.elf`, DRAM range 0x3FC88000–0x3FD00000, plus task stacks):
 |---|---|---|---|
 | Arduino loop task stack | 30 KB | `hal_interface.cpp:910` `getArduinoLoopTaskStackSize()` | yes |
 | Audio player task stack | 16 KB | `hal_interface.cpp:2381` `xTaskCreate(playerTask, "app/play", 16 KB)` | yes, idle until music plays |
-| httpd task stack | 6 KB or 12 KB | `web_transport_esp.cpp:313/329` — 12 KB when free internal ≥ 80 KB | while web server runs |
+| httpd task stack | 6 KB, 4 sockets (fixed since Step 15; the 12 KB branch ran only when the server started with the radio off) | `web_transport_esp.cpp` | while web server runs |
 | Web desktop worker tasks | 12 KB each | `web_transport_esp.cpp:585` `web_plat_spawn` | per request, transient |
 | `LilyGoNfc` object | 9.9 KB | `src/nfc/LilyGoNfcService.h:541` | yes |
 | `lv_global` | 4.7 KB | LVGL | yes (keep) |
@@ -400,6 +403,16 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
   must list callers; give such callers a `ResourceScope`.
 - Manual: Music Player plays/stops; serial `free_internal` up by ~16 KB when no audio app open.
 - Commit: `feat(lifecycle): audio player task runs only while an audio app is open`
+- Done as (the design notes' way — beeps, the boot sound and the web audio tool play outside
+  apps, so it is not an app lease): pure `lifecycle/worker_state.{h,cpp}` decides under one lock
+  when an on-demand worker starts and exits, so a request can never be left queued with no worker
+  (13 host tests, one racing ~800 requests across threads). `lifecycle/platform/audio_worker_esp.cpp`
+  supplies the FreeRTOS calls: the first request starts `app/play` (same name, priority, 16 KB
+  stack, same queue), it exits after 10 s with nothing to play, `hw_sleep` stops it as before.
+  `hal_interface.cpp` only swaps hooks. Logged with internal RAM: "audio worker started (−16 KB)",
+  "exits after 10 s idle", "can't start (no room …, request dropped)". Trade-off: a start needs a
+  free 16.7 KB block, so with RAM short (e.g. Bluetooth up) a beep or track can be dropped, logged.
+  The simulator builds without the player (`EXCLUDE_AUDIO_PLAYER`): device-only behaviour.
 
 ### Step 11 — `memory_probe` + `radio_coexistence` (pure logic)
 - Goal: the coexistence decision, fully tested, not yet wired.
@@ -412,6 +425,18 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Tests: `enough_ram_proceeds`, `short_ram_with_wifi_pauses`, `short_ram_without_wifi_refuses`,
   `pausing_not_enough_refuses`, `fragmented_ram_uses_largest_block`.
 - Commit: `feat(lifecycle): radio coexistence decision for Bluetooth vs Wi-Fi`
+
+### Steps 11–12 groundwork — Wi-Fi gate and network link (done, no behaviour change)
+The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with nothing hushing yet:
+- pure `lifecycle/resource_gate.{h,cpp}`: a runner up while wanted (soft) or required (hard) and
+  not hushed (named); hush is refused while something requires the gate, require while hushed.
+- `web_server_link_down/up` (`web_core.cpp`): transport, mDNS and the access point only; the tools
+  timer (automation), the paired seat and the PIN stay; the monitor skips while down (no fallback
+  AP, no idle-off count); up resets the idle clock. Sim hook `POST /api/_dev/network`.
+- `lifecycle/resources/wifi_resource*.cpp`: the gate's runner = {radio (down: `WiFi.mode(WIFI_OFF)`),
+  rejoin (`station_rejoin`: up rejoins only if the station was on a network when it went down, so a
+  user's "off" survives a pause), web link}. Boot wants it where it always rejoined
+  (`factory.ino`), the web desktop while it runs; boot order unchanged.
 
 ### Step 12 — Wi-Fi pause resource (user-visible; confirm decision first)
 - Goal: Bluetooth apps pause Wi-Fi only when RAM is short.
@@ -450,6 +475,9 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Goal: remove the "≥ 80 KB free → 12 KB stack" growth in `web_transport_esp.cpp:326-331`
   (it eats RAM freed by the other steps); use one fixed lean config, verified by the sim suite.
 - Commit: `fix(web): fixed lean httpd config instead of sizing from free RAM`
+- Done as (Wi-Fi track): 6 KB stack, 4 sockets, fixed — what always ran once Wi-Fi was up. Risk
+  for FIDO builds only: the web FIDO2 register/authenticate route keeps 2 × 2 KB on the httpd stack
+  plus mbedTLS ECDSA (`web_tool_fido2.cpp`), as tight as before; move those buffers to the heap.
 
 ### Step 16 — Cleanup
 - `ble_guard.cpp`: diagnostic `ESP_LOGE` start/stopped lines → `ESP_LOGI`; thresholds from the

@@ -981,9 +981,7 @@ static void wifi_switch_cb(lv_event_t *e)
         add_empty_row("WiFi is off.");
         if (scan_summary_label) lv_label_set_text(scan_summary_label, "Off");
         if (ap_list_card) lv_obj_add_flag(ap_list_card, LV_OBJ_FLAG_HIDDEN);
-#ifdef ARDUINO
-        WiFi.disconnect(false);
-#endif
+        hw_wifi_disconnect();           /* the user's "off": a Wi-Fi pause won't rejoin */
         set_status("WiFi off", lv_color_hex(0xFF6B35));
         update_connection_labels();
     }
@@ -993,9 +991,7 @@ static void disconnect_event_cb(lv_event_t *e)
 {
     hw_feedback();
     close_connecting_overlay();
-#ifdef ARDUINO
-    WiFi.disconnect(false);
-#endif
+    hw_wifi_disconnect();
     set_status("Disconnected", lv_color_hex(0xFF6B35));
     update_connection_labels();
 }

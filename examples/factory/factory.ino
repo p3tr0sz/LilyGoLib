@@ -16,6 +16,7 @@
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
+#include "lifecycle/resources/wifi_resource.h"
 #if defined(LILYGO_USB_FIDO_HID)
 #include "fido2_device.h"
 #endif
@@ -178,7 +179,7 @@ void setup()
     web_server_init();
 #endif
     setupGui();
-    hw_wifi_autoconnect();      /* Rejoin the newest saved network */
+    wifi_want_from_boot();      /* Wi-Fi wanted from here on: rejoins the newest saved network */
 #if FACTORY_WEB
     if (web_server_enabled()) web_server_start();     /* Settings > Web desktop */
 #elif defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED

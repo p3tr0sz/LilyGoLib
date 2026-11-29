@@ -3385,8 +3385,11 @@ void hw_get_wifi_scan_result(vector < wifi_scan_params_t > &list)
 static void wifi_pending_set(const wifi_conn_params_t &params);
 #endif
 
+static bool wifi_station_wanted = false;     /* hw_wifi_station_wanted() */
+
 void hw_set_wifi_connect(wifi_conn_params_t &params)
 {
+    wifi_station_wanted = true;
     LILYGO_LOG_PRINTF("hw_set_wifi_connect:ssid:<%s> password <%s>\n", params.ssid, params.password);
 #ifdef ARDUINO
     String ssid = params.ssid;
@@ -3520,9 +3523,15 @@ void hw_wifi_autoconnect(void)
 
 void hw_wifi_disconnect(void)
 {
+    wifi_station_wanted = false;
 #ifdef ARDUINO
     WiFi.disconnect(false);
 #endif
+}
+
+bool hw_wifi_station_wanted(void)
+{
+    return wifi_station_wanted;
 }
 
 bool hw_get_wifi_connected()
