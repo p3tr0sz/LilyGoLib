@@ -32,7 +32,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
 | `deauth.*`, `beacon.*` | `web_tool_deauthflood.cpp`, `web_tool_beaconspam.cpp` | target scan, per-target health counters, campaign state |
 | `airspace`, `sentinel`, `presence.*` | `web_tool_airspace/sentinel/presence.cpp` | detector feeds via dev hooks; CSI calibration; alarm zones* |
-| `nfc.*` | `web_tool_nfc.cpp` | scan seconds validation; `nfc.state`/`nfc.tag` events; busy gating |
+| `nfc.*` | `web_tool_nfc.cpp` | scan seconds validation; `nfc.state`/`nfc.tag` events; busy gating; sim: the scan holds the NFC resource, an NFC app opening ends it, a refused resource answers 503 with the reason |
 | `lora.rx` | `web_tool_lora.cpp` | send/receive loop (mock echoes `ack: <text>`) |
 | `link.espnow` | `web_tool_link.cpp` | enable/peers/transfer; incoming-file event |
 | `usb.hid` | `web_tool_hid.cpp` | host-availability gating; type/script line counters |

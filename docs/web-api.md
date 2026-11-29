@@ -160,7 +160,7 @@ Every route answers `503 busy` while the watch's LoRa, Walkie, Sub-G or LoRaWAN 
 | `POST /api/nfc/stop` | paired | → `{ok}` |
 | `GET /api/nfc` | paired | `{scanning, last}`. `last` is the last tag read, or `null`: `{uid, type, ts, ndef: [{kind, value}]}`, `uid` hex with colons, `type` the card type the reader reports, `kind` `text`, `uri`, `wifi` (value: the SSID) or `other` |
 
-A tag read while scanning is published as `nfc.tag`. `503 busy` while the watch's NFC, NFC Card or PN532 app is open.
+A tag read while scanning is published as `nfc.tag`. `503 busy` while the watch's NFC, NFC Card or PN532 app is open, or, with the reason as `message`, when the watch's NFC front-end can't be taken. The scan holds the front-end; an NFC app opening on the watch ends it (`nfc.state`), and the chip is powered off when the scan ends.
 
 ### Recorder (`recorder`) and player (`audio.play`)
 

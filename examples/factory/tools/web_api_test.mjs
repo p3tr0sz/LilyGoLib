@@ -1269,8 +1269,9 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
     lines.slice(-6));
 
-  // NFC: NFC and NFC Card hold the NFC front-end while open. The last holder's release stops the
-  // front-end and powers it off (logged before the app's close line).
+  // NFC: NFC and NFC Card hold the NFC front-end while open, the web reader while it scans. One
+  // owner at a time, and the watch wins: an NFC app opening stops the desktop's scan. The last
+  // holder's release stops the front-end and powers it off (logged before the app's close line).
   if (caps.includes('nfc')) {
     const logText = async () => ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
     r = await call('POST', '/api/_dev/launch', { name: 'NFC' });
@@ -1287,22 +1288,33 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     check('closing NFC stops the front-end and powers it off', opened >= 0 && opened < off && off < closed, log.slice(-4));
     r = await call('POST', '/api/nfc/scan', { seconds: 10 });
     check('web NFC reads once the app has closed', r.status === 200 && r.json?.ok === true, r.json);
+    s = await lifecycle();
+    check('the web reader holds NFC while it scans', s?.app === '' && s.held?.length === 0 && s.holders?.NFC === 1, s);
     r = await call('POST', '/api/_dev/nfc', { uid: '04:6c:1f:00:aa:bb:cc', text: 'lifecycle' });
     check('...and reads a tag', r.json?.read === true, r.json);
-    await call('POST', '/api/nfc/stop', {});
     r = await call('POST', '/api/_dev/launch', { name: 'NFC Card' });
-    check('NFC Card opens holding the NFC front-end',
+    check('NFC Card opens while the desktop scans: the watch wins',
       r.json?.app === 'NFC Card' && r.json.held?.join() === 'NFC' && r.json.holders?.NFC === 1, r.json);
+    r = await call('GET', '/api/nfc');
+    check('...and the desktop scan has stopped', r.json?.scanning === false, r.json);
     s = await closeApp();
     check('back from NFC Card gives NFC back', s?.app === '' && s.holders?.NFC === 0, s);
 
-    // Refused: the app does not open and says why (a pop-up, closed by a tap).
+    // Refused: the app does not open and says why (a pop-up, closed by a tap); the web scan
+    // answers 503 busy with the reason.
     await call('POST', '/api/_dev/refuse', { resource: 'NFC' });
     r = await call('POST', '/api/_dev/launch', { name: 'NFC' });
     check('a refused NFC app does not open', r.json?.app === '' && r.json.held?.length === 0 && r.json.holders?.NFC === 0, r.json);
     log = await logText();
     check('the refusal is logged', log.includes("refused 'NFC': NFC refused (simulator test)."), log.slice(-3));
     await call('POST', '/api/input', { type: 'tap', x: 251, y: 205 });
+    await call('POST', '/api/_dev/refuse', { resource: 'NFC' });
+    r = await call('POST', '/api/nfc/scan', { seconds: 10 });
+    check('a refused NFC: web scan answers 503 with the reason',
+      r.status === 503 && r.json?.error === 'busy' && r.json.message === 'NFC refused (simulator test).', r.json);
+    s = await lifecycle();
+    r = await call('GET', '/api/nfc');
+    check('...and holds nothing', s?.holders?.NFC === 0 && r.json?.scanning === false, { s, nfc: r.json });
   }
 } else if (DEV) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
