@@ -6,6 +6,10 @@ Calculator, Compass, …) are unchanged. The point is internal RAM: the ESP32-S3
 controller and Wi-Fi need it, there is ~40 KB free at runtime, and the BLE controller asserts
 (watchdog reboot) instead of failing when it runs short.
 
+Research notes with verified file:line references (launcher, app→resource table, RAM
+consumers): [`app-lifecycle-design.md`](app-lifecycle-design.md) — use it to tick off Step 0.
+Where the two disagree, the design notes' code references win; this plan's step order stands.
+
 Branch: work on a branch off `dev` (e.g. `refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
