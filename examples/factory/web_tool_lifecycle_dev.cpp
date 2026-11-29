@@ -28,7 +28,7 @@
 /* The shared (resource_counter) resources whose holders the hook reports. Each counted resource
  * adds itself here; only resource_counter resources belong in this list. */
 static const app_resource_t *const COUNTED_RESOURCES[] = {
-    &bluetooth_stack_resource,
+    &bluetooth_stack_counted,
     NULL,
 };
 

@@ -3,12 +3,14 @@
  * @brief Bluetooth as a resource: the NimBLE stack and the controller, brought up for the first
  *        holder and down after the last.
  *
- * - bluetooth_stack_resource: the shared stack itself. The web desktop's BLE tools hold it
- *   directly, keeping Wi-Fi (they need both radios), behind ble_guard's internal-RAM check.
+ * - bluetooth_stack_resource: the shared stack, counted and locked (locked_resource.h), so any
+ *   thread may take it: watch apps on the UI thread, the web BLE scan and Sentinel from their tasks.
  * - bluetooth_resource: what a Bluetooth watch app holds — the stack, composed (resource_chain)
  *   with what must happen first (the split coexistence policy: Wi-Fi yields to a Bluetooth
  *   watch app; added with the Wi-Fi gate).
  * - bluetooth_app_resources: the list a Bluetooth watch app puts in app_t.resources.
+ * - bluetooth_web_tool_resources: the list the web desktop's BLE tools hold while they scan —
+ *   the stack alone, so Wi-Fi stays up (they need both radios), behind ble_guard's RAM check.
  */
 #pragma once
 
@@ -19,6 +21,11 @@
 extern const app_resource_t bluetooth_stack_resource;
 extern const app_resource_t bluetooth_resource;
 extern const app_resource_t *const bluetooth_app_resources[];
+extern const app_resource_t *const bluetooth_web_tool_resources[];
+
+/* The counter inside bluetooth_stack_resource, for diagnostics (resource_counter_holders).
+ * Never acquire or release it directly: that would skip the lock. */
+extern const app_resource_t bluetooth_stack_counted;
 
 /* The watch's one Bluetooth name, "T-Watch-Ultra-4F2A1C" (board + the MAC's last three bytes):
  * the stack starts with it, and BLE HID advertises it. */

@@ -13,7 +13,8 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"
-#include "ble_guard.h"
+#include "lifecycle/resource_scope.h"
+#include "lifecycle/resources/bluetooth_resource.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -690,10 +691,12 @@ static std::string hex(const std::string &s, size_t max)
 bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
 {
     out.clear();
-    bool started_stack = false;
-    if (!NimBLEDevice::isInitialized()) {
-        if (!ble_stack_begin("T-Watch")) return false;
-        started_stack = true;
+    /* Bluetooth for this scan only: shared with a watch app that may hold it too, and given back
+     * at the end of the scope (scans run in their own task; the stack resource is locked). */
+    ResourceScope bluetooth(bluetooth_web_tool_resources);
+    if (!bluetooth.ok()) {
+        web_plat_log("[web] BLE scan: %s", bluetooth.error());
+        return false;
     }
     NimBLEScan *scan = NimBLEDevice::getScan();
     if (!scan) return false;
@@ -716,7 +719,6 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
         out.push_back(b);
     }
     scan->clearResults();
-    if (started_stack) NimBLEDevice::deinit(true);      /* give the memory back */
     return true;
 }
 
@@ -724,6 +726,13 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
 
 bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
 {
+    (void)active;
+    out.clear();
+    ResourceScope bluetooth(bluetooth_web_tool_resources);   /* as on the watch */
+    if (!bluetooth.ok()) {
+        web_plat_log("[web] BLE scan: %s", bluetooth.error());
+        return false;
+    }
     sleep_ms((uint32_t)seconds * 1000);
     out = {
         { "c8:2b:96:11:04:7e", "Mi Band 7", "5701", -63, true, { "0xfee0" } },

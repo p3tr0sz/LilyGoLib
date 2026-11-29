@@ -56,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–8 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–9 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -382,6 +382,14 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
   init/deinit pair.
 - Tests: sim `web_api_test.mjs` BLE scan route.
 - Commit: `refactor(lifecycle): web BLE scan uses ResourceScope`
+- Done as: the Bluetooth stack is `locked(counted(hardware))` — new pure `lifecycle/locked_resource`
+  (inner runs inside an injected lock; host test races 8 threads) — because web scans run in their
+  own tasks and, with the web server off, nothing would serve a `web_ui_run` hand-off (and
+  `web_plat_spawn` runs the job inline on the UI thread when it can't make a task). So
+  `web_hw_ble_scan` (watch and simulator) holds `bluetooth_web_tool_resources` (the stack alone:
+  Wi-Fi stays up) in a plain `ResourceScope` for the scan; its own init/deinit is gone. The watch
+  Sentinel app declares `bluetooth_app_resources`. Fixed on the way: the web BLE scan's busy list
+  missed the watch name "BLE Scanner", so it ran alongside the watch app on the same radio.
 
 ### Step 10 — Audio player task on demand (frees 16 KB)
 - Goal: the `app/play` task exists only while an audio app holds the audio resource.

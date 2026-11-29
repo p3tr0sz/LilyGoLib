@@ -1288,7 +1288,27 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   r = await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
   check('after a refusal the next launch opens it', r.json?.app === 'BLE Scanner' && r.json.holders?.Bluetooth === 1, r.json);
   s = await closeApp();
-  check('and closing gives Bluetooth back again', s?.app === '' && s.holders?.Bluetooth === 0, s);} else if (DEV) {
+  check('and closing gives Bluetooth back again', s?.app === '' && s.holders?.Bluetooth === 0, s);
+  if (caps.includes('ble.scan')) {
+    // The web desktop's BLE scan holds the stack only while it scans (it keeps Wi-Fi: both radios),
+    // and is refused while the watch's BLE Scanner scans the same radio.
+    await call('POST', '/api/ble/scan', { seconds: 2 });
+    s = await waitFor(lifecycle, (j) => j?.holders?.Bluetooth === 1, 1500);
+    check('a web BLE scan holds Bluetooth while it scans', s?.app === '' && s.holders?.Bluetooth === 1, s);
+    s = await waitFor(lifecycle, (j) => j?.holders?.Bluetooth === 0, 6000);
+    check('and gives it back when the scan ends', s?.holders?.Bluetooth === 0, s);
+    await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
+    r = await call('POST', '/api/ble/scan', { seconds: 1 });
+    check('web BLE scan: 503 busy while the watch\'s BLE Scanner is open',
+      r.status === 503 && r.json?.error === 'busy' && r.json.app === 'BLE Scanner', r.json);
+    s = await closeApp();
+    check('BLE Scanner closed again', s?.app === '' && s.holders?.Bluetooth === 0, s);
+  }
+  // Sentinel on the watch is a Bluetooth watch app too.
+  r = await call('POST', '/api/_dev/launch', { name: 'Sentinel' });
+  check('Sentinel opens holding Bluetooth', r.json?.app === 'Sentinel' && r.json.holders?.Bluetooth === 1, r.json);
+  s = await closeApp();
+  check('closing Sentinel gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0, s);} else if (DEV) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
 }
 

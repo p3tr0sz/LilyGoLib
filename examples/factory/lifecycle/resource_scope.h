@@ -2,14 +2,14 @@
  * @file  resource_scope.h
  * @brief Resources held for one C++ scope (a web tool's job, a scan) and given back when it ends.
  *
- *   ResourceScope bluetooth(bluetooth_stack_resources);
+ *   ResourceScope bluetooth(bluetooth_web_tool_resources);
  *   if (!bluetooth.ok()) return fail(bluetooth.error());
  *   scan();
  *   // given back here
  *
- * Like every acquire and release, it must be built and destroyed on the UI thread. Code on
- * another thread (web request handlers, scan tasks) uses the web wrapper that marshals through
- * web_ui_run instead.
+ * Build and destroy it on the UI thread, unless every resource in the list is safe off it — a
+ * locked resource (locked_resource.h) such as the Bluetooth stack, which the web BLE scan takes
+ * from its own task.
  */
 #pragma once
 
