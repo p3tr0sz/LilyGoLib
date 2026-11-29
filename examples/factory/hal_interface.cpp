@@ -2252,8 +2252,8 @@ static void nfc_reader_event_callback(LilyGoNfcEvent event, const LilyGoNfcReade
 
             copy_cstr(params.ssid, sizeof(params.ssid), record.wifiSsid);
             copy_cstr(params.password, sizeof(params.password), record.wifiPassword);
-            LILYGO_LOG_PRINTF("NFC WiFi ssid:<%s> password:<%s>\n",
-                          params.ssid, params.password);
+            LILYGO_LOG_PRINTF("NFC WiFi ssid:<%s> password:<redacted>\n",
+                          params.ssid);
             ui_nfc_pop_up(params);
             break;
         }
@@ -3391,12 +3391,12 @@ static bool wifi_station_wanted = false;     /* hw_wifi_station_wanted() */
 void hw_set_wifi_connect(wifi_conn_params_t &params)
 {
     wifi_station_wanted = true;
-    LILYGO_LOG_PRINTF("hw_set_wifi_connect:ssid:<%s> password <%s>\n", params.ssid, params.password);
+    LILYGO_LOG_PRINTF("hw_set_wifi_connect:ssid:<%s> password <redacted>\n", params.ssid);
 #ifdef ARDUINO
     String ssid = params.ssid;
     String password = params.password;
     LILYGO_LOG_PRINT("SSID :"); LILYGO_LOG_PRINTLN(ssid);
-    LILYGO_LOG_PRINT("PWD :"); LILYGO_LOG_PRINTLN(password);
+    LILYGO_LOG_PRINT("PWD :"); LILYGO_LOG_PRINTLN("<redacted>");
     wifi_pending_set(params);
     WiFi.begin(ssid, password);
 #endif
