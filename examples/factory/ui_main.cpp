@@ -1127,6 +1127,118 @@ const char *ui_app_category_for(const char *name)
     return "Tools";
 }
 
+/* ── Per-app blurb (the app list subtitle and the Help app body) ──
+ * One short line per app, keyed on the name passed to register_app(). It must
+ * read well on a single line (the list truncates it), so keep it to a plain
+ * "what this does". An app absent here simply shows no subtitle. The security
+ * tools keep the authorized-use framing. The web desktop's "?" button has its
+ * own wording in /sd/web/help.txt; that file describes the web windows, which
+ * are not one-to-one with these native screens, so the two are separate. */
+static const struct {
+    const char *name;
+    const char *blurb;
+} app_help[] = {
+    /* RF & IR */
+    { "IR Send",       "Send infrared remote codes to control a TV or other IR device." },
+    { "IR Record",     "Capture an infrared remote's button so you can replay it later." },
+    { "IR Play",       "Replay infrared codes you captured earlier." },
+    { "NRF24",         "Scan and transmit on 2.4 GHz with the nRF24L01 radio." },
+    { "Sub-G",         "Capture and replay sub-GHz signals with the CC1101 radio." },
+    { "Radio",         "Tune FM/AM broadcast radio with the Si4735 receiver." },
+    { "LoRa",          "Send and receive LoRa packets and set the radio parameters." },
+    { "LoRaWAN",       "Join a LoRaWAN network and send uplink messages." },
+    { "Walkie",        "Push-to-talk voice between two watches over LoRa." },
+    { "Mi Light Bar",  "Control a Xiaomi monitor light bar over the radio." },
+    /* Bluetooth */
+    { "BLE Scan",      "List nearby Bluetooth Low Energy devices the watch can see." },
+    { "BLE HID",       "Use the watch as a Bluetooth keyboard or mouse for another device." },
+    /* NFC */
+    { "NFC",           "Read NFC tags and save their contents as files." },
+    { "PN532",         "Low-level NFC access through an attached PN532 reader." },
+    { "NFC Card",      "Store scanned NFC cards and present a saved UID in listen mode." },
+    /* Wi-Fi */
+    { "WiFi",          "List nearby Wi-Fi access points the watch can see." },
+    { "WiFi Analyzer", "See how busy each Wi-Fi channel is and who is on air." },
+    { "WiFi Tools",    "Network helpers over Wi-Fi: reach and look up hosts on the local network." },
+    { "Wardrive",      "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV. Passive." },
+    /* Security (authorized testing only) */
+    { "WiFi Sniffer",  "Passively capture 802.11 frames to a PCAP file. Authorized testing only." },
+    { "Airspace",      "Survey the Wi-Fi channels around you: who is on air and how busy each is." },
+    { "Sentinel",      "Watch for nearby Bluetooth devices and flag ones that appear or linger." },
+    { "Presence",      "Detect motion and nearby peers from Wi-Fi CSI; a privacy-respecting room sensor." },
+    { "FIDO2 Key",     "Use the watch as a FIDO2/WebAuthn security key." },
+    { "Evil Portal",   "A captive-portal lab for authorized Wi-Fi testing. Use only on networks you own." },
+    { "Deauth Flood",  "A Wi-Fi deauth test tool for authorized lab use on networks you control." },
+    { "Beacon Spam",   "Broadcast test beacon frames for authorized research on equipment you own." },
+    /* GNSS */
+    { "GNSS",          "The GPS fix: position, altitude, speed and satellites." },
+    { "Track Log",     "Record your GPS track to a file as you move." },
+    /* Sensors */
+    { "IMU",           "Motion sensor: orientation and movement from the accelerometer/gyroscope." },
+    { "Accel",         "Motion sensor: orientation and movement from the accelerometer." },
+    { "Compass",       "Magnetometer heading, with a calibration routine." },
+    { "INA219",        "Read voltage, current and power from the INA219 sensor." },
+    { "Thermal",       "Show a thermal image from an attached thermal camera." },
+    { "MAX30102",      "Heart-rate and SpO2 readings from the MAX30102 sensor." },
+    { "Power",         "Battery charge, voltage and power-management details." },
+    /* Media & audio */
+    { "Player",        "Play audio files stored on the watch." },
+    { "Net Radio",     "Stream internet radio stations over Wi-Fi." },
+    { "Recorder",      "Record audio on the mic to a WAV file, and play it back." },
+    { "Mic",           "Live microphone level and waveform." },
+    { "I2S Test",      "Test the I2S audio output with tone playback." },
+    { "Music Eyes",    "An audio-reactive animated display." },
+    { "NES",           "A built-in game." },
+    { "LED Strip",     "Control an attached WS2812 LED strip: colour and effects." },
+    /* Clock */
+    { "Stopwatch",     "A stopwatch with lap times." },
+    { "Timer",         "A countdown timer with an alert when it ends." },
+    { "Alarm",         "Set alarms that wake the watch at a chosen time." },
+    { "Clock Tools",   "Stopwatch, timer and alarm in one place." },
+    /* USB */
+    { "BadUSB",        "Run a USB keyboard script when plugged into a computer. Authorized testing only." },
+    { "USB Disk",      "Expose the SD card to a computer as a USB drive." },
+    /* Tools & system */
+    { "Terminal",      "A command console for the watch; the same shell as the web Terminal." },
+    { "Scripts",       "Edit and run small sh-like .scr scripts on the watch." },
+    { "Automation",    "Build trigger-condition-action rules that run with nothing connected." },
+    { "Authenticator", "RFC 6238 two-factor codes. Secrets stay on the watch." },
+    { "Monitor",       "Live battery, memory, CPU and uptime, with the log stream." },
+    { "File Manager",  "Browse, copy, move, rename and delete files on the SD card and flash." },
+    { "SD Info",       "SD card status: capacity, free space and mount state." },
+    { "Settings",      "Time, theme, Wi-Fi, brightness and the web-desktop PIN." },
+    { "QRCode",        "Generate a QR code from text you enter." },
+    { "Keyboard",      "An on-screen keyboard for text entry." },
+    { "Vibration",     "Test the vibration-motor patterns." },
+    { "Trackball",     "Test and calibrate the trackball input." },
+    { "I2C Scan",      "Probe the I2C bus and list the device addresses that respond." },
+    { "DisplayTest",   "Test the screen: colour fills, gradients and touch points." },
+    { "Help",          "What each app does — this screen." },
+};
+
+static const char *app_help_lookup(const char *name)
+{
+    for (size_t i = 0; name && i < sizeof(app_help) / sizeof(app_help[0]); i++) {
+        if (strcmp(name, app_help[i].name) == 0) return app_help[i].blurb;
+    }
+    return NULL;
+}
+
+const char *ui_app_help_for(const char *name)
+{
+    if (!name) return NULL;
+    const char *blurb = app_help_lookup(name);
+    if (blurb) return blurb;
+#if FACTORY_WATCH_UI
+    /* The registry stores the watch display name (register_app remaps it), but
+     * app_help[] is keyed on the raw register_app name. Reverse the remap. */
+    for (size_t i = 0; i < sizeof(watch_app_names) / sizeof(watch_app_names[0]); i++) {
+        if (strcmp(name, watch_app_names[i].watch_name) == 0) return app_help_lookup(watch_app_names[i].name);
+    }
+#endif
+    return NULL;
+}
+
 static void register_app(const char *name, const lv_img_dsc_t *img, app_t *app_fun)
 {
     if (app_count >= GRID_MAX_APPS) return;

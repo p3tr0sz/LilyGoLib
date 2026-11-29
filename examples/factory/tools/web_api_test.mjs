@@ -520,18 +520,35 @@ if (caps.includes('wifi.scan')) {
 
 if (caps.includes('ble.scan')) {
   console.log('ble scan');
+  // GET shape is well-formed whatever the scan state (scanning flag, device list, ts present).
+  r = await call('GET', '/api/ble/scan');
+  check('GET /api/ble/scan shape', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.devices) && 'ts' in r.json, r.json);
   r = await call('POST', '/api/ble/scan', { seconds: 99 });
   check('ble scan: bad seconds 400', r.status === 400, r.status);
   await busyCheck('ble', 'BLE Scan', 'POST', '/api/ble/scan', { seconds: 1 });
-  r = await call('POST', '/api/ble/scan', { seconds: 2 });
+  // A second POST while a scan is running JOINS it rather than starting another: still 202, and only
+  // one result event lands (web_tool_scan.cpp begin() returns false for the second caller).
+  const bleEvents = () => msgs.filter((m) => m.t === 'ble.scan' && m.d.scanning === false).length;
+  const n0 = bleEvents();
+  r = await call('POST', '/api/ble/scan', { seconds: 3 });
   check('POST /api/ble/scan: 202', r.status === 202 && r.json?.ok, r.json);
   r = await call('GET', '/api/ble/scan');
   check('GET /api/ble/scan while scanning', r.status === 200 && r.json?.scanning === true, r.json);
+  r = await call('POST', '/api/ble/scan', { seconds: 3 });
+  check('ble: second POST while scanning is accepted (joins the running scan)', r.status === 202 && r.json?.ok, r.json);
+  r = await call('GET', '/api/ble/scan');
+  check('ble: still a single scan running (not restarted)', r.status === 200 && r.json?.scanning === true, r.json);
   const ev = await waitMsg((m) => m.t === 'ble.scan' && m.d.scanning === false, 15000);
   const d = ev?.d?.devices || [];
   check('ble.scan event with devices', ev && typeof ev.d.ts === 'number' &&
-    d.every((x) => typeof x.addr === 'string' && typeof x.rssi === 'number' && Array.isArray(x.services) && typeof x.connectable === 'boolean'), ev?.d);
+    d.every((x) => typeof x.addr === 'string' && typeof x.name === 'string' && typeof x.rssi === 'number' &&
+      typeof x.mfr === 'string' && Array.isArray(x.services) && x.services.every((s) => typeof s === 'string') &&
+      typeof x.connectable === 'boolean'), ev?.d);
   check('ble: strongest first', d.every((x, i) => !i || x.rssi <= d[i - 1].rssi), d.map((x) => x.rssi));
+  check('ble: the two joined POSTs produced exactly one result event', bleEvents() === n0 + 1, { before: n0, after: bleEvents() });
+  // After the scan the result is kept for later GETs (idle, same device list as the event).
+  r = await call('GET', '/api/ble/scan');
+  check('GET /api/ble/scan keeps the result', r.status === 200 && r.json?.scanning === false && r.json.devices.length === d.length && typeof r.json.ts === 'number', r.json);
 }
 
 if (caps.includes('link.espnow')) {

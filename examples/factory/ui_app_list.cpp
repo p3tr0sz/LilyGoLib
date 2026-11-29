@@ -255,12 +255,37 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
         lv_obj_center(icon);
     }
 
-    lv_obj_t *name = lv_label_create(row);
+    /* Name, with a one-line "what this does" beneath it when the app has a
+     * blurb (ui_app_help_for). The two stack in a transparent column that takes
+     * the row's free width so both truncate rather than push the handle off. */
+    const char *blurb = ui_app_help_for(entry->name);
+    lv_obj_t *textcol = lv_obj_create(row);
+    lv_obj_remove_style_all(textcol);
+    lv_obj_set_height(textcol, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(textcol, 1);
+    lv_obj_set_flex_flow(textcol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(textcol, 1, 0);
+    lv_obj_remove_flag(textcol, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(textcol, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *name = lv_label_create(textcol);
     lv_label_set_text(name, entry->name);
     lv_obj_set_style_text_font(name, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(name, UI_COLOR_TEXT_PRIMARY, 0);
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-    lv_obj_set_flex_grow(name, 1);
+    lv_obj_set_width(name, lv_pct(100));
+
+    if (blurb && blurb[0]) {
+        lv_obj_t *sub = lv_label_create(textcol);
+        lv_label_set_text(sub, blurb);
+        lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(sub, UI_COLOR_TEXT_SECONDARY, 0);
+        /* One line, ellipsised: it's a hint. The full text lives in the Help
+         * app. Pin the height to one line so a long blurb can't grow the row. */
+        lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(sub, lv_pct(100));
+        lv_obj_set_height(sub, lv_font_montserrat_14.line_height);
+    }
 
     /* Drag handle, shown in arrange mode (the row's last child) */
     lv_obj_t *handle = lv_label_create(row);

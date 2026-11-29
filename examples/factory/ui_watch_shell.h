@@ -21,6 +21,13 @@ typedef struct {
  * watch_name remap). Defined in ui_main.cpp (app_categories[]). */
 const char *ui_app_category_for(const char *name);
 
+/* A one-line "what this does" for a registered app name, or NULL when none is
+ * known. Shown under the name in the app list and as the body in the Help app.
+ * Keyed on the name passed to register_app(). Defined in ui_main.cpp
+ * (app_help[]). The web desktop's "?" button has its own copy in
+ * /sd/web/help.txt, which describes the web windows rather than these screens. */
+const char *ui_app_help_for(const char *name);
+
 uint32_t ui_app_registry_count(void);
 const ui_app_entry_t *ui_app_registry_get(uint32_t index);
 const ui_app_entry_t *ui_app_registry_find(const char *name);

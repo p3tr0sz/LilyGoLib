@@ -1,58 +1,30 @@
 /**
  * @file      ui_help.cpp
- * @brief     On-device Help app. Shows a short "what this does" blurb for each app, read from the
- *            shared registry /sd/web/help.txt — the very same file the web desktop's "?" button uses,
- *            so the two can never drift. Read-only; authoring the blurbs is editing that one file.
+ * @brief     On-device Help app. Lists a short "what this does" blurb for every registered app,
+ *            read straight from the app registry (ui_app_help_for in ui_main.cpp) — so it covers
+ *            all apps and works with no SD card. Authoring a blurb is editing app_help[] there.
+ *            The web desktop's "?" button has its own wording in /sd/web/help.txt.
  */
 #include "ui_define.h"
+#include "ui_watch_shell.h"
 
 #if FACTORY_WEB
 
-#include <string>
-#include <vector>
-
-/* Reads /sd/web/help.txt (web_fs.cpp). */
-extern bool web_help_read(std::string &out);
-
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *list_cont = NULL;
-
-/* Pull the tab-separated fields out of one line: id<TAB>title<TAB>blurb. */
-static bool parse_line(const std::string &line, std::string &title, std::string &blurb)
-{
-    if (line.empty() || line[0] == '#') return false;
-    size_t t1 = line.find('\t');
-    if (t1 == std::string::npos) return false;
-    size_t t2 = line.find('\t', t1 + 1);
-    if (t2 == std::string::npos) return false;
-    title = line.substr(t1 + 1, t2 - t1 - 1);
-    blurb = line.substr(t2 + 1);
-    return !title.empty() && !blurb.empty();
-}
 
 static void rebuild_list(void)
 {
     if (!list_cont) return;
     lv_obj_clean(list_cont);
 
-    std::string text;
-    if (!web_help_read(text)) {
-        lv_obj_t *hint = lv_label_create(list_cont);
-        lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(hint, lv_pct(100));
-        lv_label_set_text(hint, "Help is unavailable.\nInsert the SD card with the web desktop installed\n(it ships /sd/web/help.txt).");
-        return;
-    }
-
-    size_t pos = 0;
     int shown = 0;
-    while (pos < text.size()) {
-        size_t nl = text.find('\n', pos);
-        std::string line = text.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
-        pos = nl == std::string::npos ? text.size() : nl + 1;
-        while (!line.empty() && (line.back() == '\r')) line.pop_back();
-        std::string title, blurb;
-        if (!parse_line(line, title, blurb)) continue;
+    uint32_t count = ui_app_registry_count();
+    for (uint32_t i = 0; i < count; i++) {
+        const ui_app_entry_t *entry = ui_app_registry_get(i);
+        if (!entry || !entry->name) continue;
+        const char *blurb = ui_app_help_for(entry->name);
+        if (!blurb || !blurb[0]) continue;   /* no blurb -> nothing useful to show */
 
         lv_obj_t *card = lv_obj_create(list_cont);
         lv_obj_set_width(card, lv_pct(100));
@@ -62,12 +34,12 @@ static void rebuild_list(void)
         lv_obj_set_style_pad_row(card, 2, 0);
 
         lv_obj_t *name = lv_label_create(card);
-        lv_label_set_text(name, title.c_str());
+        lv_label_set_text(name, entry->name);
 
         lv_obj_t *desc = lv_label_create(card);
         lv_label_set_long_mode(desc, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(desc, lv_pct(100));
-        lv_label_set_text(desc, blurb.c_str());
+        lv_label_set_text(desc, blurb);
         shown++;
     }
 

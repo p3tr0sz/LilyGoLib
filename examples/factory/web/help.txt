@@ -1,5 +1,8 @@
-# Per-app help for the web desktop (? in each window) and the on-device Help app.
-# One line per app: id<TAB>title<TAB>one-line blurb. Single source so the two planes cannot drift.
+# Per-app help for the web desktop (the ? button in each window).
+# One line per app: id<TAB>title<TAB>one-line blurb.
+# The on-device Help app and the native app-list subtitles have their own copy,
+# keyed by native app name, in app_help[] (ui_main.cpp) — the native screens are
+# not one-to-one with these web windows, so the two lists are kept separately.
 files	Files	Browse, upload, download, rename, move, copy and delete files on the SD card and flash.
 terminal	Terminal	A command console for the watch. The same shell runs here and in the on-device Terminal app.
 scripts	Scripts	Edit and run small sh-like .scr scripts. Editing is done here; the watch runs them.
