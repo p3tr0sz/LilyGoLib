@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <atomic>
 #include <mutex>
 
 #define SENTINEL_MAX_DEVICES 24
@@ -32,7 +33,10 @@ struct sentinel_device_t {
     bool stalking, separated;
 };
 
-static bool s_active = false, s_scanning = false;
+/* s_active is read without s_dev_mx by the tick, the scan task and the dev hook, so it is atomic;
+ * every other field is guarded by s_dev_mx. */
+static std::atomic<bool> s_active{false};
+static bool s_scanning = false;
 static long long s_started = 0;
 static uint32_t s_last_scan_ms = 0;
 static char s_error[128] = "";
