@@ -173,7 +173,6 @@ typedef struct {
 
 static Preferences           prefs;
 static TaskHandle_t          recTaskHandle;
-static TaskHandle_t          playerTaskHandler = NULL;
 static QueueHandle_t         playerQueue  = NULL;
 static EventGroupHandle_t    playerEvent = NULL;
 static volatile bool         pps_trigger = false;
@@ -943,6 +942,7 @@ size_t getArduinoLoopTaskStackSize(void)
 #include <AudioGeneratorWAV.h>
 #include <AudioLogger.h>
 #include <AudioOutput.h>
+#include "lifecycle/platform/audio_worker.h"
 
 #define NETWORK_AUDIO_CONFIG_PATH "/radio_streams.txt"
 #define NETWORK_AUDIO_PREFILL_TIMEOUT_MS 5000
@@ -2184,10 +2184,7 @@ static bool playBeep(uint16_t frequency_hz, uint16_t duration_ms)
 static void playerTask(void *args)
 {
     audio_params_t params;
-    while (1) {
-        if (xQueueReceive(playerQueue, &params, portMAX_DELAY) != pdPASS) {
-            continue;
-        }
+    while (audio_worker_next(&params)) {    /* false: nothing to play for 10 s */
         switch (params.event) {
         case APP_EVENT_PLAY:
             LILYGO_LOG_PRINTF("Event: filename:%s source:%d\n", params.filename, params.source_type);
@@ -2220,8 +2217,7 @@ static void playerTask(void *args)
             break;
         }
     }
-    playerTaskHandler = NULL;
-    vTaskDelete(NULL);
+    audio_worker_exit();                    /* deletes this task; the next request starts a new one */
 }
 
 #endif
@@ -2378,7 +2374,7 @@ void hw_init()
 #endif //USING_INPUT_DEV_KEYBOARD
 
 
-    xTaskCreate(playerTask, "app/play", 16 * 1024, NULL, 12, &playerTaskHandler);
+    audio_worker_init(playerQueue, playerTask);    /* the task starts with the first request */
 
     prefs.begin(NVS_NAME);
     if (!load_app_settings()) {
@@ -3830,7 +3826,7 @@ void hw_set_sd_music_play(audio_source_type_t source_type, const char *filename)
     xQueueReset(playerQueue);
     xEventGroupClearBits(playerEvent, PLAYER_PLAY);
     xEventGroupSetBits(playerEvent, PLAYER_END);
-    if (xQueueSend(playerQueue, &params, 0) == pdPASS) {
+    if (audio_worker_send(&params)) {
         LILYGO_LOG_PRINTLN("hw_set_sd_music_play send done\n");
     } else {
         LILYGO_LOG_PRINTLN("hw_set_sd_music_play send failed\n");
@@ -3867,7 +3863,7 @@ void hw_set_network_audio_stream_play(const char *name, const char *url)
     xQueueReset(playerQueue);
     xEventGroupClearBits(playerEvent, PLAYER_PLAY);
     xEventGroupSetBits(playerEvent, PLAYER_END);
-    if (xQueueSend(playerQueue, &params, 0) != pdPASS) {
+    if (!audio_worker_send(&params)) {
         free(name_copy);
         free(url_copy);
     }
@@ -3895,7 +3891,7 @@ void hw_play_boot_sound_async()
     };
     xEventGroupClearBits(playerEvent, PLAYER_PLAY | PLAYER_END);
     xEventGroupSetBits(playerEvent, PLAYER_PLAY);
-    xQueueSend(playerQueue, &params, 0);
+    audio_worker_send(&params);
 #endif
 }
 
@@ -3942,7 +3938,7 @@ void hw_set_sd_music_resume()
 bool hw_player_running()
 {
 #ifdef ARDUINO
-    return playerEvent && (xEventGroupGetBits(playerEvent) & PLAYER_RUNNING);
+    return playerEvent && (xEventGroupGetBits(playerEvent) & PLAYER_RUNNING) && audio_worker_running();
 #endif
     return true;
 }
@@ -3987,7 +3983,7 @@ void hw_audio_beep(uint16_t frequency_hz, uint16_t duration_ms)
     params.duration_ms = duration_ms;
     xEventGroupClearBits(playerEvent, PLAYER_PLAY | PLAYER_END);
     xEventGroupSetBits(playerEvent, PLAYER_PLAY);
-    xQueueSend(playerQueue, &params, 0);
+    audio_worker_send(&params);
 #else
     (void)frequency_hz;
     (void)duration_ms;
@@ -4132,10 +4128,8 @@ bool hw_adapter_is_connected()
 void hw_sleep()
 {
 #ifdef ARDUINO
-    if (playerTaskHandler) {
-        vTaskDelete(playerTaskHandler);
-        playerTaskHandler = NULL;
-    }
+    audio_worker_stop();                    /* deletes the player task wherever it is, as before */
+    if (playerEvent) xEventGroupClearBits(playerEvent, PLAYER_RUNNING | PLAYER_PLAY | PLAYER_END);
     {
         AudioInputIf *in = instance.getAudioInput();
         if (in) in->end();
