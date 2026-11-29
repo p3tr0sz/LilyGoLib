@@ -446,6 +446,24 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 
 ---
 
+## 3b. Findings outside the steps (2026-11-29)
+- **Fixed — busy lists missed the watch's app names.** `tools_holder` compared the open app's
+  registry name with lists of `register_app` names, but the watch renames a few apps
+  (`watch_app_names`: "BLE Scanner", "Walkie Talkie", "LoRa Hub"), and the net tool listed names no
+  app has ("Network Tools", "Wi-Fi Analyzer"). Web tools kept running beside the watch app that
+  owns the same radio. Now `ui_app_register_name()` reverses the rename and lists match either;
+  the mock mirrors it.
+- **Open — `web_ui_run` can run a job after its caller gave up.** On timeout (3 s) the job stays
+  queued and runs later; ~30 callers capture locals by reference (`[&]`), so a busy UI thread
+  turns that into a write to a returned stack frame. Not changed globally: fire-and-forget callers
+  (reboot, OTA commit/rollback) rely on the late run. Fix later by splitting the API — a
+  cancel-on-timeout call for callers that read results, the current one for fire-and-forget —
+  and moving the `[&]` callers over. New lifecycle code never captures by reference.
+- **Open — `tlora_pager` doesn't build** (`ui_nucleo_tools.cpp` uses web types without
+  `FACTORY_WEB`; `ui_nrf24.cpp` `save_nrf24_capture`). Pre-existing; the BLE HID objects compile there.
+- **Note — BLE HID is compiled out on the Ultra** (no keyboard or trackball: `EXCLUDE_BLE_HID` in
+  `hal_interface.h`); its migration matters for the T-Deck / Pager builds.
+
 ## 4. Definition of done
 - Every heavy app declares its resources; no app starts/stops BLE, the audio task, NFC or Wi-Fi
   mode on its own.
