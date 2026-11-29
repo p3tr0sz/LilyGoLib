@@ -59,7 +59,8 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–10, 14, 15 and the Wi-Fi gate groundwork done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–10, 14, 15 and the Wi-Fi gate groundwork done (2026-11-29); next steps and the
+device checklist: [`app-lifecycle-handoff.md`](app-lifecycle-handoff.md). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
