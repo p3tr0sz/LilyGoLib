@@ -3,9 +3,11 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources       → {app, held}: the open app and what its lease holds
- *            POST /api/_dev/launch {name}   → the same, after opening the app the way a tap in
- *                                             the app list does (404 for an unknown name)
+ *            GET  /api/_dev/resources        → {app, held, holders}: the open app, what its lease
+ *                                              holds, and the holders of each shared resource
+ *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
+ *                                              the app list does (404 for an unknown name)
+ *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
@@ -16,24 +18,40 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "lifecycle/open_app_lease.h"
+#include "lifecycle/refusal_switch.h"
+#include "lifecycle/resource_counter.h"
 
 #include <chrono>
 #include <thread>
 
-/* {"app":"BLE Scan","held":["Bluetooth"]} — read on the UI thread, where the lease lives. */
+/* The shared (resource_counter) resources whose holders the hook reports. Each counted resource
+ * adds itself here; only resource_counter resources belong in this list. */
+static const app_resource_t *const COUNTED_RESOURCES[] = {
+    NULL,
+};
+
+/* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1}} — read on the UI thread,
+ * where the lease and the counters live. */
 static std::string lifecycle_json(void)
 {
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());
-    j += ",\"held\":[";
     web_ui_run([&] {
+        j += ",\"held\":[";
         const app_resource_t *const *held = open_app_lease_held();
         for (size_t i = 0; held && held[i]; i++) {
             if (i) j += ",";
             web_json_str(j, held[i]->name);
         }
+        j += "],\"holders\":{";
+        for (size_t i = 0; COUNTED_RESOURCES[i]; i++) {
+            if (i) j += ",";
+            web_json_str(j, COUNTED_RESOURCES[i]->name);
+            j += ":" + tools_int(resource_counter_holders(COUNTED_RESOURCES[i]));
+        }
+        j += "}";
     });
-    return j + "]}";
+    return j + "}";
 }
 
 static void launch_like_a_tap(const char *name)
@@ -79,10 +97,23 @@ static void dev_launch(web_req_t *r)
     web_resp_json(r, 200, lifecycle_json());
 }
 
+static void dev_refuse(web_req_t *r)
+{
+    std::string body, resource;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_str(body, "resource", resource) || resource.empty()) {
+        web_resp_error(r, 400, "bad_request", "resource: a resource name, e.g. \"Bluetooth\"");
+        return;
+    }
+    web_ui_run([&] { refusal_switch_arm(resource.c_str()); });
+    web_resp_ok(r);
+}
+
 bool web_lifecycle_dev_handle(web_req_t *r)
 {
     if (tools_is(r, "GET", "/api/_dev/resources")) return web_resp_json(r, 200, lifecycle_json()), true;
     if (tools_is(r, "POST", "/api/_dev/launch")) return dev_launch(r), true;
+    if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
     return false;
 }
 

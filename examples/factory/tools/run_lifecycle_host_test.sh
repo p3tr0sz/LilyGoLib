@@ -1,39 +1,22 @@
 #!/usr/bin/env bash
 # Build and run the host tests of the app-lifecycle building blocks (examples/factory/lifecycle/).
 #
-# Only the pure blocks are built: no ESP-IDF, Arduino or LVGL. Tests are compiled with the
-# address and undefined-behaviour sanitizers. Run from anywhere.
+# Every .cpp directly in lifecycle/ is a pure block (no ESP-IDF, Arduino or LVGL) and is built
+# here; platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not.
+# Tests are tools/lifecycle_test_*.cpp (one per block) plus the fake platform half
+# (tools/lifecycle_test_platform.cpp), compiled with the address and UB sanitizers. Run from anywhere.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
 
-# The pure blocks under test, then their tests (one tools/lifecycle_test_<block>.cpp each) and the
-# fake platform half (internal RAM, log) that stands in for lifecycle_platform_{esp,sim}.cpp.
-BLOCKS=(
-    "$ROOT/lifecycle/app_resource.cpp"
-    "$ROOT/lifecycle/resource_counter.cpp"
-    "$ROOT/lifecycle/resource_chain.cpp"
-    "$ROOT/lifecycle/app_lease.cpp"
-    "$ROOT/lifecycle/open_app_lease.cpp"
-    "$ROOT/lifecycle/ram_watch.cpp"
-)
-TESTS=(
-    "$ROOT/tools/lifecycle_host_test.cpp"
-    "$ROOT/tools/lifecycle_test_platform.cpp"
-    "$ROOT/tools/lifecycle_test_fakes.cpp"
-    "$ROOT/tools/lifecycle_test_resource_counter.cpp"
-    "$ROOT/tools/lifecycle_test_resource_chain.cpp"
-    "$ROOT/tools/lifecycle_test_app_lease.cpp"
-    "$ROOT/tools/lifecycle_test_resource_scope.cpp"
-    "$ROOT/tools/lifecycle_test_open_app_lease.cpp"
-    "$ROOT/tools/lifecycle_test_ram_watch.cpp"
-)
+BLOCKS=( "$ROOT"/lifecycle/*.cpp )
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DLIFECYCLE_HOST_TEST -I"$ROOT" \
-    ${BLOCKS[@]+"${BLOCKS[@]}"} "${TESTS[@]}" -o "$OUT"
+    "${BLOCKS[@]}" "${TESTS[@]}" -o "$OUT"
 
 # The harness itself: a deliberately failing check must make the binary exit non-zero.
 if "$OUT" --deliberate-failure > /dev/null; then

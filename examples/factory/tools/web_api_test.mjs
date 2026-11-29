@@ -1253,9 +1253,12 @@ const closeApp = async () => {
 if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   console.log('app lifecycle');
   r = await call('GET', '/api/_dev/resources');
-  check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0, r.json);
+  check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0 &&
+    r.json.holders && typeof r.json.holders === 'object' && Object.values(r.json.holders).every((n) => n === 0), r.json);
   r = await call('POST', '/api/_dev/launch', { name: 'No Such App' });
   check('launch of an unknown app: 404', r.status === 404 && r.json?.error === 'not_found', r.json);
+  r = await call('POST', '/api/_dev/refuse', {});
+  check('refuse needs a resource name', r.status === 400 && r.json?.error === 'bad_request', r.json);
   r = await call('POST', '/api/_dev/launch', { name: 'Timer' });
   check('a light app opens holding nothing', r.json?.app === 'Timer' && r.json.held?.length === 0, r.json);
   let s = await closeApp();

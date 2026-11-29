@@ -11,6 +11,7 @@
 #include "ui_watch_shell.h"
 #include "lifecycle/open_app_lease.h"
 #include "lifecycle/ram_watch.h"
+#include "lifecycle/platform/ui_resource_notice.h"
 #if defined(ARDUINO)
 #include "esp_arduino_version.h"
 #endif
@@ -742,6 +743,7 @@ static bool take_app_resources(app_t *app, const char *name)
     resource_error_t error;
     if (open_app_lease_take(app ? app->resources : NULL, &error)) return true;
     ram_watch_app_refused(error.message);
+    ui_resource_notice_show(name, error.message);
     return false;
 }
 

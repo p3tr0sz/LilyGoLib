@@ -4,7 +4,7 @@
  *
  * Internal RAM is what the Bluetooth controller, Wi-Fi and every task stack need; PSRAM can't
  * stand in for it. `largest` matters as much as `free`: the controller wants contiguous blocks.
- * Implemented per platform: lifecycle_platform_esp.cpp (the watch), lifecycle_platform_sim.cpp
+ * Implemented per platform: platform/lifecycle_platform_esp.cpp (the watch), platform/lifecycle_platform_sim.cpp
  * (the simulator); the host tests link a fake.
  */
 #pragma once

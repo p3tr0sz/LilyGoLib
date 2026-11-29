@@ -4,12 +4,12 @@
  */
 #ifdef ARDUINO
 
-#include "lifecycle_log.h"
-#include "memory_probe.h"
+#include "../lifecycle_log.h"
+#include "../memory_probe.h"
 
-#include "../hal_interface.h"   /* FACTORY_WEB */
+#include "../../hal_interface.h"   /* FACTORY_WEB */
 #if FACTORY_WEB
-#include "../web_internal.h"
+#include "../../web_internal.h"
 #endif
 
 #include <esp_heap_caps.h>

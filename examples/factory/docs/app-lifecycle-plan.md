@@ -56,7 +56,7 @@ bigger resources are composed from ready-made acquire/release pairs — under th
 Branch: work on a branch off `dev` (`refactor/app-lifecycle`), one commit per step,
 firmware building and working after every step.
 
-Status: Steps 0–5 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
+Status: Steps 0–6 done (2026-11-29). Baseline: simulator `web_api_test.mjs` 419/419.
 
 ---
 
@@ -332,6 +332,14 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 - Verify on sim with a test-only resource that always fails (registered only in the emulator
   build, e.g. under `#ifndef ARDUINO`, as its own file `lifecycle/resources/failing_resource_sim.cpp`).
 - Commit: `feat(lifecycle): show why an app could not open`
+- Done as: `lifecycle/platform/ui_resource_notice.{h,cpp}` ("Can't open <app>" + the reason,
+  failure haptic), `lifecycle/refusal_switch.{h,cpp}` (pure: the next acquire of a named resource
+  fails) behind `POST /api/_dev/refuse {resource}`; the simulator half of every concrete resource
+  asks it first. `GET /api/_dev/resources` also reports `holders` of the counted resources listed
+  in `web_tool_lifecycle_dev.cpp`. End-to-end refusal test lands with the first resource (Step 7).
+- Layout from here: pure blocks directly in `lifecycle/` (the host test globs them), platform/UI
+  halves in `lifecycle/platform/`, concrete resources in `lifecycle/resources/` (`<name>_resource.h`
+  exports the resource and its app list; `_esp.cpp` / `_sim.cpp` halves).
 
 ### Step 7 — Bluetooth resource; migrate BLE Scanner
 - Goal: first real resource.
