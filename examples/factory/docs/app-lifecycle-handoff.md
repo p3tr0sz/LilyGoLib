@@ -17,6 +17,15 @@ Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" n
   there; check `ui_job_call`'s take-back path (a job not found in the queue → `erase(end())`?) and
   any `web_ui_call` made from the UI thread. Repro: build the simulator on that branch and run the
   suite (`--dev-pin`) against it.
+  **Backtrace (macOS crash report `~/Library/Logs/DiagnosticReports/program-2026-11-29-141515.ips`,
+  symbolicated with `atos` against that run's binary):** SIGSEGV on the UI thread in LVGL's TLSF
+  allocator — `remove_free_block` ← `block_locate_free` ← `lv_tlsf_malloc` ← `lv_realloc` ←
+  `find_track_end` (flex layout) ← `lv_obj_update_layout` ← `lv_display_refr_timer` ←
+  `lv_timer_handler` ← `hal_loop`. So LVGL's heap was already corrupted earlier: look for LVGL
+  being touched off the UI thread, or a write through a dangling pointer, on a path that behaves
+  differently once a timed-out `web_ui_call` is taken back (its caller then runs on with results
+  the job never filled in). Next: a simulator build with `LV_USE_ASSERT_MEM_INTEGRITY` /
+  `-fsanitize=address`, and check each migrated caller's use of its results after a `false`.
 - Track branches `refactor/app-lifecycle-{audio,nfc,wifi}` are merged; their worktrees in
   `/Users/piotrbartkiewicz/Development/lifecycle-wt/` can go: `git worktree remove <path>` for each
   LilyGoLib and LilyGoLib-PlatformIO worktree, then delete the folder.
