@@ -25,8 +25,12 @@ internal_ram_t internal_ram_now(void)
 
 void lifecycle_log(const char *line)
 {
-    /* Error level: the only one the USB console shows in this build (Step 16 lowers it). */
-    ESP_LOGE("lifecycle", "%s", line);
+    /* Lifecycle events (app open/close, Wi-Fi pause, "ble: started …") are informational.
+     * The web desktop's GET /api/logs keeps every line regardless of the serial level; on
+     * serial they show at the IDF console's level. They were ESP_LOGE during bring-up so they
+     * appeared without raising the log level — Step 16 drops them to info now the device run
+     * is done, so they stop masquerading as errors. */
+    ESP_LOGI("lifecycle", "%s", line);
 #if FACTORY_WEB
     web_log_add(line);
 #endif

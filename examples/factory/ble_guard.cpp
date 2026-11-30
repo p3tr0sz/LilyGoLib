@@ -18,13 +18,17 @@
  * asserts (an internal abort / reboot) instead of failing, so we must refuse
  * *before* NimBLEDevice::init() rather than rely on its return.
  *
- * INTERIM values, NOT yet tuned on hardware. A T-Watch Ultra crash-rebooted opening
- * the BLE scanner with ~13.8 KB largest internal free — the old 12 KB largest floor
- * let it through — so the floors, the largest one especially, are raised and kept
- * deliberately high. These MUST be set from the device's "ble: started: free_internal=…
- * largest_internal=… largest_dma=…" line (Step 16); err high, because too low is a
- * reboot, not a clean refusal. The controller allocates from DMA-capable internal RAM,
- * so a DMA-largest floor is checked too. */
+ * Tuned on a T-Watch Ultra (2026-11-29). The stack's start cost measured ~37 KB free
+ * (free 78.7 → 41.4 KB across init), largest_internal 38.9 → 32.8 KB, largest_dma likewise.
+ * The crash that prompted this was a *contiguous-block* failure — it crash-rebooted opening
+ * the BLE scanner at ~13.8 KB largest internal, which the old 12 KB largest floor let
+ * through — so the largest-block floor is the real guard and is kept deliberately high.
+ * With the Wi-Fi pause freeing ~21.5 KB of internal RAM first, 40 KB free is tight-but-
+ * covered. The controller allocates from DMA-capable internal RAM, so a DMA-largest floor
+ * is checked too. Verified on device: the BLE scanner opens and scans over repeated cycles,
+ * and below the floors the refuse path shows "Not enough memory for Bluetooth" rather than
+ * rebooting. (Heap fragmentation still shrinks the largest block per open/close cycle — see
+ * the Memory headroom roadmap; this guard refuses gracefully before it bites.) */
 #define BLE_MIN_FREE_INTERNAL      (40 * 1024)
 #define BLE_MIN_LARGEST_INTERNAL   (20 * 1024)
 #define BLE_MIN_LARGEST_DMA        (12 * 1024)
