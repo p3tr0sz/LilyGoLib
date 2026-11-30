@@ -9,6 +9,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "psram_static.h"
 
 #if FACTORY_WATCH_UI
 
@@ -127,11 +128,13 @@ static void picker_apps_refresh(void)
  * means. Rebuilt with the options string; the app order can change in between. */
 enum { LINE_HEADER, LINE_VALUE, LINE_APP };
 #define PICKER_LINE_MAX (SLOT_VALUE_COUNT + sizeof(picker_apps) / sizeof(picker_apps[0]) + 24)
-static struct {
+struct picker_line_t {
     uint8_t kind;
     uint16_t ref;           /* LINE_VALUE: slot_value_types index; LINE_APP: picker_apps index */
     const char *header;     /* LINE_HEADER: the section title */
-} picker_lines[PICKER_LINE_MAX];
+};
+/* In PSRAM (psram_static.h): UI-thread only (the watch-face editor); never DMA'd or read in an ISR. */
+static picker_line_t (&picker_lines)[PICKER_LINE_MAX] = psram_array<picker_line_t, PICKER_LINE_MAX>();
 static uint16_t picker_line_count = 0;
 
 static void picker_line_push(uint8_t kind, uint16_t ref, const char *header)

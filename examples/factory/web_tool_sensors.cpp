@@ -4,6 +4,7 @@
  *            the first GET turns them on and they stop 10 s after the last one.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -67,7 +68,9 @@ const web_tool_t web_tool_sensors = { SENSORS_CAPS, sensors_handle, NULL, imu_se
 /* ---------------------------------------------------------------- GNSS */
 
 static std::mutex s_gnss_mx;
-static web_hw_gnss_t s_gnss;            /* the last reading, under s_gnss_mx */
+/* In PSRAM (psram_static.h): a CPU-filled GNSS reading copy, task-thread only (under s_gnss_mx);
+ * never DMA'd or read in an ISR. */
+static web_hw_gnss_t &s_gnss = psram_object<web_hw_gnss_t>();   /* the last reading, under s_gnss_mx */
 static bool s_gnss_have = false;
 static uint32_t s_gnss_asked = 0;       /* UI thread; 0 = nobody watches */
 
@@ -104,7 +107,7 @@ static std::string gnss_json(const web_hw_gnss_t &g)
 /* UI thread. true when there is a reading (new or kept). */
 static bool gnss_read(void)
 {
-    static web_hw_gnss_t g;             /* big: not on the stack */
+    static web_hw_gnss_t &g = psram_object<web_hw_gnss_t>();   /* big: off the stack, and in PSRAM */
     memset(&g, 0, sizeof(g));
     std::lock_guard<std::mutex> lk(s_gnss_mx);
     if (web_hw_gnss_read(&g)) {
@@ -126,7 +129,7 @@ static void get_gnss(web_req_t *r)
         if (s_gnss_have) {
             j = gnss_json(s_gnss);
         } else {
-            static web_hw_gnss_t none;
+            static web_hw_gnss_t &none = psram_object<web_hw_gnss_t>();
             memset(&none, 0, sizeof(none));
             j = gnss_json(none);
         }
