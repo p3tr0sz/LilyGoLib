@@ -136,6 +136,16 @@ typedef struct {
 } web_hw_monitor_t;
 void web_hw_monitor(web_hw_monitor_t *out);
 
+/* Stack headroom (bytes never used) of the long-lived tasks whose stacks sit in scarce
+ * internal RAM, for right-sizing them from measured high-water marks
+ * (docs/app-lifecycle-handoff.md, "Memory headroom roadmap" #1). Watch: the real tasks found
+ * by name; simulator: representative fakes. Any thread (FreeRTOS task introspection). */
+typedef struct {
+    char name[16];          /* FreeRTOS task name (configMAX_TASK_NAME_LEN) */
+    uint32_t stack_free;    /* bytes of stack never used (minimum-free high-water mark) */
+} web_hw_task_t;
+void web_hw_task_stacks(std::vector<web_hw_task_t> &out);
+
 /* A pop-up on the watch that wakes its screen; level 0 info, 1 warn, 2 alert. */
 void web_hw_notify(const char *title, const char *body, int level, bool vibrate);
 

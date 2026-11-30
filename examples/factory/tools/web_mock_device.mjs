@@ -1362,6 +1362,8 @@ function monitor() {
     mem: { heap_free: 182000 + Math.round(6000 * Math.sin(t / 5)), heap_min: 150000, heap_total: 320000,
       psram_free: 6100000 - Math.round(40000 * (1 + Math.sin(t / 11))), psram_total: 8388608,
       heap_internal_free: 40960, heap_internal_largest: 20480 },
+    tasks: [ { name: 'loopTask', stack_free: 16384 }, { name: 'web_desktop', stack_free: 7168 },
+             { name: 'httpd', stack_free: 3072 } ],
   };
 }
 

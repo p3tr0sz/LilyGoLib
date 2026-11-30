@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <deque>
 #include <mutex>
+#include <vector>
 
 #define LOG_LINES       200
 #define NOTIFY_KEEP     20
@@ -69,6 +70,9 @@ static void get_monitor(web_req_t *r)
         web_hw_monitor(&m);
         ram = internal_ram_now();
     });
+    /* Task stack headroom: FreeRTOS introspection, no UI round-trip needed. */
+    std::vector<web_hw_task_t> tasks;
+    web_hw_task_stacks(tasks);
     std::string j = "{\"uptime_s\":" + tools_int(tools_now_ms() / 1000) + ",\"cpu_mhz\":" + tools_int(m.cpu_mhz) + ",\"app\":";
     web_json_str(j, tools_current_app());
     j += ",\"battery\":{\"percent\":" + tools_int(d.percent) + ",\"charging\":" + (d.charging ? "true" : "false") +
@@ -90,7 +94,15 @@ static void get_monitor(web_req_t *r)
     j += crashed ? "true" : "false";
     j += ",\"crashed_app\":";
     web_json_str(j, crash_app);
-    j += "}}";
+    j += "}";                           /* close "reset" */
+    j += ",\"tasks\":[";                 /* per-task stack headroom (bytes never used) */
+    for (size_t i = 0; i < tasks.size(); i++) {
+        if (i) j += ",";
+        j += "{\"name\":";
+        web_json_str(j, tasks[i].name);
+        j += ",\"stack_free\":" + tools_int(tasks[i].stack_free) + "}";
+    }
+    j += "]}";                           /* close "tasks" and the root */
     web_resp_json(r, 200, j);
 }
 

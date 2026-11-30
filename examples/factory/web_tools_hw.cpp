@@ -27,6 +27,8 @@
 #include <LilyGoLib.h>
 #include <WiFi.h>
 #include <NimBLEDevice.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #endif
 #if FACTORY_WATCH_UI
 #include "ui_watch_shell.h"
@@ -85,6 +87,46 @@ void web_hw_notify(const char *title, const char *body, int level, bool vibrate)
     ui_msg_pop_up(title, body && *body ? body : " ");
     if (vibrate) hw_haptic(level >= 2 ? HW_HAPTIC_ALERT : level == 1 ? HW_HAPTIC_FAILURE : HW_HAPTIC_TAP);
 }
+
+/* The long-lived tasks whose stacks sit in scarce internal RAM and are candidates to
+ * right-size from their high-water mark. Named as created: "loopTask" (Arduino, src/main),
+ * "web_desktop" (web_transport_esp.cpp), "httpd" (esp_http_server), "app/play"
+ * (audio_worker_esp.cpp), "fido2" (fido2_device.cpp). A task not running is skipped. */
+static const char *const WEB_STACK_TASKS[] = { "loopTask", "web_desktop", "httpd", "app/play", "fido2" };
+
+#ifdef ARDUINO
+
+void web_hw_task_stacks(std::vector<web_hw_task_t> &out)
+{
+    out.clear();
+    for (const char *name : WEB_STACK_TASKS) {
+        TaskHandle_t h = xTaskGetHandle(name);
+        if (!h) continue;
+        web_hw_task_t t;
+        snprintf(t.name, sizeof(t.name), "%s", name);
+        /* ESP-IDF's high-water mark is in bytes (not words, unlike vanilla FreeRTOS). */
+        t.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(h);
+        out.push_back(t);
+    }
+}
+
+#else   /* simulator: representative headroom so the field is exercised off-device */
+
+void web_hw_task_stacks(std::vector<web_hw_task_t> &out)
+{
+    out.clear();
+    static const struct { const char *name; uint32_t free; } FAKE[] = {
+        { "loopTask", 16384 }, { "web_desktop", 7168 }, { "httpd", 3072 },
+    };
+    for (auto &f : FAKE) {
+        web_hw_task_t t;
+        snprintf(t.name, sizeof(t.name), "%s", f.name);
+        t.stack_free = f.free;
+        out.push_back(t);
+    }
+}
+
+#endif
 
 /* ---------------------------------------------------------------- IMU */
 
