@@ -131,8 +131,8 @@ Roadmap items landed, verified on host/mock/simulator and both firmware builds (
   simulator writes `<sd>/log/session.log`, and rotates it across a restart).
 - **Step 16 cleanup** (`74425c2`) — lifecycle log to info; `ble_guard`'s comment records the
   device-tuned floors.
-- **PSRAM reclaim — Memory headroom #3** — ~12.5 KB of audited CPU-only static buffers moved to
-  PSRAM (internal DRAM static 117.5 → 105.0 KB). Build-verified + sim behaviour unchanged; the
+- **PSRAM reclaim — Memory headroom #3** — ~16.8 KB of audited CPU-only static buffers moved to
+  PSRAM over two passes (internal DRAM static 117.5 → 100.7 KB). Build-verified + sim behaviour unchanged; the
   ISR/flash-cache safety is **device-validation-pending** (invisible to the sim). Details in the
   Memory headroom roadmap above.
 
@@ -203,13 +203,16 @@ can't move. In priority order:
    above). A running TLSF heap can't be defragmented (fixed pointers), so reservation is the only lever.
 3. **Move resident `.bss`/static objects to PSRAM** via the existing `psram_object<T>`/`psram_array<T,N>`,
    after an ISR/DMA-safety audit of each (PSRAM is unsafe from an ISR / while the flash cache is
-   disabled, and can't back DMA). **~12.5 KB moved (2026-11-30, sim session): internal DRAM static
-   data 117.5 → 105.0 KB** (`tools/internal_ram_report.py`). Audited CPU-only, low-frequency,
-   task-thread-only buffers in `examples/factory`: `s_campaign` (5.6 KB) + `s_custom_ssids` (2.1 KB)
-   in beaconspam (UI-thread tick / `tools_on_ui` routes; the TX frame is a separate local buffer,
-   promiscuous is off), `gnss_param` (1.7 KB, ui_gnss) + `web_hw_gnss_read`'s `p` (1.7 KB) — GPS
-   reading copies, CPU-filled by `hw_get_gps_info` (the UART DMA stays in the driver), and
-   `capture_names` (1.5 KB, ui_nfc_emulation, UI-only filename list). **Build-verified only** (both
+   disabled, and can't back DMA). **~16.8 KB moved (2026-11-30, sim session, two passes): internal
+   DRAM static data 117.5 → 100.7 KB** (`tools/internal_ram_report.py`; pio static RAM 130532 →
+   113380 B). Audited CPU-only, low-frequency, task-thread-only buffers in `examples/factory`:
+   `s_campaign` (5.6 KB) + `s_custom_ssids` (2.1 KB) in beaconspam (UI-thread tick / `tools_on_ui`
+   routes; the TX frame is a separate local buffer, promiscuous is off); the GPS reading copies
+   CPU-filled by `hw_get_gps_info` (the UART DMA stays in the driver) — `gnss_param` (ui_gnss),
+   `web_hw_gnss_read`'s `p`, and web_tool_sensors' `s_gnss` / `gnss_read`'s `g` / `get_gnss`'s `none`
+   (~1 KB each); `capture_names` (1.5 KB, ui_nfc_emulation, UI-only filename list); and
+   `picker_lines` (1.3 KB, ui_watch_face_edit — named `picker_line_t`, UI-only). **Build-verified
+   only** (both
    firmware builds; the ISR/flash-cache-disabled failure mode is invisible to the simulator) — a
    watch must confirm no regression under real radio/flash activity. **Deliberately NOT moved:**
    `s_pcm_buffer` (audio, likely I2S DMA), `s_aps` (sniffer — written in the per-packet promiscuous
