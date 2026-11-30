@@ -53,25 +53,37 @@ for reports where a thread other than the main one has `lv_*` frames.
 
 ## What's left
 
-**The whole refactor is unverified on hardware.** Everything below the first item is gated on a
-watch run. The code builds for `twatch_ultra` and passes every host/simulator test, but the real
-RAM figures, the radio coexistence and the sleep/boot paths have only been reasoned about.
+**The refactor's hardware behaviour is still unverified beyond the 2026-11-29 device run.** The code
+builds for `twatch_ultra` and passes every host/simulator test, and the observability + cleanup
+follow-ups below (Step 16, SD log, the `/api/monitor` task probe) have landed and been checked on the
+simulator — but the real RAM figures, the radio coexistence and the sleep/boot paths still need a
+watch (item 1), and the stack-trimming and ESP-NOW decisions wait on measurements only a watch gives.
 
 1. **Run it on a real T-Watch Ultra — the one remaining gate.** Work through the **Device checklist**
    below (Bluetooth, Audio, NFC, Wi-Fi pause, Wi-Fi switch, Wi-Fi/web). Flashing is the one toolchain
    step the settings still prompt for (`pio run -e twatch_ultra … -t upload`). Capture `GET /api/logs`
    and `/api/monitor` `mem.heap_internal_free/largest` at each open/close so Step 16 has numbers.
-2. **Step 16 — cleanup, after the device run (needs the measurements):**
-   - Lower `lifecycle_log`'s serial level in `lifecycle/platform/lifecycle_platform_esp.cpp`
-     (every line is `ESP_LOGE` now so it shows without raising the log level; drop to info/debug).
-   - Set `ble_guard`'s thresholds from the measured Bluetooth cost (the placeholders are 36 KB free /
-     12 KB largest block); confirm "Can't open BLE Scanner" shows instead of a reboot at low RAM.
-   - Commit `feat(lifecycle): tune log level and ble_guard thresholds from device measurements`.
+2. **Step 16 — cleanup. DONE (2026-11-30, `74425c2`).**
+   - `lifecycle_log` dropped from `ESP_LOGE` to `ESP_LOGI` (`lifecycle_platform_esp.cpp`): the
+     lifecycle lines were error-level only so they showed during bring-up; the web `/api/logs`
+     keeps every line regardless, so they stop masquerading as errors now the device run is done.
+   - `ble_guard`'s floors (40 KB free / 20 KB largest / 12 KB DMA) are the device-tuned values and
+     its comment now records the measured cost (~37 KB free; the crash was a contiguous-block
+     failure, so the 20 KB largest floor is the real guard) rather than calling them placeholders.
+     The refuse path ("Not enough memory for Bluetooth") was exercised on the 2026-11-29 run.
 3. **Open follow-ups (independent of the device run; none block it):**
    - **ESP-NOW link cut by a Wi-Fi pause.** The ESP-NOW link (`web_tool_link`) and the Wi-Fi watch
      apps don't claim the Wi-Fi radio, so a Bluetooth watch app opening (Step 12) takes the link
      down mid-transfer. Decide whether the link should hold `wifi_app_resources` (a require on the
      gate) like the Wi-Fi apps, which would refuse a Bluetooth app while a transfer runs.
+     **Decision (2026-11-30): left for the device run, because the premise is unverified.** The fix
+     only matters if pausing Wi-Fi actually kills an in-flight ESP-NOW transfer — ESP-NOW rides the
+     Wi-Fi *radio* but not the STA association, and Step 12's pause powers the radio down, so it
+     probably does, but the simulator can't confirm it and acting on an unverified premise could add
+     a needless refusal. Recommended once confirmed on hardware: have `web_tool_link` take a
+     `wifi_app_resources` *require* only while a transfer is in flight (not merely while the app is
+     open), so a Bluetooth app is refused ("Stop the file transfer first") during a transfer and
+     free otherwise — the narrowest change consistent with the split coexistence policy.
    - **`hw_set_wifi_connect` logs the Wi-Fi password to serial** (`hal_interface.cpp`, the
      `LILYGO_LOG_PRINTF` with SSID + password). Redact the password before a release.
    - **`s_stack_holders` TSan race — simulator/dev only, never in firmware.** The
@@ -84,18 +96,54 @@ RAM figures, the radio coexistence and the sleep/boot paths have only been reaso
    - **`tlora_pager` doesn't build** (pre-existing: `ui_nucleo_tools.cpp` used without `FACTORY_WEB`,
      `ui_nrf24.cpp`'s `save_nrf24_capture`). Not touched by this refactor.
    - **FIDO builds are tight on the fixed 6 KB httpd stack** for the web FIDO2 route.
-   - **Persist the log to SD for post-crash diagnosis (roadmap).** The `/api/logs` ring buffer is
-     RAM-only, so a crash reboot loses the very lines that explain it — this blocked diagnosing the
-     BLE-open crash on device (2026-11-29). When an SD card is present, flush the log to a file on
-     `/sd` (append), and have a background task prune entries older than ~1 week (time/size bound).
-     Would make crash-reboots (BLE-open, setup-mode) diagnosable without serial, which is otherwise
-     unavailable (`CORE_DEBUG_LEVEL=0`, IDF console not on the USB this session can read).
+   - **Persist the log to SD for post-crash diagnosis. DONE (2026-11-30, `web_log_sd.cpp`).** The
+     `/api/logs` ring buffer is RAM-only, so a crash reboot lost the very lines that explain it —
+     this blocked diagnosing the BLE-open crash on device (2026-11-29). Now, when an SD card is
+     present, the monitor tool's once-a-second callback (`web_tool_system.cpp`, `log_flush_to_sd`)
+     appends new log lines to `<sd>/log/session.log`; the previous session's file is rotated to
+     `previous.log` on the first write each boot (so a crash reboot keeps its pre-crash lines) and
+     again past a 256 KB cap (size-bounded, ~2× the cap total). Lines carry their `ms` timestamp.
+     Verified on the simulator (file written + `web_api_test.mjs` "console log is mirrored to the
+     SD card"). **Still to confirm on device:** the real `/sd` write path and the boot rotation
+     across a reboot. Note the ~1 s flush window: a crash within a second of a line can still lose
+     it — the actual reset reason is already captured separately in `/api/monitor` `reset{}` (RTC,
+     survives the reboot); this adds the surrounding context. Time-based pruning (~1 week) was left
+     out in favour of the simpler, crash-safe size-bound rotation.
    - **Wi-Fi / config is wiped on every firmware flash (roadmap).** Credentials live in the FATFS
      `<flash>/config` (mirrored to `/sd/config`), not the firmware — they survive reboots but not a
      `-t upload` (observed twice, 2026-11-29: each flash dropped the watch back to setup mode). Likely
      an `FFat` reformat-on-mount-fail, or the upload clearing the data partition. Make config survive
      a flash (don't reformat a mountable FATFS; restore from `/sd/config` when `<flash>/config` is
      empty). Root-cause via `partitions.csv` + the FFat mount path. Painful for device testing.
+     **Status (2026-11-30):** the restore-from-`/sd/config` fallback already exists — `hw_config_read`
+     (`hw_config.cpp`) reads flash, falls back to the SD mirror, and writes it back to flash when only
+     the card has it — so a flash with an SD card inserted should already self-heal per key. `hw_config`'s
+     own mount uses `FFat.begin(false, …)` (format-on-fail off). The remaining suspect is the library's
+     earlier mount in `instance.begin()` (`src/`) reformatting the data partition; that is device-gated
+     (can't reproduce a `-t upload` wipe on the simulator) and untouched this session.
+
+### Simulation session (2026-11-30, device disconnected — observability + cleanups)
+Three roadmap items landed, verified on host/mock/simulator and both firmware builds (no watch
+available):
+- **Task-stack headroom in `/api/monitor`** (`359257c`) — the measurement half of Memory headroom #1.
+- **SD log persistence** (`web_log_sd.cpp`) — the log now survives a crash reboot (verified: the
+  simulator writes `<sd>/log/session.log`).
+- **Step 16 cleanup** (`74425c2`) — lifecycle log to info; `ble_guard`'s comment records the
+  device-tuned floors.
+
+Verified: host lifecycle tests 114/114; mock `web_api_test.mjs` 418/418; simulator `web_api_test.mjs`
+451 passed with the two new checks (`task stack headroom`, `console log mirrored to the SD card`)
+green; `twatch_ultra` + `emulator_watch_ultra` build (static RAM 130572 B, +40 B for the task probe).
+
+**Simulator gotcha — the back-swipe doesn't register in a headless SDL session.** The 36
+`web_api_test.mjs` failures in the `app lifecycle` block are ONE environmental cascade, not a
+regression: `closeApp()` drives a left-to-right `/api/input` swipe to close an app, and in this
+session's headless simulator that gesture never fires (probed directly: 8 swipes over ~18 s, the app
+stayed open), so every launch-then-close test after the first wedges. The LVGL gesture detector needs
+the screen to be driven across frames, which a focused/visible SDL window on a real desktop provides
+(hence the earlier 485/485) but this session does not. Unrelated to any diff that doesn't touch
+`/api/input` or LVGL. Judge changes here by the non-swipe checks; drive app open/close via
+`/api/_dev/launch` (a dev hook, not a tap) where possible.
 
 ### Device run (2026-11-29, first real T-Watch Ultra run — found + fixed two RAM crashes)
 Flashed the branch, reached the watch's web API over the LAN (`192.168.1.37`, paired with the
@@ -138,9 +186,13 @@ need internal DMA-capable RAM. NimBLE's *host* pools are already external
 can't move. In priority order:
 1. **Right-size the big task stacks from measured high-water marks.** Arduino loop task 30 KB, httpd
    6 KB, web workers 12 KB each — all stuck internal (stacks can't be PSRAM here; item 4). If the loop
-   task only uses ~15 KB, reclaim the rest safely, no PSRAM, no config change. Expose
-   `uxTaskGetStackHighWaterMark` for the key tasks in `/api/monitor` to measure, then trim. Easiest
-   safe win (~10–15 KB).
+   task only uses ~15 KB, reclaim the rest safely, no PSRAM, no config change. Easiest safe win
+   (~10–15 KB). **Measurement half DONE (2026-11-30, `359257c`):** `/api/monitor` now carries a
+   `tasks` array — `{name, stack_free}` (bytes of stack never used) for `loopTask`, `web_desktop`,
+   `httpd`, `app/play`, `fido2` via `xTaskGetHandle` + `uxTaskGetStackHighWaterMark`
+   (`web_tools_hw.cpp`, ESP-IDF reports bytes). Costs ~40 B static RAM. **To do on device:** read the
+   high-water of each under real load, then trim the create-site stack sizes to the measured peak
+   plus a margin. Can't be measured on the simulator (no FreeRTOS tasks; it reports fakes).
 2. **Reserve a contiguous internal pool for the BT controller** so each enable reuses the same block
    instead of carving a fresh hole — fixes the per-cycle largest-block fragmentation (the root cause
    above). A running TLSF heap can't be defragmented (fixed pointers), so reservation is the only lever.
