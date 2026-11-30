@@ -40,7 +40,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `audio.play`, `recorder` | `web_tool_audio.cpp` | playback/record state; file written |
 | `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
 | `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
-| `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape; rule engine match/fire; sh-DSL exit status |
+| `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
 
 \* The presence **Faro frame-counter / alarm-zone** checks and a few evilportal/link checks are
 **known-flaky** (async-settle races, shift between runs) — not regressions. Restart the mock between
@@ -58,6 +58,10 @@ full runs. See the `web-testing-gotchas` memory.
   resource; `POST /api/_dev/refuse` makes the next acquire fail (the app stays closed, the refusal
   is logged). Covers light apps, BLE Scanner, Sentinel, the web BLE scan sharing the stack, busy
   refusals by the names the watch shows.
+  **Caveat (2026-11-30):** `closeApp()` drives the back-swipe via `/api/input`; in a **headless SDL
+  session** (cloud) the LVGL gesture detector doesn't fire, so the swipe never closes the app and
+  this whole block fails as one cascade (~36). It's environmental, not a regression — needs a
+  visible/driven SDL window (a real desktop). See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 

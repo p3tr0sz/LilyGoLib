@@ -103,9 +103,11 @@ watch (item 1), and the stack-trimming and ESP-NOW decisions wait on measurement
      appends new log lines to `<sd>/log/session.log`; the previous session's file is rotated to
      `previous.log` on the first write each boot (so a crash reboot keeps its pre-crash lines) and
      again past a 256 KB cap (size-bounded, ~2× the cap total). Lines carry their `ms` timestamp.
-     Verified on the simulator (file written + `web_api_test.mjs` "console log is mirrored to the
-     SD card"). **Still to confirm on device:** the real `/sd` write path and the boot rotation
-     across a reboot. Note the ~1 s flush window: a crash within a second of a line can still lose
+     Verified on the simulator: the file is written (`web_api_test.mjs` "console log is mirrored to
+     the SD card"), and boot rotation works across a sim restart (boot 1's log lands in
+     `previous.log`, `session.log` starts fresh — checked directly). **Still to confirm on device:**
+     only the real `/sd` write path (FATFS/SD vs. the sim's plain folder). Note the ~1 s flush
+     window: a crash within a second of a line can still lose
      it — the actual reset reason is already captured separately in `/api/monitor` `reset{}` (RTC,
      survives the reboot); this adds the surrounding context. Time-based pruning (~1 week) was left
      out in favour of the simpler, crash-safe size-bound rotation.
