@@ -93,8 +93,20 @@ watch (item 1), and the stack-trimming and ESP-NOW decisions wait on measurement
      TSan. The sim transport's `s_listen_fd` (`web_transport_posix.cpp`) is likewise sim-only.
    - **`LilyGoNfc` (9.9 KB) to PSRAM** — a LilyGoLib library change, deferred to its own
      device-checked commit; frees internal RAM the NFC front-end costs.
-   - **`tlora_pager` doesn't build** (pre-existing: `ui_nucleo_tools.cpp` used without `FACTORY_WEB`,
-     `ui_nrf24.cpp`'s `save_nrf24_capture`). Not touched by this refactor.
+   - **`tlora_pager` build — FIXED (2026-11-30).** Was a pre-existing, never-built target with four
+     independent breakages (the handoff had only named the first two); all are board-config guards /
+     dead code, none specific to this refactor, and all verified no-ops on `twatch_ultra` (its image
+     is byte-identical: 113380 B). The layers: (1) `ui_nrf24.cpp` called `save_nrf24_capture` /
+     `load_nrf24_capture` before their definitions → forward declarations; (2) `ui_nucleo_tools.cpp`
+     and (3) `ui_main.cpp`'s P9-tools block guarded on `defined(FACTORY_WEB)` (true even when it is
+     `#define`d to 0) instead of `FACTORY_WEB`, so they compiled on non-Ultra boards where
+     `web_tools.h` is empty → changed both to `#if … && FACTORY_WEB`; (4) eight `web_tool_*.cpp`
+     carried a broken `#else` stub `const web_tool_t web_tool_X = {NULL,…}` referencing a type that
+     only exists under `#if FACTORY_WEB` — removed them (the registry `web_tools.cpp` is fully
+     `#if FACTORY_WEB`, so nothing references the tools on non-web boards); plus `ui_tools.cpp`'s
+     `ui_apply_style` called the watch-UI-only `ui_app_list_restyle()` / `watch_face_rebuild()`
+     unconditionally → guarded with `#if FACTORY_WATCH_UI`. Result: `tlora_pager` links (RAM 29.0 %,
+     flash 48.8 %). Note: the simulator can't exercise this target; only compile/link is verified.
    - **FIDO builds are tight on the fixed 6 KB httpd stack** for the web FIDO2 route.
    - **Persist the log to SD for post-crash diagnosis. DONE (2026-11-30, `web_log_sd.cpp`).** The
      `/api/logs` ring buffer is RAM-only, so a crash reboot lost the very lines that explain it —
