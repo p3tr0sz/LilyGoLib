@@ -1441,6 +1441,16 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   console.log('app lifecycle: /api/_dev/resources absent (mock) — skipped');
 }
 
+// ---- SD log persistence (web_log_sd.cpp): the console log is mirrored to <sd>/log/session.log
+// once a second so it survives a crash reboot (the GET /api/logs ring is RAM-only). Firmware/sim
+// only — the mock has no SD log, so it is gated on the simulator dev hooks being present.
+if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
+  console.log('sd log');
+  const sdLog = async () => (await call('GET', `/api/files/content?path=${q('/sd/log/session.log')}`)).text || '';
+  const got = await waitFor(sdLog, (t) => /\d+ {2}\S/.test(t), 4000);
+  check('console log is mirrored to the SD card (survives a crash reboot)', /\d+ {2}\S/.test(got), got.slice(0, 160));
+}
+
 // ---- network link (simulator dev hook): Wi-Fi pauses without stopping the web server ----
 // web_server_link_down() takes only the network side down (on the watch also mDNS and the access
 // point): automation keeps firing, the paired browsers and the PIN stay, and up brings it back.

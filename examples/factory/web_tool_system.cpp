@@ -7,6 +7,7 @@
 #if FACTORY_WEB
 
 #include "lifecycle/memory_probe.h"
+#include "web_log_sd.h"
 #include <string.h>
 #include <stdlib.h>
 #include <deque>
@@ -37,6 +38,24 @@ void web_log_tail(int n, std::string &out)
     size_t start = ((int)s_log.size() > n) ? s_log.size() - n : 0;
     for (size_t i = start; i < s_log.size(); i++) { out += s_log[i].text; out += '\n'; }
     if (s_log.empty()) out += "(no log lines yet)\n";
+}
+
+/* Mirror log lines not yet on the SD card to the persistent log file (web_log_sd.cpp), so a
+ * crash reboot keeps the lines that explain it (this RAM ring is lost across the reboot).
+ * s_log_sd_n is the highest line already written. UI thread; no-op without a card. */
+static uint32_t s_log_sd_n = 0;
+static void log_flush_to_sd(void)
+{
+    std::string batch;
+    {
+        std::lock_guard<std::mutex> lk(s_log_mx);
+        for (const log_entry_t &l : s_log) {
+            if (l.n <= s_log_sd_n) continue;
+            batch += tools_int(l.ms) + "  " + l.text + "\n";
+            s_log_sd_n = l.n;
+        }
+    }
+    if (!batch.empty()) web_log_sd_write(batch);
 }
 
 static void get_logs(web_req_t *r)
@@ -113,8 +132,13 @@ static bool monitor_handle(web_req_t *r)
     return false;
 }
 
+/* Flush the log to the SD card once a second, and again when the server stops, so a crash
+ * reboot keeps the recent lines. */
+static void monitor_second(uint32_t now_ms) { (void)now_ms; log_flush_to_sd(); }
+static void monitor_stop(void) { log_flush_to_sd(); }
+
 static const char *const MONITOR_CAPS[] = { "monitor", NULL };
-const web_tool_t web_tool_monitor = { MONITOR_CAPS, monitor_handle, NULL, NULL, NULL };
+const web_tool_t web_tool_monitor = { MONITOR_CAPS, monitor_handle, NULL, monitor_second, monitor_stop };
 
 /* ---------------------------------------------------------------- notifications */
 
