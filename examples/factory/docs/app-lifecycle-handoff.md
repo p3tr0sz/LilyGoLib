@@ -124,14 +124,17 @@ watch (item 1), and the stack-trimming and ESP-NOW decisions wait on measurement
      earlier mount in `instance.begin()` (`src/`) reformatting the data partition; that is device-gated
      (can't reproduce a `-t upload` wipe on the simulator) and untouched this session.
 
-### Simulation session (2026-11-30, device disconnected — observability + cleanups)
-Three roadmap items landed, verified on host/mock/simulator and both firmware builds (no watch
-available):
+### Simulation session (2026-11-30, device disconnected — observability + cleanups + PSRAM reclaim)
+Roadmap items landed, verified on host/mock/simulator and both firmware builds (no watch available):
 - **Task-stack headroom in `/api/monitor`** (`359257c`) — the measurement half of Memory headroom #1.
 - **SD log persistence** (`web_log_sd.cpp`) — the log now survives a crash reboot (verified: the
-  simulator writes `<sd>/log/session.log`).
+  simulator writes `<sd>/log/session.log`, and rotates it across a restart).
 - **Step 16 cleanup** (`74425c2`) — lifecycle log to info; `ble_guard`'s comment records the
   device-tuned floors.
+- **PSRAM reclaim — Memory headroom #3** — ~12.5 KB of audited CPU-only static buffers moved to
+  PSRAM (internal DRAM static 117.5 → 105.0 KB). Build-verified + sim behaviour unchanged; the
+  ISR/flash-cache safety is **device-validation-pending** (invisible to the sim). Details in the
+  Memory headroom roadmap above.
 
 Verified: host lifecycle tests 114/114; mock `web_api_test.mjs` 418/418; simulator `web_api_test.mjs`
 451 passed with the two new checks (`task stack headroom`, `console log mirrored to the SD card`)
@@ -198,10 +201,21 @@ can't move. In priority order:
 2. **Reserve a contiguous internal pool for the BT controller** so each enable reuses the same block
    instead of carving a fresh hole — fixes the per-cycle largest-block fragmentation (the root cause
    above). A running TLSF heap can't be defragmented (fixed pointers), so reservation is the only lever.
-3. **Move resident `.bss`/static objects to PSRAM** via the existing `psram_object<T>`, after an
-   ISR/DMA-safety audit of each (PSRAM is unsafe from an ISR / while the flash cache is disabled, and
-   can't back DMA): `LilyGoNfc` ~9.9 KB (already vetted CPU-only), `g_cnxMgr` ~3.8 KB, `ftm_initiator`
-   ~2.8 KB, `NFCReader`/`s_custom_ssids` ~2 KB each → ~15–20 KB total.
+3. **Move resident `.bss`/static objects to PSRAM** via the existing `psram_object<T>`/`psram_array<T,N>`,
+   after an ISR/DMA-safety audit of each (PSRAM is unsafe from an ISR / while the flash cache is
+   disabled, and can't back DMA). **~12.5 KB moved (2026-11-30, sim session): internal DRAM static
+   data 117.5 → 105.0 KB** (`tools/internal_ram_report.py`). Audited CPU-only, low-frequency,
+   task-thread-only buffers in `examples/factory`: `s_campaign` (5.6 KB) + `s_custom_ssids` (2.1 KB)
+   in beaconspam (UI-thread tick / `tools_on_ui` routes; the TX frame is a separate local buffer,
+   promiscuous is off), `gnss_param` (1.7 KB, ui_gnss) + `web_hw_gnss_read`'s `p` (1.7 KB) — GPS
+   reading copies, CPU-filled by `hw_get_gps_info` (the UART DMA stays in the driver), and
+   `capture_names` (1.5 KB, ui_nfc_emulation, UI-only filename list). **Build-verified only** (both
+   firmware builds; the ISR/flash-cache-disabled failure mode is invisible to the simulator) — a
+   watch must confirm no regression under real radio/flash activity. **Deliberately NOT moved:**
+   `s_pcm_buffer` (audio, likely I2S DMA), `s_aps` (sniffer — written in the per-packet promiscuous
+   callback, a throughput-critical path), `lv_global` / `LilyGoUltra::_instance` (core singletons),
+   and `LilyGoNfc` / `NFCReader` / `g_cnxMgr` / `ftm_initiator` (library `src/` objects — RF/FTM, a
+   separate device-checked commit). That leaves ~24 KB of excluded static still in internal DRAM.
 4. **`CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` is NOT a quick win.** It's an IDF sdkconfig option
    baked into Arduino 2.0.17's precompiled libs (can't set via `build_flags`; needs an
    `esp32-arduino-lib-builder` rebuild or arduino-as-IDF-component). And even enabled it wouldn't move
