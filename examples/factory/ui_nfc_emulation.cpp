@@ -16,6 +16,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "capture_store.h"
+#include "psram_static.h"
 
 #define NFC_CATALOG "nfc"
 #define MAX_CAPTURES 24
@@ -70,7 +71,9 @@ static uint8_t replay_uid[10];              /* captured UID for UID replay (NFC-
 static uint8_t replay_uid_len = 0;
 static LilyGoNfcEmulationKind replay_kind = LILYGO_NFC_EMULATION_URL;
 
-static char capture_names[MAX_CAPTURES][64];   /* base names of /nfc/*.txt */
+/* In PSRAM (psram_static.h): ~1.5 KB of capture file base names, read/written only on the UI
+ * thread (the emulation app's LVGL callbacks); never DMA'd or touched by the NFC front-end. */
+static char (&capture_names)[MAX_CAPTURES][64] = psram_array<char[64], MAX_CAPTURES>();   /* base names of /nfc/*.txt */
 static int capture_count_n = 0;
 
 /* The watch's plain words, or the original text on other boards. */

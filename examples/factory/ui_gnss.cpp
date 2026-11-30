@@ -7,6 +7,7 @@
  * GNSS signal quality view.
  */
 #include "ui_define.h"
+#include "psram_static.h"
 
 #ifndef EXCLUDE_GPS
 
@@ -81,7 +82,10 @@ static lv_obj_t *nmea_serial_prev_focus = NULL;
 static void nmea_switch_event(lv_event_t *e);
 static void fix_beep_switch_event(lv_event_t *e);
 #if FACTORY_WATCH_UI
-static gps_params_t gnss_param;     /* Last reading, for pages built between updates */
+/* In PSRAM (psram_static.h): ~1.7 KB. A UI-thread copy of the last reading, filled by a CPU
+ * memcpy in hw_get_gps_info (the GPS UART DMA stays in the driver's own buffers) and read when
+ * building pages; never DMA'd or touched in an ISR. */
+static gps_params_t &gnss_param = psram_object<gps_params_t>();   /* Last reading, for pages built between updates */
 #endif
 
 static const gps_satellite_system_t gnss_systems[GPS_SIGNAL_MAX_CONSTELLATIONS] = {

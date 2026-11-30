@@ -20,6 +20,8 @@
 #include <esp_wifi_types.h>
 #endif
 
+#include "psram_static.h"
+
 #define BEACON_RADIO_OWNER "Beacon Spam"
 #define BEACON_FRAME_MAX 128
 #define BEACON_MAX_CUSTOM 64
@@ -38,7 +40,9 @@ typedef struct {
 
 static bool s_active = false;
 static bool s_campaign_active = false;
-static beacon_campaign_target_t s_campaign[BEACON_MAX_CUSTOM];
+/* In PSRAM (psram_static.h): ~5.6 KB of campaign bookkeeping kept off scarce internal RAM.
+ * Touched only on the UI thread (the tick and tools_on_ui'd routes); never DMA'd or read in an ISR. */
+static beacon_campaign_target_t (&s_campaign)[BEACON_MAX_CUSTOM] = psram_array<beacon_campaign_target_t, BEACON_MAX_CUSTOM>();
 static uint32_t s_campaign_goal = 10;
 static uint32_t s_reconnect_started_ms = 0;
 static uint32_t s_reconnect_ms = 0;
@@ -53,7 +57,9 @@ static char s_prefix[21] = "FreeNet";
 static long long s_started = 0;
 static uint32_t s_last_send_ms = 0;
 static char s_error[160] = "";
-static char s_custom_ssids[BEACON_MAX_CUSTOM][33];
+/* In PSRAM: ~2 KB of custom SSID strings. Read on the UI thread to fill a local frame buffer
+ * (the frame, not this, is what esp_wifi_80211_tx sees); the radio never touches this array. */
+static char (&s_custom_ssids)[BEACON_MAX_CUSTOM][33] = psram_array<char[33], BEACON_MAX_CUSTOM>();
 static int s_custom_count = 0;
 static std::mutex s_custom_mx;
 #ifdef ARDUINO

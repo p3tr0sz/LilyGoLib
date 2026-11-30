@@ -9,6 +9,7 @@
  *            lasts as long as the WAV, and a few Wi-Fi networks and BLE devices.
  */
 #include "web_tools.h"
+#include "psram_static.h"
 
 #if FACTORY_WEB
 
@@ -205,7 +206,7 @@ static long long utc_epoch(const struct tm &t)
 bool web_hw_gnss_read(web_hw_gnss_t *out)
 {
 #ifdef ARDUINO
-    static gps_params_t p;              /* big: not on the stack */
+    static gps_params_t &p = psram_object<gps_params_t>();   /* big: off the stack, and in PSRAM, not internal RAM (CPU-filled copy) */
     p.nmea_to_serial = false;
     if (!hw_get_gps_info(p)) return false;
     snprintf(out->model, sizeof(out->model), "%s", p.model);
