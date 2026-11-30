@@ -399,6 +399,4 @@ static const char *const CAPS[] = { "fido2", NULL };
 #endif
 const web_tool_t web_tool_fido2 = { CAPS, handle, NULL, NULL, NULL };
 
-#else
-const web_tool_t web_tool_fido2 = { NULL, NULL, NULL, NULL, NULL };
 #endif

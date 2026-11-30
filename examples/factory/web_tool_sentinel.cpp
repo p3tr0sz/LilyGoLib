@@ -338,6 +338,4 @@ void web_hw_sentinel_status(web_hw_sentinel_t *out)
 static const char *const CAPS[] = { "sentinel", NULL };
 const web_tool_t web_tool_sentinel = { CAPS, handle, sentinel_tick, sentinel_second, sentinel_stop };
 
-#else
-const web_tool_t web_tool_sentinel = { NULL, NULL, NULL, NULL, NULL };
 #endif

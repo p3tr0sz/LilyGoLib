@@ -746,6 +746,4 @@ void web_hw_sniffer_status(web_hw_sniffer_t *out)
 static const char *const CAPS[] = { "wifi.sniffer", NULL };
 const web_tool_t web_tool_sniffer = { CAPS, handle, sniffer_tick, NULL, sniffer_stop };
 
-#else
-const web_tool_t web_tool_sniffer = { NULL, NULL, NULL, NULL, NULL };
 #endif

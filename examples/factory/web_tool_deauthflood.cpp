@@ -767,6 +767,4 @@ const char *web_hw_deauthflood_target_auth(int i)
 static const char *const CAPS[] = { "deauth.flood", "deauth.campaign", "deauth.health", NULL };
 const web_tool_t web_tool_deauthflood = { CAPS, handle, deauth_tick, NULL, deauth_stop };
 
-#else
-const web_tool_t web_tool_deauthflood = { NULL, NULL, NULL, NULL, NULL };
 #endif

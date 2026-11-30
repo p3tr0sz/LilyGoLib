@@ -1630,6 +1630,4 @@ void web_hw_presence_alarm_status(web_hw_presence_alarm_t *out)
 static const char *const CAPS[] = { "presence.peers", "presence.csi", "presence.faro", "presence.alarm", "presence.history", NULL };
 const web_tool_t web_tool_presence = { CAPS, handle, presence_tick, presence_second, presence_stop };
 
-#else
-const web_tool_t web_tool_presence = { NULL, NULL, NULL, NULL, NULL };
 #endif

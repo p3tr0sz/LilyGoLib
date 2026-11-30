@@ -654,6 +654,4 @@ int web_hw_beaconspam_custom_count(void)
 static const char *const CAPS[] = { "beacon.spam", "beacon.campaign", "beacon.health", NULL };
 const web_tool_t web_tool_beaconspam = { CAPS, handle, beacon_tick, NULL, beacon_stop };
 
-#else
-const web_tool_t web_tool_beaconspam = { NULL, NULL, NULL, NULL, NULL };
 #endif

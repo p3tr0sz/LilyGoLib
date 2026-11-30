@@ -1489,9 +1489,13 @@ void ui_apply_style(uint8_t idx)
      * to every card live. */
     ui_styles_refresh();
     /* Icon/chip/complication colouring is per-object, so recolour the already-
-     * built launcher and face in place — makes the switch instant. */
+     * built launcher and face in place — makes the switch instant. Watch UI only:
+     * the launcher and watch face (and these functions) don't exist on boards
+     * without FACTORY_WATCH_UI, e.g. the T-LoRa Pager. */
+#if FACTORY_WATCH_UI
     ui_app_list_restyle();
     watch_face_rebuild();
+#endif
 }
 
 /* Per-category accent. Hues chosen to stay distinct and legible on the dark

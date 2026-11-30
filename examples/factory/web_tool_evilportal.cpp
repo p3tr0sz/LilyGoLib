@@ -1748,6 +1748,4 @@ static const char *const CAPS[] = {
 };
 const web_tool_t web_tool_evilportal = { CAPS, handle, evilportal_tick, NULL, evilportal_stop };
 
-#else /* !FACTORY_WEB */
-const web_tool_t web_tool_evilportal = { NULL, NULL, NULL, NULL, NULL };
 #endif /* FACTORY_WEB */

@@ -36,6 +36,10 @@ static const uint8_t nrf24_address_args_list[][5] = {
     {0xFF, 0xFF, 0xFF, 0xFF, 0xFF},
 };
 
+/* Defined lower down, but called from the UI callbacks above them. */
+static void save_nrf24_capture(const char *name);
+static void load_nrf24_capture(const char *basename);
+
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *radio_msg_label = NULL;
 static radio_params_t radio_params_copy;

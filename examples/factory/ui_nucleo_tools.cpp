@@ -12,7 +12,10 @@
 #include "lifecycle/resources/bluetooth_resource.h"
 #include "lifecycle/resources/wifi_resource.h"
 
-#if !defined(EXCLUDE_NUCLEO_TOOLS) && defined(FACTORY_WEB)
+/* FACTORY_WEB (not defined(FACTORY_WEB)): it is #defined to 0 on non-Ultra boards, where the
+ * web_* tool types this file uses are compiled out of web_tools.h (#if FACTORY_WEB). Guarding on
+ * the value, not its definedness, keeps this file empty there — e.g. the T-LoRa Pager build. */
+#if !defined(EXCLUDE_NUCLEO_TOOLS) && FACTORY_WEB
 
 #include <stdarg.h>
 

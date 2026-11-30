@@ -2399,8 +2399,10 @@ void setupGui()
     register_app("WiFi Tools", &img_tools, &ui_wifi_tools_main);
 #endif
 
-/* P9 NucleoOS parity tools */
-#if !defined(EXCLUDE_NUCLEO_TOOLS) && defined(FACTORY_WEB)
+/* P9 NucleoOS parity tools. FACTORY_WEB (not defined(FACTORY_WEB)): these apps live in
+ * ui_nucleo_tools.cpp, which is empty unless FACTORY_WEB is 1, so registering them must use the
+ * same condition or the link fails on non-Ultra boards (e.g. the T-LoRa Pager). */
+#if !defined(EXCLUDE_NUCLEO_TOOLS) && FACTORY_WEB
     extern app_t ui_sniffer_main;
     extern app_t ui_airspace_main;
     extern app_t ui_sentinel_main;

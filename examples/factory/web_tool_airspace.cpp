@@ -352,6 +352,4 @@ void web_hw_airspace_status(web_hw_airspace_t *out)
 static const char *const CAPS[] = { "airspace", NULL };
 const web_tool_t web_tool_airspace = { CAPS, handle, air_tick, air_second, air_stop };
 
-#else
-const web_tool_t web_tool_airspace = { NULL, NULL, NULL, NULL, NULL };
 #endif
