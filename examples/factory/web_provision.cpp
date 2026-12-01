@@ -200,7 +200,7 @@ static const char PROV_PAGE[] =
 "<ul id=list></ul>"
 "<div id=form class=hide><input id=pass type=password placeholder='Wi-Fi password' autocomplete=off>"
 "<button id=go>Connect</button><button class=sec id=back>Back</button></div>"
-"<div id=result class=msg hide></div>"
+"<div id=result class=\"msg hide\"></div>"
 "<script>"
 "var list=document.getElementById('list'),sub=document.getElementById('sub'),"
 "form=document.getElementById('form'),result=document.getElementById('result'),"
