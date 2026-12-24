@@ -10,6 +10,7 @@
  */
 #if defined(ARDUINO) && defined(LILYGO_DISP_PERF)
 #include <Arduino.h>
+#include <lvgl.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/xtensa_context.h>
@@ -62,6 +63,8 @@ void perf_sampler_begin(void)
 /* Call from loop(). */
 void perf_sampler_poll(void)
 {
+    /* A measuring build stays awake: asleep, the watch can't be flashed or reached. */
+    lv_display_trigger_activity(NULL);
     while (Serial.available()) {
         int c = Serial.read();
         if (c == 'p' && s_pc) {
