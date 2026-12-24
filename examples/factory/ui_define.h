@@ -326,6 +326,10 @@ void ui_row_cache_draw_event(lv_event_t *e);    /* add to the list for LV_EVENT_
 bool ui_row_cache_has(lv_obj_t *row);
 bool ui_row_cache_shown(lv_obj_t *row);
 void ui_row_cache_drop(lv_obj_t *row);          /* live again, picture freed */
+
+/* A screen change as a wipe: call right after the new screen became current
+ * (ui_screen_wipe.cpp). `from`: the side the new screen comes in from. */
+void ui_screen_wipe_start(lv_dir_t from);
 void ui_theme_apply(void);
 void ui_add_accent_focus_style(lv_obj_t *obj);
 

@@ -634,6 +634,14 @@ bool get_enter_low_power_flag()
     return rlst;
 }
 
+/* Launcher (row 0) or app (row 1) becomes the current tile, wiped in from that side. */
+static void show_tile(uint32_t row, lv_dir_t from)
+{
+    bool changes = lv_tileview_get_tile_active(main_screen) != lv_obj_get_child(main_screen, row);
+    lv_tileview_set_tile_by_index(main_screen, 0, row, LV_ANIM_OFF);
+    if (changes) ui_screen_wipe_start(from);
+}
+
 void menu_show()
 {
     /* Every app's way out, after its own cleanup: the scan has stopped, now Bluetooth goes. */
@@ -648,7 +656,7 @@ void menu_show()
     // if (menu_tile) {
     //     lv_tileview_set_tile(main_screen, menu_tile, LV_ANIM_ON);
     // }
-    lv_tileview_set_tile_by_index(main_screen, 0, 0, LV_ANIM_ON);
+    show_tile(0, LV_DIR_LEFT);   /* back is a rightward swipe: the launcher comes in from the left */
     lv_timer_resume(disp_timer);
     if (status_bar_timer) lv_timer_resume(status_bar_timer);
     lv_disp_trig_activity(NULL);
@@ -662,7 +670,7 @@ void menu_hidden()
     //     /* App pages build their detail widgets asynchronously; show the page immediately. */
     //     lv_tileview_set_tile(main_screen, app_tile, LV_ANIM_OFF);
     // }
-    lv_tileview_set_tile_by_index(main_screen, 0, 1, LV_ANIM_ON);
+    show_tile(1, LV_DIR_RIGHT);
     lv_timer_pause(disp_timer);
     if (status_bar_timer) lv_timer_pause(status_bar_timer);
 }
