@@ -170,11 +170,16 @@ static void face_long_press_cb(lv_event_t *e)
 static void face_slot_set_image(face_slot_t *slot, const lv_image_dsc_t *image, int32_t size)
 {
     slot->icon = lv_image_create(slot->obj);
-    lv_image_set_src(slot->icon, image);
+    const lv_image_dsc_t *scaled = ui_icon_scaled(image, size);
     lv_obj_set_style_image_recolor(slot->icon, UI_COLOR_ACCENT, 0);
     lv_obj_set_style_image_recolor_opa(slot->icon, LV_OPA_COVER, 0);
-    uint32_t img_max = LV_MAX(image->header.w, image->header.h);
-    if (img_max > 0) lv_image_set_scale(slot->icon, size * 256 / img_max);
+    if (scaled) {
+        lv_image_set_src(slot->icon, scaled);
+    } else {
+        lv_image_set_src(slot->icon, image);
+        uint32_t img_max = LV_MAX(image->header.w, image->header.h);
+        if (img_max > 0) lv_image_set_scale(slot->icon, size * 256 / img_max);
+    }
     lv_obj_set_size(slot->icon, size, size);
     lv_image_set_inner_align(slot->icon, LV_IMAGE_ALIGN_CENTER);
     lv_obj_remove_flag(slot->icon, LV_OBJ_FLAG_SCROLLABLE);

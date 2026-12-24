@@ -18,6 +18,13 @@
 #warning "Lvgl fs mismatch, may not be able to use fs function"
 #endif
 
+/**
+ * @brief Ask for the LVGL draw buffer in internal RAM, `rows` screen rows tall,
+ *        instead of PSRAM (partial-render displays only; 0 = PSRAM, the default).
+ *        Call before beginLvglHelper(). Costs width x rows x 2 bytes of internal RAM.
+ */
+void lvHelperSetInternalDrawRows(uint16_t rows);
+
 void beginLvglHelper(LilyGo_Display &display, bool debug = false);
 void updateLvglHelper();
 

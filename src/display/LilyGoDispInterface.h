@@ -180,6 +180,12 @@ public:
     virtual RotaryMsg_t getRotary(){RotaryMsg_t msg = {};return msg;}
 
     /**
+     * @brief Non-blocking rotary read for UI input loops (LVGL indev callbacks).
+     *        Never waits for an event, so it does not stall rendering.
+     */
+    virtual RotaryMsg_t pollRotary(){return getRotary();}
+
+    /**
      * @brief Read optional touch points.
      * @param x Receives touch X coordinates.
      * @param y Receives touch Y coordinates.

@@ -1679,6 +1679,34 @@ RotaryMsg_t LilyGoLoRaPager::getRotary()
     return msg;
 }
 
+RotaryMsg_t LilyGoLoRaPager::pollRotary()
+{
+    static bool centerBtnPressed = false;
+    RotaryMsg_t msg = {};
+
+    if (!rotaryMsg || xQueueReceive(rotaryMsg, &msg, 0) != pdPASS) {
+        msg.centerBtnPressed = centerBtnPressed;
+        return msg;
+    }
+
+    // Merge queued pure-rotation steps into one message so a fast spin is
+    // consumed in a single read instead of one step per input period.
+    RotaryMsg_t next = {};
+    while (!msg.centerBtnClicked && !msg.centerBtnReleased &&
+            xQueuePeek(rotaryMsg, &next, 0) == pdPASS &&
+            !next.centerBtnClicked && !next.centerBtnReleased &&
+            next.centerBtnPressed == msg.centerBtnPressed) {
+        xQueueReceive(rotaryMsg, &next, 0);
+        msg.enc_diff += next.enc_diff;
+        if (next.enc_diff != 0) {
+            msg.dir = next.dir;
+        }
+    }
+
+    centerBtnPressed = msg.centerBtnPressed;
+    return msg;
+}
+
 void LilyGoLoRaPager::clearRotaryMsg()
 {
     if (rotaryMsg) {

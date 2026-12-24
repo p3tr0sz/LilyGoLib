@@ -13,7 +13,7 @@
 #if FACTORY_WATCH_UI
 
 #define APP_LIST_HEADER_H      40
-#define APP_LIST_CHIP_BAR_H    48    /* Category filter chips, under the clock */
+#define APP_LIST_CHIP_BAR_H    58    /* Category filter chips, under the clock */
 #define APP_LIST_ROW_H         88
 #define APP_LIST_ROW_GAP       8
 #define APP_LIST_ICON_DISC     52
@@ -35,11 +35,21 @@ static const char *const APP_CATEGORY_ORDER[] = {
 #define APP_LIST_DRAG_EDGE     70    /* Finger this close to the list's edge scrolls it */
 #define APP_LIST_DRAG_STEP     12    /* px scrolled per input read */
 
+/* Rows are shown as pictures of themselves while nothing about them changes
+ * (ui_row_cache.cpp): a scroll frame then copies images instead of redrawing
+ * icons and text. Pictures are made a row at a time for the rows on and near
+ * the screen, about 66 KB of PSRAM each, at most APP_LIST_PICTURES of them. */
+#define APP_LIST_PICTURES         24
+#define APP_LIST_PICTURE_TICK_MS  30
+#define APP_LIST_PICTURE_REACH    (5 * (APP_LIST_ROW_H + APP_LIST_ROW_GAP))   /* px beyond the screen */
+
 static struct {
     lv_obj_t *root;
     lv_obj_t *time;
     lv_obj_t *chips;      /* Horizontal category filter bar */
     lv_obj_t *scroll;
+    int32_t bar_offset;   /* Our own scrollbar: px from the list's top, */
+    int32_t bar_length;   /* and its length; 0 when the list fits */
 } list_ui;
 
 /* The selected filter chip; a pointer from APP_CATEGORY_ORDER (never freed). */
@@ -244,14 +254,21 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
 
     if (entry->icon) {
         lv_obj_t *icon = lv_image_create(disc);
-        lv_image_set_src(icon, entry->icon);
+        /* Pre-scaled icon: no image transform per frame while the list scrolls. */
+        const lv_image_dsc_t *scaled = ui_icon_scaled(entry->icon, APP_LIST_ICON_SIZE);
         lv_obj_set_style_image_recolor(icon, lv_color_white(), 0);
         lv_obj_set_style_image_recolor_opa(icon, LV_OPA_COVER, 0);
-        uint32_t img_max = LV_MAX(entry->icon->header.w, entry->icon->header.h);
-        if (img_max > 0) lv_image_set_scale(icon, APP_LIST_ICON_SIZE * 256 / img_max);
+        if (scaled) {
+            lv_image_set_src(icon, scaled);
+        } else {
+            lv_image_set_src(icon, entry->icon);
+            uint32_t img_max = LV_MAX(entry->icon->header.w, entry->icon->header.h);
+            if (img_max > 0) lv_image_set_scale(icon, APP_LIST_ICON_SIZE * 256 / img_max);
+        }
         lv_obj_set_size(icon, APP_LIST_ICON_SIZE, APP_LIST_ICON_SIZE);
         lv_image_set_inner_align(icon, LV_IMAGE_ALIGN_CENTER);
         lv_obj_remove_flag(icon, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(icon, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_center(icon);
     }
 
@@ -274,6 +291,9 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
     lv_obj_set_style_text_color(name, UI_COLOR_TEXT_PRIMARY, 0);
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
     lv_obj_set_width(name, lv_pct(100));
+    /* Leaves are not scrollable: a scrollable object has its scrollbar area
+     * worked out on every repaint, which showed up in the scroll profile. */
+    lv_obj_remove_flag(name, LV_OBJ_FLAG_SCROLLABLE);
 
     if (blurb && blurb[0]) {
         lv_obj_t *sub = lv_label_create(textcol);
@@ -285,6 +305,7 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
         lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
         lv_obj_set_width(sub, lv_pct(100));
         lv_obj_set_height(sub, lv_font_montserrat_14.line_height);
+        lv_obj_remove_flag(sub, LV_OBJ_FLAG_SCROLLABLE);
     }
 
     /* Drag handle, shown in arrange mode (the row's last child) */
@@ -293,8 +314,109 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
     lv_obj_set_style_text_font(handle, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(handle, UI_COLOR_TEXT_SECONDARY, 0);
     lv_obj_set_style_pad_hor(handle, 12, 0);
+    lv_obj_remove_flag(handle, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_flag(handle, LV_OBJ_FLAG_HIDDEN);
     if (arrange.arranging) lv_obj_remove_flag(handle, LV_OBJ_FLAG_HIDDEN);
+
+    /* The row's picture sits between the disc (child 0) and the handle (last). */
+    lv_obj_move_to_index(ui_row_cache_attach(row), 1);
+}
+
+/* How far a row is from the list's visible area, in px (0 = on screen). */
+static int32_t row_distance(lv_obj_t *row)
+{
+    if (row->coords.y2 < list_ui.scroll->coords.y1) return list_ui.scroll->coords.y1 - row->coords.y2;
+    if (row->coords.y1 > list_ui.scroll->coords.y2) return row->coords.y1 - list_ui.scroll->coords.y2;
+    return 0;
+}
+
+/* Work out the scrollbar from the list's scroll position, once per scroll
+ * step. LVGL's own scrollbar measures every row for each strip of the screen
+ * it draws, which was 7% of a scroll frame. */
+static void app_list_measure_bar(void)
+{
+    list_ui.bar_length = 0;
+    if (!list_ui.scroll) return;
+    int32_t view = lv_obj_get_height(list_ui.scroll);
+    int32_t above = lv_obj_get_scroll_top(list_ui.scroll);
+    int32_t below = lv_obj_get_scroll_bottom(list_ui.scroll);
+    int32_t content = view + above + below;
+    if (content <= view || view <= 0) return;
+    list_ui.bar_length = LV_MAX(view * view / content, 24);
+    int32_t travel = view - list_ui.bar_length;
+    list_ui.bar_offset = LV_CLAMP(0, (int32_t)((int64_t)above * travel / (content - view)), travel);
+}
+
+static void app_list_scroll_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    app_list_measure_bar();     /* the scroll itself repaints the list */
+}
+
+/* LV_EVENT_DRAW_POST on the list: the scrollbar, over the rows. */
+static void app_list_draw_bar_cb(lv_event_t *e)
+{
+    if (list_ui.bar_length <= 0) return;
+    lv_obj_t *list = lv_event_get_current_target_obj(e);
+    lv_area_t area;
+    area.x2 = list->coords.x2 - 3;
+    area.x1 = area.x2 - 2;
+    area.y1 = list->coords.y1 + list_ui.bar_offset;
+    area.y2 = area.y1 + list_ui.bar_length - 1;
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = UI_COLOR_ACCENT;
+    dsc.bg_opa = LV_OPA_60;
+    dsc.radius = 2;
+    lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
+}
+
+static void app_list_drop_pictures(void)
+{
+    if (!list_ui.scroll) return;
+    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    for (uint32_t i = 0; i < children; i++) {
+        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
+        if (lv_obj_get_user_data(row)) ui_row_cache_drop(row);
+    }
+}
+
+/* Keeps each row in the right form: live while pressed, dragged or in arrange
+ * mode, its picture otherwise. Then makes one missing picture, nearest the
+ * screen first, giving up the farthest one when the budget is used. */
+static void app_list_picture_tick(lv_timer_t *timer)
+{
+    LV_UNUSED(timer);
+    if (!list_ui.scroll || !lv_obj_is_visible(list_ui.scroll)) return;
+
+    lv_obj_t *wanted = NULL, *farthest = NULL;
+    int32_t wanted_distance = APP_LIST_PICTURE_REACH + 1, farthest_distance = -1;
+    uint32_t pictures = 0;
+    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    for (uint32_t i = 0; i < children; i++) {
+        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
+        if (!lv_obj_get_user_data(row) || lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN)) continue;
+        bool live = arrange.arranging || row == drag.row || lv_obj_has_state(row, LV_STATE_PRESSED);
+        if (ui_row_cache_shown(row) == live) ui_row_cache_show(row, !live);
+
+        int32_t distance = row_distance(row);
+        if (ui_row_cache_has(row)) {
+            pictures++;
+            if (distance > farthest_distance) {
+                farthest = row;
+                farthest_distance = distance;
+            }
+        } else if (!live && distance < wanted_distance) {
+            wanted = row;
+            wanted_distance = distance;
+        }
+    }
+    if (!wanted) return;
+    if (pictures >= APP_LIST_PICTURES) {
+        if (farthest_distance <= wanted_distance) return;
+        ui_row_cache_drop(farthest);
+    }
+    if (ui_row_cache_capture(wanted)) ui_row_cache_show(wanted, true);
 }
 
 static void app_list_set_arranging(bool on)
@@ -411,6 +533,9 @@ static void app_list_apply_filter(void)
         }
     }
     lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
+    lv_obj_update_layout(list_ui.scroll);
+    app_list_measure_bar();     /* the list's length changed */
+    lv_obj_invalidate(list_ui.scroll);
 }
 
 /* Recolour the already-built launcher in place when the UI Style changes, so
@@ -419,6 +544,7 @@ static void app_list_apply_filter(void)
  * chips refresh through the filter pass. */
 void ui_app_list_restyle(void)
 {
+    app_list_drop_pictures();   /* they show the old colours */
     if (list_ui.scroll) {
         uint32_t children = lv_obj_get_child_count(list_ui.scroll);
         for (uint32_t i = 0; i < children; i++) {
@@ -469,14 +595,14 @@ static void app_list_build_chips(lv_obj_t *bar)
         lv_obj_set_width(chip, LV_SIZE_CONTENT);
         lv_obj_set_style_radius(chip, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-        lv_obj_set_style_pad_hor(chip, 18, 0);
+        lv_obj_set_style_pad_hor(chip, 22, 0);
         lv_obj_set_style_pad_ver(chip, 0, 0);
         lv_obj_remove_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_user_data(chip, (void *)APP_CATEGORY_ORDER[c]);
         lv_obj_add_event_cb(chip, chip_event_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_t *label = lv_label_create(chip);
         lv_label_set_text(label, APP_CATEGORY_ORDER[c]);
-        lv_obj_set_style_text_font(label, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
         lv_obj_center(label);
         chip_set_selected(chip, c == 0);
     }
@@ -530,10 +656,10 @@ lv_obj_t *app_list_create(lv_obj_t *parent)
     lv_obj_set_style_pad_row(scroll, APP_LIST_ROW_GAP, 0);
     lv_obj_set_flex_flow(scroll, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
-    lv_obj_set_style_bg_color(scroll, UI_COLOR_ACCENT, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_opa(scroll, LV_OPA_60, LV_PART_SCROLLBAR);
-    lv_obj_set_style_width(scroll, 3, LV_PART_SCROLLBAR);
-    lv_obj_set_style_radius(scroll, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_OFF);   /* see app_list_measure_bar() */
+    lv_obj_add_event_cb(scroll, app_list_draw_bar_cb, LV_EVENT_DRAW_POST, NULL);
+    lv_obj_add_event_cb(scroll, ui_row_cache_draw_event, LV_EVENT_DRAW_MAIN, NULL);
+    lv_obj_add_event_cb(scroll, app_list_scroll_cb, LV_EVENT_SCROLL, NULL);
     list_ui.scroll = scroll;
 
     const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX * 2];
@@ -542,6 +668,7 @@ lv_obj_t *app_list_create(lv_obj_t *parent)
     app_list_add_arrange_row(scroll);
 
     app_list_apply_filter();
+    lv_timer_create(app_list_picture_tick, APP_LIST_PICTURE_TICK_MS, NULL);
 
     return root;
 }

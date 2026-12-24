@@ -13,6 +13,8 @@
 #include <WiFi.h>
 #include <esp_sntp.h>
 #include "hal_interface.h"
+#include "psram_static.h"
+#include "display_speed.h"
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
@@ -122,6 +124,9 @@ void setup()
 {
     setCpuFrequencyMhz(240);
 
+    /* Keep internal RAM for the radios: see PSRAM_MALLOC_THRESHOLD. */
+    heap_caps_malloc_extmem_enable(PSRAM_MALLOC_THRESHOLD);
+
     Serial.begin(115200);
 
     xSemaphore = xSemaphoreCreateRecursiveMutex();
@@ -165,6 +170,10 @@ void setup()
     ui_ws2812_init();
 #endif
 
+#if defined(ARDUINO_T_WATCH_S3_ULTRA)
+    /* Settings > Display speed: how much internal RAM the draw buffer takes. */
+    lvHelperSetInternalDrawRows(display_speed_boot_rows());
+#endif
     beginLvglHelper(instance);
 
     hw_init();
@@ -181,7 +190,12 @@ void setup()
     setupGui();
     wifi_switch_restore();      /* the user's Wi-Fi switch, on unless saved off: rejoins the newest saved network */
 #if FACTORY_WEB
+#if defined(LILYGO_DISP_PERF)
+    web_server_start();         /* perf build: always on, so /api/input can drive scroll tests */
+    web_server_set_pairing(true);   /* prints the PIN on serial */
+#else
     if (web_server_enabled()) web_server_start();     /* Settings > Web desktop */
+#endif
 #elif defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
     screen_web_server_setup();
 #endif
@@ -195,6 +209,8 @@ void setup()
         extern uint8_t ui_active_style;
         Serial.printf("[PERF] ui_active_style=%u (0=Classic 1=Vivid 2=Deep 3=Expressive)\n",
                       (unsigned)ui_active_style);
+        extern void perf_sampler_begin(void);
+        perf_sampler_begin();
     }
 #endif
 
@@ -205,20 +221,60 @@ void setup()
 void loop()
 {
     hw_ui_watchdog_feed();
+#if defined(LILYGO_DISP_PERF)
+    static uint64_t perf_hw_us, perf_lv_us, perf_poll_us, perf_last;
+    static uint32_t perf_loops;
+    uint64_t perf_t0 = esp_timer_get_time();
+#endif
     instanceLockTake();
+#if defined(LILYGO_DISP_PERF)
+    static uint64_t perf_lock_us, perf_board_us;
+    uint64_t perf_ta = esp_timer_get_time();
+#endif
     instance.loop();
+#if defined(LILYGO_DISP_PERF)
+    uint64_t perf_tb = esp_timer_get_time();
+    perf_lock_us += perf_ta - perf_t0;
+    perf_board_us += perf_tb - perf_ta;
+#endif
 #if defined(USING_ST25R3916)
     hw_loop_nfc();
 #endif
-    lv_timer_handler();
+#if defined(LILYGO_DISP_PERF)
+    uint64_t perf_t1 = esp_timer_get_time();
+#endif
+    uint32_t idle_ms = lv_timer_handler();
+#if defined(LILYGO_DISP_PERF)
+    uint64_t perf_t2 = esp_timer_get_time();
+#endif
     hw_wifi_poll();
     hw_steps_poll();
     instanceLockGive();
 #if defined(LILYGO_DISP_PERF)
+    /* Where a second of loop() goes: board + NFC, LVGL, Wi-Fi + steps polls. */
+    uint64_t perf_t3 = esp_timer_get_time();
+    perf_hw_us += perf_t1 - perf_t0;
+    perf_lv_us += perf_t2 - perf_t1;
+    perf_poll_us += perf_t3 - perf_t2;
+    perf_loops++;
+    if (perf_t3 - perf_last >= 1000000) {
+        if (perf_lv_us > 100000) {      /* only while the UI is busy */
+            Serial.printf("[PERF] loop: n=%u hw=%llums (lock=%llums board=%llums) lvgl=%llums polls=%llums\n",
+                          (unsigned)perf_loops, perf_hw_us / 1000, perf_lock_us / 1000, perf_board_us / 1000,
+                          perf_lv_us / 1000, perf_poll_us / 1000);
+        }
+        perf_hw_us = perf_lv_us = perf_poll_us = perf_lock_us = perf_board_us = 0;
+        perf_loops = 0;
+        perf_last = perf_t3;
+    }
     extern void disp_perf_dump(void);
     disp_perf_dump();
+    extern void perf_sampler_poll(void);
+    perf_sampler_poll();
 #endif
-    delay(5);
+    // Sleep only until the next LVGL timer is due (1..5 ms): keeps frame and
+    // input pacing tight while animating, still yields to other tasks.
+    delay(idle_ms < 1 ? 1 : (idle_ms > 5 ? 5 : idle_ms));
 }
 
 #endif

@@ -31,6 +31,12 @@
 #define DISP_CMD_BRIGHTNESS   (0x51)
 
 
+#if __has_include(<esp_memory_utils.h>)
+#include <esp_memory_utils.h>
+#else
+#include <soc/soc_memory_layout.h>
+#endif
+
 #define SEND_BUF_SIZE             (16384)
 #define QSPI_DMA_BOUNCE_PIXELS    (4096)
 #define QSPI_DMA_FALLBACK_PIXELS  (1024)
@@ -46,6 +52,9 @@ extern uint32_t g_dispbuf_bytes;
 extern void    *g_dispbuf0;
 extern void    *g_dispbuf1;
 extern uint32_t g_dispbuf_free_int;
+extern volatile uint64_t g_perf_refr_us;
+extern volatile uint64_t g_perf_flush_us;
+extern volatile uint32_t g_perf_frames;
 
 void disp_perf_dump(void)
 {
@@ -63,11 +72,19 @@ void disp_perf_dump(void)
                       g_dispbuf1, g_dispbuf1 ? (p1 ? "PSRAM" : "SRAM") : "none",
                       (unsigned)g_dispbuf_free_int);
     }
-    Serial.printf("[PERF] flushes=%u px=%llu memcpy=%llums spi=%llums\n",
-                  (unsigned)g_perf_flushes, (unsigned long long)g_perf_px,
+    if (g_perf_frames == 0) { g_perf_flushes = 0; return; }   /* idle second: stay quiet */
+    /* render = refresh time not spent pushing pixels (drawing into the buffer) */
+    Serial.printf("[PERF] frames=%u refr=%llums flush=%llums (memcpy=%llums spi=%llums) render=%llums flushes=%u px=%llu\n",
+                  (unsigned)g_perf_frames,
+                  (unsigned long long)(g_perf_refr_us / 1000),
+                  (unsigned long long)(g_perf_flush_us / 1000),
                   (unsigned long long)(g_perf_memcpy_us / 1000),
-                  (unsigned long long)(g_perf_spi_us / 1000));
+                  (unsigned long long)(g_perf_spi_us / 1000),
+                  (unsigned long long)((g_perf_refr_us - g_perf_flush_us) / 1000),
+                  (unsigned)g_perf_flushes, (unsigned long long)g_perf_px);
     g_perf_memcpy_us = g_perf_spi_us = g_perf_px = 0;
+    g_perf_refr_us = g_perf_flush_us = 0;
+    g_perf_frames = 0;
     g_perf_flushes = 0;
 }
 #endif
@@ -454,13 +471,18 @@ void LilyGoDispQSPI::pushColorsNoDMA(uint16_t *data, uint32_t len)
             t.address_bits = 0;
             t.dummy_bits = 0;
         }
-        size_t max_chunk_pixels = _tx_dma_buf ? _tx_dma_buf_pixels : QSPI_DMA_FALLBACK_PIXELS;
+        /* Pixels already in internal, DMA-capable RAM (the LVGL draw buffer)
+         * go out as they are, in large chunks. Anything else (PSRAM, flash)
+         * is copied through the small bounce buffer first. */
+        bool direct = esp_ptr_dma_capable(p) && (((uintptr_t)p & 3) == 0);
+        size_t max_chunk_pixels = direct ? SEND_BUF_SIZE
+                                  : (_tx_dma_buf ? _tx_dma_buf_pixels : QSPI_DMA_FALLBACK_PIXELS);
         if (chunk_size > max_chunk_pixels) {
             chunk_size = max_chunk_pixels;
         }
 
         uint16_t *tx_buffer = p;
-        if (_tx_dma_buf) {
+        if (!direct && _tx_dma_buf) {
 #if defined(LILYGO_DISP_PERF)
             uint64_t _t0 = esp_timer_get_time();
 #endif

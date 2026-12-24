@@ -11,6 +11,12 @@
 
 #if LVGL_VERSION_MAJOR == 8
 
+/* LVGL 8 keeps its own buffer layout; the request is accepted and ignored. */
+void lvHelperSetInternalDrawRows(uint16_t rows)
+{
+    (void)rows;
+}
+
 
 static lv_disp_drv_t disp_drv;
 static lv_indev_drv_t indev_drv;
@@ -62,7 +68,7 @@ void touchpad_read( lv_indev_drv_t *indev_driver, lv_indev_data_t *data )
 static void lv_encoder_read(lv_indev_drv_t *indev_drv, lv_indev_data_t *data)
 {
     auto *plane = static_cast<LilyGo_Display *>(indev_drv->user_data);
-    RotaryMsg_t msg = plane->getRotary();
+    RotaryMsg_t msg = plane->pollRotary();
     data->enc_diff = msg.enc_diff;
     data->state = msg.centerBtnPressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     if (msg.enc_diff != 0 || msg.centerBtnClicked || msg.centerBtnReleased) {

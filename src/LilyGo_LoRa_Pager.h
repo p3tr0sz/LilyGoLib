@@ -395,6 +395,7 @@ public:
      * @return RotaryMsg_t The rotary encoder message.
      */
     RotaryMsg_t getRotary() override;
+    RotaryMsg_t pollRotary() override;
 
     /**
      * @brief Clear the rotary message.

@@ -19,6 +19,7 @@ ui_styles_t ui_styles;
 static lv_style_t s_btn;
 static lv_style_t s_btn_pressed;
 static lv_style_t s_switch_off, s_switch_on, s_switch_knob, s_dropdown, s_dropdown_list;
+static lv_style_t s_scrollbar;
 static bool styles_initialized = false;
 
 /* Lighten a 0xRRGGBB colour by `amt` per channel (clamped) for gradient tops. */
@@ -96,6 +97,7 @@ static void update_style_colors(void)
     lv_style_set_bg_color(&s_dropdown_list, UI_COLOR_CARD_BG);
     lv_style_set_border_color(&s_dropdown_list, UI_COLOR_TRACK);
     lv_style_set_text_color(&s_dropdown_list, UI_COLOR_TEXT_PRIMARY);
+    lv_style_set_bg_color(&s_scrollbar, UI_COLOR_ACCENT);
 
     /* Card elevation depends on the active style; re-apply after base colours. */
     apply_depth_to_card_styles();
@@ -192,6 +194,13 @@ void ui_styles_refresh(void)
     lv_style_set_radius(&ui_styles.slider_knob, LV_RADIUS_CIRCLE);
     lv_style_set_pad_all(&ui_styles.slider_knob, 4);
 
+    /* Scrollbar — one shared style instead of four local properties per object */
+    lv_style_init(&s_scrollbar);
+    lv_style_set_bg_color(&s_scrollbar, UI_COLOR_ACCENT);
+    lv_style_set_bg_opa(&s_scrollbar, LV_OPA_60);
+    lv_style_set_width(&s_scrollbar, 3);
+    lv_style_set_radius(&s_scrollbar, 2);
+
     /* Per-object-type styles */
     lv_style_init(&s_btn);
     lv_style_set_bg_color(&s_btn, UI_COLOR_CARD_BG);
@@ -261,15 +270,6 @@ void ui_styles_init(void)
 /* Walk callback: invalidate every object in the tree */
 static lv_obj_tree_walk_res_t invalidate_cb(lv_obj_t *obj, void *user_data)
 {
-    /* Recolour only scrollbars that are already shown; scaled images overflow
-     * their box and would otherwise get scrollbars. */
-    if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE) &&
-            lv_obj_get_style_bg_opa(obj, LV_PART_SCROLLBAR) > LV_OPA_TRANSP) {
-        lv_obj_set_style_bg_color(obj, UI_COLOR_ACCENT, LV_PART_SCROLLBAR);
-        lv_obj_set_style_bg_opa(obj, LV_OPA_60, LV_PART_SCROLLBAR);
-        lv_obj_set_style_width(obj, 3, LV_PART_SCROLLBAR);
-        lv_obj_set_style_radius(obj, 2, LV_PART_SCROLLBAR);
-    }
     lv_obj_invalidate(obj);
     return LV_OBJ_TREE_WALK_NEXT;
 }
@@ -294,7 +294,11 @@ void ui_theme_apply(void)
 
 static void new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj)
 {
-    ui_styles_init();
+    /* Runs for every created object: only build the styles once here.
+       Colour changes are pushed by ui_theme_apply(). */
+    if (!styles_initialized) {
+        ui_styles_refresh();
+    }
 
     /* Button */
     if (lv_obj_check_type(obj, &lv_button_class)) {
@@ -384,10 +388,7 @@ static void new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj)
 
     /* Scrollbar — accent color for scrollable objects */
     if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
-        lv_obj_set_style_bg_color(obj, UI_COLOR_ACCENT, LV_PART_SCROLLBAR);
-        lv_obj_set_style_bg_opa(obj, LV_OPA_60, LV_PART_SCROLLBAR);
-        lv_obj_set_style_width(obj, 3, LV_PART_SCROLLBAR);
-        lv_obj_set_style_radius(obj, 2, LV_PART_SCROLLBAR);
+        lv_obj_add_style(obj, &s_scrollbar, LV_PART_SCROLLBAR);
     }
 }
 

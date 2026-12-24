@@ -21,12 +21,43 @@ static lv_indev_t   *indev_keyboard;
 static lv_color16_t *buf  = NULL;
 static lv_color16_t *buf1  = NULL;
 
+/* Rows of the internal-RAM draw buffer in partial mode; 0 keeps the draw
+ * buffer in PSRAM, which is the default. A sketch opts in with
+ * lvHelperSetInternalDrawRows() before beginLvglHelper(). Measured on the
+ * T-Watch Ultra (410 px wide), scrolling the app list:
+ *   PSRAM, 51 rows      88 ms to draw a frame + 26 ms to send it
+ *   internal, 20 rows   88 ms + 13 ms   (16.4 KB)
+ *   internal, 41 rows   52 ms + 11 ms   (33.6 KB; built with -O2, worth about 10%)
+ * Fewer, taller strips win because LVGL walks the object tree once per strip. */
+static uint16_t internal_draw_rows = 0;
+
+void lvHelperSetInternalDrawRows(uint16_t rows)
+{
+    internal_draw_rows = rows;
+}
+
 #if defined(LILYGO_DISP_PERF)
 /* Draw-buffer placement, reported once over serial by disp_perf_dump(). */
 uint32_t g_dispbuf_bytes    = 0;
 void    *g_dispbuf0         = NULL;
 void    *g_dispbuf1         = NULL;
 uint32_t g_dispbuf_free_int = 0;
+/* Whole-refresh and flush timing, printed by disp_perf_dump(). */
+#include "esp_timer.h"
+volatile uint64_t g_perf_refr_us  = 0;
+volatile uint64_t g_perf_flush_us = 0;
+volatile uint32_t g_perf_frames   = 0;
+static uint64_t perf_refr_t0 = 0;
+static void perf_refr_cb(lv_event_t *e)
+{
+    if (lv_event_get_code(e) == LV_EVENT_REFR_START) {
+        perf_refr_t0 = esp_timer_get_time();
+    } else if (perf_refr_t0) {
+        g_perf_refr_us += esp_timer_get_time() - perf_refr_t0;
+        g_perf_frames++;
+        perf_refr_t0 = 0;
+    }
+}
 #endif
 #if defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
 #define SCREEN_CAPTURE_RENDER_ROWS 20U
@@ -82,7 +113,13 @@ static void disp_flush( lv_display_t *disp_drv, const lv_area_t *area, uint8_t *
 #if defined(LILYGO_SCREEN_CAPTURE_ENABLED) && LILYGO_SCREEN_CAPTURE_ENABLED
     update_screen_capture(disp_drv, area, color_p);
 #endif
+#if defined(LILYGO_DISP_PERF)
+    uint64_t perf_t0 = esp_timer_get_time();
+#endif
     plane->pushColors(area->x1, area->y1, w, h, (uint16_t *)color_p);
+#if defined(LILYGO_DISP_PERF)
+    g_perf_flush_us += esp_timer_get_time() - perf_t0;
+#endif
     lv_display_flush_ready(disp_drv);
 }
 
@@ -106,7 +143,7 @@ static void touchpad_read( lv_indev_t *drv, lv_indev_data_t *data )
 static void lv_encoder_read(lv_indev_t *drv, lv_indev_data_t *data)
 {
     auto *plane = (LilyGo_Display *)lv_indev_get_user_data(drv);
-    RotaryMsg_t msg =  plane->getRotary();
+    RotaryMsg_t msg = plane->pollRotary();
     data->enc_diff = msg.enc_diff;
     data->state = msg.centerBtnPressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 
@@ -268,18 +305,14 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
         LILYGO_LOG_D("Using Not DMA pushColors..");
 
         /* Partial-render mode: LVGL only needs a fraction of the screen in the
-         * draw buffer. The buffer lives in PSRAM, NOT internal SRAM.
+         * draw buffer. By default it lives in PSRAM, about 1/10 of the screen.
          *
          * Internal SRAM is the scarce pool the radios need a CONTIGUOUS block of
-         * when they bring themselves up: Wi-Fi (`WiFi.disconnect(true)` in setup()
-         * deinits the driver, so scan/connect/SoftAP re-init it AFTER this runs)
-         * and NimBLE both create task stacks there. An earlier version put the
-         * draw buffer in internal SRAM for render speed; it fragmented that heap
-         * and starved those re-inits ("create wifi task: failed to create task"),
-         * breaking Wi-Fi scan/join and "Set up from phone" entirely. Render speed
-         * is not worth disabling the radios, so the draw buffer stays in PSRAM and
-         * the scroll cost is paid down in the UI instead (flat list rows, no card
-         * gradient, cached shadows — see ui_app_list.cpp / ui_theme.cpp). */
+         * when they bring themselves up (Wi-Fi and NimBLE create task stacks
+         * there). An earlier version put two large draw buffers in internal
+         * SRAM; that starved Wi-Fi ("create wifi task: failed to create task").
+         * A sketch may opt in to ONE small internal buffer instead, see
+         * lvHelperSetInternalDrawRows(). */
         if (!board.needFullRefresh()) {
             size_t full_screen_size = (size_t)board.width() * board.height() * sizeof(lv_color16_t);
             size_t partial_rows = (board.height() + 9) / 10;   /* ~1/10 screen */
@@ -290,10 +323,27 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
             }
         }
 
-        buf  = (lv_color16_t *)ps_malloc(lv_buffer_size);
+        /* Opted-in boards draw into internal RAM: the buffer is taken once at
+         * boot, before the radios start, never freed, and pushColors sends it
+         * without the PSRAM-to-bounce-buffer copy. PSRAM stays the fallback. */
+        if (!board.needFullRefresh() && internal_draw_rows > 0) {
+            size_t internal_size = (size_t)board.width() * internal_draw_rows * sizeof(lv_color16_t);
+            if (internal_size < lv_buffer_size) {
+                buf = (lv_color16_t *)heap_caps_aligned_alloc(4, internal_size,
+                                                              MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+                if (buf) lv_buffer_size = internal_size;
+            }
+        }
+        if (!buf) {
+            buf = (lv_color16_t *)ps_malloc(lv_buffer_size);
+        }
         assert(buf);
-        buf1 = (lv_color16_t *)ps_malloc(lv_buffer_size);
-        assert(buf1);
+        /* Full refresh needs the second buffer; partial mode with a blocking
+         * flush never uses one. */
+        if (board.needFullRefresh()) {
+            buf1 = (lv_color16_t *)ps_malloc(lv_buffer_size);
+            assert(buf1);
+        }
     }
 
 #if defined(LILYGO_DISP_PERF)
@@ -321,6 +371,10 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
     }
 
     lv_display_set_flush_cb(disp_drv, disp_flush);
+#if defined(LILYGO_DISP_PERF)
+    lv_display_add_event_cb(disp_drv, perf_refr_cb, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(disp_drv, perf_refr_cb, LV_EVENT_REFR_READY, NULL);
+#endif
     lv_display_set_user_data(disp_drv, &board);
 
     lv_display_set_resolution(disp_drv, board.width(), board.height());

@@ -1323,16 +1323,26 @@ bool LilyGoUltra::initLoRa()
 
 void LilyGoUltra::loop()
 {
+#if defined(LILYGO_DISP_PERF)
+    static uint64_t pf_power, pf_rtc, pf_sensor, pf_sensor_evt, pf_gps, pf_last;
+    static uint32_t pf_sensor_n;
+    uint64_t pf_t = esp_timer_get_time();
+#define PF_LAP(acc) do { uint64_t n_ = esp_timer_get_time(); acc += n_ - pf_t; pf_t = n_; } while (0)
+#else
+#define PF_LAP(acc)
+#endif
     EventBits_t bits = xEventGroupGetBits(_event);
     if (bits & HW_IRQ_POWER) {
         clearEventBits(HW_IRQ_POWER);
         checkPowerStatus();
     }
+    PF_LAP(pf_power);
 
     if (bits & HW_IRQ_RTC) {
         clearEventBits(HW_IRQ_RTC);
         sendEvent(RTC_EVENT_INTERRUPT);
     }
+    PF_LAP(pf_rtc);
 
     if (bits & HW_IRQ_SENSOR) {
         clearEventBits(HW_IRQ_SENSOR);
@@ -1344,13 +1354,27 @@ void LilyGoUltra::loop()
                 LILYGO_LOG_W("BHI260 update failed: %s", sensor.getError());
             }
         }
+        PF_LAP(pf_sensor);
+#if defined(LILYGO_DISP_PERF)
+        pf_sensor_n++;
+#endif
         sendEvent(SENSOR_EVENT);
+        PF_LAP(pf_sensor_evt);
     }
 
     // Keep the GNSS parser fed after the asynchronous probe completes.
+    // Read what is waiting in blocks: one available()/read() pair per byte
+    // cost 30-50 ms a pass whenever the UI was busy and NMEA had piled up.
     if (gps.probeDone() && !gps.probeInProgress() && gps.probeSuccess()) {
-        while (Serial1.available()) {
-            gps.encode((char)Serial1.read());
+        int pending = Serial1.available();
+        uint8_t chunk[128];
+        while (pending > 0) {
+            size_t got = Serial1.read(chunk, (size_t)pending < sizeof(chunk) ? (size_t)pending : sizeof(chunk));
+            if (got == 0) break;
+            for (size_t i = 0; i < got; i++) {
+                gps.encode((char)chunk[i]);
+            }
+            pending -= (int)got;
         }
     }
 
@@ -1360,6 +1384,19 @@ void LilyGoUltra::loop()
     //     unlockSPI();
     // }
 
+    PF_LAP(pf_gps);
+#if defined(LILYGO_DISP_PERF)
+    if (pf_t - pf_last >= 1000000) {
+        if (pf_power + pf_rtc + pf_sensor + pf_sensor_evt + pf_gps > 20000) {
+            Serial.printf("[PERF] board: power=%llums rtc=%llums sensor=%llums x%u sensor_evt=%llums gps=%llums\n",
+                          pf_power / 1000, pf_rtc / 1000, pf_sensor / 1000, (unsigned)pf_sensor_n,
+                          pf_sensor_evt / 1000, pf_gps / 1000);
+        }
+        pf_power = pf_rtc = pf_sensor = pf_sensor_evt = pf_gps = 0;
+        pf_sensor_n = 0;
+        pf_last = pf_t;
+    }
+#endif
     bootButton.loop();
 }
 

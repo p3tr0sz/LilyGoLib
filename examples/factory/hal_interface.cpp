@@ -907,9 +907,13 @@ int random(int min, int max)
 
 #ifdef ARDUINO
 
+/* Loop task stack, taken from internal RAM. Measured peak use on the watch is
+ * about 8.2 KB (loopTask stack_free in /api/monitor), so 16 KB keeps a 2x
+ * margin and gives 14 KB back to the radios. Raise it if stack_free gets
+ * below about 3 KB with some app open. */
 size_t getArduinoLoopTaskStackSize(void)
 {
-    return 30 * 1024;
+    return 16 * 1024;
 }
 
 #include <esp_arduino_version.h>

@@ -23,6 +23,7 @@
 #include "web_internal.h"
 #include "web_tools.h"
 #include "hal_interface.h"
+#include "psram_static.h"
 #include "lifecycle/resources/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #include <lvgl.h>
@@ -245,11 +246,11 @@ static void serve_page(web_req_t *r)
 
 #ifdef ARDUINO
 /* Internal RAM is the scarce resource here (about 29 KB free with Wi-Fi up), and both
- * the AP and the web server want it. malloc() normally keeps anything under 4 KB
- * internal; while setup runs, send everything but the smallest blocks to PSRAM so the
- * driver's own internal-only allocations (and task stacks) have room. */
+ * the AP and the web server want it. While setup runs, everything but the smallest
+ * blocks goes to PSRAM so the driver's own internal-only allocations (and task
+ * stacks) have room, whatever PSRAM_MALLOC_THRESHOLD the rest of the firmware uses. */
 #define PROV_EXTMEM_LIMIT     64
-#define DEFAULT_EXTMEM_LIMIT  4096      /* CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL */
+#define DEFAULT_EXTMEM_LIMIT  PSRAM_MALLOC_THRESHOLD   /* what setup() runs with */
 
 static void log_heap(const char *when)
 {

@@ -7,6 +7,7 @@
  *
  */
 #include "ui_define.h"
+#include "display_speed.h"
 #include "ui_watch_shell.h"
 
 #define UI_SYS_DEFERRED_PERIOD_MS 10
@@ -471,6 +472,18 @@ static void ui_style_cb(lv_event_t *e)
     hw_set_user_setting(local_param);
 }
 
+#if defined(ARDUINO_T_WATCH_S3_ULTRA) || !defined(ARDUINO)
+/* The draw buffer is taken once at boot, so the choice applies after a restart. */
+static void display_speed_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
+    display_speed_t speed = (display_speed_t)lv_dropdown_get_selected(obj);
+    if (speed == display_speed_saved()) return;
+    display_speed_save(speed);
+    ui_toast(speed == display_speed_active() ? "Display speed kept" : "Restart the watch to apply");
+}
+#endif
+
 static void font_size_cb(lv_event_t *e)
 {
     lv_obj_t *obj = (lv_obj_t *)lv_event_get_target(e);
@@ -680,6 +693,22 @@ static bool run_sys_deferred_step()
         }
         ui_create_card_picker(sys_deferred_card, SYS_ICON(LV_SYMBOL_IMAGE), "UI Style",
                               style_options, ui_style_idx_local, ui_style_cb);
+#if defined(ARDUINO_T_WATCH_S3_ULTRA) || !defined(ARDUINO)
+        /* Faster drawing costs internal RAM that Wi-Fi and Bluetooth start from. */
+        ui_create_card_picker(sys_deferred_card, SYS_ICON(LV_SYMBOL_CHARGE), "Display speed",
+                              display_speed_options(), display_speed_saved(), display_speed_cb);
+        /* Say what the setting trades, where the user makes the choice. */
+        lv_obj_t *speed_note = lv_label_create(sys_deferred_card);
+        lv_label_set_text(speed_note, "Trades screen speed for app memory. Balanced and Save memory "
+                          "draw slower but leave more memory for Wi-Fi and Bluetooth apps. "
+                          "Restart to apply.");
+        lv_label_set_long_mode(speed_note, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(speed_note, lv_pct(100));
+        lv_obj_set_style_text_font(speed_note, &lv_font_montserrat_18, 0);
+        lv_obj_set_style_text_color(speed_note, UI_COLOR_TEXT_SECONDARY, 0);
+        lv_obj_set_style_pad_hor(speed_note, 18, 0);
+        lv_obj_set_style_pad_bottom(speed_note, 14, 0);
+#endif
         sys_deferred_step = UI_SYS_BUILD_ROTARY;
         break;
     }

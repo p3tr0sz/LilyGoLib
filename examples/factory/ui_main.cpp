@@ -863,13 +863,18 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_i
     /* Icon — recolor to white and scale to fit */
     if (img != NULL) {
         lv_obj_t *icon = lv_image_create(btn);
-        lv_image_set_src(icon, img);
         lv_obj_set_style_image_recolor(icon, lv_color_white(), 0);
         lv_obj_set_style_image_recolor_opa(icon, LV_OPA_COVER, 0);
         uint32_t img_w = img->header.w;
         uint32_t img_h = img->header.h;
         uint32_t target = (icon_size > 16) ? (icon_size - 8) : icon_size;
-        if (img_w > 0 && img_h > 0) lv_image_set_scale(icon, (target * 256) / (img_w > img_h ? img_w : img_h));
+        const lv_image_dsc_t *scaled = ui_icon_scaled(img, target);
+        if (scaled != NULL) {
+            lv_image_set_src(icon, scaled);
+        } else {
+            lv_image_set_src(icon, img);
+            if (img_w > 0 && img_h > 0) lv_image_set_scale(icon, (target * 256) / (img_w > img_h ? img_w : img_h));
+        }
         lv_obj_center(icon);
     }
 

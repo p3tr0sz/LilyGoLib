@@ -20,6 +20,15 @@
  */
 #pragma once
 
+/* malloc()/new blocks of at least this many bytes are tried in PSRAM first; only
+ * smaller ones stay in internal RAM. The core's default is 4096
+ * (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL), which leaves every ordinary string,
+ * vector and JSON buffer in the internal heap the radios need, where the
+ * long-lived ones also split up its largest free block. Driver, task-stack and
+ * DMA allocations ask for internal RAM by capability and are not affected.
+ * Applied once at the top of setup(). */
+#define PSRAM_MALLOC_THRESHOLD  64
+
 #include <stddef.h>
 #include <stdlib.h>
 #include <new>

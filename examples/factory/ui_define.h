@@ -311,6 +311,21 @@ lv_obj_t *ui_create_process_bar(lv_obj_t *parent, const char *title);
 
 void theme_init();
 void ui_styles_refresh(void);
+
+/* A white-mask copy of an app icon, scaled once so its longest side is `target`
+ * px. Draw it with the image recolor style. NULL when the icon cannot be
+ * pre-scaled (not a downscale, unknown format): scale it at draw time then. */
+const lv_image_dsc_t *ui_icon_scaled(const lv_image_dsc_t *img, uint32_t target);
+
+/* A picture of a list row, drawn once and copied while the list scrolls
+ * (ui_row_cache.cpp). Only for rows on a black background. */
+lv_obj_t *ui_row_cache_attach(lv_obj_t *row);   /* adds the hidden child that owns the picture, returns it */
+bool ui_row_cache_capture(lv_obj_t *row);       /* draw the live row into its picture */
+void ui_row_cache_show(lv_obj_t *row, bool show);   /* picture instead of the live row, or back */
+void ui_row_cache_draw_event(lv_event_t *e);    /* add to the list for LV_EVENT_DRAW_MAIN */
+bool ui_row_cache_has(lv_obj_t *row);
+bool ui_row_cache_shown(lv_obj_t *row);
+void ui_row_cache_drop(lv_obj_t *row);          /* live again, picture freed */
 void ui_theme_apply(void);
 void ui_add_accent_focus_style(lv_obj_t *obj);
 
