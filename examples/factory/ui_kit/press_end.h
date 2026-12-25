@@ -16,3 +16,7 @@ enum class PressEnd : uint8_t {
 };
 
 PressEnd press_end(lv_event_code_t code);
+
+/* Whether the control is held down after this event; held: whether it was before. For what lasts as long as
+ * the press, like push-to-talk. */
+bool held_after(lv_event_code_t code, bool held);

@@ -31,6 +31,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "ui_kit/press_end.h"
 #ifdef ARDUINO
 #include "esp_arduino_version.h"
 
@@ -838,13 +839,8 @@ static void ptt_btn_event_cb(lv_event_t *e)
             lv_obj_set_style_image_recolor(s_mic_icon, lv_color_white(), 0);
         }
         xTaskNotifyGive(s_tx_task);
-    } else if (code == LV_EVENT_RELEASED ||
-               code == LV_EVENT_CLICKED
-#if FACTORY_WATCH_UI
-               /* The page scrolls: a drag that turns into a scroll must stop talking too. */
-               || code == LV_EVENT_PRESS_LOST
-#endif
-               ) {
+    } else if (!held_after(code, s_ptt_active)) {
+        /* Also when the drag turns into a scroll or a back swipe. */
         s_ptt_active = false;
     }
 }
