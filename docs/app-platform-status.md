@@ -22,6 +22,30 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
 
+## Night plan, 2026-12-25 to 26
+
+The user is asleep and asked for the work to go on by itself, with agents that write and review, and without anything that
+needs a permission. So: no pushing, no flashing, no resetting, no deleting of folders, no `rm -rf` in any form. A decision
+that belongs to the user is not taken: today's behaviour stays, and the question goes to the list below. The same session
+goes on until the user is back, also past a finished milestone: a new one could stop at its first permission question.
+
+1. Checks of `unit/qr-code` with `unit/app-memory`.
+2. `unit/monitor`, the pointer check of `unit/contract` (f3936b9) and the last small commit of `unit/app-memory`: merge, check
+   once. That finishes M1.
+3. `unit/owners` after its review, with `unit/test-tools`: merge, check once.
+4. `lifecycle/` moves below `core/`, a commit of its own, while no other unit changes it.
+5. Exclusive mode: design, code, review (extra high). That finishes M2.
+6. `unit/ble-scanner` beside this: design read by the coordinator, code, review, merge. Then the contract review.
+7. Only after that the small apps, at most three agents at a time.
+8. When the Mac has room: the rest of `unit/wifi` with its second review, then the reserve for exceptions.
+
+New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
+
+Questions for the user in the morning:
+
+- May the work folders of merged units and the reviewers' temporary folders be deleted?
+- May the watch be flashed, to go through "Open checks"?
+
 ## Now
 
 - `unit/hold`: merged (41cc272), all checks after the merge passed: host tests, API and UI tests on the simulator and the
