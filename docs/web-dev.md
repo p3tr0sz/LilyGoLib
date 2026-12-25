@@ -101,6 +101,9 @@ that), and only what changed. A file is compiled again when its contents, a head
 changed; dates do not matter. The objects are in `build/host_tests/` of the worktree, which git ignores and which can
 be deleted at any time. A second run in the same worktree waits until the first has built.
 
+All tests of a script are one program, so a helper type of a test belongs in an unnamed namespace. Two types of the same
+name would be mixed up by the linker without a word; the build is refused then, with both places.
+
 ## FIDO2 host conformance test
 
 The CTAP2 authenticator core (`examples/factory/fido2_core.cpp`) is platform-independent; run it on the

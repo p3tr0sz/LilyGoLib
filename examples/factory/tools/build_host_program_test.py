@@ -212,6 +212,19 @@ class BuildHostProgram(unittest.TestCase):
             self.assertEqual(run.returncode, status, run.stdout + run.stderr)
             self.assertIn(f"2 tests, {status} failed", run.stdout)
 
+    def test_two_types_of_one_name_until_one_is_renamed(self):
+        watch = "struct {} {{ int a; int tick() {{ return a++; }} }};\nint {}() {{ return {}{{}}.tick(); }}\n"
+        self.write("other.cpp", watch.format("Watch", "other", "Watch"))
+        self.write("third.cpp", "\n" + watch.format("Watch", "third", "Watch"))
+        sources = [*ALL, "third.cpp"]
+        for _ in range(2):
+            _, status, said = self.build(sources=sources)
+            self.assertEqual(status, 1)
+            self.assertRegex(said, r"Watch: \S+/other.cpp:1, \S+/third.cpp:2")
+            self.assertFalse(self.program.exists())
+        self.write("third.cpp", watch.format("Clock", "third", "Clock"))
+        self.assert_builds(["third.cpp"], sources=sources)
+
     def test_two_runs_at_once(self):
         self.log.write_text("")
         runs = [self.start(f"-DRUN={run}") for run in (1, 1, 2)]

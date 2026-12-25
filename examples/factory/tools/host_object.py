@@ -12,6 +12,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import host_type_clash
+
 ASKED_FOR = re.compile(rb'__has_include\s*\(\s*[<"]([^>"]+)[>"]')
 ESCAPED = re.compile(r"\\([ #\\])")
 READ_BY_COMPILERS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
@@ -21,7 +23,8 @@ def digest(*parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
 
 
-RECORDED_BY = digest(Path(__file__).read_text())       # another version of this file does not trust the records
+# Another version of these files does not trust the records.
+RECORDED_BY = digest(Path(__file__).read_text(), Path(host_type_clash.__file__).read_text(), host_type_clash.DUMP)
 
 
 class FileContents:
@@ -78,7 +81,8 @@ class IncludeFolders:
 
 class Compiler:
     def __init__(self, program, language, flags, folder):
-        self.command = [program, "-x", language, *flags]
+        self.has_types = language == "c++"             # C has no functions in types that could be mixed up
+        self.command = [program, "-x", language, *(["-g"] if self.has_types else []), *flags]
         self.folder = folder                           # compiles there, so it does not matter where a script is called
         found = shutil.which(program)
         if not found:
@@ -97,9 +101,10 @@ class HostObject:
         name = f"{Path(source).stem}-{digest(compiler.identity, source)[:16]}"
         self.path = folder / f"{name}.o"
         self.record = folder / f"{name}.json"          # what went into the object; written last
+        self.said, self.types = "", {}
 
     def up_to_date(self, contents, folders):
-        """Whether the object of an earlier run is still right. Its warnings are then in `said`."""
+        """Whether the object of an earlier run is still right. `said` and `types` are then as they were."""
         try:
             record = json.loads(self.record.read_text())
         except (OSError, ValueError):
@@ -109,11 +114,11 @@ class HostObject:
         if any(contents.when_started(path) != was for path, was in record["inputs"].items()):
             return False
         os.utime(self.record)                          # still in use, see remove_unused()
-        self.said = record["said"]
+        self.said, self.types = record["said"], record["types"]
         return True
 
     def compile(self, contents, folders):
-        """True when it compiled. What the compiler said is in `said`."""
+        """True when it compiled. What the compiler said is in `said`, the types in the object in `types`."""
         self.record.unlink(missing_ok=True)
         made, uses = (self.path.with_suffix(f".{os.getpid()}.{kind}") for kind in ("tmp", "uses"))
         uses.touch()
@@ -123,6 +128,7 @@ class HostObject:
                              text=True, errors="replace")
         self.said = run.stdout
         if run.returncode == 0:
+            self.types = host_type_clash.types_of(made) if self.compiler.has_types else {}
             made.replace(self.path)
             self.write_record(self.read_uses(uses.read_text()), started, contents, folders)
         uses.unlink(missing_ok=True)                   # a compiler that fails removes it
@@ -152,7 +158,7 @@ class HostObject:
                 return             # changed while it was compiled: nobody knows which version went in, so compile again
             names.update(asked, [os.path.basename(path)])
         text = json.dumps({"inputs": inputs, "names": sorted(names), "places": folders.with_names(names),
-                           "said": self.said})
+                           "said": self.said, "types": self.types})
         unfinished = self.record.with_suffix(f".{os.getpid()}.tmp")
         unfinished.write_text(text)
         unfinished.replace(self.record)
