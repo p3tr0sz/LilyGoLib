@@ -3,6 +3,7 @@
 #include "ui_kit/page.h"
 
 #include <new>
+#include <stdio.h>
 #include <utility>
 
 namespace {
@@ -71,7 +72,15 @@ void AppHost::build(lv_obj_t *area)
     }
     instance_ = app_->create({ NO_MEMORY, *this });
     if (!instance_.screen) throw std::bad_alloc();
+    if (instance_.buttons) log_unheard_buttons();
     instance_.screen->build(root);
+}
+
+void AppHost::log_unheard_buttons()
+{
+    char reason[64];
+    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->id);
+    stage_.log_refused("handle_button", reason);
 }
 
 void AppHost::close()

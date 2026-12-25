@@ -39,6 +39,8 @@ protected:
 
 enum class AppButton : uint8_t { Power, Crown };
 
+/* NOT CALLED YET: the shell has no place from which it could pass buttons on. An app that sets
+ * AppInstance::buttons opens as usual, never hears of a button, and is named in the log. */
 class ButtonHandler {
 public:
     virtual bool handle_button(AppButton button) = 0;   /* true: handled, the shell does nothing */
@@ -68,7 +70,7 @@ protected:
 struct AppInstance {
     std::unique_ptr<AppScreen> screen;          /* owns the app; the pointers below point into it */
     BackHandler *back = nullptr;
-    ButtonHandler *buttons = nullptr;
+    ButtonHandler *buttons = nullptr;           /* not called yet, see ButtonHandler */
     ThemeListener *theme = nullptr;
     PowerListener *power = nullptr;
 };

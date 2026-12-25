@@ -70,6 +70,21 @@ inline AppInstance create_without_abilities(const AppContext &)
     return instance;
 }
 
+class ButtonApp final : public AppScreen, public ButtonHandler {
+public:
+    void build(lv_obj_t *) override {}
+    bool handle_button(AppButton) override { return true; }
+};
+
+inline AppInstance create_with_buttons(const AppContext &)
+{
+    auto app = std::make_unique<ButtonApp>();
+    AppInstance instance;
+    instance.buttons = app.get();
+    instance.screen = std::move(app);
+    return instance;
+}
+
 inline AppInstance create_that_throws(const AppContext &)
 {
     throw std::bad_alloc();

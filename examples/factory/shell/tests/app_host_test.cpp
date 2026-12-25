@@ -188,6 +188,15 @@ TEST(host_app_cannot_open_another_from_its_destructor)
     EXPECT_TRUE(watch.host.open(watch.app));
 }
 
+TEST(host_logs_an_app_that_waits_for_buttons_it_will_not_hear_of)
+{
+    Watch watch;
+    const AppDescription app = app_with(create_with_buttons, "with-buttons");
+    EXPECT_TRUE(watch.host.open(app));
+    EXPECT_EQ(times_traced("handle_button refused: not passed on to 'with-buttons' yet"), 1u);
+    EXPECT_EQ(times_traced("shown"), 1u);
+}
+
 /* What the contract promises to whoever destroys an app, and why nothing there needs to be caught. */
 static_assert(std::is_nothrow_destructible<AppScreen>::value, "the destructor of an app does not throw");
 #endif

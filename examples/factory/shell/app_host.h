@@ -47,6 +47,7 @@ private:
     static void close_job(void *host);
     bool is_wrong_thread(const char *call);
     void build(lv_obj_t *area);
+    void log_unheard_buttons();
     void back();
     void destroy_app();
     void leave();
