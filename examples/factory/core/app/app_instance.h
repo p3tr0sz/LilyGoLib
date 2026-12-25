@@ -6,7 +6,9 @@
  * on an existing one. The build has no run-time type information, so the shell cannot ask an
  * object what it supports: the app says so by filling in the pointers of AppInstance.
  *
- * Everything runs on the UI thread. The instance exists only while the app is open.
+ * Everything runs on the UI thread. The instance exists only while the app is open. The shell
+ * destroys it exactly once per opening, never while the app's own code runs. Closing again does
+ * nothing. An app's own stop functions are idempotent in the same way.
  */
 #pragma once
 

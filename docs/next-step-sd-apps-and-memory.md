@@ -169,6 +169,34 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
 - The instance exists only while the app is open, so no state stays behind in static variables.
 
+### Closing an app: specification
+
+Closing is **idempotent**: closing once or many times has the same result. Once a close has succeeded, every further
+close does nothing until an app is opened again.
+
+| State | A close request |
+|---|---|
+| Open | Accepted. The app closes once its own running code has returned |
+| Closing (accepted, not finished) | Does nothing |
+| No app open, also after a successful close | Does nothing: nothing destroyed, no resource given back, launcher not redrawn |
+| Request not accepted (no memory for it, or not on the UI thread) | The app stays open and unchanged, a line is logged, and a later request works |
+
+1. **Once per opening:** the app is destroyed, its page removed, its resources given back and the launcher shown, in
+   this order and exactly once, whichever way it closes: back, a button of the app, the shell, or a failed start.
+2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
+   A request from the app's destructor does nothing.
+3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
+   is the same app.
+4. **UI thread only:** the state is a plain variable. Other tasks post to the UI job queue. An atomic flag would not
+   help, because LVGL may not be used from another thread anyway.
+5. **What the app does:** cleanup is in destructors, which do not throw. Stopping its own parts (task, radio, file,
+   timer) is idempotent too: stopping what never started or has already stopped does nothing. A late result after
+   closing is dropped.
+6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
+   other rules, idempotence included, hold for them too.
+
+Each row and each rule has a unit test. Rule 5 is tested in every app.
+
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
 

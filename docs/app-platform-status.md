@@ -88,6 +88,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 - `AppFrame` says whether the shell draws the title bar and page, or the app fills the screen.
 - `icon` is an untyped LVGL image source, because `core/` does not know LVGL.
 - The registry asks `is_available()` before it checks that a description is complete, so an app left out of the build keeps its line in `app_list.cpp` and needs no `create()`.
+- Closing is specified as idempotent ("Closing an app: specification" in the plan): after a successful close, closing again does nothing.
 
 ## Open checks
 
