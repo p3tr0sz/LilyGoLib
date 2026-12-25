@@ -44,6 +44,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
   deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding, its
   independent review is running. Its watch and pager builds wait for the fix in `unit/contract`, which it then merges.
+- `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
+  Started from 426c89d of `unit/app-memory`. First a list of all users and a design, then the code.
 - `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
   ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
   host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
@@ -70,7 +72,7 @@ Next, in this order:
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
    over 100 files one after another, each time); `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
-5. `unit/app-memory`, then exclusive mode and one owner per shared part.
+5. `unit/app-memory`, then `unit/owners`, then exclusive mode.
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
@@ -127,7 +129,8 @@ Next, in this order:
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
 | 2 | Declared buffers and need | In review, `unit/app-memory` |
-| 2 | Exclusive mode, one owner per shared part | Open |
+| 2 | One owner per shared part | In progress, `unit/owners` |
+| 2 | Exclusive mode | Open |
 | 3 | QR Code | In progress, `unit/qr-code` |
 | 3 | The other apps | Open |
 
