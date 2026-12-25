@@ -324,7 +324,7 @@ static void create_power_overview(lv_obj_t *parent, hw_power_off_mode_t mode)
 void ui_power_enter(lv_obj_t *parent)
 {
     const hw_power_off_mode_t mode = hw_get_power_off_mode();
-    page_container = ui_create_app_page(parent, "Power", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_add_event_cb(page_container, page_delete_cb, LV_EVENT_DELETE, NULL);
 
 #if FACTORY_WATCH_UI

@@ -45,6 +45,23 @@ TEST(host_back_while_the_app_is_being_built_does_nothing)
     EXPECT_TRUE(trace() == OPENED);
 }
 
+/* Apps from before the contract title their page with it, so it has to be known while they are built. */
+TEST(host_knows_the_current_app_from_before_it_is_built_until_it_is_destroyed)
+{
+    Watch watch;
+    const AppDescription *in_build = nullptr;
+    const AppDescription *in_destructor = &watch.app;
+    s_script.on_build = [&] { in_build = watch.host.current_app(); };
+    s_script.on_destroy = [&] { in_destructor = watch.host.current_app(); };
+    EXPECT_TRUE(watch.host.current_app() == nullptr);
+    watch.host.open(watch.app);
+    EXPECT_TRUE(in_build == &watch.app);
+    EXPECT_TRUE(watch.host.current_app() == &watch.app);
+    press_back();
+    EXPECT_TRUE(in_destructor == nullptr);
+    EXPECT_TRUE(watch.host.current_app() == nullptr);
+}
+
 TEST(host_back_handled_inside_keeps_the_app_open)
 {
     Watch watch;

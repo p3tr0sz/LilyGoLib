@@ -8,6 +8,7 @@ set -euo pipefail
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
 python3 "$TOOLS/check_architecture_test.py"
 python3 "$TOOLS/check_architecture.py" ${1:+--against "$1"}
+python3 "$TOOLS/app_titles_test.py"
 "$TOOLS/run_lifecycle_host_test.sh"
 "$TOOLS/run_app_table_host_test.sh"
 "$TOOLS/run_display_speed_host_test.sh"

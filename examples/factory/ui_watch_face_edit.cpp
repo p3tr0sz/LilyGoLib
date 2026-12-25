@@ -257,7 +257,7 @@ static void editor_page_delete_cb(lv_event_t *e)
 static void editor_enter(lv_obj_t *parent)
 {
     editor_direct = false;
-    editor_page = ui_create_app_page(parent, "Watch face", editor_back_cb);
+    editor_page = ui_create_main_page(parent, editor_back_cb);
     lv_obj_add_event_cb(editor_page, editor_page_delete_cb, LV_EVENT_DELETE, NULL);
     watch_face_editor_build(editor_page);
 }

@@ -321,6 +321,11 @@ lv_obj_t *ui_swipe_back_root(lv_obj_t *obj);
  * matrices. An object with this flag (and its children) lets them through; it must
  * then act on release, not press (e.g. LV_BUTTONMATRIX_CTRL_CLICK_TRIG). */
 #define UI_FLAG_SWIPE_BACK_OK   LV_OBJ_FLAG_USER_2
+/* The name in the open app's description: for its page and for messages titled with its name, so that both
+ * always match the app list. "" when no app is open. */
+const char *ui_app_title(void);
+/* The first page of an app that is not rewritten yet, under that name. The shell makes the page of a new app. */
+lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb);
 void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
 void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
 lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);

@@ -166,7 +166,7 @@ static void back_event_handler(lv_event_t *event)
 
 static void ui_pn532_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "PN532", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     set_low_power_mode_flag(false);
     read_count = 0;
     firmware_label = create_label("Firmware: --");

@@ -150,7 +150,7 @@ static void exit_native(native_page_t &ui, bool (*stop)(void))
     close_native(ui, stop, false);
 }
 
-/* ================================================================ Wi-Fi Sniffer */
+/* ================================================================ WiFi Sniffer */
 
 static native_page_t sniffer_ui;
 static lv_obj_t *sniffer_channel, *sniffer_filter, *sniffer_state, *sniffer_packets, *sniffer_seen, *sniffer_bytes, *sniffer_analysis, *sniffer_file, *sniffer_error;
@@ -196,7 +196,7 @@ static void enter_sniffer(lv_obj_t *parent)
 {
     sniffer_ui = {};
     sniffer_ui.tool = &web_tool_sniffer;
-    sniffer_ui.page = ui_create_app_page(parent, "Wi-Fi Sniffer", sniffer_back);
+    sniffer_ui.page = ui_create_main_page(parent, sniffer_back);
     lv_obj_t *card = ui_create_card(sniffer_ui.page, "Status");
     sniffer_state = info_row(card, ICON_STATE, "State", "Stopped");
     sniffer_packets = info_row(card, ICON_RX, "Packets", "0");
@@ -244,7 +244,7 @@ static void enter_airspace(lv_obj_t *parent)
 {
     airspace_ui = {};
     airspace_ui.tool = &web_tool_airspace;
-    airspace_ui.page = ui_create_app_page(parent, "Airspace", airspace_back);
+    airspace_ui.page = ui_create_main_page(parent, airspace_back);
     lv_obj_t *card = ui_create_card(airspace_ui.page, "Passive monitor");
     air_state = info_row(card, ICON_STATE, "State", "Stopped");
     air_deauth = info_row(card, ICON_WARN, "Deauth", "0");
@@ -292,7 +292,7 @@ static void enter_sentinel(lv_obj_t *parent)
 {
     sentinel_ui = {};
     sentinel_ui.tool = &web_tool_sentinel;
-    sentinel_ui.page = ui_create_app_page(parent, "Sentinel", sentinel_back);
+    sentinel_ui.page = ui_create_main_page(parent, sentinel_back);
     lv_obj_t *card = ui_create_card(sentinel_ui.page, "BLE safety check");
     sent_state = info_row(card, ICON_STATE_BLE, "State", "Stopped");
     sent_count = info_row(card, ICON_COUNT, "Nearby", "0");
@@ -430,7 +430,7 @@ static void enter_presence(lv_obj_t *parent)
 {
     presence_ui = {};
     presence_ui.tool = &web_tool_presence;
-    presence_ui.page = ui_create_app_page(parent, "Presence", presence_back);
+    presence_ui.page = ui_create_main_page(parent, presence_back);
     lv_obj_t *card = ui_create_card(presence_ui.page, "Router CSI zone");
     csi_state = info_row(card, ICON_SENSE, "State", "Stopped");
     csi_metrics = info_row(card, ICON_ACTIVITY, "Activity", "0% motion");
@@ -510,7 +510,7 @@ static void fido_back(lv_event_t *) { close_native(fido_ui, NULL, true); }
 static void enter_fido2(lv_obj_t *parent)
 {
     fido_ui = {};
-    fido_ui.page = ui_create_app_page(parent, "FIDO2 Key", fido_back);
+    fido_ui.page = ui_create_main_page(parent, fido_back);
     lv_obj_t *card = ui_create_card(fido_ui.page, "Transport status");
     fido_state = info_row(card, ICON_STATE_USB, "State", "Unavailable");
     fido_creds = info_row(card, ICON_SAVED, "Credentials", "0");
@@ -760,7 +760,7 @@ static void enter_evilportal(lv_obj_t *parent)
 {
     portal_ui = {};
     portal_ui.tool = &web_tool_evilportal;
-    portal_ui.page = ui_create_app_page(parent, "Evil Portal", portal_back);
+    portal_ui.page = ui_create_main_page(parent, portal_back);
     if (!portal_consented) {
         lv_obj_t *card = ui_create_card(portal_ui.page, "Authorized use only");
         wrapped_text(card, "Creates a rogue AP and captures credentials. Use only on your own network or with written permission.", true);
@@ -864,7 +864,7 @@ static void enter_deauthflood(lv_obj_t *parent)
 {
     deauth_ui = {};
     deauth_ui.tool = &web_tool_deauthflood;
-    deauth_ui.page = ui_create_app_page(parent, "Deauth Flood", deauth_back);
+    deauth_ui.page = ui_create_main_page(parent, deauth_back);
     if (!deauth_consented) {
         lv_obj_t *card = ui_create_card(deauth_ui.page, "Authorized use only");
         wrapped_text(card, "Disconnects clients from an AP. Use only on your own network or with written permission.", true);
@@ -948,7 +948,7 @@ static void enter_beaconspam(lv_obj_t *parent)
 {
     beacon_ui = {};
     beacon_ui.tool = &web_tool_beaconspam;
-    beacon_ui.page = ui_create_app_page(parent, "Beacon Spam", beacon_back);
+    beacon_ui.page = ui_create_main_page(parent, beacon_back);
     if (!beacon_consented) {
         lv_obj_t *card = ui_create_card(beacon_ui.page, "Authorized use only");
         wrapped_text(card, "Floods nearby Wi-Fi lists with fake networks. Use only in a controlled environment you own.", true);

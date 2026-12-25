@@ -1169,7 +1169,7 @@ static void open_options_cb(lv_event_t *e)
 void ui_ble_scanner_enter(lv_obj_t *parent)
 {
     cleanup();
-    page_container = ui_create_app_page(parent, "BLE Scanner", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
 #if FACTORY_WATCH_UI
     {

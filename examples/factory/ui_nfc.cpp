@@ -587,7 +587,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_nfc_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "NFC Reader", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* The one verb, first on the page: nothing is read until it is tapped. */
     lv_obj_t *read_card = ui_create_card(page_container, NULL);
@@ -693,7 +693,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_nfc_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "NFC", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_t *card = ui_create_card(page_container, NULL);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 

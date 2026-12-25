@@ -35,6 +35,9 @@ public:
      * running, which is safe because their code is not in the instance. */
     void close_old_app();
 
+    /* nullptr when no app is open. Set from before create() until the app is destroyed. */
+    const AppDescription *current_app() const { return app_; }
+
     /* Passed on to the open app when it asked for them. */
     void theme_changed();
     void screen_off();

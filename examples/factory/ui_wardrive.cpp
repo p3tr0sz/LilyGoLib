@@ -120,7 +120,7 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *text, lv_event_cb_t c
 
 static void ui_wardrive_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Wardrive", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_flex_flow(page_container, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(page_container, 10, 0);
 

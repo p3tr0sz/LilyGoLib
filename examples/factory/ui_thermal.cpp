@@ -605,7 +605,7 @@ static void show_sensor_unavailable_msgbox(void)
     static const char *btns[] = {"OK", ""};
     sensor_msgbox = create_msgbox(
                         lv_scr_act(),
-                        "Thermal",
+                        ui_app_title(),
 #if THERMAL_HAS_MLX90640
                         "MLX90640 is not built into this board.\n"
                         "Connect and power an external MLX90640 thermal camera on the I2C pins to use this test.\n"
@@ -664,14 +664,14 @@ void ui_thermal_enter(lv_obj_t *parent)
     }
 
     if (!thermal_alloc_buffers()) {
-        page_container = ui_create_app_page(parent, "Thermal", back_event_handler);
+        page_container = ui_create_main_page(parent, back_event_handler);
         status_label = lv_label_create(page_container);
         lv_label_set_text(status_label, "No RAM for MLX90640 buffers");
         lv_obj_set_style_text_color(status_label, lv_color_hex(0xFF4444), 0);
         return;
     }
 
-    page_container = ui_create_app_page(parent, "Thermal", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_scrollbar_mode(page_container, LV_SCROLLBAR_MODE_OFF);
     lv_obj_remove_flag(page_container, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_row(page_container, 6, 0);

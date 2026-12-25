@@ -1285,6 +1285,17 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     return content;
 }
 
+const char *ui_app_title(void)
+{
+    const AppDescription *app = ui_app_host().current_app();
+    return app ? app->name : "";
+}
+
+lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb)
+{
+    return ui_create_app_page(parent, ui_app_title(), back_cb);
+}
+
 void ui_destroy_app_page(lv_obj_t *content)
 {
     if (!content) return;

@@ -308,7 +308,7 @@ Wi-Fi attack detection from passive capture. The blue-team counterpart of the of
 | `POST /api/airspace/start` | paired | → `{ok}`. Starts passive monitoring |
 | `POST /api/airspace/stop` | paired | → `{ok}` |
 
-Alerts are published as `airspace` events: `{type:"deauth_flood"|"beacon_flood"|"evil_twin", detail, bssid, rssi}`. `503 busy` while the watch's Wi-Fi Sniffer app is open (they share the promiscuous mode).
+Alerts are published as `airspace` events: `{type:"deauth_flood"|"beacon_flood"|"evil_twin", detail, bssid, rssi}`. `503 busy` while the watch's WiFi Sniffer app is open (they share the promiscuous mode).
 
 ### Sentinel (`sentinel`)
 

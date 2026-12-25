@@ -1310,7 +1310,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_nes_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "NES", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "Library");
     status_label = lv_label_create(card);

@@ -228,7 +228,7 @@ static void show_sensor_unavailable_msgbox(void)
     static const char *btns[] = {"OK", ""};
     sensor_msgbox = create_msgbox(
                         lv_scr_act(),
-                        "INA219",
+                        ui_app_title(),
 #if INA219_APP_HAS_DRIVER
                         "INA219 is not built into this board.\n"
                         "Connect and power an external INA219 module on the I2C pins to use this test.\n"
@@ -665,7 +665,7 @@ void ui_ina219_enter(lv_obj_t *parent)
         return;
     }
 
-    page_container = ui_create_app_page(parent, "INA219", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     create_dashboard_card();
     create_trend_card();
     create_details_card();

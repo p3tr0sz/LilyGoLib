@@ -1456,7 +1456,7 @@ static void show_error_and_back(lv_obj_t *parent, const char *msg)
 {
     static const char *btns[] = {"OK", ""};
     s_err_mbox = create_msgbox(lv_scr_act(),
-                                "Walkie Error", msg,
+                                ui_app_title(), msg,
                                 btns, err_ok_cb, NULL);
 }
 
@@ -1477,7 +1477,7 @@ void ui_walkie_enter(lv_obj_t *parent)
     }
 
     // --- Build the setup page; the talk session starts on "Start" ---
-    s_page = ui_create_app_page(parent, "Walkie Talkie", back_event_handler);
+    s_page = ui_create_main_page(parent, back_event_handler);
     build_setup_ui(s_page);
 }
 

@@ -295,7 +295,7 @@ void ui_net_radio_enter(lv_obj_t *parent)
     stream_paused = false;
     hw_get_network_audio_streams(stream_list);
 
-    page_container = ui_create_app_page(parent, "Net Radio", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
 #if FACTORY_WATCH_UI
     /* Stations first, then what's playing; the config file path stays off the

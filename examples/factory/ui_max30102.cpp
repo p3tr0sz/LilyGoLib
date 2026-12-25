@@ -463,7 +463,7 @@ static void create_device_card(void)
 void ui_max30102_enter(lv_obj_t *parent)
 {
     reset_measurement();
-    page_container = ui_create_app_page(parent, "MAX30102", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
 #if MAX30102_APP_HAS_DRIVER
     if (!max30102.begin(Wire, I2C_SPEED_FAST, MAX30102_I2C_ADDRESS)) {
