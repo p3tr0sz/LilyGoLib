@@ -60,8 +60,7 @@ TEST(ledger_counts_what_did_not_come_back_once_settled)
 TEST(ledger_keeps_the_worst_and_the_last_change_apart)
 {
     Bench b;
-    b.run("NFC", { 50000, 30000 }, { 50200, 30000 });     /* more than before: worst is still that */
-    EXPECT_EQ(b.ledger.rows()[0].worst_free, 200);
+    b.run("NFC", { 50000, 30000 }, { 50200, 30000 });
     b.run("NFC", { 50000, 30000 }, { 47000, 30000 });
     b.run("NFC", { 47000, 30000 }, { 46900, 22000 });
     const AppRamRow &row = b.ledger.rows()[0];
@@ -71,6 +70,14 @@ TEST(ledger_keeps_the_worst_and_the_last_change_apart)
     EXPECT_EQ(row.worst_free, -3000);
     EXPECT_EQ(row.last_largest, -8000);
     EXPECT_EQ(row.worst_largest, -8000);
+}
+
+TEST(ledger_takes_the_first_change_for_the_worst_even_when_more_is_there_than_before)
+{
+    Bench b;
+    b.run("NFC", { 50000, 30000 }, { 50200, 30500 });
+    EXPECT_EQ(b.ledger.rows()[0].worst_free, 200);
+    EXPECT_EQ(b.ledger.rows()[0].worst_largest, 500);
 }
 
 TEST(ledger_ignores_a_close_interrupted_by_the_next_open_and_that_open_too)

@@ -133,6 +133,19 @@ TEST(log_begins_a_new_file_without_an_empty_line_when_the_full_one_was_cut_off)
     EXPECT_TRUE(contents_of(folder.file("fail-previous.log")) == "123456");
 }
 
+TEST(log_counts_the_newline_after_a_cut_off_line)
+{
+    TemporaryFolder folder;
+    const std::string current = folder.file("fail.log");
+    for (const std::string line : { "ab", "abc" }) {
+        FILE *const cut_off = fopen(current.c_str(), "w");
+        fputs("123456", cut_off);
+        fclose(cut_off);
+        EXPECT_TRUE(RotatingLog(current.substr(0, current.size() - 4), 10).append(line));
+        EXPECT_EQ(contents_of(current), line == "ab" ? "123456\nab\n" : "abc\n");      /* 10 bytes fit, 11 do not */
+    }
+}
+
 TEST(log_works_again_when_the_card_is_back)
 {
     TemporaryFolder folder;
