@@ -26,13 +26,18 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 - `unit/hold`: merged (41cc272), all checks after the merge passed: host tests, API and UI tests on the simulator and the
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
-- `unit/memory`: written, reviewed three times, all findings fixed. Final checks are running. Then a fourth review, of the
-  fixes only (decided by the user for this unit).
-- `unit/contract`: written, the 12 findings of the first review are fixed. The second review is running. The first
-  reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
-- `unit/qr-code`: started on 2026-12-25 from `unit/contract` in a second session, "App platform: QR Code rewrite (pilot
-  1)". It is merged after `unit/contract`, by the coordinator. BLE Scan waits for it and for declared resources.
-- `unit/wifi`: Wi-Fi that does not get back on the network, started. It does not depend on the others.
+- `unit/memory`: the fourth review, of the fixes only, found nothing serious. Its minor findings are being fixed; then
+  the coordinator checks them and merges, without another review. The reviewers' tests are in `review-tests/memory/`.
+- `unit/contract`: the second review is running. Two serious findings so far, being fixed: events still reach an app
+  after it is destroyed (proven: focused text field), and an app that fills the screen gets no back swipe and leaves its
+  widgets behind. Because they are serious, a third full review follows. Added with the fixes: `ui_kit` headers for cards,
+  buttons, colours and keyboard, which the QR Code rewrite had to declare itself.
+- `unit/qr-code`: a second session, "App platform: QR Code rewrite (pilot 1)", from `unit/contract`. Written (8312956),
+  its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
+  coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
+  plan's "QRCode is `domain/` and `ui/`" is corrected at the merge. BLE Scan waits for it and for declared resources.
+- `unit/wifi`: Wi-Fi that does not get back on the network. Written (ac3c90c), checks and both builds passed, being
+  reviewed. Not on the watch yet; what to try there is under "Open checks".
 - `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
   `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge. Both also had an
   enum named `MemoryKind`; the one in `core/memory` is being renamed.
@@ -52,7 +57,7 @@ Next, in this order:
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
-7. Finish and merge `unit/wifi`, then try it on the watch, see "Open checks".
+7. Merge `unit/wifi`, then try it on the watch, see "Open checks".
 
 ## Rules for the work
 
@@ -96,7 +101,7 @@ Next, in this order:
 
 | Step | Unit | State |
 |---|---|---|
-| 1 | C++17 on the watch | Done. Starts on the watch and opens apps, 2026-12-25 |
+| 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | In progress, `unit/memory` |
@@ -156,7 +161,15 @@ On the watch:
   18:04 and 18:22, cause unknown. After a restart (18:24) and after the last Bluetooth app (18:46) it did not get back on
   the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
   point after 1 to 3 s instead of 20 s. From the code: `web_plat_net_tick()` keeps `s_sta_lost_since` over the pause.
-  Not tested: that the access point, or a new `WiFi.begin()` during a join, is what stops the watch from joining.
+  Found in the sources by `unit/wifi`: every `WiFi.begin()` disconnects first, so our own retry (after 5 s, then every
+  15 s) cut off any slower join; after disconnect reason 2 the core still says "connected", so nothing joined again.
+  Not proven on the watch, and why Wi-Fi is lost in the first place is unknown.
+- `unit/wifi` on the watch, with `/api/logs` saved after each step: time from "joining" to "on the network" after a
+  restart; BLE Scanner opened and closed once and five times quickly (no second "joining", no access point within 20 s);
+  router off for 2 minutes and on again, once with a phone on the access point; a wrong password; Wi-Fi off during a
+  join; no saved network and phone setup; 10 minutes of sleep, then a touch; an hour with the screen on, noting reasons.
+- For the user to decide: in light sleep, with no browser connected, the watch joins Wi-Fi again only after a touch or
+  an alarm. Changing that costs battery. Older than this work, left as it is.
 - That Power no longer restarts the watch by itself, now that `unit/hold` is merged. It happened once, at 18:24. With it:
   "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
