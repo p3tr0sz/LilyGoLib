@@ -8,7 +8,7 @@
 # tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing and Notifications, also runs under the thread sanitizer.
+# FailureRing, LineRing, Notifications and the Bluetooth scanner, also runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -56,6 +56,7 @@ echo "  ok   harness_reports_failure"
     "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
     "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
     "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
+    "$ROOT"/services/bluetooth_scan/*.cpp "$ROOT"/services/bluetooth_scan/tests/*.cpp \
     -o "$OUT.threads"
-echo "FailureRing, LineRing and Notifications under the thread sanitizer:"
+echo "FailureRing, LineRing, Notifications and the Bluetooth scanner under the thread sanitizer:"
 "$OUT.threads"
