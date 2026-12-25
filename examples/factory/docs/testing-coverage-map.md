@@ -68,7 +68,7 @@ full runs. See the `web-testing-gotchas` memory.
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config
   file and log under ASan/UBSan: a saved value keeps its meaning across firmware updates (0 Fast,
-  1 Balanced, 2 Save memory, 3 Extra fast), each speed asks for its draw-buffer rows, and the
+  1 Balanced, 2 Save memory; 3 was the withdrawn Extra fast and runs Fast), each speed asks for its draw-buffer rows, and the
   picker's order (fastest first) converts to and from the saved values.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).

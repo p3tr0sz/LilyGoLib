@@ -8,8 +8,8 @@
  * as a "[PROF] <pc> <caller> <caller's caller> ..." line, to be resolved with
  * addr2line against firmware.elf. Not compiled into normal builds.
  *
- * Other serial commands: '0'..'3' save that Display speed (by its saved value:
- * 0 Fast, 1 Balanced, 2 Save memory, 3 Extra fast) and restart;
+ * Other serial commands: '0'..'2' save that Display speed (by its saved value:
+ * 0 Fast, 1 Balanced, 2 Save memory) and restart;
  * "r<rows><newline>" restarts with a draw buffer of that many rows; 'b' swipes
  * back out of the open app (the Bluetooth apps pause Wi-Fi, so the web API
  * cannot reach the watch while one is open).
@@ -108,7 +108,7 @@ void perf_sampler_poll(void)
             Serial.println("[PERF] back swipe");
 #endif
         } else if (c >= '0' && c < '0' + DISPLAY_SPEED_COUNT) {
-            /* '0'..'3': save the Display speed with that saved value and restart, to compare them. */
+            /* '0'..'2': save the Display speed with that saved value and restart, to compare them. */
             display_speed_save((display_speed_t)(c - '0'));
             Serial.printf("[PERF] display speed %c, restarting\n", c);
             delay(200);

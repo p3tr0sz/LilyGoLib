@@ -91,10 +91,12 @@ TEST(a_choice_saved_by_an_older_build_keeps_its_meaning)
     EXPECT_EQ(DISPLAY_SPEED_SAVE_MEMORY, display_speed_saved());
 }
 
-TEST(extra_fast_is_saved_as_3)
+TEST(a_watch_that_saved_the_withdrawn_extra_fast_runs_fast)
 {
     saved_file("{\"speed\":3}");
-    EXPECT_EQ(DISPLAY_SPEED_EXTRA_FAST, display_speed_saved());
+    EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_saved());
+    EXPECT_EQ(68, display_speed_boot_rows());
+    EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_active());
 }
 
 TEST(a_saved_value_that_is_no_speed_reads_as_fast)
@@ -132,9 +134,6 @@ TEST(saving_something_that_is_no_speed_writes_nothing)
 
 TEST(each_speed_asks_for_its_rows)
 {
-    saved_file("{\"speed\":3}");
-    EXPECT_EQ(84, display_speed_boot_rows());
-    EXPECT_EQ(DISPLAY_SPEED_EXTRA_FAST, display_speed_active());
     saved_file("{\"speed\":0}");
     EXPECT_EQ(68, display_speed_boot_rows());
     EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_active());
@@ -158,8 +157,8 @@ TEST(the_active_speed_is_the_one_booted_with_not_the_one_saved_since)
 {
     saved_file("{\"speed\":0}");
     display_speed_boot_rows();
-    display_speed_save(DISPLAY_SPEED_EXTRA_FAST);
-    EXPECT_EQ(DISPLAY_SPEED_EXTRA_FAST, display_speed_saved());
+    display_speed_save(DISPLAY_SPEED_BALANCED);
+    EXPECT_EQ(DISPLAY_SPEED_BALANCED, display_speed_saved());
     EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_active());
 }
 
@@ -167,11 +166,10 @@ TEST(the_active_speed_is_the_one_booted_with_not_the_one_saved_since)
 
 TEST(the_picker_lists_the_speeds_fastest_first)
 {
-    EXPECT_STREQ("Extra fast\nFast\nBalanced\nSave memory", display_speed_options());
-    EXPECT_EQ(DISPLAY_SPEED_EXTRA_FAST, display_speed_at_option(0));
-    EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_at_option(1));
-    EXPECT_EQ(DISPLAY_SPEED_BALANCED, display_speed_at_option(2));
-    EXPECT_EQ(DISPLAY_SPEED_SAVE_MEMORY, display_speed_at_option(3));
+    EXPECT_STREQ("Fast\nBalanced\nSave memory", display_speed_options());
+    EXPECT_EQ(DISPLAY_SPEED_FAST, display_speed_at_option(0));
+    EXPECT_EQ(DISPLAY_SPEED_BALANCED, display_speed_at_option(1));
+    EXPECT_EQ(DISPLAY_SPEED_SAVE_MEMORY, display_speed_at_option(2));
 }
 
 TEST(each_line_down_the_picker_asks_for_fewer_rows)
@@ -208,12 +206,12 @@ TEST(a_line_that_is_not_in_the_picker_is_fast)
 
 TEST(fewer_rows_than_asked_for_goes_in_the_log)
 {
-    saved_file("{\"speed\":3}");
+    saved_file("{\"speed\":0}");
     display_speed_boot_rows();
     display_speed_boot_granted(42);
     EXPECT_EQ((size_t)1, s_log.size());
     if (s_log.size() == 1) {
-        EXPECT_STREQ("display: asked for a 84-row draw buffer in internal RAM, got 42", s_log[0].c_str());
+        EXPECT_STREQ("display: asked for a 68-row draw buffer in internal RAM, got 42", s_log[0].c_str());
     }
 }
 

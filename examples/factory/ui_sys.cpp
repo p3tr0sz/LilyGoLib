@@ -700,8 +700,8 @@ static bool run_sys_deferred_step()
                               display_speed_cb);
         /* Say what the setting trades, where the user makes the choice. */
         lv_obj_t *speed_note = lv_label_create(sys_deferred_card);
-        lv_label_set_text(speed_note, "Trades screen speed for app memory. Extra fast leaves the least "
-                          "memory for Wi-Fi and Bluetooth apps; Balanced and Save memory draw slower "
+        lv_label_set_text(speed_note, "Trades screen speed for app memory. Fast leaves the least memory "
+                          "for Wi-Fi and Bluetooth apps; Balanced and Save memory draw slower "
                           "but leave more. Restart to apply.");
         lv_label_set_long_mode(speed_note, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(speed_note, lv_pct(100));

@@ -14,19 +14,17 @@
  * Even row counts: the display's rounder only draws even-height strips, so an
  * odd row would never be used. Fast stops at 68 rows: 84 measured about 5%
  * faster per frame but takes 13 KB more of the RAM Wi-Fi and Bluetooth start
- * from (the table is in LV_Helper_v9.cpp), so 84 rows is Extra fast, for
- * whoever wants that trade. */
+ * from (the table is in LV_Helper_v9.cpp). */
 struct speed_choice_t {
     display_speed_t speed;
     uint16_t rows;
 };
 static const speed_choice_t PICKER[DISPLAY_SPEED_COUNT] = {
-    { DISPLAY_SPEED_EXTRA_FAST,  84 },
     { DISPLAY_SPEED_FAST,        68 },
     { DISPLAY_SPEED_BALANCED,    42 },
     { DISPLAY_SPEED_SAVE_MEMORY,  0 },
 };
-static const char PICKER_NAMES[] = "Extra fast\nFast\nBalanced\nSave memory";
+static const char PICKER_NAMES[] = "Fast\nBalanced\nSave memory";
 
 static display_speed_t s_active = DISPLAY_SPEED_FAST;
 static uint16_t s_asked_rows = 0;
