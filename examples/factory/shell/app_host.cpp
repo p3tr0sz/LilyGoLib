@@ -88,7 +88,7 @@ void AppHost::build(lv_obj_t *area)
 void AppHost::log_unheard_buttons()
 {
     char reason[64];
-    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->id);
+    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->name);
     stage_.log_refused("handle_button", reason);
 }
 

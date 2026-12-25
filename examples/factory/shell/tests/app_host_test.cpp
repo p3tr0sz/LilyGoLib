@@ -242,7 +242,7 @@ TEST(host_logs_an_app_that_waits_for_buttons_it_will_not_hear_of)
     Watch watch;
     const AppDescription app = app_with(create_with_buttons, "with-buttons");
     EXPECT_TRUE(watch.host.open(app));
-    EXPECT_EQ(times_traced("handle_button refused: not passed on to 'with-buttons' yet"), 1u);
+    EXPECT_EQ(times_traced("handle_button refused: not passed on to 'Sample' yet"), 1u);
     EXPECT_EQ(times_traced("shown"), 1u);
 }
 
