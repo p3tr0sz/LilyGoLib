@@ -180,6 +180,12 @@ On the watch:
   deleted before the rename; the Mac cannot show a fault there); the 12 KB of room it asks for (calculated, not
   measured); the history after light sleep; a soak run while Wi-Fi is down.
 
+- `unit/owners`: how long Recorder waits for the microphone of a desktop recording, in `/api/logs`: "recording ended, the
+  microphone is free after … ms" (12 ms in the simulator; a read of the watch's driver may take 100 ms). The recording is
+  whole, and Recorder records at once. Desktop music stops for Player and Recorder without a click or a rest of the
+  file. LoRa Hub and LoRaWAN keep the frequency they set for longer than 2 s after the desktop listened, and the
+  desktop receives again afterwards. LoRaWAN, Recorder, Player and Net Radio are not in the simulator.
+
 With a real card: none yet.
 
 ## Review findings not fixed
@@ -205,6 +211,12 @@ With a real card: none yet.
 - A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
   shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
   the pager; read in the code only. For small units of their own.
+- The beep of Presence claims no speaker (decided). While Recorder plays or Walkie Talkie talks it disturbs the sound, and
+  its end switches the amplifier off under them.
+- Walkie Talkie is described as "over LoRa" but talks over ESP-NOW (`shell/old_apps/radio_apps.cpp`). `ui_radio.cpp` and
+  `ui_audio.cpp` belong to no app in the list any more. To clean up in step 3.
+- `POST /api/audio/stop` of the desktop also ends what the watch's own Player plays. So it was before; the new
+  contract would allow to refuse it.
 - The desktop test "Nearby peer appears in separate list" fails now and then.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in

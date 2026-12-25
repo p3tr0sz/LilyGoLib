@@ -431,7 +431,8 @@ Then the resource rules:
 2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
    needs; 0 is not checked. The order is: resources taken, need checked, buffers allocated, app created. The need is
    checked after the resources, because they decide what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some.
-   A refusal gives the resources back and uses the same notice as a resource error. A refused buffer is a real
+   So Recorder refused for its memory has already ended a recording of the web desktop, which is saved; accepted on
+   2026-12-25. A refusal gives the resources back and uses the same notice as a resource error. A refused buffer is a real
    failed allocation, so the Monitor lists it with the app's name, size and kind; an unmet need only counts as a
    refusal. A mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run
    time such an app does not open.
@@ -443,8 +444,37 @@ Then the resource rules:
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate
    restart: it must confirm a pending firmware image first (see the rollback plan). Build it only if step 1
    shows an app that needs it: a restart on a watch interrupts tracking, alarms and Bluetooth.
-5. **One owner per shared part.** Microphone, speaker, NFC and each radio have one owner at a time. Recorder,
-   Mic, LoRaWAN and LoRa Hub declare nothing today; fix those four first.
+5. **One owner per shared part** (built: `lifecycle/one_owner_part.h`, `lifecycle/watch_parts.h`). Microphone, speaker,
+   LoRa radio and NFC have one owner at a time, an open app or the web desktop; Wi-Fi and Bluetooth, which several use
+   at once, keep their gate and their counter. An app declares its parts in its resources and holds them until it
+   closes. It cannot be asked to let go. The desktop can, before the app is built; if it does not let go within the
+   limit, the app is refused: "Microphone is in use by the web desktop." The other way round the desktop answers
+   `503 busy`: "Close Recorder on the watch to use it here".
+
+   | Part | Apps | What the desktop does when one opens |
+   |---|---|---|
+   | Microphone | Recorder, Walkie Talkie | Its recording ends and is saved. The app waits for the microphone, not for the card: one read, 1 s at most |
+   | Microphone, if free | Mic, Music Eyes, FM Radio | It goes on recording, and the app is refused |
+   | Speaker | Recorder, Walkie Talkie, FM Radio, Player, Net Radio, I2S Test, NES | Its music stops, 0.3 s at most |
+   | LoRa radio | LoRa Hub, LoRaWAN, Sub-G | It leaves the radio in standby at the default settings |
+
+   Decided by the user on 2026-12-25: a recording is worth more than opening Mic or Music Eyes, which only show what
+   they hear. So those two take the microphone only if it is free; FM Radio uses it for a picture too and does the same.
+
+   What else is different from before:
+
+   - Recorder, Player, Net Radio and Walkie Talkie really stop the desktop's music. It used to go on under the app.
+   - The desktop leaves the LoRa radio before the app opens. It used to do so up to a second later, and then set
+     the radio back to its default frequency under the app.
+   - Opening an app can take up to 1 s longer while the desktop records or plays, normally a few hundredths.
+   - On other boards the desktop does not play while I2S Test, NES or FM Radio is open, nor record while FM Radio is.
+   - An app that is refused for its memory has already ended the recording or the music (item 2, the order of opening).
+
+   Not covered, on purpose. Short sounds (Presence, GNSS, LED Strip, the start of the watch) claim nothing. Recordings of
+   the desktop still end for Player and Net Radio, which hold no microphone, and its LoRa still rests while Walkie Talkie
+   is open, which talks over ESP-NOW: these are the last lists of app names in `web_tool_recorder.cpp` and
+   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts, so an app
+   and the desktop can still disturb each other there.
 
 Done when every app that uses a radio, audio or a large buffer declares it, and the soak test shows no app
 that keeps internal RAM after closing.
@@ -457,7 +487,7 @@ merge, so this can pause at any point.
 1. **Two pilots, by hand and in order.** QRCode is the simplest. BLE Scan has a radio, a task, sub-pages and web routes.
    Then review the contract once with what they taught, before any agent copies the pattern.
 2. **Small apps:** Stopwatch, Timer, Alarm, Compass, Vibration, Help, SD Info, DisplayTest, Power, sensors.
-3. **Apps that declare no resources today:** Recorder, Mic, LoRaWAN, LoRa Hub. They come before the other large ones,
+3. **Recorder, Mic, LoRaWAN, LoRa Hub.** They declare their parts since step 2. They come before the other large ones,
    because they are the likeliest memory problems.
 4. **Connected apps:** WiFi, WiFi Analyzer, WiFi Tools, BLE HID, Net Radio, Player, NFC, GNSS, Track Log, Wardrive.
 5. **Security tools**, now together in `ui_nucleo_tools.cpp` and the `web_tool_*` files: one folder each.
