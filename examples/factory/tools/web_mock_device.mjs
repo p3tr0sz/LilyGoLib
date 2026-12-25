@@ -164,7 +164,11 @@ async function termExec(cwd, line) {
   else if (cmd === 'uptime') add(`${Math.floor(process.uptime())} s`);
   else if (cmd === 'date') add(`${Math.floor(Date.now() / 1000)} (UTC epoch)`);
   else if (cmd === 'ver' || cmd === 'version') add(`${FW}  twatch-ultra`);
-  else if (cmd === 'logs') add('(no log lines yet)');
+  else if (cmd === 'logs') {
+    const n = parseInt(rest, 10);
+    const tail = logs.slice(-(n > 0 && n <= 200 ? n : 20));
+    if (tail.length) tail.forEach((l) => add(l.text)); else add('(no log lines yet)');
+  }
   else if (cmd === 'reboot') add('Rebooting…');
   else if (cmd === 'clear') { /* front-end handles it */ }
   else { add(`${cmd}: command not found (try help)`); status = 127; }

@@ -140,6 +140,9 @@ void setup()
     heap_caps_malloc_extmem_enable(PSRAM_MALLOC_THRESHOLD);
 
     Serial.begin(115200);
+#if FACTORY_WEB
+    web_log_begin();
+#endif
 
     xSemaphore = xSemaphoreCreateRecursiveMutex();
     if (xSemaphore == NULL) {
