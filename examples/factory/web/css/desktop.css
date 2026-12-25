@@ -401,6 +401,25 @@ textarea.field { min-height: 80px; resize: vertical; }
 /* selected state for a pickable list row (Deauth targets, KARMA probes) */
 .list button.note.sel { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); border-radius: var(--radius-s); }
 
+/* memory (Monitor) */
+.memory { display: flex; flex-direction: column; gap: 14px; }
+.mem-lists[hidden], .mem-status:empty { display: none; }
+.memory p { margin: 0 0 8px; font-size: 13px; }
+.memory .stats { margin-bottom: 10px; }
+.mem-lists { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
+canvas.mem-chart { height: 160px; touch-action: pan-y; }
+.mem-plot { position: relative; }
+.memory .mem-none { position: absolute; top: 28%; left: 0; right: 0; text-align: center; margin: 0; }
+.mem-axis { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.mem-pointed { color: var(--text); text-align: right; }
+.memory .legend { margin-bottom: 8px; }
+.memory .legend i { width: 14px; }
+.memory .legend .mem-key-free { background: var(--text); }
+.memory .legend .mem-key-largest { height: 10px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.memory .legend .mem-key-bluetooth { height: 0; border-top: 1px dashed var(--text-2); }
+.mem-table { overflow-x: auto; }
+.mem-table .tbl th { background: transparent; }
+
 /* tables (scanners, recordings) */
 .tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-2); padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); }

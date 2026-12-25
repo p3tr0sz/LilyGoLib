@@ -14,6 +14,7 @@ python3 "$TOOLS/app_titles_test.py"
 "$TOOLS/run_ui_kit_host_test.sh"
 "$TOOLS/run_display_speed_host_test.sh"
 node --test --test-reporter=spec "$TOOLS/patient_request_test.mjs" "$TOOLS/watch_client_test.mjs" \
-    "$TOOLS/soak_session_test.mjs" "$TOOLS/web_api_test_memory_test.mjs"
+    "$TOOLS/soak_session_test.mjs" "$TOOLS/web_api_test_memory_test.mjs" "$TOOLS/monitor_memory_test.mjs" \
+    "$TOOLS/program_blocks_test.mjs"
 "$TOOLS/run_hw_config_host_test.sh"
 node "$TOOLS/fresh_watch_test.mjs"
