@@ -488,7 +488,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 
 | App | Where | Bytes |
 |---|---|---|
-| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch` | 6,892 + 6,892 |
+| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch`, `:1031` `s_hid_req`; `fido2_crypto.cpp:20` `s_entropy` | 6,892 + 6,892 + 2,048 + 640 |
 | Presence | `web_tool_presence.cpp:492` `s_csi_queue`, `:107` `s_csi_history` | 1,152 + 960 |
 | BadUSB | `ui_bad_usb.cpp:44` `scripts`, `:46` `dropdown_options` | 2,304 + 768 |
 | WiFi Sniffer | `web_tool_sniffer.cpp:59` `s_aps`, `:68` `s_hs` | 1,536 + 888 |
@@ -521,7 +521,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Mic | `ui_microphone.cpp:29` `wave_points` | 3,072 |
 | GNSS | `ui_gnss.cpp:88` `gnss_param` | about 1,740 |
 | NFC Card | `ui_nfc_emulation.cpp:75` `capture_names` | 1,536 |
-| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,344 |
+| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,632 |
 
 **Taken while the app is open:**
 
@@ -531,7 +531,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Player, Net Radio | `hal_interface.cpp:1376` network buffer, `:1402` local files | 8 to 128 KB and 2 to 16 KB, by what fits; PSRAM first |
 | Thermal | `ui_thermal.cpp:118` to `:123` picture, frame and calibration | 38,400 + 3,072 + about 3,300 and the calibration table, PSRAM, fallback |
 | SI4735 Radio | `ui_si4735_radio_wf.cpp:49` waterfall | 30,400, PSRAM, fallback |
-| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; internal for speed |
+| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; PSRAM, fallback |
 | Terminal, Scripts | `ui_terminal.cpp:25`, `ui_script.cpp:29` log text | grows to 8,192 each, stays after closing |
 | Track Log | `ui_track_logger.cpp:96`, `:97` points | 7,200 + 1,440, PSRAM, fallback |
 | Files | `ui_sd_manager.cpp:89` list, `:817` text viewer | 3,584 + 4,096, PSRAM, fallback |
@@ -542,7 +542,8 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | IR | recorded signals in the player, recorder and universal remote | by length |
 
 Task stacks are internal RAM too, but the system takes them, so they count in `min_largest_internal` and not as
-buffers: LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie Talkie 2 × 4,096.
+buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie
+Talkie 2 × 4,096.
 
 ## Step 4: packages, starting with browser apps
 
