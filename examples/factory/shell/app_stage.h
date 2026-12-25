@@ -9,6 +9,12 @@
 
 class AppStage {
 public:
+    virtual bool is_ui_thread() = 0;        /* the one thread LVGL and the apps live on */
+    virtual void log_refused(const char *call, const char *reason) = 0;
+
+    /* Runs the job on the UI thread once whatever runs now has returned. false: no memory for it. */
+    virtual bool run_soon(void (*job)(void *), void *user_data) = 0;
+
     /* The empty tile an app is built on; nullptr while the screen is locked. */
     virtual lv_obj_t *area() = 0;
 

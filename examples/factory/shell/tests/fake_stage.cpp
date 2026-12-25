@@ -39,6 +39,19 @@ void ui_destroy_app_page(lv_obj_t *)
     trace().push_back("page gone");
 }
 
+bool FakeStage::run_soon(void (*job)(void *), void *user_data)
+{
+    if (!has_no_memory) jobs_.push_back([=] { job(user_data); });
+    return !has_no_memory;
+}
+
+void FakeStage::run_jobs()
+{
+    const std::vector<std::function<void()>> jobs = std::move(jobs_);
+    jobs_.clear();
+    for (const auto &job : jobs) job();
+}
+
 lv_obj_t *FakeStage::area()
 {
     return is_locked ? nullptr : &s_area;

@@ -7,6 +7,7 @@
 #include "shell/app_stage.h"
 #include "ui_kit/page.h"
 
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -21,6 +22,14 @@ class FakeStage final : public AppStage {
 public:
     FakeStage() { trace().clear(); }
 
+    bool is_ui_thread() override { return !is_other_thread; }
+    void log_refused(const char *call, const char *reason) override
+    {
+        trace().push_back(std::string(call) + " refused: " + reason);
+    }
+    bool run_soon(void (*job)(void *), void *user_data) override;
+    void run_jobs();            /* what LVGL does once the callback that runs now has returned */
+
     lv_obj_t *area() override;
     bool take_resources(const AppDescription &app) override;
     void before_build(const AppDescription &app) override;
@@ -32,4 +41,9 @@ public:
 
     bool is_locked = false;
     bool refuses = false;
+    bool is_other_thread = false;
+    bool has_no_memory = false;
+
+private:
+    std::vector<std::function<void()>> jobs_;
 };

@@ -36,8 +36,16 @@ template <typename Call> bool AppHost::call_app(Call call)
     return returned;
 }
 
+bool AppHost::is_wrong_thread(const char *call)
+{
+    if (stage_.is_ui_thread()) return false;
+    stage_.log_refused(call, "not on the UI thread");
+    return true;
+}
+
 bool AppHost::open(const AppDescription &app)
 {
+    if (is_wrong_thread("open")) return false;
     lv_obj_t *area = stage_.area();
     if (!area || app_ || in_app_) return false;
     if (!stage_.take_resources(app)) return false;
@@ -69,6 +77,21 @@ void AppHost::build(lv_obj_t *area)
 
 void AppHost::close()
 {
+    if (is_wrong_thread("close") || !app_ || is_close_asked_) return;
+    is_close_asked_ = stage_.run_soon(close_job, this);
+    if (!is_close_asked_) stage_.log_refused("close", "no memory for it");
+}
+
+/* The app may be gone by now, and another one open: that one was not asked to close. */
+void AppHost::close_job(void *host)
+{
+    AppHost &self = *static_cast<AppHost *>(host);
+    if (self.is_close_asked_) self.close_old_app();
+}
+
+void AppHost::close_old_app()
+{
+    if (is_wrong_thread("close") || !app_) return;
     if (in_app_) {
         close_when_returned_ = true;
         return;
@@ -101,46 +124,48 @@ template <typename Call> void AppHost::tell_app(Call call)
 
 void AppHost::theme_changed()
 {
-    if (instance_.theme) tell_app([&] { instance_.theme->theme_changed(); });
+    if (!is_wrong_thread("theme_changed") && instance_.theme) tell_app([&] { instance_.theme->theme_changed(); });
 }
 
 void AppHost::screen_off()
 {
-    if (instance_.power) tell_app([&] { instance_.power->screen_off(); });
+    if (!is_wrong_thread("screen_off") && instance_.power) tell_app([&] { instance_.power->screen_off(); });
 }
 
 void AppHost::screen_on()
 {
-    if (instance_.power) tell_app([&] { instance_.power->screen_on(); });
+    if (!is_wrong_thread("screen_on") && instance_.power) tell_app([&] { instance_.power->screen_on(); });
 }
 
+/* Everything that asks for a close looks at app_ first, so from here on a request does nothing. */
 void AppHost::destroy_app()
 {
-    std::unique_ptr<AppScreen> screen = std::move(instance_.screen);
-    instance_ = AppInstance();          /* nobody calls into it from here on */
-    call_app([&] { screen.reset(); });
-    close_when_returned_ = false;       /* it is closing already */
     app_ = nullptr;
-    if (page_) {
-        lv_obj_t *page = page_;
-        page_ = nullptr;
-        ui_destroy_app_page(page);
-    }
+    close_when_returned_ = false;
+    is_close_asked_ = false;
+    std::unique_ptr<AppScreen> screen = std::move(instance_.screen);
+    instance_ = AppInstance();
+    call_app([&] { screen.reset(); });
+    if (page_) ui_destroy_app_page(std::exchange(page_, nullptr));
+}
+
+void AppHost::return_to_launcher()
+{
+    stage_.give_back_resources();
+    stage_.show_launcher();
 }
 
 void AppHost::leave()
 {
     destroy_app();
-    stage_.give_back_resources();
-    stage_.show_launcher();
+    return_to_launcher();
 }
 
 void AppHost::fail()
 {
     const AppDescription &app = *app_;
-    close_when_returned_ = false;
     destroy_app();
     stage_.clear_area();
-    leave();
+    return_to_launcher();
     stage_.say_app_stopped(app);
 }

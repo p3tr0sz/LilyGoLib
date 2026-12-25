@@ -30,7 +30,7 @@ static void clean_up(lv_obj_t *)
 static void clean_up_and_close(lv_obj_t *root)
 {
     clean_up(root);
-    s_host->close();
+    s_host->close_old_app();
 }
 
 static app_t s_whole = { setup, clean_up, nullptr };
@@ -72,6 +72,19 @@ TEST(old_app_is_set_up_once_and_cleans_up_itself)
     EXPECT_EQ(times_traced("resources back"), 1u);
 }
 
+TEST(close_rule_6_old_app_closes_at_once_and_only_once)
+{
+    OldWatch watch;
+    const AppDescription app = old_description<s_whole>();
+    watch.host.open(app);
+    trace().clear();
+    watch.host.close_old_app();
+    EXPECT_TRUE(trace() == (Trace{ "resources back", "launcher" }));
+    watch.host.close_old_app();
+    EXPECT_EQ(times_traced("launcher"), 1u);
+    EXPECT_EQ(times_traced("resources back"), 1u);
+}
+
 TEST(old_app_that_was_refused_is_neither_set_up_nor_cleaned_up)
 {
     OldWatch watch;
@@ -105,7 +118,7 @@ TEST(old_app_without_handlers_does_not_crash)
     OldWatch watch;
     const AppDescription empty = old_description<s_empty>();
     EXPECT_TRUE(watch.host.open(empty));
-    watch.host.close();
+    watch.host.close_old_app();
     EXPECT_EQ(times_traced("resources back"), 1u);
     const AppDescription broken = old_description<s_broken_without_exit>();
     EXPECT_TRUE(watch.host.open(broken));
