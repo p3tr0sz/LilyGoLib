@@ -15,6 +15,7 @@
 //               GET  /api/_dev/input                the last /api/input body
 //               POST /api/_dev/theme {preset}        switch the watch's colour preset
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
+//               POST /api/_dev/memory {free, largest | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -35,6 +36,7 @@ import { promises as fsp, existsSync, mkdirSync, statfsSync, createReadStream } 
 import { join, normalize, extname, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { createMockMemory } from './web_mock_memory.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -56,7 +58,7 @@ const ROOTS = { sd: join(ROOT, 'sd'), flash: join(ROOT, 'flash') };
 for (const d of Object.values(ROOTS)) mkdirSync(d, { recursive: true });
 
 const CAPS = ['files', 'files.flash', 'sd', 'settings', 'time', 'screen', 'input', 'display', 'term', 'script', 'automation',
-  'monitor', 'notify', 'sensors.imu', 'gnss', 'lora', 'nfc', 'recorder', 'audio.play', 'wifi.scan', 'ble.scan', 'link.espnow', 'usb.hid', 'wifi.tools', 'ota',
+  'monitor', 'memory', 'notify', 'sensors.imu', 'gnss', 'lora', 'nfc', 'recorder', 'audio.play', 'wifi.scan', 'ble.scan', 'link.espnow', 'usb.hid', 'wifi.tools', 'ota',
   'wifi.sniffer', 'airspace', 'sentinel', 'presence.peers', 'presence.csi', 'presence.faro', 'presence.alarm', 'presence.history', 'fido2',
   'evil.portal', 'evil.portal.templates', 'evil.portal.customTemplates', 'evil.portal.twin', 'evil.portal.karma', 'evil.portal.settings',
   'evil.portal.clone', 'evil.portal.verify', 'evil.portal.coherentTwin', 'deauth.flood', 'deauth.campaign', 'deauth.health',
@@ -1340,6 +1342,7 @@ function log(text) {
 
 // The app open on the watch (POST /api/_dev/app): the watch UI wins, the tool answers 503 busy.
 let watchApp = '';
+const memory = createMockMemory(uptimeMs, () => watchApp);
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
   audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
   hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
@@ -1687,6 +1690,10 @@ const otaState = () => ({ slot: ota.slot, other_slot: ota.other_slot, state: ota
 async function toolsRoute(req, res, url, path) {
   const m = req.method;
   if (path === '/api/monitor' && m === 'GET') return json(res, 200, monitor());
+  if (path === '/api/memory' && m === 'GET') return json(res, 200, memory.report());
+  if (DEV && path === '/api/_dev/memory' && m === 'POST') {
+    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, fail or settle_ms');
+  }
   if (path === '/api/term' && m === 'POST') { const b = await readJSON(req); return json(res, 200, await termExec(typeof b?.cwd === 'string' ? b.cwd : '/sd', typeof b?.line === 'string' ? b.line : '')); }
   if (path === '/api/script/run' && m === 'POST') {
     const b = await readJSON(req);

@@ -7,6 +7,7 @@
 
 #if FACTORY_WEB
 
+#include "apps/monitor/web/memory_routes.h"
 #include "ui_define.h"
 #include "ui_watch_shell.h"     /* ui_app_register_name */
 #include <lvgl.h>
@@ -21,6 +22,7 @@
 /* The tools this board has. A tool left out here has no routes (404) and no capability. */
 static const web_tool_t *const TOOLS[] = {
     &web_tool_monitor,
+    &web_tool_memory,
     &web_tool_notify,
 #if FACTORY_HAS_MOTION_SENSOR
     &web_tool_sensors,
@@ -92,6 +94,10 @@ bool web_tools_handle(web_req_t *r)
         return true;
     }
     if (web_lifecycle_dev_handle(r)) return true;
+    if (web_memory_dev_handle(r)) return true;
+#endif
+#if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
+    if (web_soak_dev_handle(r)) return true;
 #endif
     for (const web_tool_t *t : TOOLS) {
         if (t->handle(r)) return true;
