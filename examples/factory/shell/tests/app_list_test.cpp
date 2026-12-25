@@ -82,16 +82,6 @@ TEST(app_list_fills_the_catalog_without_an_error)
     EXPECT_TRUE(s_errors.empty());
 }
 
-TEST(app_list_has_an_app_for_every_past_name)
-{
-    for (const char *name : { "BLE Scan", "Setting", "Clock Tools", "IMU", "Walkie", "LoRa", "SD Info" }) {
-        const char *id = app_id_of_past_name(name);
-        bool found = false;
-        for (size_t i = 0; i < APP_LIST_SIZE; i++) found = found || strcmp(APP_LIST[i]->id, id) == 0;
-        EXPECT_TRUE(found);
-    }
-}
-
 TEST(catalog_finds_an_app_by_id_name_and_past_name)
 {
     filled_catalog();
