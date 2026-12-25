@@ -6,7 +6,10 @@
 #include "host_test.h"
 #include "lifecycle_test_platform.h"
 
+#include "../core/memory/app_ram_observer.h"
 #include "../lifecycle/ram_watch.h"
+
+#include <string>
 
 static void fresh(void)
 {
@@ -83,6 +86,39 @@ TEST(long_app_name_is_cut_not_overflowed)
     ram_watch_app_opened("An app name far longer than any watch screen could ever show");
     EXPECT_STREQ(test_platform_log(),
                  "open 'An app name far longer than any': free_internal=1 largest_internal=1\n");
+}
+
+namespace {
+
+struct heard_apps final : AppRamObserver {
+    std::string log;
+    void app_opened(const char *app, internal_ram_t before) override
+    {
+        log += std::string("opened ") + app + " " + std::to_string(before.free) + "\n";
+    }
+    void app_refused() override { log += "refused\n"; }
+    void app_closed() override { log += "closed\n"; }
+};
+
+}  // namespace
+
+TEST(observer_hears_each_open_refusal_and_close_once)
+{
+    fresh();
+    heard_apps heard;
+    ram_watch_set_observer(&heard);
+    test_platform_set_ram(40960, 20480);
+    ram_watch_app_closed();                      /* nothing open: nothing to tell */
+    ram_watch_app_opened("Timer");
+    ram_watch_app_closed();
+    ram_watch_app_closed();
+    ram_watch_app_opened("BLE Scan");
+    ram_watch_app_refused("no memory");
+    ram_watch_app_closed();
+    ram_watch_set_observer(nullptr);
+    ram_watch_app_opened("Unheard");
+    ram_watch_app_closed();
+    EXPECT_STREQ(heard.log.c_str(), "opened Timer 40960\nclosed\nopened BLE Scan 40960\nrefused\n");
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

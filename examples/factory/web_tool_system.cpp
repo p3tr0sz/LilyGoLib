@@ -7,7 +7,7 @@
 #if FACTORY_WEB
 
 #include "lifecycle/boot_marks.h"
-#include "lifecycle/memory_probe.h"
+#include "core/memory/memory_probe.h"
 #include "psram_static.h"
 #include "web_log_sd.h"
 #include <string.h>

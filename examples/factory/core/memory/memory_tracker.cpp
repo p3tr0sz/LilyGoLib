@@ -1,0 +1,121 @@
+/**
+ * @file  memory_tracker.cpp
+ * @brief Watches internal RAM (memory_tracker.h).
+ */
+#include "memory_tracker.h"
+
+#include <cstdio>
+#include <new>
+
+static constexpr uint32_t kDrainEveryMs = 1000;
+/* Finding the largest block walks the heap under its lock: often enough to notice, too rarely to be felt. */
+static constexpr uint32_t kCheckEveryMs = 2000;
+static constexpr size_t kRecentFailures = 16;
+static constexpr size_t kLogFileBytes = 16 * 1024;
+/* A caller that retries for ever must not wear out the flash; the log in RAM still gets every line. */
+static constexpr uint32_t kFileLinesPerMinute = 16;
+
+static std::string failure_line(const MemoryFailure &f)
+{
+    char line[256];
+    snprintf(line, sizeof(line),
+             "alloc failed: %u bytes caps=0x%x in %s task='%s' app='%s' at %u ms free_internal=%u largest_internal=%u",
+             (unsigned)f.allocation.size, (unsigned)f.allocation.caps, f.allocation.function, f.allocation.task,
+             f.app, (unsigned)f.allocation.uptime_ms, (unsigned)f.ram.free, (unsigned)f.ram.largest);
+    return line;
+}
+
+bool MemoryTracker::Interval::due(uint32_t now_ms)
+{
+    if (started_ && since_last_.elapsed(now_ms) < every_ms_) return false;
+    started_ = true;
+    since_last_.start(now_ms);
+    return true;
+}
+
+MemoryTracker::MemoryTracker(Probe probe, MemoryListener &listener, const MemoryLimits &limits)
+    : probe_(probe), listener_(listener), ledger_(limits.settle_ms), alarm_(limits.low_level, limits.low_margin),
+      drain_(kDrainEveryMs), check_(kCheckEveryMs), minute_(RamHistory::kSampleEverySeconds * 1000)
+{
+}
+
+void MemoryTracker::keep_failures_in(const std::string &base)
+{
+    log_ = std::make_unique<RotatingLog>(base, kLogFileBytes);
+}
+
+void MemoryTracker::app_opened(const char *app, internal_ram_t before)
+{
+    take_failures();          /* those so far are not this app's */
+    snprintf(open_app_, sizeof(open_app_), "%s", app ? app : "");
+    ledger_.opened(open_app_, before);
+}
+
+void MemoryTracker::app_refused()
+{
+    take_failures();          /* while the app still has its name on them */
+    open_app_[0] = '\0';
+    ledger_.refused();
+}
+
+void MemoryTracker::app_closed()
+{
+    take_failures();
+    open_app_[0] = '\0';
+    ledger_.closed();
+}
+
+void MemoryTracker::poll(uint32_t now_ms)
+{
+    if (minute_.due(now_ms)) {
+        history_.add(probe_());
+        file_lines_left_ = kFileLinesPerMinute;
+    }
+    if (drain_.due(now_ms)) take_failures();
+    if (ledger_.settles_now(now_ms)) ledger_.settled(probe_());
+    if (check_.due(now_ms)) {
+        const internal_ram_t now = probe_();
+        if (alarm_.falls_low(now.largest)) listener_.memory_low(now);
+    }
+}
+
+void MemoryTracker::take_failures()
+{
+    /* At most one ring's worth: writing them down can itself fail to allocate. */
+    for (uint32_t i = 0; i < FailureRing::kSlots; i++) {
+        MemoryFailure failure = {};
+        if (!ring_.take(failure.allocation)) return;
+        snprintf(failure.app, sizeof(failure.app), "%s", open_app_);
+        failure.ram = probe_();
+        ledger_.failed(failure.app);
+        try {
+            keep(failure);
+        } catch (const std::bad_alloc &) {
+            /* No memory to write down that there is no memory; the per-app count has it. */
+        }
+    }
+}
+
+void MemoryTracker::keep(const MemoryFailure &failure)
+{
+    const std::string line = failure_line(failure);
+    listener_.allocation_failed(line.c_str());
+    if (log_ && file_lines_left_ > 0) {
+        file_lines_left_--;
+        log_->append(line);
+    }
+    if (recent_.size() >= kRecentFailures) recent_.erase(recent_.begin());
+    recent_.push_back(failure);
+}
+
+MemorySnapshot MemoryTracker::snapshot() const
+{
+    MemorySnapshot out;
+    out.now = probe_();
+    out.failures = recent_;
+    out.dropped = ring_.dropped();
+    out.apps = ledger_.rows();
+    out.history.reserve(history_.size());
+    for (size_t i = 0; i < history_.size(); i++) out.history.push_back(history_.at(i));
+    return out;
+}

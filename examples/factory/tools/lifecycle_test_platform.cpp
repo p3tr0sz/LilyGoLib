@@ -6,7 +6,7 @@
 #include "lifecycle_test_platform.h"
 
 #include "../lifecycle/lifecycle_log.h"
-#include "../lifecycle/memory_probe.h"
+#include "../core/memory/memory_probe.h"
 
 #include <string>
 

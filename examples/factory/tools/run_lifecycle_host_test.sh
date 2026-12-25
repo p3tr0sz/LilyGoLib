@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Build and run the host tests of the app-lifecycle building blocks (examples/factory/lifecycle/).
+# Build and run the host tests of the app-lifecycle building blocks (examples/factory/lifecycle/), of core/
+# and of the parts of services/ and apps/ that need no watch.
 #
 # Every .cpp directly in lifecycle/ is a pure block (no ESP-IDF, Arduino or LVGL) and is built
 # here; platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not.
 # Tests are tools/lifecycle_test_*.cpp (one per block) plus the fake platform half
-# (tools/lifecycle_test_platform.cpp), compiled with the address and UB sanitizers. Run from anywhere.
+# (tools/lifecycle_test_platform.cpp), compiled with the address and UB sanitizers. Newer code keeps its tests
+# beside it, in the tests/ folder of its part of core/, services/ and apps/, and is found there.
+# FailureRing, which several tasks write at once, also runs under the thread sanitizer. Run from anywhere.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -13,8 +16,10 @@ BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
 trap 'rm -rf "$BUILD"' EXIT
 OUT="$BUILD/test"
 
-BLOCKS=( "$ROOT"/lifecycle/*.cpp )
-TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp )
+BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
+         "$ROOT"/apps/*/application/*.cpp )
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
+        "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
@@ -29,3 +34,10 @@ fi
 echo "  ok   harness_reports_failure"
 
 "$OUT"
+
+"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
+    "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
+    "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
+    -o "$OUT.threads"
+echo "FailureRing under the thread sanitizer:"
+"$OUT.threads"
