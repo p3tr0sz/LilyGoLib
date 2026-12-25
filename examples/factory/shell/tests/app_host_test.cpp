@@ -21,6 +21,28 @@ TEST(host_whole_screen_app_gets_no_page)
     EXPECT_EQ(times_traced("destroyed"), 1u);
 }
 
+TEST(host_whole_screen_app_after_a_titled_one_destroys_no_page)
+{
+    Watch watch;
+    watch.host.open(watch.app);
+    press_back();
+    AppDescription whole_screen = watch.app;
+    whole_screen.frame = AppFrame::WholeScreen;
+    watch.host.open(whole_screen);
+    trace().clear();
+    watch.host.close_old_app();
+    EXPECT_EQ(times_traced("page gone"), 0u);
+    EXPECT_EQ(times_traced("destroyed"), 1u);
+}
+
+TEST(host_back_while_the_app_is_being_built_does_nothing)
+{
+    Watch watch;
+    s_script.on_build = [] { press_back(); };
+    EXPECT_TRUE(watch.host.open(watch.app));
+    EXPECT_TRUE(trace() == OPENED);
+}
+
 TEST(host_back_handled_inside_keeps_the_app_open)
 {
     Watch watch;
@@ -146,5 +168,21 @@ TEST(host_app_cannot_open_another_from_inside)
     watch.host.open(watch.app);
     EXPECT_FALSE(opened);
     EXPECT_EQ(times_traced("build"), 1u);
+}
+
+TEST(host_app_cannot_open_another_from_its_destructor)
+{
+    Watch watch;
+    bool opened = true;
+    s_script.on_destroy = [&] {
+        s_script.on_destroy = [] {};
+        opened = watch.host.open(watch.app);
+    };
+    watch.host.open(watch.app);
+    trace().clear();
+    press_back();
+    EXPECT_FALSE(opened);
+    EXPECT_EQ(times_traced("destroyed"), 1u);
+    EXPECT_TRUE(watch.host.open(watch.app));
 }
 #endif

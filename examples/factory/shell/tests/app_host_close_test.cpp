@@ -64,6 +64,30 @@ TEST(close_row_already_closed_does_nothing)
     EXPECT_TRUE(trace().empty());
 }
 
+TEST(close_row_no_app_open_leaves_the_next_app_able_to_close)
+{
+    Watch watch;
+    watch.host.close();
+    watch.stage.run_jobs();
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.host.close();
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(close_row_closing_keeps_the_first_request_when_there_is_no_memory_for_a_second)
+{
+    Watch watch;
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.host.close();
+    watch.stage.has_no_memory = true;
+    watch.host.close();
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
 TEST(close_row_refused_without_memory_is_logged_and_works_later)
 {
     Watch watch;
@@ -175,6 +199,43 @@ TEST(close_rule_2_never_while_build_back_or_news_runs)
     expect_each_step_once();
 }
 
+TEST(close_rule_2_asked_by_news_during_build_waits_for_build)
+{
+    Watch watch;
+    s_script.on_news = [&] { watch.host.close_old_app(); };
+    s_script.on_build = [&] {
+        watch.host.theme_changed();
+        EXPECT_EQ(times_traced("destroyed"), 0u);
+    };
+    watch.host.open(watch.app);
+    EXPECT_EQ(times_traced("shown"), 0u);
+    expect_each_step_once();
+}
+
+TEST(close_rule_2_asked_in_build_after_news_waits_for_build)
+{
+    Watch watch;
+    s_script.on_build = [&] {
+        watch.host.theme_changed();
+        watch.host.close_old_app();
+        EXPECT_EQ(times_traced("destroyed"), 0u);
+    };
+    watch.host.open(watch.app);
+    expect_each_step_once();
+}
+
+TEST(close_rule_2_asked_by_news_closes_once_the_news_is_over)
+{
+    Watch watch;
+    s_script.on_news = [&] {
+        watch.host.close_old_app();             /* alone: close() as well would hide that this was forgotten */
+        EXPECT_EQ(times_traced("destroyed"), 0u);
+    };
+    watch.host.open(watch.app);
+    watch.host.screen_off();
+    expect_each_step_once();
+}
+
 TEST(close_rule_2_request_from_the_destructor_does_nothing)
 {
     Watch watch;
@@ -208,6 +269,20 @@ TEST(close_rule_3_left_over_request_leaves_the_next_opening_alone)
         watch.stage.run_jobs();
         EXPECT_TRUE(trace() == CLOSED);
     }
+}
+
+TEST(close_rule_3_asked_in_a_build_that_fails_leaves_the_next_app_open)
+{
+    Watch watch;
+    s_script.on_build = [&] {
+        watch.host.close_old_app();
+        throw std::bad_alloc();
+    };
+    watch.host.open(watch.app);
+    s_script = Script();
+    trace().clear();
+    watch.host.open(watch.app);
+    EXPECT_TRUE(trace() == OPENED);
 }
 
 TEST(close_rule_4_every_call_from_another_thread_is_refused)
