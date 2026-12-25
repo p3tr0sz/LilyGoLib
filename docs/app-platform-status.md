@@ -219,6 +219,11 @@ With a real card: none yet.
   Not finished: Power (open at the restart at 18:24, not tried again). Left out on purpose: the apps that attack networks
   (Deauth Flood, Beacon Spam, Evil Portal).
 
+- Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took
+  the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
+  the portal's). And if the first join since the start is cut off by "Forget network" or Wi-Fi off, the core may join
+  again by itself. To fix with the Wi-Fi tools.
+
 ## How to build and check
 
 - `~/Development/app-platform-build/` holds one folder per unit of work, each with a source worktree and its own
