@@ -71,7 +71,7 @@ static void gate_json(std::string &j, const resource_gate_t *gate)
     j += "}";
 }
 
-/* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1},
+/* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},
  *  "gates":{"Wi-Fi":{"running":true,"wanted":2,"required":0,"hushes":0}}} — read on the UI
  * thread, where the lease, the counters and the gates live. */
 static std::string lifecycle_json(void)

@@ -40,7 +40,7 @@
 #define WALKIE_USE_ESPNOW_CLASS \
     (ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3,3,0))
 #else
-/* Desktop builds have no ESP-NOW, and ui_main.cpp only registers Walkie on Arduino */
+/* Desktop builds have no ESP-NOW, and services/board/left_out.h leaves the app out there */
 #define WALKIE_EXCLUDE_ARDUINO_CORE4 1
 #define WALKIE_USE_ESPNOW_CLASS 0
 #endif
