@@ -51,7 +51,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Started from 426c89d of `unit/app-memory`. The users are listed and the
   design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
-  goes to standby), otherwise the app is refused with the usual notice. Alarms and other short sounds claim nothing.
+  goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
+  refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
 - `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
   ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
   host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
