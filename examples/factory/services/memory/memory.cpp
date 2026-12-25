@@ -5,13 +5,11 @@
 #include "memory.h"
 
 #include "core/memory/memory_tracker.h"
-#include "hw_config.h"
+#include "failure_log_opener.h"
 #include "memory_platform.h"
 
 #include <cstdio>
 #include <new>
-#include <string>
-#include <sys/stat.h>
 
 namespace {
 
@@ -51,15 +49,7 @@ private:
 Findings s_findings;
 MemoryTracker s_tracker(internal_ram_now, s_findings, { kSettleMs, kBluetoothNeeds, kRecoveredBy });
 
-/* The flash volume is mounted during setup(), after begin(). */
-void open_failure_log()
-{
-    const char *const root = hw_config_flash_root();
-    if (!root) return;
-    const std::string folder = std::string(root) + "/log";
-    mkdir(folder.c_str(), 0775);
-    s_tracker.keep_failures_in(folder + "/memory-failures");
-}
+FailureLogOpener s_failure_log;      /* from poll(), not begin(): flash is mounted later in setup() */
 
 }  // namespace
 
@@ -73,11 +63,7 @@ void begin(const Callbacks &callbacks)
 
 void poll(uint32_t now_ms)
 {
-    static bool log_opened = false;
-    if (!log_opened) {
-        log_opened = true;
-        open_failure_log();
-    }
+    s_failure_log.poll(s_tracker, now_ms);
     s_tracker.poll(now_ms);
 }
 
