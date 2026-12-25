@@ -10,7 +10,8 @@ Neither is pushed.
 
 A fresh session starts after each milestone and takes over from this file. A milestone is finished when its units are
 reviewed, merged and checked, no agent is running, and this file is up to date and committed. Only one session
-coordinates at a time: the old one stops when the new one starts. The coordinator does this without asking again: once
+coordinates and merges at a time: the old one stops when the new one starts. Milestones may overlap: another session may
+write one unit that depends only on settled parts, and hands it to the coordinator to merge. The coordinator does this without asking again: once
 everything is clean it commits on `feat/app-platform` and starts the new session for the next milestone (the user,
 2026-12-25). Pushing still needs a question.
 
@@ -18,27 +19,29 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 |---|---|---|
 | M1 | Step 1: preparation, memory tracking, Monitor screens | In progress |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
-| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Open |
+| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
 
 ## Now
 
-- `unit/memory`: written, reviewed three times. The third found one serious, rare fault (failures that vanish from the
-  report when an app is opened with no memory left) and nine minor ones; being fixed. Then a fourth review, of the fixes
-  only (decided by the user for this unit).
-- `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
-  review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
-- `unit/hold`: a fix for the hold bug, see "Known problems". Reviewed, nothing serious; the minor findings are being fixed,
-  and with them that a slow drag inside the row counts as a hold. Then checks and merge.
+- `unit/hold`: merged (41cc272). The checks after the merge are running; the watch build and screenshots are not done yet.
+- `unit/memory`: written, reviewed three times, all findings fixed. Final checks are running. Then a fourth review, of the
+  fixes only (decided by the user for this unit).
+- `unit/contract`: written, the 12 findings of the first review are fixed. The second review is running. The first
+  reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
+- `unit/qr-code`: started on 2026-12-25 from `unit/contract` in a second session, "App platform: QR Code rewrite (pilot
+  1)". It is merged after `unit/contract`, by the coordinator. BLE Scan waits for it and for declared resources.
+- `unit/wifi`: Wi-Fi that does not get back on the network, started. It does not depend on the others.
 - `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
-  `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
+  `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge. Both also had an
+  enum named `MemoryKind`; the one in `core/memory` is being renamed.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
 - `feat/app-platform` was last built in full before the contract headers were added. The API and UI test suites have
   not been run on it yet.
 
 Next, in this order:
 
-1. Finish the reviews and merge `unit/memory`, `unit/contract` and `unit/hold`, one at a time, with all checks after each.
+1. Finish the reviews and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
 2. A unit for the Monitor screens: memory graph, failures, table per app. A small unit that moves the last 200 lines of
    the web log out of internal RAM.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
@@ -48,7 +51,7 @@ Next, in this order:
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
-7. Wi-Fi that does not get back on the network, see "Open checks".
+7. Finish and merge `unit/wifi`, then try it on the watch, see "Open checks".
 
 ## Rules for the work
 
@@ -100,7 +103,8 @@ Next, in this order:
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
 | 2 | Declared buffers, need, exclusive mode | Open |
-| 3 | Rewrite app by app | Open |
+| 3 | QR Code | In progress, `unit/qr-code` |
+| 3 | The other apps | Open |
 
 ## Sizes
 
