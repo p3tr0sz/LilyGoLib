@@ -8,7 +8,9 @@
 #include "../memory.h"
 #include "../memory_platform.h"
 #include "core/memory/memory_room.h"
+#include "sim_ram.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -20,7 +22,19 @@ static FailureRing *s_ring = nullptr;
 
 internal_ram_t internal_ram_now(void)
 {
-    return { s_free, s_largest };
+    return { s_free, std::min<size_t>(s_free, s_largest) };
+}
+
+bool sim_ram_take(size_t bytes)
+{
+    if (bytes > internal_ram_now().largest) return false;
+    s_free -= bytes;
+    return true;
+}
+
+void sim_ram_give_back(size_t bytes)
+{
+    s_free += bytes;
 }
 
 void *memory_trial_block(HeapToAsk, size_t bytes)

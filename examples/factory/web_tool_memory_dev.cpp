@@ -4,6 +4,7 @@
  *            internal RAM of its own to run out of.
  *
  *            POST /api/_dev/memory {free, largest}        what internal RAM reads from now on, in bytes
+ *                                  {psram}                the largest buffer in PSRAM an app can get, in bytes
  *                                  {fail: {size, caps}}   an allocation fails, on a task called "sim-task"
  *                                  {settle_ms}            how long after a close its change is taken
  */
@@ -31,6 +32,14 @@ static bool set_ram(const std::string &body)
     return true;
 }
 
+static bool set_psram(const std::string &body)
+{
+    uint32_t largest = 0;
+    if (!read_count(body, "psram", largest)) return false;
+    memory_tracking::sim_set_largest_psram(largest);
+    return true;
+}
+
 static bool fail_allocation(const std::string &body)
 {
     std::string fail;
@@ -55,12 +64,13 @@ bool web_memory_dev_handle(web_req_t *r)
     std::string body;
     if (!tools_read_json(r, body, 512)) return true;
     const bool ram = web_json_has(body, "free") || web_json_has(body, "largest");
+    const bool psram = web_json_has(body, "psram");
     const bool fail = web_json_has(body, "fail");
     const bool settle = web_json_has(body, "settle_ms");
-    const bool done = (ram || fail || settle) && (!ram || set_ram(body)) && (!settle || set_settle_ms(body)) &&
-                      (!fail || fail_allocation(body));
+    const bool done = (ram || psram || fail || settle) && (!ram || set_ram(body)) && (!psram || set_psram(body)) &&
+                      (!settle || set_settle_ms(body)) && (!fail || fail_allocation(body));
     if (done) web_resp_ok(r);
-    else web_resp_error(r, 400, "bad_request", "{free, largest}, {fail: {size, caps}} or {settle_ms}");
+    else web_resp_error(r, 400, "bad_request", "{free, largest}, {psram}, {fail: {size, caps}} or {settle_ms}");
     return true;
 }
 

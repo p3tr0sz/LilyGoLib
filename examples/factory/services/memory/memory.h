@@ -37,8 +37,12 @@ bool at_rest();
 AppRamRow app_row(const char *app);
 
 #ifndef ARDUINO
-/* The simulator's memory is made up; these set it for a test. */
+/* The simulator's memory is made up; these set it for a test. The buffers of an app are taken off `ram` when it
+ * opens, and come back when it closes. */
 void sim_set_ram(internal_ram_t ram);
+void sim_set_largest_psram(size_t bytes);
+/* How many buffers apps hold right now. */
+int sim_app_blocks();
 void sim_set_settle_ms(uint32_t settle_ms);
 /* Any thread, as on the watch. */
 void sim_fail_allocation(size_t size, uint32_t caps);

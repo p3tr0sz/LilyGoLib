@@ -15,7 +15,7 @@
 //               GET  /api/_dev/input                the last /api/input body
 //               POST /api/_dev/theme {preset}        switch the watch's colour preset
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
-//               POST /api/_dev/memory {free, largest | fail:{size, caps} | settle_ms}  see docs/web-api.md
+//               POST /api/_dev/memory {free, largest | psram | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -1691,7 +1691,7 @@ async function toolsRoute(req, res, url, path) {
   if (path === '/api/monitor' && m === 'GET') return json(res, 200, monitor());
   if (path === '/api/memory' && m === 'GET') return json(res, 200, memory.report());
   if (DEV && path === '/api/_dev/memory' && m === 'POST') {
-    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, fail or settle_ms');
+    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, psram, fail or settle_ms');
   }
   if (path === '/api/term' && m === 'POST') { const b = await readJSON(req); return json(res, 200, await termExec(typeof b?.cwd === 'string' ? b.cwd : '/sd', typeof b?.line === 'string' ? b.line : '')); }
   if (path === '/api/script/run' && m === 'POST') {
