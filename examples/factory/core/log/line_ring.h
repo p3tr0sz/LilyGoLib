@@ -49,6 +49,7 @@ public:
     /* Until this has succeeded, lines are dropped without a number and there is nothing to read. Once.
      * `block`: aligned as malloc() does. false: no block, or one of a size that cannot be used. */
     bool begin(void *block, size_t bytes);
+    bool has_begun() const { return ready_.load(std::memory_order_acquire); }
 
     /* Any task. A text longer than LogLine::kLongest, or than all the space, is cut there, before a UTF-8
      * character that would not be whole. */
@@ -64,6 +65,16 @@ public:
     /* false: that line is gone, or not there yet. */
     bool read(uint32_t number, LogLine &out) const;
 
+    /* Calls use(line) for each line of `range` that is still there. The ring is not locked meanwhile. */
+    template <typename Use>
+    void for_each(const LogRange &range, Use use) const
+    {
+        LogLine line;
+        for (uint32_t i = 0; i < range.count; i++) {
+            if (read(range.first + i, line)) use(line);
+        }
+    }
+
 private:
     struct Slot {
         uint32_t ms;
@@ -77,9 +88,9 @@ private:
     void copy_in(size_t start, const char *text, size_t length);
 
     const Clock now_ms_;
-    std::atomic<bool> ready_{false};
+    std::atomic<bool> ready_{false};            /* so that add() before begin() leaves the mutex alone */
     /* For everything below. On the watch it takes memory when it is made (GCC 8.4) or at its first lock (newer
-     * libraries), so make the ring at the start; begin() is the first to lock it. add() then takes none. */
+     * libraries), so make the ring at the start; begin() locks it before any add() does. add() then takes none. */
     mutable std::mutex mutex_;
     Slot *slots_ = nullptr;
     char *text_ = nullptr;

@@ -383,6 +383,24 @@ if (caps.includes('monitor')) {
   const next = r.json?.next ?? 0;
   r = await call('GET', `/api/logs?after=${next}`);
   check('logs after next: only newer lines', r.status === 200 && r.json.lines.every((l) => l.n > next), r.json);
+  r = await call('GET', `/api/logs?after=${next + 100000}`);       // a browser that knew the watch before it restarted
+  check('logs after a number not reached yet: no lines, and where to go on', r.status === 200 &&
+    r.json?.lines?.length === 0 && r.json.next >= next && r.json.next < next + 100000, r.json);
+}
+
+if (caps.includes('monitor') && caps.includes('term')) {
+  const MARK = 'selftest-logs';
+  for (const i of [1, 2]) await call('POST', '/api/notify', { title: `${MARK}-${i}` });
+  const texts = async () => (await call('GET', '/api/logs')).json.lines.map((l) => l.text);
+  const before = await texts();
+  const shown = ((await call('POST', '/api/term', { cwd: '/', line: 'logs 200' })).json?.output || '').split('\n').slice(0, -1);
+  const after = await texts();
+  check('the Terminal shows the lines of the log, oldest first', shown.length > 1 && shown.length <= 200 &&
+    [before, after].some((lines) => lines.join('\n') === shown.join('\n')), shown.slice(-3));
+  const marks = shown.filter((l) => l.includes(MARK));
+  check('the Terminal shows the newest lines last', marks.length === 2 && marks[0].includes(`${MARK}-1`) && marks[1].includes(`${MARK}-2`), marks);
+  const three = (await call('POST', '/api/term', { cwd: '/', line: 'logs 3' })).json?.output || '';
+  check('logs 3 shows three lines', three.split('\n').length === 4 && three.endsWith('\n'), three);
 }
 
 if (caps.includes('memory')) await testMemory({ call, check, dev: DEV });

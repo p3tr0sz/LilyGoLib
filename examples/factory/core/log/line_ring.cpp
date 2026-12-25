@@ -45,7 +45,7 @@ void LineRing::copy_in(size_t start, const char *text, size_t length)
 
 void LineRing::add(const char *text, size_t length)
 {
-    if (!ready_.load(std::memory_order_acquire)) return;
+    if (!has_begun()) return;
     const std::lock_guard<std::mutex> lock(mutex_);
     length = whole_characters(text, length, std::min(LogLine::kLongest, space_));
     while (count_ == kMostLines || used_ + length > space_) drop_oldest();
@@ -59,7 +59,6 @@ void LineRing::add(const char *text, size_t length)
 
 LogRange LineRing::after(uint32_t number) const
 {
-    if (!ready_.load(std::memory_order_acquire)) return { newest_ + 1, 0 };
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t newer = newest_ - number;     /* right across the overflow of the numbers too */
     if (newer <= count_) return { number + 1, newer };
@@ -68,7 +67,6 @@ LogRange LineRing::after(uint32_t number) const
 
 LogRange LineRing::tail(uint32_t count) const
 {
-    if (!ready_.load(std::memory_order_acquire)) return { newest_ + 1, 0 };
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t lines = std::min(count, count_);
     return { newest_ - lines + 1, lines };
@@ -76,7 +74,6 @@ LogRange LineRing::tail(uint32_t count) const
 
 bool LineRing::read(uint32_t number, LogLine &out) const
 {
-    if (!ready_.load(std::memory_order_acquire)) return false;
     const std::lock_guard<std::mutex> lock(mutex_);
     const uint32_t position = number - oldest_number();
     if (position >= count_) return false;

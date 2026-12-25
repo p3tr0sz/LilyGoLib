@@ -208,6 +208,9 @@ TEST(line_ring_numbers_go_on_across_32_bits)
     EXPECT_EQ(lines_of(log.ring, log.ring.after(0xFFFFFF00u)), "4294967295:b 0:c 1:d 2:e ");   /* gone */
     EXPECT_EQ(log.ring.after(2).count, 0u);
     EXPECT_EQ(log.ring.after(2).last(), 2u);
+    TestRing at_0(2, 0xFFFFFFFEu);
+    for (const char *text : { "a", "b", "c" }) at_0.add(text);
+    EXPECT_EQ(lines_of(at_0.ring, at_0.ring.after(0xFFFFFFFFu)), "0:b 1:c ");  /* the oldest is line 0 */
     LogLine line;
     EXPECT_FALSE(log.ring.read(0xFFFFFFFEu, line));
     EXPECT_FALSE(log.ring.read(3, line));
@@ -217,6 +220,7 @@ TEST(line_ring_without_memory_drops_lines_and_stays_empty)
 {
     LineRing ring(test_clock);
     EXPECT_FALSE(ring.begin(nullptr, LineRing::block_bytes(100)));
+    EXPECT_FALSE(ring.has_begun());
     ring.add("lost", 4);
     LogLine line;
     EXPECT_FALSE(ring.read(1, line));
@@ -231,6 +235,7 @@ TEST(line_ring_drops_lines_before_begin_without_a_number)
     LineRing ring(test_clock);
     ring.add("early", 5);
     EXPECT_TRUE(ring.begin(block, sizeof(block)));
+    EXPECT_TRUE(ring.has_begun());
     ring.add("first", 5);
     EXPECT_EQ(all_lines(ring), "1:first ");
 }

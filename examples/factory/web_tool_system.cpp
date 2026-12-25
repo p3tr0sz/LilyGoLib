@@ -8,6 +8,7 @@
 
 #include "lifecycle/boot_marks.h"
 #include "core/log/line_ring.h"
+#include "core/log/log_tail.h"
 #include "core/memory/memory_probe.h"
 #include "psram_static.h"
 #include "services/notifications/notifications.h"
@@ -49,22 +50,10 @@ void web_log_add(const char *line)
     s_log.add(line, strlen(line));
 }
 
-/* Calls use(line) for each line of the range that is still there. The log is not locked meanwhile. */
-template <typename Use>
-static void for_each_line(const LogRange &range, Use use)
-{
-    LogLine line;
-    for (uint32_t i = 0; i < range.count; i++) {
-        if (s_log.read(range.first + i, line)) use(line);
-    }
-}
-
 /* The last n console lines, oldest first, one per line — for the Terminal `logs` command. */
 void web_log_tail(int n, std::string &out)
 {
-    const LogRange lines = s_log.tail(n > 0 ? (uint32_t)n : 0);
-    for_each_line(lines, [&](const LogLine &line) { out.append(line.text, line.length) += '\n'; });
-    if (lines.count == 0) out += "(no log lines yet)\n";
+    append_log_tail(s_log, n > 0 ? (uint32_t)n : 0, out);
 }
 
 /* Mirror log lines not yet on the SD card to the persistent log file (web_log_sd.cpp), so a
@@ -75,7 +64,7 @@ static void log_flush_to_sd(void)
 {
     const LogRange lines = s_log.after(s_log_sd_n);
     std::string batch;
-    for_each_line(lines, [&](const LogLine &line) {
+    s_log.for_each(lines, [&](const LogLine &line) {
         batch += tools_int(line.ms) + "  ";
         batch.append(line.text, line.length) += '\n';
     });
@@ -91,7 +80,7 @@ static void get_logs(web_req_t *r)
     const LogRange lines = s_log.after(after < UINT32_MAX ? (uint32_t)after : UINT32_MAX);
     std::string j = "{\"lines\":[";
     bool first = true;
-    for_each_line(lines, [&](const LogLine &line) {
+    s_log.for_each(lines, [&](const LogLine &line) {
         if (!first) j += ",";
         first = false;
         j += "{\"n\":" + tools_int(line.number) + ",\"ms\":" + tools_int(line.ms) + ",\"text\":";
