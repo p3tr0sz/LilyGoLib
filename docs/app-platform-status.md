@@ -26,7 +26,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 - `unit/memory`: written, reviewed twice, all findings fixed. Third review going on.
 - `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
   review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
-- `unit/hold`: a fix for the hold bug, see "Known problems". Written, first review going on.
+- `unit/hold`: a fix for the hold bug, see "Known problems". Reviewed, nothing serious; the minor findings are being fixed,
+  and with them that a slow drag inside the row counts as a hold. Then checks and merge.
 - `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
   `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -168,6 +169,11 @@ With a real card: none yet.
   (`LV_EVENT_INDEV_RESET`), but the hold code does not listen for it. Very likely the cause of the restart at 18:24.
 - LoRa Hub: "Send" sends as soon as it is touched (`ui_lora_hub.cpp`, about line 2125), so a back swipe that starts on it
   should send the message too. Read in the code, not tried. To fix in the rewrite of LoRa Hub.
+- Walkie keeps sending while the page scrolls under the finger, until it is lifted: LVGL reports no end of the press then.
+  To fix in the rewrite of Walkie.
+- Press-and-hold rows, older than `unit/hold`: without memory for its state the row loses its protection, so a plain tap
+  acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
+  an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
   internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
