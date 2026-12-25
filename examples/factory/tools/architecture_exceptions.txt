@@ -310,7 +310,6 @@ forbidden-include web_tool_sniffer.cpp esp_wifi.h
 forbidden-include web_tool_sniffer.cpp esp_wifi_types.h
 forbidden-include web_tool_term.cpp Arduino.h
 forbidden-include web_tools_hw.cpp LilyGoLib.h
-forbidden-include web_tools_hw.cpp NimBLEDevice.h
 forbidden-include web_tools_hw.cpp WiFi.h
 forbidden-include web_tools_hw.cpp freertos/FreeRTOS.h
 forbidden-include web_tools_hw.cpp freertos/task.h
