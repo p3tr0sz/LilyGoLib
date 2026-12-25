@@ -55,6 +55,7 @@ void ui_destroy_app_page(lv_obj_t *page)
 
 bool FakeStage::run_soon(void (*job)(void *), void *user_data)
 {
+    on_lvgl_memory();
     if (!has_no_memory) jobs_.push_back([=] { job(user_data); });
     return !has_no_memory;
 }
@@ -80,6 +81,7 @@ bool FakeStage::take_resources(const AppDescription &app)
 
 void FakeStage::say_refused(const AppDescription &app, const char *reason)
 {
+    on_lvgl_memory();
     trace().push_back(std::string("refused ") + app.name + ": " + reason);
 }
 

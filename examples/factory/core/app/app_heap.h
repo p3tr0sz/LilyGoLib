@@ -16,6 +16,10 @@ public:
      * them, so a refusal can show a smaller figure than that page. */
     virtual internal_ram_t internal_ram() = 0;
 
+    /* Is there a Large piece of this size right now? A question and no promise: another task can take it before it
+     * is used. A no is not listed as a failed allocation. */
+    virtual bool has_large(size_t bytes) = 0;
+
     /* nullptr: there is no piece that large. Never throws, and never takes the other kind instead. What is
      * in the block is left over from its last use. */
     virtual void *take(size_t bytes, MemoryKind kind) = 0;

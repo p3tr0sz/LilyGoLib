@@ -2,6 +2,7 @@
 /* The memory an app declares: when it is checked, taken and freed, on every way in and out. */
 #include "scripted_app.h"
 
+#include <algorithm>
 #include <functional>
 
 namespace {
@@ -11,7 +12,7 @@ const AppBuffer BUFFERS[] = {
     { "picture", 20, MemoryKind::Large },
 };
 
-const Trace TAKEN = { "took 10 internal", "took 20 large" };
+const Trace TAKEN = { "took reserve", "took 10 internal", "took 20 large" };
 const Trace FREED = { "freed 20 large", "freed 10 internal" };
 
 Trace operator+(Trace first, const Trace &second)
@@ -30,7 +31,7 @@ AppDescription app_with_buffers(AppInstance (*create)(const AppContext &) = crea
 
 const Trace OPENED_WITH_BUFFERS = Trace{ "resources for sample" } + TAKEN +
                                   Trace{ "before sample", "page Sample", "build", "shown" };
-const Trace CLOSED_WITH_BUFFERS = Trace{ "page released", "destroyed", "page gone" } + FREED +
+const Trace CLOSED_WITH_BUFFERS = Trace{ "freed reserve", "page released", "destroyed", "page gone" } + FREED +
                                   Trace{ "resources back", "launcher" };
 const Trace FAILED_WITH_BUFFERS = Trace{ "area cleared" } + FREED +
                                   Trace{ "resources back", "launcher", "stopped Sample" };
@@ -64,7 +65,7 @@ TEST(host_memory_is_freed_once_whichever_way_the_app_closes)
         watch.host.open(app);
         trace().clear();
         close();
-        if (trace().front() == "back") trace().erase(trace().begin());
+        trace().erase(std::remove(trace().begin(), trace().end(), "back"), trace().end());
         EXPECT_TRUE(trace() == CLOSED_WITH_BUFFERS);
         EXPECT_EQ(watch.heap.held(), 0u);
     }
@@ -123,10 +124,10 @@ TEST(host_memory_that_does_not_fit_gives_everything_back_and_opens_later)
 {
     Watch watch;
     const AppDescription app = app_with_buffers();
-    watch.heap.large_blocks = 0;
+    watch.heap.large_blocks = 1;
     EXPECT_FALSE(watch.host.open(app));
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took 10 internal", "no room for 20 large",
-                                   "freed 10 internal",
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "took 10 internal",
+                                   "no room for 20 large", "freed 10 internal", "freed reserve",
                                    "refused Sample: Not enough memory for the picture (1 KB needed).",
                                    "resources back" }));
     EXPECT_TRUE(watch.host.current_app() == nullptr);
@@ -135,7 +136,7 @@ TEST(host_memory_that_does_not_fit_gives_everything_back_and_opens_later)
     watch.host.close_old_app();
     watch.stage.run_jobs();
     EXPECT_TRUE(trace().empty());
-    watch.heap.large_blocks = 1;
+    watch.heap.large_blocks = 2;
     EXPECT_TRUE(watch.host.open(app));
     EXPECT_TRUE(trace() == OPENED_WITH_BUFFERS);
 }
@@ -182,7 +183,7 @@ TEST(host_memory_is_freed_once_when_create_fails)
 {
     Watch watch;
     const Trace opened_and_failed = Trace{ "resources for sample" } + TAKEN +
-        Trace{ "before sample", "page Sample", "page released", "page gone" } + FAILED_WITH_BUFFERS;
+        Trace{ "before sample", "page Sample", "freed reserve", "page released", "page gone" } + FAILED_WITH_BUFFERS;
     for (const auto create : { create_that_throws, fixture_create }) {
         const AppDescription app = app_with_buffers(create);
         trace().clear();
@@ -204,7 +205,7 @@ TEST(host_memory_is_freed_once_when_build_fails_after_asking_to_close)
     watch.host.open(app);
     watch.stage.run_jobs();
     const Trace opened_and_failed = Trace{ "resources for sample" } + TAKEN +
-        Trace{ "before sample", "page Sample", "build", "page released", "destroyed", "page gone" } +
+        Trace{ "before sample", "page Sample", "build", "freed reserve", "page released", "destroyed", "page gone" } +
         FAILED_WITH_BUFFERS;
     EXPECT_TRUE(trace() == opened_and_failed);
 }
@@ -222,6 +223,7 @@ TEST(host_memory_is_freed_once_when_the_app_closes_itself_while_it_is_built)
         trace().clear();
         EXPECT_TRUE(watch.host.open(app));
         watch.stage.run_jobs();
+        EXPECT_EQ(times_traced("freed reserve"), 1u);
         EXPECT_EQ(times_traced("freed 10 internal"), 1u);
         EXPECT_EQ(times_traced("freed 20 large"), 1u);
         EXPECT_EQ(watch.heap.held(), 0u);
@@ -237,7 +239,7 @@ TEST(host_memory_of_the_open_app_stays_when_another_is_refused)
     trace().clear();
     EXPECT_FALSE(watch.host.open(app));
     EXPECT_TRUE(trace().empty());
-    EXPECT_EQ(watch.heap.held(), 2u);
+    EXPECT_EQ(watch.heap.held(), 3u);
     press_back();
 }
 

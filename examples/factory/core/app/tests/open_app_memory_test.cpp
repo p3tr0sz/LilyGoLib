@@ -31,7 +31,7 @@ void expect_refusal(FakeHeap &heap, const AppDescription &app, const char *text)
     const bool may_open = memory.take(app, refusal);
     EXPECT_STREQ(refusal.text, text);
     EXPECT_EQ(may_open, text[0] == '\0');
-    EXPECT_EQ(heap.held(), may_open ? app.buffer_count : 0u);
+    EXPECT_EQ(heap.held(), may_open ? app.buffer_count + 1 : 0u);       /* and the reserve */
 }
 
 void expect_refusal(internal_ram_t ram, const AppDescription &app, const char *text)
@@ -89,8 +89,54 @@ TEST(app_memory_takes_no_buffer_when_the_need_is_not_met)
 TEST(app_memory_names_the_buffer_that_does_not_fit)
 {
     FakeHeap heap;
-    heap.large_blocks = 0;
+    heap.large_blocks = 1;
     expect_refusal(heap, app_that_needs(0, 0), "Not enough memory for the picture (150 KB needed).");
+}
+
+TEST(app_memory_without_room_for_the_reserve_or_the_page)
+{
+    FakeHeap heap;
+    heap.large_blocks = 0;
+    expect_refusal(heap, fixture_app("sample"), "Not enough memory to open it safely (64 KB needed).");
+    heap.large_blocks = SIZE_MAX;
+    heap.largest_large = OpenAppMemory::ROOM_FOR_PAGE - 1;
+    expect_refusal(heap, fixture_app("sample"), "Not enough memory for its screen (64 KB needed).");
+    heap.largest_large++;
+    expect_refusal(heap, fixture_app("sample"), NONE);
+}
+
+TEST(app_memory_page_is_asked_about_once_every_buffer_is_taken)
+{
+    struct Heap final : AppHeap {
+        internal_ram_t internal_ram() override { return {}; }
+        bool has_large(size_t) override
+        {
+            taken_before = heap.held();
+            return true;
+        }
+        void *take(size_t bytes, MemoryKind kind) override { return heap.take(bytes, kind); }
+        void give_back(void *block) override { heap.give_back(block); }
+
+        FakeHeap heap;
+        size_t taken_before = 0;
+    } heap;
+    OpenAppMemory memory(heap);
+    MemoryRefusal refusal = {};
+    EXPECT_TRUE(memory.take(app_that_needs(0, 0), refusal));
+    EXPECT_EQ(heap.taken_before, 2u);
+}
+
+TEST(app_memory_reserve_goes_first_and_the_buffers_stay)
+{
+    FakeHeap heap;
+    OpenAppMemory memory(heap);
+    MemoryRefusal refusal = {};
+    EXPECT_TRUE(memory.take(app_that_needs(0, 0), refusal));
+    memory.free_reserve();
+    EXPECT_EQ(heap.held(), 1u);
+    EXPECT_TRUE(memory.buffers().buffer(0) != nullptr);
+    memory.keep_reserve();
+    EXPECT_EQ(heap.held(), 2u);
 }
 
 TEST(app_memory_refusal_with_the_longest_name_and_number_is_whole)
@@ -101,7 +147,7 @@ TEST(app_memory_refusal_with_the_longest_name_and_number_is_whole)
     app.buffers = &largest;
     app.buffer_count = 1;
     FakeHeap heap;
-    heap.large_blocks = 0;
+    heap.large_blocks = 1;
     expect_refusal(heap, app, ("Not enough memory for the " + name + " (8192 KB needed).").c_str());
 }
 
@@ -134,9 +180,9 @@ TEST(app_memory_is_given_back_once_and_taken_again)
 TEST(app_memory_refused_once_is_there_for_the_next_opening)
 {
     FakeHeap heap;
-    heap.large_blocks = 0;
-    expect_refusal(heap, app_that_needs(0, 0), "Not enough memory for the picture (150 KB needed).");
     heap.large_blocks = 1;
+    expect_refusal(heap, app_that_needs(0, 0), "Not enough memory for the picture (150 KB needed).");
+    heap.large_blocks = 2;
     expect_refusal(heap, app_that_needs(0, 0), NONE);
 }
 #endif

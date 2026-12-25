@@ -22,7 +22,7 @@ TEST(host_whole_screen_app_gets_a_bare_page_and_closes_like_any_other)
     Watch watch;
     const AppDescription app = framed(watch.app, AppFrame::WholeScreen);
     EXPECT_TRUE(watch.host.open(app));
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "bare page", "build", "shown" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "before sample", "bare page", "build", "shown" }));
     trace().clear();
     watch.host.close();
     watch.stage.run_jobs();
@@ -65,8 +65,8 @@ TEST(host_old_app_gets_no_page_also_after_an_app_that_had_one)
     trace().clear();
     watch.host.open(old);
     watch.host.close_old_app();
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "build", "shown", "destroyed",
-                                   "resources back", "launcher" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "before sample", "build", "shown",
+                                   "freed reserve", "destroyed", "resources back", "launcher" }));
 }
 
 TEST(host_back_while_the_app_is_being_built_does_nothing)
@@ -137,8 +137,8 @@ TEST(host_create_without_a_screen_goes_back_to_the_launcher)
     Watch watch;
     const AppDescription app = app_with(fixture_create);
     EXPECT_TRUE(watch.host.open(app));
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "page released",
-                                   "page gone", "area cleared", "resources back", "launcher", "stopped Sample" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "before sample", "page Sample",
+                                   "freed reserve", "page released", "page gone", "area cleared", "resources back", "launcher", "stopped Sample" }));
     EXPECT_TRUE(watch.host.open(watch.app));
 }
 

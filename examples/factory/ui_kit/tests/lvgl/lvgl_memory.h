@@ -4,7 +4,10 @@
  */
 #pragma once
 
-/* As long as it lives, LVGL gets no new memory. What it has it may keep, make smaller and give back. */
+#include <cstddef>
+
+/* As long as it lives, LVGL gets no new memory but what is allowed. What it has it may keep, make smaller and give
+ * back; that leaves no room for anything new. One at a time. */
 class LvglShortage {
 public:
     LvglShortage();
@@ -15,4 +18,8 @@ public:
     /* Requests refused so far. On the watch the first one restarts the firmware. Here they are only counted, so
      * a test sees how many there are, unless LVGL itself uses the memory it did not get. */
     int refused() const;
+
+    /* From now on there is this much for LVGL, all it holds newly at once. */
+    void allow(size_t bytes);
+    size_t most_held() const;           /* of that, so far */
 };

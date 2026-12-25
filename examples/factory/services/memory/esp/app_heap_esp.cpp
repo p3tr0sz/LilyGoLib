@@ -8,6 +8,7 @@
 #ifdef ARDUINO
 
 #include "core/app/app_heap.h"
+#include "core/memory/memory_room.h"
 
 #include <esp_heap_caps.h>
 
@@ -23,6 +24,8 @@ public:
     {
         return { heap_caps_get_free_size(INTERNAL_CAPS), heap_caps_get_largest_free_block(INTERNAL_CAPS) };
     }
+
+    bool has_large(size_t bytes) override { return memory_has_room_for(HeapToAsk::kPsram, bytes); }
 
     void *take(size_t bytes, MemoryKind kind) override
     {

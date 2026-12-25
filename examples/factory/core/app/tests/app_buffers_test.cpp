@@ -157,6 +157,7 @@ TEST(app_buffers_without_any_memory_left_are_refused_without_an_exception)
 {
     struct EmptyHeap final : AppHeap {
         internal_ram_t internal_ram() override { return {}; }
+        bool has_large(size_t) override { return false; }
         void *take(size_t bytes, MemoryKind) override { return operator new(bytes, std::nothrow); }
         void give_back(void *block) override { operator delete(block); }
     } heap;

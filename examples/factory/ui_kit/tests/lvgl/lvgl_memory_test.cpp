@@ -25,4 +25,24 @@ TEST(lvgl_gets_no_new_memory_during_a_shortage)
     lv_free(again);
     lv_free(kept);
 }
+
+TEST(lvgl_gets_what_is_allowed_during_a_shortage_and_no_more)
+{
+    ScriptedScreen::get();
+    LvglShortage shortage;
+    shortage.allow(100);
+    void *first = lv_malloc(60);
+    EXPECT_TRUE(first != nullptr);
+    EXPECT_TRUE(lv_malloc(41) == nullptr);
+    void *second = lv_malloc(40);
+    EXPECT_TRUE(second != nullptr);
+    lv_free(second);
+    first = lv_realloc(first, 20);
+    EXPECT_TRUE(lv_realloc(first, 81) == nullptr);      /* both are there while it is copied */
+    first = lv_realloc(first, 80);
+    EXPECT_TRUE(first != nullptr);
+    EXPECT_EQ(shortage.refused(), 2);
+    EXPECT_EQ(shortage.most_held(), 100u);
+    lv_free(first);
+}
 #endif /* LVGL_HOST_TEST */

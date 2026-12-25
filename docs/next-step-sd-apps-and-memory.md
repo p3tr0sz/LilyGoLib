@@ -186,9 +186,10 @@ close does nothing until an app is opened again.
 1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its declared
    buffers freed, its resources given back and the launcher shown, in this order and exactly once, whichever way it
    closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
-   may draw from one. **Still open:** LVGL needs a little memory of its own to let go of a page and to delete it, so
-   closing an app while no PSRAM is left at all restarts the watch. The memory tracking of the apps closes this: the
-   shell keeps a small reserve and frees it when closing starts.
+   may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
+   watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
+   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
+   declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -431,12 +432,19 @@ Then the resource rules:
    needed)." An app's large buffers no longer sit in static memory while it is closed. Old apps keep theirs until
    they are rewritten; the list is in step 3.
 2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
-   needs; 0 is not checked. The order is: resources taken, need checked, buffers allocated, app created. The need is
-   checked after the resources, because they decide what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some.
-   A refusal gives the resources back and uses the same notice as a resource error. A refused buffer is a real
-   failed allocation, so the Monitor lists it with the app's name, size and kind; an unmet need only counts as a
-   refusal. A mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run
-   time such an app does not open.
+   needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
+   up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
+   allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
+   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. A refusal at any point gives everything back and
+   uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
+   list has it with the app's name, size and kind; an unmet need or a page without room only counts as a refusal. A
+   mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run time such an
+   app does not open.
+   **Room for the page:** LVGL restarts the watch when it gets no memory for a widget. So the shell asks once, for
+   every app, old ones too, whether PSRAM still has 64 KB in one piece. Ordinary pages take 5 to 60 KB until they are
+   open (measured in the simulator, 2026-12-25). It is a question and no promise: another task may take the memory
+   right after it. An app that needs far more for its widgets, or needs it later, asks for itself: Music Eyes takes
+   140 KB after it has opened, the Monitor's memory page up to 192 KB.
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
