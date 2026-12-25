@@ -32,5 +32,5 @@ private:
 };
 
 QrText device_text(const WatchInfo &watch);
-QrText wifi_text(const WatchInfo &watch);           /* joins the network, or says there is none */
+QrText wifi_text(const WatchInfo &watch);           /* joins the network if it is open, or says there is none */
 QrText position_text(const WatchInfo &watch);       /* opens a map, or says why it cannot */

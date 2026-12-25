@@ -48,9 +48,10 @@ TEST(qr_text_adding_nothing_changes_nothing)
     EXPECT_TRUE(QrText(nullptr).is_empty());
 }
 
-TEST(qr_text_holds_exactly_its_longest_text)
+TEST(qr_text_holds_255_bytes)
 {
-    const std::string longest = letters(QrText::MAX_LENGTH);
+    EXPECT_EQ(QrText::MAX_LENGTH, 255u);
+    const std::string longest = letters(255);
     EXPECT_EQ(shown(QrText(longest.c_str())), longest);
 }
 
@@ -116,7 +117,7 @@ TEST(qr_wifi_text_without_network_says_so)
     EXPECT_EQ(shown(wifi_text(FakeWatch())), "WiFi is not connected");
 }
 
-TEST(qr_wifi_text_joins_the_network)
+TEST(qr_wifi_text_describes_a_network_without_password)
 {
     EXPECT_EQ(wifi_code_for("Home 5G"), "WIFI:T:nopass;S:Home 5G;;");
     EXPECT_EQ(wifi_code_for(""), "WIFI:T:nopass;S:;;");

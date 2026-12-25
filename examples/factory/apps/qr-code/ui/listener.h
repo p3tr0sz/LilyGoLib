@@ -9,6 +9,8 @@
 
 #include <lvgl.h>
 
+#include <initializer_list>
+
 class Listener {
 public:
     Listener() = default;
@@ -17,7 +19,7 @@ public:
     Listener &operator=(const Listener &) = delete;
 
     /* `object` is on the page of the app, so it is still there when the app goes. */
-    void start(lv_obj_t *object, lv_event_code_t code, lv_event_cb_t callback, void *user_data);
+    void start(lv_obj_t *object, std::initializer_list<lv_event_code_t> codes, lv_event_cb_t callback, void *user_data);
     void stop();
 
 private:
