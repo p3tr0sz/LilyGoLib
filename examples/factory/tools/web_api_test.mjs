@@ -1315,6 +1315,40 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   r = await call('POST', '/api/_dev/launch', { name: 'watch-face-editor' });
   check('an app that is not in the list cannot be opened by id', r.status === 404, r.json);
 
+  // The colour of an app comes from the category in its description, in the open app and in the
+  // list. Read from the screen, with a style that colours categories.
+  const pixelsOf = async (rgb) => {
+    const wanted = ((rgb >> 8) & 0xf800) | ((rgb >> 5) & 0x07e0) | ((rgb >> 3) & 0x1f);
+    const screen = Buffer.from(await (await fetch(`${BASE}/api/screen?format=rgb565`, { headers: { cookie } })).arrayBuffer());
+    let count = 0;
+    for (let i = 0; i + 1 < screen.length; i += 2) if (screen.readUInt16LE(i) === wanted) count++;
+    return count;
+  };
+  const CATEGORY_COLOURS = { Bluetooth: 0x5b6cff, Sensors: 0x9bd43b, Clock: 0xffc24b, Tools: 0x8a93a6 };
+  const styleBefore = (await call('GET', '/api/settings')).json?.ui_style;
+  await call('PATCH', '/api/settings', { ui_style: 1 });
+  const shown = {};
+  for (const [id, category] of [['ble-scan', 'Bluetooth'], ['motion-sensor', 'Sensors'], ['alarm', 'Clock'], ['i2c-scan', 'Tools']]) {
+    await call('POST', '/api/_dev/launch', { name: id });
+    await sleep(900);
+    shown[category] = await pixelsOf(CATEGORY_COLOURS[category]);
+    check(`${id} opens in the colour of ${category}`, shown[category] > 100, shown);
+    await closeApp();
+    await sleep(600);
+  }
+  await call('POST', '/api/input', { type: 'swipe', x: 251, y: 380, x2: 251, y2: 40 });     // the face -> the list
+  await sleep(900);
+  const listed = {};
+  for (let scroll = 0; scroll < 8; scroll++) {
+    for (const [category, colour] of Object.entries(CATEGORY_COLOURS)) listed[category] = Math.max(listed[category] || 0, await pixelsOf(colour));
+    await call('POST', '/api/input', { type: 'swipe', x: 251, y: 330, x2: 251, y2: 180 });
+    await sleep(700);
+  }
+  check('...and the list shows those categories in the same colours', Object.values(listed).every((n) => n > 100), listed);
+  await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });      // back to the face
+  await sleep(900);
+  await call('PATCH', '/api/settings', { ui_style: styleBefore });
+
   // The app contract, on an app only the simulator has: back closes a sub-page before the app, the
   // app may handle back itself, and it is destroyed before its page goes and its resources return.
   const sample = async (action) => (await (action ? call('POST', '/api/_dev/sample', { action }) : call('GET', '/api/_dev/sample'))).json?.trace?.join(', ');
