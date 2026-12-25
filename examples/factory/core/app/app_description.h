@@ -7,15 +7,18 @@
 
 #include "app_buffer.h"
 #include "app_category.h"
+#include "app_closer.h"
 #include "app_instance.h"
 
 #include <stddef.h>
 
 typedef struct app_resource app_resource_t;     /* lifecycle/app_resource.h */
 
-/* What the shell gives an app when it opens. Valid until the app is destroyed. */
+/* What the shell gives an app when it opens. The two objects are valid until the app
+ * is destroyed; the struct itself only during create(). */
 struct AppContext {
     const AppMemory &memory;                    /* the buffers the description declares */
+    AppCloser &closer;                          /* to ask to be closed */
 };
 
 enum class AppFrame : uint8_t {

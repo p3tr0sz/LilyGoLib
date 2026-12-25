@@ -47,8 +47,17 @@ Next, in this order:
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
+- **Review until nothing is found.** This holds for every unit, and for every session:
+  1. A reviewer that did not write the unit reports its findings.
+  2. An agent fixes all of them, minor ones too, each bug with a test that fails without the fix.
+  3. A new reviewer checks the fixes and then the whole unit again.
+  4. Repeat 2 and 3 until a review reports no findings. Only then is the unit merged.
+  A finding is never dropped silently. If it is wrong or cannot be fixed in the unit, the reason is written below under
+  "Review findings not fixed" and the user is told; the next reviewer gets that list.
 - Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
   cases, the reviewer looks for missing ones, and a unit without them is not merged.
+- New agents run with raised thinking effort, set explicitly when they are started: high for implementers, extra high
+  for reviewers and for work on the contract, memory or threads.
 - Every agent reports to the coordinator about every 5 minutes, in at most 5 lines: done, doing now, test and build
   results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
   the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
@@ -63,7 +72,7 @@ Next, in this order:
 
 | Step | Unit | State |
 |---|---|---|
-| 1 | C++17 on the watch | Done, builds. Not run on a watch |
+| 1 | C++17 on the watch | Done. Starts on the watch and opens apps, 2026-12-25 |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | In progress, `unit/memory` |
@@ -85,19 +94,36 @@ Bytes, as PlatformIO reports them at the end of a build.
 ## Contract changes
 
 - `create()` takes an `AppContext`, so declared buffers reach the app without static variables.
+- `AppContext` also has an `AppCloser`, the only way for an app to ask to be closed, for example from its own button.
 - `AppFrame` says whether the shell draws the title bar and page, or the app fills the screen.
 - `icon` is an untyped LVGL image source, because `core/` does not know LVGL.
 - The registry asks `is_available()` before it checks that a description is complete, so an app left out of the build keeps its line in `app_list.cpp` and needs no `create()`.
 - Closing is specified as idempotent ("Closing an app: specification" in the plan): after a successful close, closing again does nothing.
+- Closing properly is a duty of every app (rule 5 there), with tests. No Future and no function that waits for a close: decided by the user.
+
+## Accepted changes to the look
+
+- Apps take their colour from the category in their description. Renamed apps fell back to the grey of "Tools", because
+  the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
+  Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
+  screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
 
 ## Open checks
 
 On the watch:
 
-- C++17 build starts and runs.
-- Real memory numbers and the first soak run, once memory tracking is merged.
+- Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
+- Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
+  `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
+  the watch from before, which contains passwords and must not be shared or committed.
+- The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
+  desktop on.
 
 With a real card: none yet.
+
+## Review findings not fixed
+
+None yet.
 
 ## Known problems found on the way
 
