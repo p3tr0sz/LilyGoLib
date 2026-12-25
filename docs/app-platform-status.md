@@ -37,15 +37,13 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   API and UI tests, 92 of 92 screenshots equal, watch build (4,456,005 bytes of flash, 114,592 of RAM). Only
   `hold_rows_test.mjs` failed one of its checks once ("Power off: ready for a hold after a swipe: the screen changed") and
   then passed three times, twice of them on an equally busy Mac: cause unknown, look into it if it happens again. The reviewer's probes are in `review-tests/web-log/`.
-- `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
-  is short lets LVGL ask for memory, and on the watch one refused request restarts it. A first fix (081d8f5) tried to
-  avoid every request; its review found further ways in and new faults. **Decided instead:** `release_page.cpp` goes back
-  to its behaviour of 5398a57, and the shell holds a block of PSRAM while an app is open and frees it as the first step of
-  closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch).
-  Its size is 64 KB: with the watch's sizes the worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. The block is built in
-  `unit/app-memory`, which has the heap interface for it. So this unit is merged with that gap named, and the gap closes
-  with the next merge. The way back is committed (75b98e0). Left here: the keyboard's promise, two minor points, then all checks and the merge.
-  Tests of the reviewers are in `review-tests/contract/`.
+- `unit/contract`: **merged** (dc8885b, up to 3d8035f), all checks with watch and pager are running, results in
+  `main/checks/contract/`. Its last serious finding, closing an app while PSRAM is used up, is not solved in it on
+  purpose: LVGL needs memory for that in many places, and one refused request restarts the watch. **Decided:** the shell
+  holds 64 KB of PSRAM while an app is open and frees it as the first step of closing (LVGL allocates with `ps_malloc` on
+  the watch). The worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. Built in `unit/app-memory`.
+  Follow-ups that may still come: two tests, and what the reviewer finds in the keyboard fix (36a2c53). Tests of the
+  reviewers are in `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
   deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding.
@@ -57,10 +55,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
-  ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
-  host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
-  Not run yet: mock tests, pager build, screenshots of the other apps. BLE Scan waits for declared resources.
+- `unit/qr-code`: **ready**, two reviews, read by the coordinator. `feat/app-platform` with the contract is merged into it,
+  its tests are running on that; it is merged when the checks of `unit/contract` are through. Not run yet: mock tests,
+  pager build, screenshots of the other apps; they come with the checks after the merge.
 - `unit/test-tools`: host tests that compile only what changed, on several cores, and find new tests by themselves; a check
   for test helpers with the same name; `run_app_tests.sh <id>`. Being written, from 5c3af93.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
@@ -140,11 +137,11 @@ Next, in this order:
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | In review, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
-| 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
+| 2 | Registry, shell, adapter, ids | Merged, checks running |
 | 2 | Declared buffers and need | In review, `unit/app-memory` |
 | 2 | One owner per shared part | In progress, `unit/owners` |
 | 2 | Exclusive mode | Open |
-| 3 | QR Code | In progress, `unit/qr-code` |
+| 3 | QR Code | Ready to merge, `unit/qr-code` |
 | 3 | The other apps | Open |
 
 ## Sizes
