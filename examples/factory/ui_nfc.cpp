@@ -9,7 +9,6 @@
 #include <LilyGoLog.h>
 #include "psram_static.h"
 #include "ui_define.h"
-#include "lifecycle/resources/nfc_resource.h"
 #include "lifecycle/resources/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC)
@@ -676,7 +675,6 @@ app_t ui_nfc_main = {
     .setup_func_cb = ui_nfc_enter,
     .exit_func_cb  = ui_nfc_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #else
@@ -728,7 +726,6 @@ app_t ui_nfc_main = {
     .setup_func_cb = ui_nfc_enter,
     .exit_func_cb  = ui_nfc_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #endif

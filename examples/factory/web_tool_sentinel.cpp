@@ -171,7 +171,7 @@ static void consume_injected(void)
 
 /* ---------------------------------------------------------------- API */
 
-static const char *const APPS[] = { "Sentinel", NULL };
+static const char *const APPS[] = { "sentinel", NULL };
 
 static std::string status_text(void)
 {

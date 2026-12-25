@@ -11,7 +11,6 @@
 
 #ifndef EXCLUDE_BLE_SCANNER
 
-#include "lifecycle/resources/bluetooth_resource.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1283,7 +1282,6 @@ app_t ui_ble_scanner_main = {
     .setup_func_cb = ui_ble_scanner_enter,
     .exit_func_cb = ui_ble_scanner_exit,
     .user_data = nullptr,
-    .resources = bluetooth_app_resources,
 };
 
 #endif /* EXCLUDE_BLE_SCANNER */

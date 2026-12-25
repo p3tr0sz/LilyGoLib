@@ -535,7 +535,7 @@ static void respond_begin(web_req_t *r, int rc, const char *error)
 
 /* ---------------------------------------------------------------- API */
 
-static const char *const APPS[] = { "WiFi Sniffer", "Wi-Fi Sniffer", NULL };
+static const char *const APPS[] = { "wifi-sniffer", NULL };
 
 /* UI thread. */
 static std::string status_text(void)

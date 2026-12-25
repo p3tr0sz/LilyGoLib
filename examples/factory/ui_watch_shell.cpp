@@ -13,6 +13,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "web_server.h"
+#include "shell/app_host.h"
 
 #if FACTORY_WATCH_UI
 
@@ -211,9 +212,9 @@ void watch_shell_list_drag_end(bool open)
     }
 }
 
-void watch_shell_launch(app_t *app, watch_view_t return_view)
+void watch_shell_launch(const AppDescription &app, watch_view_t return_view)
 {
-    if (!app || watch_shell_input_guard_active()) return;
+    if (watch_shell_input_guard_active()) return;
     /* A second rapid tap (before the first app finishes opening) would build a
      * second app UI into the same container, stacking them. Ignore launches
      * while an app is already open/opening; exiting resets `view`. */
@@ -419,6 +420,7 @@ static void app_screen_on(void)
     }
 #endif
     hw_inc_brightness(app_dark_brightness);
+    ui_app_host().screen_on();
     lv_indev_reset(NULL, NULL);     /* The waking touch doesn't press a control */
     lv_display_trigger_activity(NULL);
 }
@@ -444,6 +446,7 @@ static void app_idle_poll(void)
     app_dark = true;
     app_dark_brightness = hw_get_disp_backlight();
     hw_dec_brightness(0);
+    ui_app_host().screen_off();
 #ifndef ARDUINO
     app_dark_overlay = lv_obj_create(lv_layer_top());
     lv_obj_set_size(app_dark_overlay, LV_PCT(100), LV_PCT(100));

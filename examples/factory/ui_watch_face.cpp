@@ -10,6 +10,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "core/app/app_past_names.h"
 
 #if FACTORY_WATCH_UI
 
@@ -37,15 +38,15 @@ LV_IMG_DECLARE(img_energy);
 
 typedef struct {
     uint8_t type;           /* watch_slot_type_t */
-    const char *app_name;   /* For WATCH_SLOT_APP */
+    const char *app_id;     /* For WATCH_SLOT_APP */
 } face_slot_default_t;
 
 /* Used while a slot is set to WATCH_SLOT_DEFAULT */
 static const face_slot_default_t face_slot_defaults[WATCH_FACE_SLOT_COUNT] = {
     { WATCH_SLOT_BATTERY, NULL          },  /* Top left */
     { WATCH_SLOT_WIFI,    NULL          },  /* Top right */
-    { WATCH_SLOT_APP,     "Alarm" },        /* Bottom left */
-    { WATCH_SLOT_APP,     "Settings"    },  /* Bottom right */
+    { WATCH_SLOT_APP,     "alarm" },        /* Bottom left */
+    { WATCH_SLOT_APP,     "settings"    },  /* Bottom right */
 };
 
 static const lv_align_t face_slot_align[WATCH_FACE_SLOT_COUNT] = {
@@ -86,27 +87,26 @@ watch_slot_setting_t watch_face_slot_resolved(uint8_t index)
     watch_slot_setting_t slot = hw_get_watch_face_slot(index);
     if (slot.type == WATCH_SLOT_DEFAULT && index < WATCH_FACE_SLOT_COUNT) {
         slot.type = face_slot_defaults[index].type;
-        slot.app_hash = face_slot_defaults[index].app_name ?
-                        watch_app_name_hash(face_slot_defaults[index].app_name) : 0;
+        slot.app_hash = face_slot_defaults[index].app_id ?
+                        app_text_hash(face_slot_defaults[index].app_id) : 0;
     }
     return slot;
 }
 
 /* The app a value slot opens */
-static const char *face_value_app_name(uint8_t type)
+static const char *face_value_app_id(uint8_t type)
 {
     switch (type) {
-    case WATCH_SLOT_BATTERY: return "Power";
-    case WATCH_SLOT_WIFI:    return "WiFi";
-    case WATCH_SLOT_DATE:    return "Alarm";
+    case WATCH_SLOT_BATTERY: return "power";
+    case WATCH_SLOT_WIFI:    return "wifi";
+    case WATCH_SLOT_DATE:    return "alarm";
     default:                 return NULL;
     }
 }
 
 static void face_slot_click_cb(lv_event_t *e)
 {
-    app_t *app = (app_t *)lv_event_get_user_data(e);
-    watch_shell_launch(app, WATCH_VIEW_FACE);
+    watch_shell_launch(*(const AppDescription *)lv_event_get_user_data(e), WATCH_VIEW_FACE);
 }
 
 /* A vertical drag on the face pulls in a panel that follows the finger and
@@ -188,11 +188,11 @@ static void face_slot_set_image(face_slot_t *slot, const lv_image_dsc_t *image, 
 static void face_slot_create(face_slot_t *slot, uint32_t index)
 {
     watch_slot_setting_t config = watch_face_slot_resolved(index);
-    const ui_app_entry_t *entry = NULL;
+    const AppDescription *entry = NULL;
     if (config.type == WATCH_SLOT_APP) {
-        entry = watch_app_find_by_hash(config.app_hash);
-    } else if (face_value_app_name(config.type)) {
-        entry = ui_app_registry_find(face_value_app_name(config.type));
+        entry = app_of_saved_hash(app_catalog(), config.app_hash);
+    } else {
+        entry = app_catalog().find(face_value_app_id(config.type));
     }
     slot->type = config.type;
     if (slot->type == WATCH_SLOT_NONE || (slot->type == WATCH_SLOT_APP && !entry)) {
@@ -245,11 +245,11 @@ static void face_slot_create(face_slot_t *slot, uint32_t index)
     lv_obj_align(obj, face_slot_align[index], x, y);
     /* Slots without an app stay clickable, so a long press can still pick them. */
     if (entry) {
-        lv_obj_add_event_cb(obj, face_slot_click_cb, LV_EVENT_CLICKED, entry->app_func);
+        lv_obj_add_event_cb(obj, face_slot_click_cb, LV_EVENT_CLICKED, (void *)entry);
     }
 
     if (slot->type == WATCH_SLOT_APP && entry->icon) {
-        face_slot_set_image(slot, entry->icon, FACE_ROUND_ICON_SIZE);
+        face_slot_set_image(slot, (const lv_image_dsc_t *)entry->icon, FACE_ROUND_ICON_SIZE);
     } else if (slot->type == WATCH_SLOT_STEPS) {
         face_slot_set_image(slot, &img_gps_track, FACE_SLOT_ICON_SIZE);
     } else if (slot->type == WATCH_SLOT_CALORIES) {
@@ -264,8 +264,8 @@ static void face_slot_create(face_slot_t *slot, uint32_t index)
 
     /* Expressive: colour each corner complication by its app's category. */
     if (ui_active_style == UI_STYLE_EXPRESSIVE) {
-        uint32_t c = (slot->type == WATCH_SLOT_APP && entry && entry->category)
-                     ? ui_category_color(entry->category) : ui_active_accent;
+        uint32_t c = (slot->type == WATCH_SLOT_APP && entry)
+                     ? ui_category_color(app_category_name(entry->category)) : ui_active_accent;
         bool is_img = (slot->type == WATCH_SLOT_APP && entry->icon) ||
                       slot->type == WATCH_SLOT_STEPS || slot->type == WATCH_SLOT_CALORIES;
         if (is_img) lv_obj_set_style_image_recolor(slot->icon, lv_color_hex(c), 0);

@@ -106,12 +106,12 @@ static std::string lifecycle_json(void)
 
 static void launch_like_a_tap(const char *name)
 {
-    const ui_app_entry_t *entry = ui_app_registry_find(name);
-    if (!entry) return;
+    const AppDescription *app = app_catalog_find(name);
+    if (!app) return;
 #if FACTORY_WATCH_UI
-    watch_shell_launch(entry->app_func, WATCH_VIEW_FACE);
+    watch_shell_launch(*app, WATCH_VIEW_FACE);
 #else
-    ui_launch_app(entry->app_func);
+    ui_launch_app(*app);
 #endif
 }
 
@@ -120,12 +120,12 @@ static void dev_launch(web_req_t *r)
     std::string body, name;
     if (!tools_read_json(r, body, 256)) return;
     if (!web_json_get_str(body, "name", name) || name.empty()) {
-        web_resp_error(r, 400, "bad_request", "name: an app list name");
+        web_resp_error(r, 400, "bad_request", "name: an app's id or name");
         return;
     }
     auto known = std::make_shared<bool>(false);
     on_ui_thread(known, [name](bool &found) {
-        found = ui_app_registry_find(name.c_str()) != NULL;
+        found = app_catalog_find(name.c_str()) != NULL;
 #if FACTORY_WATCH_UI
         if (found) watch_shell_wake();          /* screen on, as the tap would find it */
 #endif

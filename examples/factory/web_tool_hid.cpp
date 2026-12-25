@@ -24,7 +24,7 @@
 #define MAX_SCRIPT      16384
 #define MAX_LINE        512
 
-static const char *const APPS[] = { "BadUSB", NULL };
+static const char *const APPS[] = { "bad-usb", NULL };
 
 static std::mutex s_mx;
 static std::string s_state = "idle";    /* idle, armed, running */

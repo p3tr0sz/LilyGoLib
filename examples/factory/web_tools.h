@@ -84,6 +84,7 @@ int  wardrive_export(std::string &path_out, int *skipped);
 /* Simulator-only app-lifecycle test hooks: /api/_dev/resources, /api/_dev/launch
  * (web_tool_lifecycle_dev.cpp). */
 bool web_lifecycle_dev_handle(web_req_t *r);
+bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
 #endif
 
 /* ---------------------------------------------------------------- shared helpers (web_tools.cpp) */
@@ -98,12 +99,12 @@ bool tools_read_json(web_req_t *r, std::string &body, size_t max = 2048);
 std::string tools_b64_encode(const uint8_t *data, size_t len);
 bool tools_b64_decode(const std::string &in, std::string &out);
 
-/* The app open on the watch ("" for none): the real one, or the one a test set (/api/_dev/app). */
+/* The name of the app open on the watch ("" for none): the real one, or the one a test set (/api/_dev/app). */
 const char *tools_current_app(void);
-/* Which of apps (NULL-terminated names) is open on the watch now, or NULL. */
-const char *tools_holder(const char *const *apps);
-/* If one of apps holds the tool, answer 503 busy naming it and return true. */
-bool tools_busy(web_req_t *r, const char *const *apps);
+/* Which of these apps (ids, NULL-terminated) is open on the watch now, or NULL. */
+const char *tools_holder(const char *const *ids);
+/* If one of these apps holds the tool, answer 503 busy naming it and return true. */
+bool tools_busy(web_req_t *r, const char *const *ids);
 
 /* Runs fn on the UI thread (web_ui_call) and returns true once it has run. A tool's state lives on
  * the UI thread — that is where its tick/second run — so an HTTP route (which runs on the server
@@ -124,7 +125,7 @@ const char *tools_wifi_owner(void);
 /* ---------------------------------------------------------------- hardware (web_tools_hw.cpp)
  * The watch's hardware on the watch, fakes in the simulator. UI thread unless noted. */
 
-/* The app open on the watch ("LoRa", "NFC", ...), "" on the face or the app list. Any thread. */
+/* The name of the app open on the watch ("LoRa Hub", "NFC", ...), "" on the face or the app list. Any thread. */
 const char *web_hw_current_app(void);
 
 typedef struct {

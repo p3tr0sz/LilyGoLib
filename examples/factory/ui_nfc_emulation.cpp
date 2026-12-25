@@ -8,7 +8,6 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
-#include "lifecycle/resources/nfc_resource.h"
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC_EMULATION)
 
@@ -1055,7 +1054,6 @@ app_t ui_nfc_emulation_main = {
     .setup_func_cb = ui_nfc_emulation_enter,
     .exit_func_cb  = ui_nfc_emulation_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #else
@@ -1101,7 +1099,6 @@ app_t ui_nfc_emulation_main = {
     .setup_func_cb = ui_nfc_emulation_enter,
     .exit_func_cb  = ui_nfc_emulation_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #endif

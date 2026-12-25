@@ -392,7 +392,6 @@ app_t ui_ble_hid_main = {
     .setup_func_cb = ui_ble_hid_enter,
     .exit_func_cb = ui_ble_hid_exit,
     .user_data = nullptr,
-    .resources = bluetooth_app_resources,
 };
 
 #endif

@@ -17,7 +17,7 @@
 #include <stdio.h>
 #include <mutex>
 
-static const char *const APPS[] = { "NFC", "NFC Card", "PN532", NULL };
+static const char *const APPS[] = { "nfc", "nfc-card", "pn532", NULL };
 
 static std::mutex s_mx;
 static bool s_scanning = false;         /* written on the UI thread, read anywhere under s_mx */

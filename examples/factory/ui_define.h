@@ -26,34 +26,8 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include <string.h>
 #include "hal_interface.h"
 #include "lifecycle/app_resource.h"
-
-#if defined(LILYGO_FACTORY_ENABLE_WALKIE) && LILYGO_FACTORY_ENABLE_WALKIE
-#define FACTORY_HAS_WALKIE_DEPS 1
-#elif defined(ARDUINO) && __has_include(<PCMFlow.h>) && __has_include(<PCMFlowG722.h>)
-#define FACTORY_HAS_WALKIE_DEPS 1
-#else
-#define FACTORY_HAS_WALKIE_DEPS 0
-#endif
-
-#if !FACTORY_HAS_WALKIE_DEPS
-#ifndef EXCLUDE_WALKIE
-#define EXCLUDE_WALKIE
-#endif
-#endif
-
-#if defined(LILYGO_FACTORY_ENABLE_INA219) && LILYGO_FACTORY_ENABLE_INA219
-#define FACTORY_HAS_INA219_DEPS 1
-#elif defined(ARDUINO) && __has_include(<Wire.h>) && __has_include(<Adafruit_INA219.h>)
-#define FACTORY_HAS_INA219_DEPS 1
-#else
-#define FACTORY_HAS_INA219_DEPS 0
-#endif
-
-#if !FACTORY_HAS_INA219_DEPS
-#ifndef EXCLUDE_INA219
-#define EXCLUDE_INA219
-#endif
-#endif
+#include "shell/old_app_adapter.h"      /* app_t */
+#include "ui_kit/page.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
 #include <string>
@@ -256,19 +230,6 @@ typedef struct {
 extern ui_styles_t ui_styles;
 void ui_styles_init(void);
 
-typedef void (*app_func_t)(lv_obj_t *parent);
-
-typedef struct {
-    app_func_t setup_func_cb;
-    app_func_t exit_func_cb;
-    void *user_data;
-    /* What the app holds while it is open (lifecycle/app_resource_sets.h): a NULL-terminated
-     * list the launcher acquires before setup and releases in menu_show() after the app's own
-     * cleanup. NULL: a light app that holds nothing. */
-    const app_resource_t *const *resources;
-} app_t;
-
-
 enum {
     LV_MENU_ITEM_BUILDER_VARIANT_1,
     LV_MENU_ITEM_BUILDER_VARIANT_2
@@ -352,7 +313,6 @@ lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);
 
 /* ── New card-style UI components ── */
-lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb);
 void ui_enable_edge_swipe_back(lv_obj_t *root, lv_obj_t *back_target,
                                lv_event_code_t back_event = LV_EVENT_CLICKED);
 /* Innermost object containing obj that has swipe-back (an app page or pushed page), or NULL. */
@@ -361,7 +321,6 @@ lv_obj_t *ui_swipe_back_root(lv_obj_t *obj);
  * matrices. An object with this flag (and its children) lets them through; it must
  * then act on release, not press (e.g. LV_BUTTONMATRIX_CTRL_CLICK_TRIG). */
 #define UI_FLAG_SWIPE_BACK_OK   LV_OBJ_FLAG_USER_2
-void ui_destroy_app_page(lv_obj_t *content);
 void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
 void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
 lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);

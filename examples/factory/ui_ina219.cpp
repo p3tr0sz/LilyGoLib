@@ -12,13 +12,9 @@
 
 #include <math.h>
 
-#if FACTORY_HAS_INA219_DEPS
-#include <Wire.h>
+#include <Wire.h>       /* without the driver library the app is left out (services/board/left_out.h) */
 #include <Adafruit_INA219.h>
 #define INA219_APP_HAS_DRIVER 1
-#else
-#define INA219_APP_HAS_DRIVER 0
-#endif
 
 #define INA219_I2C_ADDR             0x40
 #define INA219_SAMPLE_MS            350

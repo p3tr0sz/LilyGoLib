@@ -8,7 +8,8 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"
-#include "ui_watch_shell.h"     /* ui_app_register_name */
+#include "core/app/app_past_names.h"
+#include "shell/app_catalog.h"
 #include <lvgl.h>
 #include <string.h>
 #include <stdio.h>
@@ -92,6 +93,7 @@ bool web_tools_handle(web_req_t *r)
         return true;
     }
     if (web_lifecycle_dev_handle(r)) return true;
+    if (web_sample_app_dev_handle(r)) return true;
 #endif
     for (const web_tool_t *t : TOOLS) {
         if (t->handle(r)) return true;
@@ -175,22 +177,28 @@ const char *tools_current_app(void)
     return web_hw_current_app();
 }
 
-const char *tools_holder(const char *const *apps)
+/* A test may name an app this build does not have, by any name it ever had. */
+static const char *current_app_id(void)
 {
-    const char *app = tools_current_app();
-    if (!app || !*app) return NULL;
-    /* The lists use register_app names; the watch shows a few apps under another name
-     * ("Walkie" as "Walkie Talkie"): match either. */
-    const char *registered = ui_app_register_name(app);
-    for (int i = 0; apps[i]; i++) {
-        if (!strcmp(app, apps[i]) || !strcmp(registered, apps[i])) return apps[i];
+    std::lock_guard<std::mutex> lk(s_app_mx);
+    if (!s_dev_app[0]) return hw_current_app_id();
+    if (const AppDescription *app = app_catalog_find(s_dev_app)) return app->id;
+    const char *id = app_id_of_past_name(s_dev_app);
+    return id ? id : s_dev_app;
+}
+
+const char *tools_holder(const char *const *ids)
+{
+    const char *open = current_app_id();
+    for (int i = 0; open[0] && ids[i]; i++) {
+        if (!strcmp(open, ids[i])) return ids[i];
     }
     return NULL;
 }
 
-bool tools_busy(web_req_t *r, const char *const *apps)
+bool tools_busy(web_req_t *r, const char *const *ids)
 {
-    if (!tools_holder(apps)) return false;
+    if (!tools_holder(ids)) return false;
     const std::string app = tools_current_app();      /* the name the watch shows */
     std::string extra = "\"app\":";
     web_json_str(extra, app.c_str());

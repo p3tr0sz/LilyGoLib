@@ -225,7 +225,6 @@ forbidden-include ui_lora_hub.cpp Preferences.h
 forbidden-include ui_lorawan.cpp Preferences.h
 forbidden-include ui_lorawan.cpp RadioLib.h
 forbidden-include ui_lorawan.cpp SD.h
-forbidden-include ui_main.cpp esp_arduino_version.h
 forbidden-include ui_max30102.cpp MAX30105.h
 forbidden-include ui_max30102.cpp Wire.h
 forbidden-include ui_max30102.cpp freertos/FreeRTOS.h

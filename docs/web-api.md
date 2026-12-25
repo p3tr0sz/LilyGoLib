@@ -530,7 +530,7 @@ Compiled only without `ARDUINO`; the watch never has them.
 | `POST /api/_dev/sd` | `{present}`: insert or remove the simulated card (F3 in the simulator window does the same) |
 | `GET /api/_dev/input` | the last `/api/input` body |
 | `POST /api/_dev/theme` | `{preset}` 0–7: switch the watch's colour preset |
-| `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (`""` for none), for the `busy` answers |
+| `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
@@ -543,6 +543,7 @@ Compiled only without `ARDUINO`; the watch never has them.
 | `POST /api/_dev/deauthflood` | `{action:"fail-target"}` fails only the running campaign target |
 | `POST /api/_dev/beaconspam` | `{action:"fail-target"}` fails only the running campaign SSID |
 | `POST /api/_dev/wifi-switch` | `{on}`: the user's Wi-Fi switch (the quick-settings tile) turned on or off and saved, as a tap does; answers like `GET /api/_dev/resources`, whose `wifi_switch` reports it. Off gives back only the switch's want on the Wi-Fi gate (simulator only) |
+| `POST /api/_dev/sample` | `{action}`: `open` an app only the simulator has, written against the app contract; `page` pushes a sub-page; `close` closes it from its own button. Answers `{trace: [...]}`, what happened to it so far, as `GET /api/_dev/sample` does (simulator only) |
 | `POST /api/_dev/network` | `{down_ms, emit?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers (simulator only) |
 
 The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots.

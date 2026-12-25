@@ -7,6 +7,8 @@
  *
  */
 #include "ui_define.h"
+#include "ui_watch_shell.h"
+#include "shell/app_host.h"
 
 LV_FONT_DECLARE(font_alibaba_12);
 LV_FONT_DECLARE(font_alibaba_24);
@@ -1496,6 +1498,7 @@ void ui_apply_style(uint8_t idx)
     ui_app_list_restyle();
     watch_face_rebuild();
 #endif
+    ui_app_host().theme_changed();
 }
 
 /* Per-category accent. Hues chosen to stay distinct and legible on the dark

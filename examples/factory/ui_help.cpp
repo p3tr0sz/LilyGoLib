@@ -1,8 +1,7 @@
 /**
  * @file      ui_help.cpp
- * @brief     On-device Help app. Lists a short "what this does" blurb for every registered app,
- *            read straight from the app registry (ui_app_help_for in ui_main.cpp) — so it covers
- *            all apps and works with no SD card. Authoring a blurb is editing app_help[] there.
+ * @brief     On-device Help app. Lists every app of this watch with its summary, straight from the
+ *            descriptions, so it covers all apps and works with no SD card.
  *            The web desktop's "?" button has its own wording in /sd/web/help.txt.
  */
 #include "ui_define.h"
@@ -18,14 +17,9 @@ static void rebuild_list(void)
     if (!list_cont) return;
     lv_obj_clean(list_cont);
 
-    int shown = 0;
-    uint32_t count = ui_app_registry_count();
-    for (uint32_t i = 0; i < count; i++) {
-        const ui_app_entry_t *entry = ui_app_registry_get(i);
-        if (!entry || !entry->name) continue;
-        const char *blurb = ui_app_help_for(entry->name);
-        if (!blurb || !blurb[0]) continue;   /* no blurb -> nothing useful to show */
-
+    const AppRegistry &apps = app_catalog();
+    for (size_t i = 0; i < apps.count(); i++) {
+        const AppDescription &app = *apps.at(i);
         lv_obj_t *card = lv_obj_create(list_cont);
         lv_obj_set_width(card, lv_pct(100));
         lv_obj_set_height(card, LV_SIZE_CONTENT);
@@ -34,16 +28,15 @@ static void rebuild_list(void)
         lv_obj_set_style_pad_row(card, 2, 0);
 
         lv_obj_t *name = lv_label_create(card);
-        lv_label_set_text(name, entry->name);
+        lv_label_set_text(name, app.name);
 
         lv_obj_t *desc = lv_label_create(card);
         lv_label_set_long_mode(desc, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(desc, lv_pct(100));
-        lv_label_set_text(desc, blurb);
-        shown++;
+        lv_label_set_text(desc, app.summary);
     }
 
-    if (!shown) {
+    if (apps.count() == 0) {
         lv_obj_t *hint = lv_label_create(list_cont);
         lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(hint, lv_pct(100));

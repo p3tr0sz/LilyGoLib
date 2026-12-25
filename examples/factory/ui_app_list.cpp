@@ -14,6 +14,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "lifecycle/app_groups.h"
+#include "services/saved_app_order/saved_app_order.h"
 
 #if FACTORY_WATCH_UI
 
@@ -25,7 +26,7 @@
 #define APP_LIST_ICON_SIZE     34
 #define APP_LIST_PAD_HOR       UI_SCREEN_MARGIN
 
-/* "All" plus the categories ui_app_category_for() can return, in list order.
+/* "All" plus the categories an app can have (AppCategory), in list order.
  * A category is listed only when at least one registered app has it. "All" is
  * for the face-corner picker, which shares this order; the app list skips it. */
 #define APP_CATEGORY_ALL       "All"
@@ -36,8 +37,8 @@ static const char *const APP_CATEGORY_ORDER[] = {
 
 /* Drag to reorder: a long press lifts a row, it follows the finger, and a gap
  * shows where it will land; the list scrolls when the finger nears its top or
- * bottom. The order is saved by app name hash (hw_set_watch_app_order()), like
- * the face's corner shortcuts, so it survives power off and new apps. */
+ * bottom. The order is saved as app ids (services/saved_app_order), so it
+ * survives power off and new apps. */
 #define APP_LIST_DRAG_EDGE     70    /* Finger this close to the list's edge scrolls it */
 #define APP_LIST_DRAG_STEP     12    /* px scrolled per input read */
 
@@ -86,24 +87,27 @@ static void app_list_save_order(void)
     if (!open_category) return;
     /* The rows are one category's apps: they take their new order within the
      * places the category has in the whole list (app_group_reorder). */
-    const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX];
-    const char *categories[WATCH_APP_ORDER_MAX];
-    uint32_t hashes[WATCH_APP_ORDER_MAX];
-    uint32_t count = watch_app_list_order(ordered, WATCH_APP_ORDER_MAX);
+    const AppDescription *ordered[AppRegistry::CAPACITY];
+    const char *categories[AppRegistry::CAPACITY];
+    uint32_t places[AppRegistry::CAPACITY];     /* which of `ordered` comes at each place */
+    const uint32_t count = (uint32_t)watch_app_list_order(ordered, AppRegistry::CAPACITY);
     for (uint32_t i = 0; i < count; i++) {
-        categories[i] = ordered[i]->category;
-        hashes[i] = watch_app_name_hash(ordered[i]->name);
+        categories[i] = app_category_name(ordered[i]->category);
+        places[i] = i;
     }
-    uint32_t group[WATCH_APP_ORDER_MAX];
+    uint32_t group[AppRegistry::CAPACITY];
     uint32_t group_count = 0;
     uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children && group_count < WATCH_APP_ORDER_MAX; i++) {
-        const ui_app_entry_t *entry =
-            (const ui_app_entry_t *)lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
-        if (entry) group[group_count++] = watch_app_name_hash(entry->name);
+    for (uint32_t i = 0; i < children && group_count < AppRegistry::CAPACITY; i++) {
+        const void *app = lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
+        for (uint32_t k = 0; app && k < count; k++) {
+            if (ordered[k] == app) group[group_count++] = k;
+        }
     }
-    app_group_reorder(hashes, categories, count, open_category, group, group_count);
-    hw_set_watch_app_order(hashes, (uint8_t)count);
+    app_group_reorder(places, categories, count, open_category, group, group_count);
+    std::vector<std::string> ids;
+    for (uint32_t i = 0; i < count; i++) ids.push_back(ordered[places[i]]->id);
+    saved_app_order().save(ids);
 }
 
 static void drag_place_row(lv_obj_t *row, int32_t finger_y)
@@ -219,8 +223,7 @@ static void app_list_row_event_cb(lv_event_t *e)
             ui_toast("Drag the handle to move");
             break;
         }
-        watch_shell_launch((app_t *)((const ui_app_entry_t *)lv_obj_get_user_data(row))->app_func,
-                           WATCH_VIEW_LIST);
+        watch_shell_launch(*(const AppDescription *)lv_obj_get_user_data(row), WATCH_VIEW_LIST);
         break;
     case LV_EVENT_PRESSED:
         drag.swallow_click = false;
@@ -345,13 +348,13 @@ static lv_obj_t *app_list_row_create(lv_obj_t *parent, const lv_image_dsc_t *ima
     return row;
 }
 
-/* An app's row: its "what this does" line (ui_app_help_for) as the hint; the
+/* An app's row: its summary as the hint; the
  * end label is the drag handle, shown in arrange mode. */
-static void app_list_add_app_row(lv_obj_t *parent, const ui_app_entry_t *entry)
+static void app_list_add_app_row(lv_obj_t *parent, const AppDescription &app)
 {
-    lv_obj_t *row = app_list_row_create(parent, entry->icon, entry->category, entry->name,
-                                        ui_app_help_for(entry->name), LV_SYMBOL_BARS);
-    lv_obj_set_user_data(row, (void *)entry);
+    lv_obj_t *row = app_list_row_create(parent, (const lv_image_dsc_t *)app.icon, app_category_name(app.category),
+                                        app.name, app.summary, LV_SYMBOL_BARS);
+    lv_obj_set_user_data(row, (void *)&app);
     lv_obj_add_event_cb(row, app_list_row_event_cb, LV_EVENT_ALL, NULL);
 }
 
@@ -365,7 +368,7 @@ static void category_row_cb(lv_event_t *e)
 /* A category's row: the icon of its first app, its apps' names as the hint
  * and how many there are at the end. */
 static void app_list_add_category_row(lv_obj_t *parent, const app_group_t *group,
-                                      const ui_app_entry_t *const *ordered, const uint32_t *members)
+                                      const AppDescription *const *ordered, const uint32_t *members)
 {
     char names[160] = "";
     size_t used = 0;
@@ -376,7 +379,7 @@ static void app_list_add_category_row(lv_obj_t *parent, const app_group_t *group
     }
     char count[8];
     lv_snprintf(count, sizeof(count), "%u", (unsigned)group->apps);
-    lv_obj_t *row = app_list_row_create(parent, ordered[group->first]->icon, group->category,
+    lv_obj_t *row = app_list_row_create(parent, (const lv_image_dsc_t *)ordered[group->first]->icon, group->category,
                                         group->category, names, count);
     lv_obj_remove_flag(lv_obj_get_child(row, -1), LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_user_data(row, (void *)group->category);
@@ -530,29 +533,9 @@ const char *const *watch_app_category_order(uint32_t *count)
     return APP_CATEGORY_ORDER;
 }
 
-uint32_t watch_app_list_order(const ui_app_entry_t **out, uint32_t max)
+size_t watch_app_list_order(const AppDescription **out, size_t max)
 {
-    /* Saved order first (apps that no longer exist are skipped), then any app
-     * not in it, in registry order: new apps join at the end. */
-    uint32_t count = ui_app_registry_count();
-    uint32_t n = 0;
-    bool placed[WATCH_APP_ORDER_MAX * 2] = {false};
-    uint32_t order[WATCH_APP_ORDER_MAX];
-    uint8_t saved = hw_get_watch_app_order(order, WATCH_APP_ORDER_MAX);
-    for (uint8_t k = 0; k < saved && n < max; k++) {
-        const ui_app_entry_t *entry = watch_app_find_by_hash(order[k]);
-        for (uint32_t i = 0; entry && i < count && i < sizeof(placed); i++) {
-            if (ui_app_registry_get(i) == entry && !placed[i]) {
-                placed[i] = true;
-                out[n++] = entry;
-            }
-        }
-    }
-    for (uint32_t i = 0; i < count && n < max; i++) {
-        if (i < sizeof(placed) && placed[i]) continue;
-        out[n++] = ui_app_registry_get(i);
-    }
-    return n;
+    return apps_in_order(app_catalog(), saved_app_order().ids(), out, max);
 }
 
 /* Builds the rows of the level on screen: the categories, or the apps of the
@@ -568,15 +551,15 @@ static void app_list_fill(void)
     arrange.arrange_label = NULL;
     arrange.arranging = false;
 
-    const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX];
-    const char *categories[WATCH_APP_ORDER_MAX];
-    uint32_t members[WATCH_APP_ORDER_MAX];
-    uint32_t count = watch_app_list_order(ordered, WATCH_APP_ORDER_MAX);
-    for (uint32_t i = 0; i < count; i++) categories[i] = ordered[i]->category;
+    const AppDescription *ordered[AppRegistry::CAPACITY];
+    const char *categories[AppRegistry::CAPACITY];
+    uint32_t members[AppRegistry::CAPACITY];
+    const uint32_t count = (uint32_t)watch_app_list_order(ordered, AppRegistry::CAPACITY);
+    for (uint32_t i = 0; i < count; i++) categories[i] = app_category_name(ordered[i]->category);
 
     if (open_category) {
-        uint32_t n = app_group_members(categories, count, open_category, members, WATCH_APP_ORDER_MAX);
-        for (uint32_t i = 0; i < n; i++) app_list_add_app_row(list_ui.scroll, ordered[members[i]]);
+        uint32_t n = app_group_members(categories, count, open_category, members, AppRegistry::CAPACITY);
+        for (uint32_t i = 0; i < n; i++) app_list_add_app_row(list_ui.scroll, *ordered[members[i]]);
         if (n > 1) app_list_add_arrange_row(list_ui.scroll);
         lv_label_set_text_fmt(list_ui.title_label, LV_SYMBOL_LEFT "  %s", open_category);
         lv_obj_add_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
@@ -586,7 +569,7 @@ static void app_list_fill(void)
         uint32_t n = app_groups_list(categories, count, APP_CATEGORY_ORDER + 1, (uint32_t)total - 1,
                                      groups, (uint32_t)total);
         for (uint32_t g = 0; g < n; g++) {
-            app_group_members(categories, count, groups[g].category, members, WATCH_APP_ORDER_MAX);
+            app_group_members(categories, count, groups[g].category, members, AppRegistry::CAPACITY);
             app_list_add_category_row(list_ui.scroll, &groups[g], ordered, members);
         }
         lv_label_set_text(list_ui.title_label, "Apps");

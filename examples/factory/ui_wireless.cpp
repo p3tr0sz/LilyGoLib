@@ -7,7 +7,7 @@
  * 
  */
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources, the saved Wi-Fi switch */
+#include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
 #include "web_provision.h"
 
 #include <algorithm>
@@ -1337,5 +1337,4 @@ app_t ui_wireless_main = {
     .setup_func_cb = ui_wireless_enter,
     .exit_func_cb = ui_wireless_exit,
     .user_data = nullptr,
-    .resources = wifi_app_resources,
 };
