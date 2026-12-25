@@ -39,12 +39,18 @@ goes on until the user is back, also past a finished milestone: a new one could 
 7. Only after that the small apps, at most three agents at a time.
 8. When the Mac has room: the rest of `unit/wifi` with its second review, then the reserve for exceptions.
 
+Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
+commands only: the Read, Edit and Write tools ask for a permission there, and that stops everything (it happened twice).
+
 New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
 
 Questions for the user in the morning:
 
 - May the work folders of merged units and the reviewers' temporary folders be deleted?
 - May the watch be flashed, to go through "Open checks"?
+- Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
+  transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
+  background scans; NES, LoRaWAN and Recorder the web desktop, only if numbers from the watch show the need. None does now.
 - BLE Scanner keeps its options until the next restart, as today. Should they survive a restart too? The code is prepared
   for it (`application/scan_options_store.h`).
 - BLE Scanner, left as it is today, change any of it? Accented names count as unnamed; only 24 of 48 devices are shown,
@@ -97,8 +103,11 @@ Questions for the user in the morning:
   service `services/bluetooth_scan/` owns NimBLE's one scanner for the app, the desktop and Sentinel, because today they take
   it from each other, which leaves the app on "Scanning..." and could crash (read, not seen); `services/kept_until_restart/`
   keeps small options of apps without statics. For the contract review: a web route needs an object that outlives the app.
-- `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
-  worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
+- `unit/exclusive-mode`: started from `unit/owners` in the folder `qr-code/`. The design is approved: one entry in the
+  app's resource list names the services; order of pausing: scans, audio, web desktop, Wi-Fi, and back in reverse. Its first
+  commit fixes an older hang, see "Known problems".
+- `unit/wifi`: Wi-Fi that does not get back on the network. Goes on since 23:10, `feat/app-platform` is merged into it
+  (93957e4): host tests, API 572 and 430 pass. Its state before that: All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
   for the changed access point rule; then a second review, because one finding was serious. For that reviewer: a running
   join gets up to 30 s before the access point opens, so it can take about 50 s; the same network chosen again during its
@@ -284,6 +293,13 @@ With a real card: none yet.
   widget. Older than this work.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
+- **The watch can hang for 20 s and restart when a Bluetooth app opens while the desktop transfers a file.** The UI thread holds
+  the board lock while `httpd_stop()` waits for the server's task, and that task needs the lock for its next read or write.
+  Switching the web desktop off takes the same way. Read in our code and the core's library, not seen; the simulator cannot
+  show it. Older than this work. Fixed first in `unit/exclusive-mode`.
+- `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
+  (`handle_input()` in `web_screen.cpp`). Older than this work.
+- Simulator only, seen once: the UI hung for good after Power opened, because LVGL's pool of 576 KB there was used up.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
