@@ -33,8 +33,10 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
   `shared_widgets.h` to what `ui_kit/` does not have.
 - `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
-  its three minor findings fixed and checked by the coordinator. The checks after the merge are running, results in
-  `main/checks/web-log/`. The reviewer's probes are in `review-tests/web-log/`.
+  its three minor findings fixed and checked by the coordinator. All checks after the merge passed: host,
+  API and UI tests, 92 of 92 screenshots equal, watch build (4,456,005 bytes of flash, 114,592 of RAM). Only
+  `hold_rows_test.mjs` failed one of its checks once ("Power off: ready for a hold after a swipe: the screen changed") and
+  then passed three times, twice of them on an equally busy Mac: cause unknown, look into it if it happens again. The reviewer's probes are in `review-tests/web-log/`.
 - `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
   is short lets LVGL ask for memory, and on the watch one refused request restarts it. A first fix (081d8f5) tried to
   avoid every request; its review found further ways in and new faults. **Decided instead:** `release_page.cpp` goes back
@@ -135,7 +137,7 @@ Next, in this order:
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
-| 1 | Web log out of internal RAM | Merged, checks running |
+| 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | In review, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
