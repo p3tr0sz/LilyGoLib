@@ -188,8 +188,9 @@ close does nothing until an app is opened again.
    closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
    may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
    watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
-   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
-   declared buffers do not help here, they are freed only after the page is gone.
+   begins (`core/app/closing_reserve.h`). The limits: another task may take the freed block before LVGL does, and it
+   helps only from the request to close on. An app that uses up all PSRAM while it is open still restarts the watch at
+   the next redraw. The declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it

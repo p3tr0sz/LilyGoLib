@@ -4,7 +4,8 @@
  *
  * Closing takes a little memory of LVGL: for the look of what loses the focus or the finger, and to delete the page. On
  * the watch LVGL takes it from PSRAM, and restarts the watch when it gets none. This block is freed as closing begins,
- * so that there is some. Another task can still take it first.
+ * so that there is some. Another task can still take it first. It helps from close() on and not before: an app that uses
+ * up all PSRAM while it is open restarts the watch at the next redraw.
  */
 #pragma once
 
