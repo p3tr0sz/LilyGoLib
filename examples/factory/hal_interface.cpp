@@ -3530,7 +3530,7 @@ void hw_wifi_disconnect(void)
 {
     wifi_station_wanted = false;
 #ifdef ARDUINO
-    WiFi.disconnect(false);
+    wifi_station_leave();
 #endif
 }
 

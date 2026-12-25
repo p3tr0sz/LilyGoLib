@@ -6,6 +6,11 @@
  */
 #include "station_recovery.h"
 
+bool StationRecovery::join_is_running(uint32_t now_ms) const
+{
+    return joining_ && now_ms - join_started_ms_ < times_.join_limit_ms;
+}
+
 void StationRecovery::plan_join(uint32_t now_ms, uint32_t wait_ms)
 {
     planned_ = true;
@@ -13,11 +18,17 @@ void StationRecovery::plan_join(uint32_t now_ms, uint32_t wait_ms)
     planned_wait_ms_ = wait_ms;
 }
 
-void StationRecovery::join_started(uint32_t now_ms)
+void StationRecovery::run_join(uint32_t now_ms)
 {
     joining_ = true;
     join_started_ms_ = now_ms;
     planned_ = false;
+}
+
+void StationRecovery::join_started(uint32_t now_ms, std::string_view network)
+{
+    network_ = network;
+    run_join(now_ms);
 }
 
 void StationRecovery::join_refused(uint32_t now_ms)
@@ -34,14 +45,24 @@ void StationRecovery::got_address()
     off_network_ = false;
 }
 
-void StationRecovery::dropped(uint32_t now_ms)
+void StationRecovery::disconnected(uint32_t now_ms, const StationDisconnect &event)
 {
-    connected_ = false;
-    if (!core_has_retried_) {
-        core_has_retried_ = true;
-        join_started(now_ms);
+    const bool by_us = event.reason == StationDisconnect::assoc_leave;
+    const bool core_joins = !by_us && !core_has_retried_ && !event.core_says_connected;
+    if (!by_us) core_has_retried_ = true;
+
+    const bool of_the_join_before = !event.network.empty() && !network_.empty() && event.network != network_;
+    if (by_us || of_the_join_before) {
+        left(now_ms);
         return;
     }
+    connected_ = false;
+    if (core_joins) run_join(now_ms);
+    else join_failed(now_ms);
+}
+
+void StationRecovery::join_failed(uint32_t now_ms)
+{
     uint32_t wait_ms = times_.after_loss_ms;
     const uint32_t join_age_ms = now_ms - join_started_ms_;
     if (joining_ && join_age_ms < times_.between_joins_ms && times_.between_joins_ms - join_age_ms > wait_ms) {
@@ -49,6 +70,11 @@ void StationRecovery::dropped(uint32_t now_ms)
     }
     joining_ = false;
     plan_join(now_ms, wait_ms);
+}
+
+void StationRecovery::join_cancelled()
+{
+    forget_joins();
 }
 
 void StationRecovery::left(uint32_t now_ms)
@@ -71,10 +97,15 @@ void StationRecovery::forget_joins()
 }
 
 /* Light sleep stops Wi-Fi and the main loop. The time asleep is no time spent looking for a
- * network, so it does not count towards the access point. */
+ * network, so it does not count towards the access point. A join does not get through it, and who
+ * wakes the watch should not wait for the next one. */
 void StationRecovery::notice_sleep(uint32_t now_ms)
 {
-    if (asked_ && now_ms - asked_ms_ >= times_.asleep_after_ms) off_network_ = false;
+    if (asked_ && now_ms - asked_ms_ >= times_.asleep_after_ms) {
+        off_network_ = false;
+        if (joining_ || planned_) plan_join(now_ms, 0);
+        joining_ = false;
+    }
     asked_ = true;
     asked_ms_ = now_ms;
 }
@@ -82,15 +113,16 @@ void StationRecovery::notice_sleep(uint32_t now_ms)
 void StationRecovery::leave_alone(uint32_t now_ms)
 {
     notice_sleep(now_ms);
-    forget_joins();
+    planned_ = false;
+    joining_ = join_is_running(now_ms);
 }
 
 NextJoin StationRecovery::next_join(uint32_t now_ms)
 {
     notice_sleep(now_ms);
     if (connected_) return NextJoin::Wait;
+    if (join_is_running(now_ms)) return NextJoin::Wait;
     if (joining_) {
-        if (now_ms - join_started_ms_ < times_.join_limit_ms) return NextJoin::Wait;
         joining_ = false;
         plan_join(now_ms, times_.between_joins_ms);
         return NextJoin::JoinAfterNoResult;
@@ -118,6 +150,6 @@ AccessPointStep StationRecovery::access_point_step(uint32_t now_ms, AccessPoint 
         off_since_ms_ = now_ms;
     }
     if (access_point != AccessPoint::Closed) return AccessPointStep::Keep;
-    const uint32_t wait_ms = times_.access_point_after_ms + (joining_ ? times_.access_point_wait_ms : 0);
-    return now_ms - off_since_ms_ < wait_ms ? AccessPointStep::Keep : AccessPointStep::Open;
+    if (joining_ && now_ms - join_started_ms_ < times_.join_first_ms) return AccessPointStep::Keep;
+    return now_ms - off_since_ms_ < times_.access_point_after_ms ? AccessPointStep::Keep : AccessPointStep::Open;
 }

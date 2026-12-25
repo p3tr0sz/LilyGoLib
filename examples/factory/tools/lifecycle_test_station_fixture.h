@@ -12,7 +12,7 @@
 struct Station {
     StationRecovery recovery;
     uint32_t now;
-    bool wanted = true, network_saved = true;
+    bool wanted = true, network_saved = true, web_desktop = true;
     AccessPoint access_point = AccessPoint::Closed;
     int joins = 0, asked_to_join = 0, given_up = 0, opened = 0, closed = 0;
     uint32_t last_join = 0, opened_at = 0;
@@ -20,15 +20,18 @@ struct Station {
     /* The core's own second join after the first failure is behind it, except in its own tests. */
     explicit Station(uint32_t start = 100000) : now(start)
     {
-        recovery.dropped(now);
+        lose();
         recovery.radio_off();
     }
+
+    /* The network let go, or the running join failed. */
+    void lose() { recovery.disconnected(now, { 200, "", false }); }
 
     void join()
     {
         joins++;
         last_join = now;
-        recovery.join_started(now);
+        recovery.join_started(now, "home");
     }
 
     void ask_for_a_join()
@@ -58,7 +61,7 @@ struct Station {
     {
         for (int i = 0; i < seconds; i++) {
             now += 1000;
-            ask_for_the_access_point();
+            if (web_desktop) ask_for_the_access_point();
             ask_for_a_join();
         }
     }
@@ -83,7 +86,7 @@ struct Station {
         for (int i = 0; i < seconds; i++) {
             run(1);
             if (joins > failed && now - last_join == 3000) {
-                recovery.dropped(now);
+                lose();
                 failed = joins;
             }
         }

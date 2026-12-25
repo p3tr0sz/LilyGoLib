@@ -37,7 +37,7 @@ TEST(recovery_short_pauses_in_a_row_open_no_access_point)
 TEST(recovery_a_pause_with_the_access_point_open_starts_over)
 {
     Station s;
-    s.run(40);
+    s.run_without_a_network(40);
     EXPECT_EQ(s.opened, 1);
     s.pause(30);
     s.run(15);
@@ -72,16 +72,33 @@ TEST(recovery_the_access_point_waits_for_a_join_but_not_long)
 {
     Station s;
     s.join();
-    s.run(30);
+    s.run(29);
     EXPECT_EQ(s.opened, 0);
     s.run(1);
     EXPECT_EQ(s.opened, 1);
 }
 
+TEST(recovery_the_access_point_does_not_open_over_a_join_from_phone_setup)
+{
+    Station s;                                   /* long without a network, then setup has the radio */
+    s.wanted = false;
+    s.run(15);
+    s.web_desktop = false;
+    s.run(60);
+    s.join();
+    s.run(3);
+    s.wanted = s.web_desktop = true;             /* setup is closed */
+    s.run(26);
+    EXPECT_EQ(s.opened, 0);
+    s.recovery.got_address();
+    s.run(30);
+    EXPECT_EQ(s.opened, 0);
+}
+
 TEST(recovery_closes_an_unused_access_point_when_the_network_is_back)
 {
     Station s;
-    s.run(40);
+    s.run_without_a_network(40);
     s.recovery.got_address();
     s.run(5);
     EXPECT_EQ(s.closed, 1);
@@ -115,7 +132,7 @@ TEST(recovery_a_new_loss_starts_the_access_point_time_again)
 {
     Station s = connected_station();
     for (int i = 0; i < 5; i++) {                /* back so briefly that no one asked meanwhile */
-        s.recovery.dropped(s.now);
+        s.lose();
         s.run(12);
         s.recovery.got_address();
     }
@@ -136,11 +153,46 @@ TEST(recovery_time_asleep_does_not_open_the_access_point)
     EXPECT_EQ(s.opened, 0);
 }
 
+static void sleep_in_the_middle_of_a_join(Station &s)
+{
+    s.join();
+    s.run(2);
+    s.now += 12000;                              /* the driver may never report that join */
+    s.run(1);
+    EXPECT_EQ(s.joins, 2);
+    s.run(40);
+    EXPECT_EQ(s.joins, 2);
+}
+
+TEST(recovery_joins_at_once_after_a_wake_in_the_middle_of_a_join)
+{
+    Station s;
+    sleep_in_the_middle_of_a_join(s);
+}
+
+TEST(recovery_joins_at_once_after_a_wake_without_the_web_desktop)
+{
+    Station s;
+    s.web_desktop = false;                       /* nobody asks for the access point */
+    sleep_in_the_middle_of_a_join(s);
+}
+
+TEST(recovery_joins_at_once_after_a_wake_between_two_joins)
+{
+    Station s;
+    s.join();
+    s.lose();                                    /* the next one is 15 seconds away */
+    s.run(1);
+    s.now += 11000;
+    s.run(1);
+    EXPECT_EQ(s.joins, 2);
+}
+
 TEST(recovery_works_across_the_clock_wrap)
 {
     for (uint32_t before = 0; before < 60000; before += 1000) {
         Station s = connected_station(0u - before - 500);
-        s.recovery.dropped(s.now);
+        s.lose();
         const uint32_t lost = s.now;
         s.run(5);
         EXPECT_EQ(s.joins, 1);

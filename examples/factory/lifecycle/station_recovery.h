@@ -8,23 +8,38 @@
  *   - WiFi.begin() always disconnects first, also in the middle of a join: the driver returns a
  *     listen interval of 3 where begin() asks for 0, so begin() takes the settings for new ones.
  *     So a running join is left alone until it has a result, or has had none for join_limit_ms.
- *   - After the first failure since start-up the core joins once more by itself.
+ *   - The first disconnect since start-up whose reason is not ASSOC_LEAVE makes the core call
+ *     begin() once by itself, whatever setAutoReconnect() says. That starts a join only if the
+ *     core does not say it is connected; for AUTH_EXPIRE it goes on saying so.
+ *   - A disconnect event names the network the driver was set to when the join or link ended.
  *
  *   StationRecovery recovery;
- *   recovery.join_started(now);  recovery.dropped(now);          // what happens
+ *   recovery.join_started(now, "home");  recovery.got_address();   // what happens
  *   if (recovery.next_join(now) != NextJoin::Wait) join();       // what to do
  */
 #pragma once
 
 #include <stdint.h>
 
+#include <string>
+#include <string_view>
+
 struct StationTimes {
     uint32_t after_loss_ms = 5000;           /* from a loss or a failed join to the next join, at least */
     uint32_t between_joins_ms = 15000;       /* from one join to the next, at least */
     uint32_t join_limit_ms = 45000;          /* a join without any result for this long is given up */
     uint32_t access_point_after_ms = 20000;  /* on no network for this long: open the access point */
-    uint32_t access_point_wait_ms = 10000;   /* and at most this much later, for a join to end */
+    uint32_t join_first_ms = 30000;          /* but a running join gets this long before it opens */
     uint32_t asleep_after_ms = 10000;        /* not asked for this long: the watch slept */
+};
+
+/* What the core reports at the end of a link or a join. */
+struct StationDisconnect {
+    static constexpr uint8_t assoc_leave = 8;    /* reason: the watch itself left */
+
+    uint8_t reason;
+    std::string_view network;                /* may be empty: not known */
+    bool core_says_connected;                /* it did not notice */
 };
 
 enum class NextJoin { Wait, Join, JoinAfterNoResult };
@@ -36,20 +51,25 @@ public:
     explicit StationRecovery(const StationTimes &times = StationTimes()) : times_(times) {}
 
     /* What happens. */
-    void join_started(uint32_t now_ms);      /* by anyone: the user, a rejoin, next_join() */
+    void join_started(uint32_t now_ms, std::string_view network);   /* the user, a rejoin, next_join() */
     void join_refused(uint32_t now_ms);      /* it could not start, so it will have no result */
     void got_address();
-    void dropped(uint32_t now_ms);           /* the network let go, or a join failed */
-    void left(uint32_t now_ms);              /* the watch let go; a join may already be running again */
+    void disconnected(uint32_t now_ms, const StationDisconnect &event);
+    void left(uint32_t now_ms);              /* the link is gone; a join may already be running again */
+    void join_cancelled();                   /* the user left the network or switched Wi-Fi off */
     void radio_off();                        /* a pause, or nobody wants Wi-Fi: everything starts over */
 
     /* What to do. Every second or so one of these two: next_join() while the station is meant to
-     * be on a network, leave_alone() while it is not or something else uses it. */
+     * be on a network, leave_alone() while it is not or something else uses it. A join that is
+     * running then (from phone setup, for example) still counts afterwards. */
     void leave_alone(uint32_t now_ms);
     NextJoin next_join(uint32_t now_ms);
     AccessPointStep access_point_step(uint32_t now_ms, AccessPoint access_point);
 
 private:
+    bool join_is_running(uint32_t now_ms) const;
+    void run_join(uint32_t now_ms);
+    void join_failed(uint32_t now_ms);
     void plan_join(uint32_t now_ms, uint32_t wait_ms);
     void forget_joins();
     void notice_sleep(uint32_t now_ms);
@@ -58,6 +78,7 @@ private:
     bool connected_ = false;
     bool joining_ = false;
     uint32_t join_started_ms_ = 0;
+    std::string network_;                    /* of the last join */
     bool planned_ = false;                   /* the next join: this long after that moment */
     uint32_t planned_from_ms_ = 0;
     uint32_t planned_wait_ms_ = 0;
@@ -65,5 +86,5 @@ private:
     uint32_t off_since_ms_ = 0;
     bool asked_ = false;                     /* anything about what to do, and when last */
     uint32_t asked_ms_ = 0;
-    bool core_has_retried_ = false;
+    bool core_has_retried_ = false;          /* its one join of its own is used up */
 };

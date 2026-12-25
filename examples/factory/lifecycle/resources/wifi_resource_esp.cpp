@@ -9,6 +9,7 @@
 #include "wifi_station.h"
 
 #include "../lifecycle_log.h"
+#include "../station_log.h"
 #include "../station_rejoin.h"
 #include "../../hal_interface.h"
 #include "../../web_server.h"
@@ -21,16 +22,26 @@
 
 #include <mutex>
 #include <stdio.h>
+#include <string>
+#include <string_view>
 
 /* ---------------------------------------------------------------- station */
 
 /* Told by the event task and asked by the UI thread, so only used with the lock held. The time is
  * read with the lock held too: a time from before an event would lie before that event. */
+static std::mutex s_station_mx;
 static StationRecovery s_recovery;
-static std::mutex s_recovery_mx;
+static StationLog s_log;
+
+static bool worth_telling(size_t failure)
+{
+    std::lock_guard<std::mutex> lock(s_station_mx);
+    return s_log.tell_failure(failure);
+}
 
 static void log_disconnect(const wifi_event_sta_disconnected_t &event)
 {
+    if (!worth_telling(event.reason)) return;
     char line[96];
     snprintf(line, sizeof(line), "wifi: off the network, reason %u %s, signal %d", (unsigned)event.reason,
              WiFi.disconnectReasonName((wifi_err_reason_t)event.reason), (int)event.rssi);
@@ -40,23 +51,29 @@ static void log_disconnect(const wifi_event_sta_disconnected_t &event)
 static void station_disconnected(const wifi_event_sta_disconnected_t &event)
 {
     log_disconnect(event);
-    /* The core keeps its old status for this reason, so it would go on saying "connected". */
-    if (event.reason == WIFI_REASON_AUTH_EXPIRE && WiFi.isConnected()) WiFi._setStatus(WL_DISCONNECTED);
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
-    if (event.reason == WIFI_REASON_ASSOC_LEAVE) s_recovery.left(millis());
-    else s_recovery.dropped(millis());
+    const std::string_view network((const char *)event.ssid, event.ssid_len);
+    const StationDisconnect disconnect = { event.reason, network, WiFi.isConnected() };
+    if (disconnect.core_says_connected) WiFi._setStatus(WL_DISCONNECTED);    /* so that no one believes it */
+    std::lock_guard<std::mutex> lock(s_station_mx);
+    s_recovery.disconnected(millis(), disconnect);
 }
 
 static void station_got_address(void)
 {
-    lifecycle_log("wifi: on the network");
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
-    s_recovery.got_address();
+    unsigned joins;
+    {
+        std::lock_guard<std::mutex> lock(s_station_mx);
+        s_recovery.got_address();
+        joins = s_log.back_on_the_network();
+    }
+    char line[64];
+    snprintf(line, sizeof(line), "wifi: on the network, joins since the loss: %u", joins);
+    lifecycle_log(line);
 }
 
 static void station_left(void)
 {
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
+    std::lock_guard<std::mutex> lock(s_station_mx);
     s_recovery.left(millis());
 }
 
@@ -90,28 +107,46 @@ static void listen_to_the_station(void)
     }
 }
 
-/* begin() returns the core's status, which can still be "failed" from the join before; then it
- * says nothing about this one, and the join counts as running. */
+static bool worth_telling_join(const char *ssid)
+{
+    static std::string last_ssid;            /* UI thread only */
+    std::lock_guard<std::mutex> lock(s_station_mx);
+    if (last_ssid != ssid) s_log.start_over();
+    last_ssid = ssid;
+    return s_log.tell_join();
+}
+
+/* In two steps, so that the result of a join that is cut off here comes before the new join counts:
+ * begin() without connecting ends the old one and sets the network, reconnect() starts the new one
+ * and says whether it could. */
 void wifi_station_join(const char *ssid, const char *password)
 {
     listen_to_the_station();
-    lifecycle_log("wifi: joining");
+    if (worth_telling_join(ssid)) lifecycle_log("wifi: joining");
+    WiFi.begin(ssid, password, 0, NULL, false);
     {
-        std::lock_guard<std::mutex> lock(s_recovery_mx);
-        s_recovery.join_started(millis());
+        std::lock_guard<std::mutex> lock(s_station_mx);
+        s_recovery.join_started(millis(), ssid);
     }
-    const bool failed_before = WiFi.status() == WL_CONNECT_FAILED;
-    const bool failed = WiFi.begin(ssid, password) == WL_CONNECT_FAILED;
+    if (WiFi.reconnect()) return;
     const bool radio_on = WiFi.getMode() & WIFI_MODE_STA;
-    if (radio_on && (!failed || failed_before)) return;
-    lifecycle_log(radio_on ? "wifi: the join was refused" : "wifi: the join was refused, the radio did not start");
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
+    if (worth_telling(StationLog::refused)) {
+        lifecycle_log(radio_on ? "wifi: the join was refused" : "wifi: the join was refused, the radio did not start");
+    }
+    std::lock_guard<std::mutex> lock(s_station_mx);
     s_recovery.join_refused(millis());
+}
+
+void wifi_station_leave(void)
+{
+    WiFi.disconnect(false);
+    std::lock_guard<std::mutex> lock(s_station_mx);
+    s_recovery.join_cancelled();
 }
 
 AccessPointStep wifi_station_access_point_step(AccessPoint access_point)
 {
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
+    std::lock_guard<std::mutex> lock(s_station_mx);
     return s_recovery.access_point_step(millis(), access_point);
 }
 
@@ -137,8 +172,9 @@ static void radio_off(const app_resource_t *self)
 {
     (void)self;
     WiFi.mode(WIFI_OFF);
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
+    std::lock_guard<std::mutex> lock(s_station_mx);
     s_recovery.radio_off();
+    s_log.start_over();
 }
 
 const app_resource_t wifi_radio = { "Wi-Fi radio", radio_ready, radio_off, NULL };
@@ -180,7 +216,7 @@ static bool station_should_be_on(void)
 static NextJoin next_join(void)
 {
     const bool should_be_on = station_should_be_on();
-    std::lock_guard<std::mutex> lock(s_recovery_mx);
+    std::lock_guard<std::mutex> lock(s_station_mx);
     if (should_be_on) return s_recovery.next_join(millis());
     s_recovery.leave_alone(millis());
     return NextJoin::Wait;
@@ -193,7 +229,9 @@ void wifi_station_keep(uint32_t now_ms)
     last_ms = now_ms;
     const NextJoin next = next_join();
     if (next == NextJoin::Wait) return;
-    if (next == NextJoin::JoinAfterNoResult) lifecycle_log("wifi: the join had no result, giving it up");
+    if (next == NextJoin::JoinAfterNoResult && worth_telling(StationLog::no_result)) {
+        lifecycle_log("wifi: the join had no result, giving it up");
+    }
     hw_wifi_autoconnect();
 }
 
