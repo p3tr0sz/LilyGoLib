@@ -1,0 +1,339 @@
+# Structure findings that existed when the rules were introduced (check_architecture.py).
+# This list may only get shorter: remove a line when its finding is gone, never add one.
+file-too-long ble_hid_helper.cpp over 400 lines
+file-too-long fido2_core.cpp over 400 lines
+file-too-long hal_interface.cpp over 400 lines
+file-too-long hal_interface.h over 400 lines
+file-too-long hw_cc1101.cpp over 400 lines
+file-too-long hw_lr1121.cpp over 400 lines
+file-too-long hw_si4735.cpp over 400 lines
+file-too-long hw_sx1262.cpp over 400 lines
+file-too-long hw_sx1280.cpp over 400 lines
+file-too-long tools/fido2_host_test.cpp over 400 lines
+file-too-long tools/web_api_test.mjs over 400 lines
+file-too-long tools/web_mock_device.mjs over 400 lines
+file-too-long tools/web_ui_test.mjs over 400 lines
+file-too-long ui_app_list.cpp over 400 lines
+file-too-long ui_bad_usb.cpp over 400 lines
+file-too-long ui_ble_scanner.cpp over 400 lines
+file-too-long ui_cc1101_tool.cpp over 400 lines
+file-too-long ui_clock_tools.cpp over 400 lines
+file-too-long ui_compass.cpp over 400 lines
+file-too-long ui_define.h over 400 lines
+file-too-long ui_display_test.cpp over 400 lines
+file-too-long ui_gnss.cpp over 400 lines
+file-too-long ui_i2s_test.cpp over 400 lines
+file-too-long ui_ina219.cpp over 400 lines
+file-too-long ui_ir_player.cpp over 400 lines
+file-too-long ui_ir_universal.cpp over 400 lines
+file-too-long ui_keyboard.cpp over 400 lines
+file-too-long ui_lora_hub.cpp over 400 lines
+file-too-long ui_lorawan.cpp over 400 lines
+file-too-long ui_main.cpp over 400 lines
+file-too-long ui_max30102.cpp over 400 lines
+file-too-long ui_microphone.cpp over 400 lines
+file-too-long ui_monitor.cpp over 400 lines
+file-too-long ui_music_eyes.cpp over 400 lines
+file-too-long ui_music_player.cpp over 400 lines
+file-too-long ui_navigation.cpp over 400 lines
+file-too-long ui_nes.cpp over 400 lines
+file-too-long ui_nfc.cpp over 400 lines
+file-too-long ui_nfc_emulation.cpp over 400 lines
+file-too-long ui_nrf24.cpp over 400 lines
+file-too-long ui_nucleo_tools.cpp over 400 lines
+file-too-long ui_paw_mouse.cpp over 400 lines
+file-too-long ui_radio.cpp over 400 lines
+file-too-long ui_recorder.cpp over 400 lines
+file-too-long ui_sd_manager.cpp over 400 lines
+file-too-long ui_sdcard.cpp over 400 lines
+file-too-long ui_sensor.cpp over 400 lines
+file-too-long ui_sensor_logger.cpp over 400 lines
+file-too-long ui_sys.cpp over 400 lines
+file-too-long ui_theme.cpp over 400 lines
+file-too-long ui_thermal.cpp over 400 lines
+file-too-long ui_tools.cpp over 400 lines
+file-too-long ui_track_logger.cpp over 400 lines
+file-too-long ui_usb_disk.cpp over 400 lines
+file-too-long ui_walkie.cpp over 400 lines
+file-too-long ui_watch_clock.cpp over 400 lines
+file-too-long ui_watch_face.cpp over 400 lines
+file-too-long ui_watch_pages.cpp over 400 lines
+file-too-long ui_watch_shell.cpp over 400 lines
+file-too-long ui_wifi_analyzer.cpp over 400 lines
+file-too-long ui_wifi_tools.cpp over 400 lines
+file-too-long ui_wireless.cpp over 400 lines
+file-too-long ui_ws2812.cpp over 400 lines
+file-too-long ui_xiaomi_lightbar.cpp over 400 lines
+file-too-long web/js/shell.js over 400 lines
+file-too-long web_core.cpp over 400 lines
+file-too-long web_desktop.cpp over 400 lines
+file-too-long web_fs.cpp over 400 lines
+file-too-long web_provision.cpp over 400 lines
+file-too-long web_tool_audio.cpp over 400 lines
+file-too-long web_tool_automation.cpp over 400 lines
+file-too-long web_tool_beaconspam.cpp over 400 lines
+file-too-long web_tool_deauthflood.cpp over 400 lines
+file-too-long web_tool_evilportal.cpp over 400 lines
+file-too-long web_tool_fido2.cpp over 400 lines
+file-too-long web_tool_presence.cpp over 400 lines
+file-too-long web_tool_script.cpp over 400 lines
+file-too-long web_tool_sniffer.cpp over 400 lines
+file-too-long web_tools.h over 400 lines
+file-too-long web_tools_hw.cpp over 400 lines
+file-too-long web_tools_hw2.cpp over 400 lines
+file-too-long web_transport_esp.cpp over 400 lines
+file-too-long web_transport_posix.cpp over 400 lines
+forbidden-include ble_guard.cpp NimBLEDevice.h
+forbidden-include ble_guard.cpp esp_heap_caps.h
+forbidden-include ble_hid_helper.cpp Arduino.h
+forbidden-include ble_hid_helper.cpp NimBLEAdvertisementData.h
+forbidden-include ble_hid_helper.cpp NimBLEAdvertising.h
+forbidden-include ble_hid_helper.cpp NimBLECharacteristic.h
+forbidden-include ble_hid_helper.cpp NimBLEConnInfo.h
+forbidden-include ble_hid_helper.cpp NimBLEDevice.h
+forbidden-include ble_hid_helper.cpp NimBLEHIDDevice.h
+forbidden-include ble_hid_helper.cpp esp_heap_caps.h
+forbidden-include capture_store.cpp SD.h
+forbidden-include event_define.h LilyGoLib.h
+forbidden-include factory.ino LV_Helper.h
+forbidden-include factory.ino LilyGoLib.h
+forbidden-include factory.ino WiFi.h
+forbidden-include factory.ino esp_sntp.h
+forbidden-include fido2_crypto.cpp mbedtls/aes.h
+forbidden-include fido2_crypto.cpp mbedtls/bignum.h
+forbidden-include fido2_crypto.cpp mbedtls/ctr_drbg.h
+forbidden-include fido2_crypto.cpp mbedtls/ecdh.h
+forbidden-include fido2_crypto.cpp mbedtls/ecdsa.h
+forbidden-include fido2_crypto.cpp mbedtls/ecp.h
+forbidden-include fido2_crypto.cpp mbedtls/entropy.h
+forbidden-include fido2_crypto.cpp mbedtls/gcm.h
+forbidden-include fido2_crypto.cpp mbedtls/hkdf.h
+forbidden-include fido2_crypto.cpp mbedtls/md.h
+forbidden-include fido2_crypto.cpp mbedtls/pkcs5.h
+forbidden-include fido2_crypto.cpp mbedtls/sha256.h
+forbidden-include fido2_crypto.cpp openssl/bn.h
+forbidden-include fido2_crypto.cpp openssl/ec.h
+forbidden-include fido2_crypto.cpp openssl/ecdsa.h
+forbidden-include fido2_crypto.cpp openssl/evp.h
+forbidden-include fido2_crypto.cpp openssl/hmac.h
+forbidden-include fido2_crypto.cpp openssl/obj_mac.h
+forbidden-include fido2_crypto.cpp openssl/rand.h
+forbidden-include fido2_crypto.cpp openssl/sha.h
+forbidden-include fido2_device.cpp Arduino.h
+forbidden-include fido2_device.cpp FFat.h
+forbidden-include fido2_device.cpp freertos/FreeRTOS.h
+forbidden-include fido2_device.cpp freertos/queue.h
+forbidden-include fido2_device.cpp freertos/task.h
+forbidden-include fido2_device.cpp usb/USB_Service.h
+forbidden-include hal_es7210_microphone.cpp LilyGoLib.h
+forbidden-include hal_interface.cpp AudioFileSource.h
+forbidden-include hal_interface.cpp AudioFileSourceBuffer.h
+forbidden-include hal_interface.cpp AudioFileSourceICYStream.h
+forbidden-include hal_interface.cpp AudioGeneratorFLAC.h
+forbidden-include hal_interface.cpp AudioGeneratorMP3.h
+forbidden-include hal_interface.cpp AudioGeneratorWAV.h
+forbidden-include hal_interface.cpp AudioLogger.h
+forbidden-include hal_interface.cpp AudioOutput.h
+forbidden-include hal_interface.cpp ESP8266AudioVer.h
+forbidden-include hal_interface.cpp Esp.h
+forbidden-include hal_interface.cpp FFat.h
+forbidden-include hal_interface.cpp IRrecv.h
+forbidden-include hal_interface.cpp IRsend.h
+forbidden-include hal_interface.cpp LilyGoLib.h
+forbidden-include hal_interface.cpp Preferences.h
+forbidden-include hal_interface.cpp SD.h
+forbidden-include hal_interface.cpp WiFi.h
+forbidden-include hal_interface.cpp cbuf.h
+forbidden-include hal_interface.cpp driver/rtc_io.h
+forbidden-include hal_interface.cpp esp_arduino_version.h
+forbidden-include hal_interface.cpp esp_heap_caps.h
+forbidden-include hal_interface.cpp esp_mac.h
+forbidden-include hal_interface.cpp esp_system.h
+forbidden-include hal_interface.cpp esp_timer.h
+forbidden-include hal_interface.h WiFi.h
+forbidden-include hal_interface.h nfc/LilyGoNfcService.h
+forbidden-include hal_microphone_waveform.cpp LilyGoLib.h
+forbidden-include hw_cc1101.cpp LilyGoLib.h
+forbidden-include hw_config.cpp FFat.h
+forbidden-include hw_lr1121.cpp LilyGoLib.h
+forbidden-include hw_nrf2401.cpp LilyGoLib.h
+forbidden-include hw_radio_log.h Arduino.h
+forbidden-include hw_si4735.cpp LilyGoLib.h
+forbidden-include hw_si4735.cpp Preferences.h
+forbidden-include hw_si4735.cpp patch_init.h
+forbidden-include hw_sx1262.cpp LilyGoLib.h
+forbidden-include hw_sx1262.cpp modules/SX126x/patches/SX126x_patch_scan.h
+forbidden-include hw_sx1280.cpp LilyGoLib.h
+forbidden-include lifecycle/platform/audio_worker.h freertos/FreeRTOS.h
+forbidden-include lifecycle/platform/audio_worker.h freertos/queue.h
+forbidden-include lifecycle/platform/audio_worker.h freertos/task.h
+forbidden-include lifecycle/platform/audio_worker_esp.cpp freertos/semphr.h
+forbidden-include lifecycle/platform/lifecycle_platform_esp.cpp esp_heap_caps.h
+forbidden-include lifecycle/platform/lifecycle_platform_esp.cpp esp_log.h
+forbidden-include lifecycle/resources/wifi_resource_esp.cpp WiFi.h
+forbidden-include main.cpp SDL2/SDL.h
+forbidden-include main.cpp demos/lv_demos.h
+forbidden-include main.cpp drivers/sdl/lv_sdl_keyboard.h
+forbidden-include main.cpp drivers/sdl/lv_sdl_mouse.h
+forbidden-include main.cpp drivers/sdl/lv_sdl_mousewheel.h
+forbidden-include main.cpp examples/lv_examples.h
+forbidden-include perf_sampler.cpp Arduino.h
+forbidden-include perf_sampler.cpp esp_debug_helpers.h
+forbidden-include perf_sampler.cpp freertos/FreeRTOS.h
+forbidden-include perf_sampler.cpp freertos/task.h
+forbidden-include perf_sampler.cpp freertos/xtensa_context.h
+forbidden-include perf_sampler.cpp xtensa/hal.h
+forbidden-include psram_static.h esp32-hal-psram.h
+forbidden-include psram_static.h esp_heap_caps.h
+forbidden-include screen_web_server.cpp Arduino.h
+forbidden-include screen_web_server.cpp ESPmDNS.h
+forbidden-include screen_web_server.cpp LV_Helper.h
+forbidden-include screen_web_server.cpp WebServer.h
+forbidden-include screen_web_server.cpp WiFi.h
+forbidden-include screen_web_server.cpp esp_heap_caps.h
+forbidden-include screen_web_server.cpp libs/lodepng/lodepng.h
+forbidden-include tools/fido2_host_test.cpp openssl/bn.h
+forbidden-include tools/fido2_host_test.cpp openssl/ec.h
+forbidden-include tools/fido2_host_test.cpp openssl/ecdsa.h
+forbidden-include tools/fido2_host_test.cpp openssl/obj_mac.h
+forbidden-include tools/fido2_host_test.cpp openssl/sha.h
+forbidden-include ui_bad_usb.cpp SD.h
+forbidden-include ui_ble_scanner.cpp NimBLEDevice.h
+forbidden-include ui_ble_scanner.cpp freertos/FreeRTOS.h
+forbidden-include ui_ble_scanner.cpp freertos/semphr.h
+forbidden-include ui_cc1101_tool.cpp SD.h
+forbidden-include ui_define.h Arduino.h
+forbidden-include ui_define.h LVGL_Compat.h
+forbidden-include ui_define.h LilyGoLib.h
+forbidden-include ui_define.h WiFi.h
+forbidden-include ui_define.h esp_mac.h
+forbidden-include ui_define.h src/font/font_title_latin.h
+forbidden-include ui_i2c_scanner.cpp Wire.h
+forbidden-include ui_i2s_test.cpp esp_heap_caps.h
+forbidden-include ui_ina219.cpp Adafruit_INA219.h
+forbidden-include ui_ina219.cpp Wire.h
+forbidden-include ui_ir_player.cpp IRsend.h
+forbidden-include ui_ir_player.cpp SD.h
+forbidden-include ui_ir_recorder.cpp IRrecv.h
+forbidden-include ui_ir_recorder.cpp IRutils.h
+forbidden-include ui_ir_recorder.cpp SD.h
+forbidden-include ui_ir_universal.cpp IRrecv.h
+forbidden-include ui_ir_universal.cpp IRsend.h
+forbidden-include ui_ir_universal.cpp IRutils.h
+forbidden-include ui_ir_universal.cpp SD.h
+forbidden-include ui_lora_hub.cpp Preferences.h
+forbidden-include ui_lorawan.cpp Preferences.h
+forbidden-include ui_lorawan.cpp RadioLib.h
+forbidden-include ui_lorawan.cpp SD.h
+forbidden-include ui_main.cpp esp_arduino_version.h
+forbidden-include ui_max30102.cpp MAX30105.h
+forbidden-include ui_max30102.cpp Wire.h
+forbidden-include ui_max30102.cpp freertos/FreeRTOS.h
+forbidden-include ui_max30102.cpp freertos/queue.h
+forbidden-include ui_max30102.cpp freertos/task.h
+forbidden-include ui_music_eyes.cpp Adafruit_NeoPixel.h
+forbidden-include ui_nes.cpp SD.h
+forbidden-include ui_nes.cpp bitmap.h
+forbidden-include ui_nes.cpp esp_heap_caps.h
+forbidden-include ui_nes.cpp event.h
+forbidden-include ui_nes.cpp freertos/FreeRTOS.h
+forbidden-include ui_nes.cpp freertos/task.h
+forbidden-include ui_nes.cpp freertos/timers.h
+forbidden-include ui_nes.cpp gui.h
+forbidden-include ui_nes.cpp log.h
+forbidden-include ui_nes.cpp nes/nes.h
+forbidden-include ui_nes.cpp nes/nes_pal.h
+forbidden-include ui_nes.cpp nes/nesinput.h
+forbidden-include ui_nes.cpp nofconfig.h
+forbidden-include ui_nes.cpp nofrendo.h
+forbidden-include ui_nes.cpp osd.h
+forbidden-include ui_nes.cpp vid_drv.h
+forbidden-include ui_nfc.cpp SD.h
+forbidden-include ui_nfc_emulation.cpp SD.h
+forbidden-include ui_nrf24.cpp SD.h
+forbidden-include ui_paw_mouse.cpp Arduino.h
+forbidden-include ui_paw_mouse.cpp NimBLEAdvertisementData.h
+forbidden-include ui_paw_mouse.cpp NimBLEAdvertising.h
+forbidden-include ui_paw_mouse.cpp NimBLECharacteristic.h
+forbidden-include ui_paw_mouse.cpp NimBLEConnInfo.h
+forbidden-include ui_paw_mouse.cpp NimBLEDevice.h
+forbidden-include ui_paw_mouse.cpp NimBLEHIDDevice.h
+forbidden-include ui_paw_mouse.cpp esp_heap_caps.h
+forbidden-include ui_sd_manager.cpp SD.h
+forbidden-include ui_sd_manager.cpp esp_heap_caps.h
+forbidden-include ui_sdcard.cpp SD.h
+forbidden-include ui_sdcard.cpp SPI.h
+forbidden-include ui_sensor_logger.cpp SD.h
+forbidden-include ui_si4735_radio_wf.cpp dsps_fft2r.h
+forbidden-include ui_si4735_radio_wf.cpp dsps_wind_hann.h
+forbidden-include ui_si4735_radio_wf.cpp esp_heap_caps.h
+forbidden-include ui_thermal.cpp MLX90640_API.h
+forbidden-include ui_thermal.cpp MLX90640_I2C_Driver.h
+forbidden-include ui_thermal.cpp Wire.h
+forbidden-include ui_thermal.cpp esp_heap_caps.h
+forbidden-include ui_track_logger.cpp SD.h
+forbidden-include ui_track_logger.cpp esp_heap_caps.h
+forbidden-include ui_usb_disk.cpp SD.h
+forbidden-include ui_walkie.cpp ESP32_NOW.h
+forbidden-include ui_walkie.cpp PCMFlow.h
+forbidden-include ui_walkie.cpp PCMFlowG722.h
+forbidden-include ui_walkie.cpp esp_arduino_version.h
+forbidden-include ui_walkie.cpp esp_now.h
+forbidden-include ui_walkie.cpp esp_wifi.h
+forbidden-include ui_wifi_analyzer.cpp SD.h
+forbidden-include ui_wifi_tools.cpp WiFiClient.h
+forbidden-include ui_ws2812.cpp Adafruit_NeoPixel.h
+forbidden-include ui_xiaomi_lightbar.cpp Preferences.h
+forbidden-include web_provision.cpp DNSServer.h
+forbidden-include web_provision.cpp WiFi.h
+forbidden-include web_provision.cpp esp_heap_caps.h
+forbidden-include web_tool_airspace.cpp esp_wifi.h
+forbidden-include web_tool_airspace.cpp esp_wifi_types.h
+forbidden-include web_tool_beaconspam.cpp WiFi.h
+forbidden-include web_tool_beaconspam.cpp esp_wifi.h
+forbidden-include web_tool_beaconspam.cpp esp_wifi_types.h
+forbidden-include web_tool_deauthflood.cpp WiFi.h
+forbidden-include web_tool_deauthflood.cpp esp_wifi.h
+forbidden-include web_tool_deauthflood.cpp esp_wifi_types.h
+forbidden-include web_tool_evilportal.cpp DNSServer.h
+forbidden-include web_tool_evilportal.cpp HTTPClient.h
+forbidden-include web_tool_evilportal.cpp WiFi.h
+forbidden-include web_tool_evilportal.cpp esp_netif.h
+forbidden-include web_tool_evilportal.cpp esp_wifi.h
+forbidden-include web_tool_evilportal.cpp esp_wifi_types.h
+forbidden-include web_tool_presence.cpp WiFi.h
+forbidden-include web_tool_presence.cpp esp_netif.h
+forbidden-include web_tool_presence.cpp esp_now.h
+forbidden-include web_tool_presence.cpp esp_timer.h
+forbidden-include web_tool_presence.cpp esp_wifi.h
+forbidden-include web_tool_presence.cpp lwip/inet_chksum.h
+forbidden-include web_tool_presence.cpp lwip/sockets.h
+forbidden-include web_tool_script.cpp Arduino.h
+forbidden-include web_tool_sniffer.cpp esp_wifi.h
+forbidden-include web_tool_sniffer.cpp esp_wifi_types.h
+forbidden-include web_tool_term.cpp Arduino.h
+forbidden-include web_tools_hw.cpp LilyGoLib.h
+forbidden-include web_tools_hw.cpp NimBLEDevice.h
+forbidden-include web_tools_hw.cpp WiFi.h
+forbidden-include web_tools_hw.cpp freertos/FreeRTOS.h
+forbidden-include web_tools_hw.cpp freertos/task.h
+forbidden-include web_tools_hw2.cpp LilyGoLib.h
+forbidden-include web_tools_hw2.cpp Update.h
+forbidden-include web_tools_hw2.cpp WiFi.h
+forbidden-include web_tools_hw2.cpp esp_now.h
+forbidden-include web_tools_hw2.cpp esp_ota_ops.h
+forbidden-include web_tools_hw2.cpp esp_wifi.h
+forbidden-include web_tools_hw2.cpp usb/USB_Service.h
+forbidden-include web_transport_esp.cpp Arduino.h
+forbidden-include web_transport_esp.cpp ESPmDNS.h
+forbidden-include web_transport_esp.cpp FFat.h
+forbidden-include web_transport_esp.cpp HTTPClient.h
+forbidden-include web_transport_esp.cpp LilyGoLib_Version.h
+forbidden-include web_transport_esp.cpp SD.h
+forbidden-include web_transport_esp.cpp WiFi.h
+forbidden-include web_transport_esp.cpp WiFiClientSecure.h
+forbidden-include web_transport_esp.cpp esp32s3/rom/miniz.h
+forbidden-include web_transport_esp.cpp esp_heap_caps.h
+forbidden-include web_transport_esp.cpp esp_http_server.h
+forbidden-include web_transport_esp.cpp esp_random.h
+forbidden-include web_transport_esp.cpp rom/miniz.h

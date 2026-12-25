@@ -1,0 +1,109 @@
+"""Which layer a firmware file is in and what that layer may include.
+
+The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new
+folders are "legacy": they may include anything of ours, but a hardware library is a finding.
+"""
+from collections import namedtuple
+from pathlib import Path, PurePosixPath
+import posixpath
+
+Layer = namedtuple("Layer", "kind app")          # app: the folder below apps/, or None
+Include = namedtuple("Include", "kind path")     # path: relative to examples/factory, project files only
+
+STANDARD = set("""
+algorithm array atomic bitset cassert cctype cerrno chrono climits cmath condition_variable cstdarg cstddef
+cstdint cstdio cstdlib cstring ctime deque functional initializer_list iterator limits list map memory mutex new
+numeric optional queue random set string string_view thread tuple type_traits unordered_map unordered_set utility variant
+vector assert.h ctype.h errno.h float.h inttypes.h limits.h math.h stdarg.h stdbool.h stddef.h stdint.h stdio.h
+stdlib.h string.h strings.h time.h
+""".split())
+OPERATING_SYSTEM = {"dirent.h", "fcntl.h", "netdb.h", "signal.h", "unistd.h", "zlib.h"}
+OPERATING_SYSTEM_FOLDERS = ("sys/", "netinet/", "arpa/")
+
+# The old hardware layer. New code reaches it from services and infrastructure only, until each
+# app has taken its part of it into a service (step 3 of the plan).
+OLD_HARDWARE_LAYER = {"hal_interface.h", "hw_config.h", "hw_radio_log.h"}
+WEB_SERVER_HEADERS = {"web_tools.h", "web_server.h"}
+LOG_MACROS = "LilyGoLog.h"
+
+
+def layer_of(name):
+    parts = PurePosixPath(name).parts
+    if parts[0] in ("core", "shell", "ui_kit", "services") and len(parts) > 1:
+        return Layer("tests" if "tests" in parts else parts[0], None)
+    if parts[0] == "apps" and len(parts) > 2:
+        kind = f"app_{parts[2]}" if len(parts) > 3 else "app_description"
+        return Layer(kind if kind in ALLOWED else "unknown", parts[1])
+    if parts[0] == "apps":
+        return Layer("app_list", None)
+    return Layer("legacy", None)
+
+
+def project_path(root, name, header):
+    """The included file relative to examples/factory, or None when it is not one of ours."""
+    beside = posixpath.normpath(posixpath.join(posixpath.dirname(name), header))
+    for candidate in (beside, posixpath.normpath(header)):
+        if not candidate.startswith("..") and (Path(root) / candidate).is_file():
+            return candidate
+    return None
+
+
+def classify_include(root, name, header, quote):
+    path = project_path(root, name, header) if quote == '"' else None
+    if path in OLD_HARDWARE_LAYER:
+        return Include("old_hardware", path)
+    if path:
+        return Include("project", path)
+    if header in STANDARD:
+        return Include("standard", None)
+    if header in OPERATING_SYSTEM or header.startswith(OPERATING_SYSTEM_FOLDERS):
+        return Include("system", None)
+    if PurePosixPath(header).name in ("lvgl.h", "lvgl_private.h"):
+        return Include("lvgl", None)
+    if header == LOG_MACROS:
+        return Include("log", None)
+    return Include("hardware", None)
+
+
+def is_service_interface(path):
+    """services/<context>/<context>.h, the only header of a service others may include."""
+    parts = PurePosixPath(path).parts
+    return len(parts) == 3 and parts[0] == "services" and parts[2] == f"{parts[1]}.h"
+
+
+def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
+    """A layer may include these kinds, everything below `folders`, the `own` folders of its app,
+    the public headers of services, and the single `headers`."""
+    def allowed(layer, include):
+        if include.kind != "project":
+            return include.kind in kinds
+        own_folders = tuple(f"apps/{layer.app}/{folder}" for folder in own)
+        return (include.path.startswith(tuple(folders) + own_folders)
+                or include.path in headers
+                or service_interfaces and is_service_interface(include.path))
+    return allowed
+
+
+HARDWARE = {"standard", "system", "hardware", "old_hardware", "log"}
+
+ALLOWED = {
+    "core": rule({"standard"}, folders=("core/",)),
+    "tests": rule({"standard", "system"}, folders=("core/", "services/", "ui_kit/", "shell/", "tools/")),
+    "services": rule(HARDWARE, folders=("core/", "services/")),
+    "ui_kit": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/")),
+    "shell": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/", "shell/"), service_interfaces=True),
+    "app_list": rule({"standard"}, folders=("core/app/",)),
+    "app_description": rule({"standard", "lvgl"}, folders=("core/",), own=("",), service_interfaces=True),
+    "app_domain": rule({"standard"}, own=("domain/",)),
+    "app_application": rule({"standard"}, folders=("core/",), own=("domain/", "application/"),
+                            service_interfaces=True),
+    "app_infrastructure": rule(HARDWARE, folders=("core/",), own=("domain/", "application/", "infrastructure/"),
+                               service_interfaces=True),
+    "app_ui": rule({"standard", "lvgl"}, folders=("core/app/", "ui_kit/"), own=("domain/", "application/", "ui/")),
+    "app_web": rule({"standard"}, folders=("core/",), own=("domain/", "application/", "web/"),
+                    headers=WEB_SERVER_HEADERS),
+    "app_tests": rule({"standard", "system"}, folders=("core/", "tools/"),
+                      own=("domain/", "application/", "tests/")),
+    "unknown": lambda layer, include: False,       # an app folder the plan does not name
+    "legacy": rule({"standard", "system", "lvgl", "old_hardware", "log"}, folders=("",)),
+}

@@ -14,3 +14,6 @@ sim_flash/
 
 # Arduino .ino preprocessed to .cpp by the PlatformIO build (regenerated each build)
 *.ino.cpp
+
+# Python bytecode of the tools
+__pycache__/

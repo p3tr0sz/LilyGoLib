@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Tests of check_architecture.py: each rule finds what it should and leaves good code alone."""
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_architecture as checker
+
+FILES = {
+    "core/app/app_description.h": "",
+    "ui_kit/card.h": "",
+    "services/radio/radio.h": "",
+    "services/radio/esp/driver.h": "",
+    "apps/qr/domain/code.h": "",
+    "apps/qr/ui/screen.h": "",
+    "apps/other/domain/thing.h": "",
+    "web_tools.h": "",
+    "hal_interface.h": "",
+}
+
+
+class ArchitectureRules(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.root, checker.ROOT = checker.ROOT, Path(self.folder.name)
+        for name, text in FILES.items():
+            path = checker.ROOT / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+
+    def tearDown(self):
+        checker.ROOT = self.root
+        self.folder.cleanup()
+
+    def refused(self, name, *headers):
+        """The headers a file at `name` may not include."""
+        text = "".join(f"#include {header}\n" for header in headers)
+        return [finding.split()[2] for finding in checker.check_includes(name, text)]
+
+    def test_domain_is_plain_cpp(self):
+        self.assertEqual(self.refused("apps/qr/domain/code.cpp", '"code.h"', "<string>"), [])
+        self.assertEqual(self.refused("apps/qr/domain/code.cpp", "<lvgl.h>", "<SD.h>", "<sys/stat.h>",
+                                      '"../../../core/app/app_description.h"', '"../ui/screen.h"'),
+                         ["lvgl.h", "SD.h", "sys/stat.h", "../../../core/app/app_description.h", "../ui/screen.h"])
+
+    def test_app_never_includes_another_app(self):
+        for folder in ("domain", "application", "infrastructure", "ui", "web"):
+            self.assertEqual(len(self.refused(f"apps/qr/{folder}/a.cpp", '"../../other/domain/thing.h"')), 1, folder)
+        self.assertEqual(len(self.refused("apps/qr/qr_app.cpp", '"../other/domain/thing.h"')), 1)
+
+    def test_only_the_public_header_of_a_service(self):
+        self.assertEqual(self.refused("apps/qr/application/a.cpp", '"../../../services/radio/radio.h"',
+                                      '"../../../services/radio/esp/driver.h"'),
+                         ["../../../services/radio/esp/driver.h"])
+
+    def test_ui_has_no_hardware_or_web(self):
+        self.assertEqual(self.refused("apps/qr/ui/screen.cpp", "<lvgl.h>", '"../../../ui_kit/card.h"', "<WiFi.h>",
+                                      '"../../../hal_interface.h"', '"../../../web_tools.h"'),
+                         ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
+
+    def test_core_knows_nothing_else(self):
+        self.assertEqual(self.refused("core/app/registry.cpp", '"app_description.h"', "<lvgl.h>", "<esp_log.h>",
+                                      '"../../services/radio/radio.h"'),
+                         ["lvgl.h", "esp_log.h", "../../services/radio/radio.h"])
+
+    def test_services_have_hardware_but_no_screen(self):
+        self.assertEqual(self.refused("services/radio/esp/driver.cpp", "<WiFi.h>", '"../../../hal_interface.h"',
+                                      "<lvgl.h>", '"../../../apps/qr/domain/code.h"'),
+                         ["lvgl.h", "../../../apps/qr/domain/code.h"])
+
+    def test_function_length_ignores_classes_and_nesting(self):
+        long_body = "    a();\n" * checker.MAX_FUNCTION_LINES
+        code = f"namespace n {{\nclass C {{\n  void f() {{\n    if (x) {{\n{long_body}    }}\n  }}\n  void g() {{ }}\n}};\n}}\n"
+        self.assertEqual(len(list(checker.check_functions("core/a.cpp", code))), 1)
+        lines = "    int a;\n" * 100
+        self.assertEqual(list(checker.check_functions("core/a.cpp", f"struct S {{\n{lines}}};\n")), [])
+
+    def test_app_code_words(self):
+        findings = lambda code: len(list(checker.check_app_code("apps/qr/ui/a.cpp", code)))
+        self.assertEqual(findings("auto *a = new Thing();"), 1)
+        self.assertEqual(findings("menu_show();"), 1)
+        self.assertEqual(findings("auto a = std::make_unique<Thing>(); A(const A &) = delete;"), 0)
+
+    def test_comments_do_not_count(self):
+        code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
+        self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
+
+    def test_vague_names(self):
+        self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)
+        self.assertEqual(list(checker.check_name("core/app/app_registry.h")), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Checks the structure rules of docs/next-step-sd-apps-and-memory.md ("Must-have").
+
+    tools/check_architecture.py                    check the working tree
+    tools/check_architecture.py --against dev      also: no exception that ref did not have
+    tools/check_architecture.py --write-exceptions rewrite the exceptions file from today's findings
+
+Every finding is one line, "<rule> <file> <detail>". Findings that existed when the rules were
+introduced are listed in architecture_exceptions.txt. That list may only get shorter: an entry
+that no longer matches a finding must be removed, and --against refuses new entries.
+"""
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+from architecture_layers import ALLOWED, classify_include, layer_of
+
+ROOT = Path(__file__).resolve().parent.parent
+EXCEPTIONS = ROOT / "tools" / "architecture_exceptions.txt"
+
+FIRMWARE_SUFFIXES = {".cpp", ".c", ".h", ".hpp", ".ino"}
+SIZED_SUFFIXES = FIRMWARE_SUFFIXES | {".py", ".mjs", ".js", ".sh"}
+SKIPPED = ("berry/", "src/", "images/", "sdcard/", "factory.ino.cpp")   # third party, generated pictures
+GENERATED = {"word_list.c", "web_rescue.h", "web/js/qr.js"}
+
+MAX_FILE_LINES = 400
+MAX_FUNCTION_LINES = 60
+VAGUE_NAMES = {"utils", "util", "helpers", "helper", "common", "manager", "misc"}
+
+INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
+COMMENT_OR_STRING = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
+MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
+LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
+
+
+def without_comments_and_strings(text):
+    """The code only, with every line still at its own number."""
+    return COMMENT_OR_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), text)
+
+
+def source_files():
+    for path in sorted(ROOT.rglob("*")):
+        name = path.relative_to(ROOT).as_posix()
+        if path.suffix in SIZED_SUFFIXES and path.is_file() and not name.startswith(SKIPPED):
+            yield name, path.read_text(encoding="utf-8", errors="replace")
+
+
+def check_size(name, text):
+    if name not in GENERATED and text.count("\n") > MAX_FILE_LINES:
+        yield f"file-too-long {name} over {MAX_FILE_LINES} lines"
+
+
+def check_name(name):
+    words = set(re.split(r"[_\-.]", Path(name).stem.lower()))
+    for word in sorted(words & VAGUE_NAMES):
+        yield f"vague-name {name} {word}"
+
+
+def check_includes(name, text):
+    layer = layer_of(name)
+    for quote, header in INCLUDE.findall(text):
+        kind = classify_include(ROOT, name, header, quote)
+        if not ALLOWED[layer.kind](layer, kind):
+            yield f"forbidden-include {name} {header}"
+
+
+def function_lengths(code):
+    """(first line, lines) of every function body: the outermost braces that follow a ')'."""
+    depth_kinds, head_start, body_start = [], 0, 0
+    for at, char in enumerate(code):
+        if char == "{":
+            head = code[head_start:at]
+            in_function = "function" in depth_kinds
+            starts_function = ")" in head and "=" not in head.split("(")[0] and not NOT_A_FUNCTION.search(head)
+            if not in_function and starts_function:
+                body_start = at
+                depth_kinds.append("function")
+            else:
+                depth_kinds.append("block")
+            head_start = at + 1
+        elif char == "}" and depth_kinds:
+            if depth_kinds.pop() == "function":
+                yield code.count("\n", 0, body_start) + 1, code.count("\n", body_start, at) + 1
+            head_start = at + 1
+        elif char == ";":
+            head_start = at + 1
+
+
+def check_functions(name, code):
+    for line, length in function_lengths(code):
+        if length > MAX_FUNCTION_LINES:
+            yield f"function-too-long {name} line {line}: {length} lines"
+
+
+def check_app_code(name, code):
+    if MANUAL_MEMORY.search(code):
+        yield f"manual-memory {name} malloc/free/new/delete in an app"
+    if LEAVES_BY_ITSELF.search(code):
+        yield f"app-drives-shell {name} opening and closing belongs to the shell"
+
+
+def findings():
+    for name, text in source_files():
+        yield from check_size(name, text)
+        if Path(name).suffix not in FIRMWARE_SUFFIXES:
+            continue
+        yield from check_includes(name, text)
+        layer = layer_of(name)
+        if layer.kind == "legacy":
+            continue
+        code = without_comments_and_strings(text)
+        yield from check_name(name)
+        yield from check_functions(name, code)
+        if layer.app and layer.kind != "app_tests":
+            yield from check_app_code(name, code)
+
+
+def entries(text):
+    return {line for line in text.splitlines() if line and not line.startswith("#")}
+
+
+def exceptions_at(ref):
+    path = f"{ref}:./{EXCEPTIONS.relative_to(ROOT).as_posix()}"
+    shown = subprocess.run(["git", "show", path], cwd=ROOT, capture_output=True, text=True)
+    return entries(shown.stdout) if shown.returncode == 0 else None
+
+
+def write_exceptions(found):
+    header = ("# Structure findings that existed when the rules were introduced (check_architecture.py).\n"
+              "# This list may only get shorter: remove a line when its finding is gone, never add one.\n")
+    EXCEPTIONS.write_text(header + "".join(f"{line}\n" for line in sorted(found)))
+
+
+def report(title, lines):
+    if lines:
+        print(f"{title}:")
+        for line in sorted(lines):
+            print(f"  {line}")
+    return len(lines)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--against", metavar="REF")
+    parser.add_argument("--write-exceptions", action="store_true")
+    options = parser.parse_args()
+
+    found = set(findings())
+    if options.write_exceptions:
+        write_exceptions(found)
+    known = entries(EXCEPTIONS.read_text())
+
+    problems = report("Not allowed", found - known)
+    problems += report("No longer needed in architecture_exceptions.txt, remove", known - found)
+    before = exceptions_at(options.against) if options.against else None
+    if before is not None:
+        problems += report(f"Exceptions added since {options.against}", known - before)
+    print(f"architecture: {'FAILED' if problems else 'ok'}, {len(known)} known exceptions left")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

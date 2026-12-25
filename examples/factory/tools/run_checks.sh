@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Everything that needs no firmware build: the structure rules and the host tests. Run before
+# every merge.
+#
+#   tools/run_checks.sh [ref]   ref: also refuse structure exceptions that ref does not have
+set -euo pipefail
+
+TOOLS="$(cd "$(dirname "$0")" && pwd)"
+python3 "$TOOLS/check_architecture_test.py"
+python3 "$TOOLS/check_architecture.py" ${1:+--against "$1"}
+"$TOOLS/run_lifecycle_host_test.sh"
+"$TOOLS/run_display_speed_host_test.sh"
