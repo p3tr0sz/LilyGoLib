@@ -6,7 +6,7 @@ const SETTLE_MS = 300;
 
 export async function testMemory({ call, check, dev }) {
   console.log('memory');
-  const memory = async () => (await call('GET', '/api/memory')).json;
+  const memory = async () => ({ failures: [], apps: [], ...(await call('GET', '/api/memory')).json });
   const set = (body) => call('POST', '/api/_dev/memory', body);
   const until = async (read, wanted, ms = 6000) => {
     const end = Date.now() + ms;
@@ -83,7 +83,7 @@ async function testLeak(watch) {
   const leak = await until(() => row(APP), (a) => a?.counted > 0);
   check('memory: a leak of 1 KB shows in the ledger', leak?.counted === 1 && leak.last_free === -1024 &&
     leak.worst_free === -1024 && leak.last_largest === 0 && leak.failures === 1, leak);
-  check('memory: the app that lost most comes first', (await memory()).apps[0].app === APP);
+  check('memory: the app that lost most comes first', (await memory()).apps[0]?.app === APP);
 }
 
 const messageOpen = async ({ call }) => (await call('GET', '/api/_dev/resources')).json?.message_open === true;
@@ -98,7 +98,7 @@ async function closeMessage(watch) {
 
 async function testLowMemory(watch) {
   const { call, check, set, until } = watch;
-  const told = async () => (await call('GET', '/api/notify')).json.items.filter((n) => n.title === 'Memory is low').length;
+  const told = async () => ((await call('GET', '/api/notify')).json?.items ?? []).filter((n) => n.title === 'Memory is low').length;
   const twoChecks = () => new Promise((done) => setTimeout(done, 4500));          // it looks every 2 s
   await closeMessage(watch);
   await set({ free: 60000, largest: 40000 });
@@ -119,7 +119,7 @@ async function testLowMemory(watch) {
   await set({ free: 60000, largest: 40000 });
 }
 
-async function testSoak({ call, check, until, row }) {
+export async function testSoak({ call, check, until, row }) {
   const soak = async (body) => (await call('POST', '/api/_dev/soak', body)).status;
   const statuses = [await soak({}), await soak({ apps: [], times: 1, open_ms: 0 }), await soak({ apps: 'Timer', times: 1, open_ms: 0 }),
     await soak({ apps: ['Timer'], times: 0, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1 }),
@@ -127,15 +127,18 @@ async function testSoak({ call, check, until, row }) {
   check('soak: missing or bad fields 400', statuses.every((status) => status === 400), statuses);
   check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0 })) === 404);
 
-  const state = async () => (await call('GET', '/api/_dev/soak')).json;
+  const state = async () => (await call('GET', '/api/_dev/soak')).json ?? {};
   const opens = (await row('Timer'))?.opens ?? 0;
   check('soak starts', (await soak({ apps: ['Timer', 'Alarm'], times: 2, open_ms: 300 })) === 200);
   check('soak: a second start is refused', (await soak({ apps: ['Timer'], times: 1, open_ms: 0 })) === 409);
+  const { plan, times } = await state();
+  check('soak: which run is going on can be seen, to rejoin it', plan?.join() === 'Timer,Alarm' && times === 2, { plan, times });
   const end = await until(state, (s) => s.state === 'done' || s.state === 'stuck', 40000);
   check('soak opens and closes every app by itself', end.state === 'done' && end.apps_done === 2 && end.not_opened === 0,
     { ...end, known: undefined });
   const timer = await row('Timer');
-  check('soak rounds are counted in the ledger', timer.opens === opens + 2 && timer.counted >= 2, timer);
+  check('soak rounds are counted in the ledger', timer?.opens === opens + 2 && timer.counted >= 2,
+    timer ?? 'no row for Timer: the run never opened it');
 
   await soak({ apps: ['Timer'], times: 50, open_ms: 60000 });
   await until(state, (s) => s.state === 'holding');
