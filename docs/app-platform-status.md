@@ -25,7 +25,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 - `unit/memory`: written, reviewed twice, the findings of the second review are being fixed. Then a third review.
 - `unit/contract`: written, first review going on. Then its findings are fixed, tests for uncaught faults included.
-- `unit/hold`: a fix for the hold bug, see "Known problems". Being written.
+- `unit/hold`: a fix for the hold bug, see "Known problems". Written, first review going on.
 - `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
   `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -129,7 +129,8 @@ On the watch:
   the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
   point after 1 to 3 s instead of 20 s. From the code: `web_plat_net_tick()` keeps `s_sta_lost_since` over the pause.
   Not tested: that the access point, or a new `WiFi.begin()` during a join, is what stops the watch from joining.
-- That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24.
+- That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24. With it:
+  "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
 
@@ -146,6 +147,8 @@ None yet.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
   Seen in the simulator from before the work, so `dev` has it too. LVGL reports the cancelled touch
   (`LV_EVENT_INDEV_RESET`), but the hold code does not listen for it. Very likely the cause of the restart at 18:24.
+- LoRa Hub: "Send" sends as soon as it is touched (`ui_lora_hub.cpp`, about line 2125), so a back swipe that starts on it
+  should send the message too. Read in the code, not tried. To fix in the rewrite of LoRa Hub.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
   internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
