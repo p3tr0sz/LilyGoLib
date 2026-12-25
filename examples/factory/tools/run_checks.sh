@@ -4,7 +4,8 @@
 #
 #   tools/run_checks.sh [ref]   ref: also refuse structure exceptions that ref does not have
 #
-# Tests are found by their names in tools/: *_test.py, run_*_test.sh and *_test.mjs. One that needs something not
+# Tests are found by their names: *_test.py, run_*_test.sh and *_test.mjs in tools/, and *_test.mjs in the tests/ folder
+# of an app. One that needs something not
 # every computer has, such as a simulator, says so in a comment line of its own, "Not in run_checks.sh: <what it
 # needs>.", and is only listed at the end. A test without that line runs here, so forgetting it is noticed.
 set -euo pipefail
@@ -27,8 +28,8 @@ for TEST in "$TOOLS"/run_*_test.sh; do
 done
 
 NODE_TESTS=()               # those that use node's own test runner run in it together
-for TEST in "$TOOLS"/*_test.mjs; do
-    runs_here "$TEST" || continue
+for TEST in "$TOOLS"/*_test.mjs "$TOOLS"/../apps/*/tests/*_test.mjs; do
+    [ -f "$TEST" ] && runs_here "$TEST" || continue
     if grep -q "from 'node:test'" "$TEST"; then NODE_TESTS+=( "$TEST" ); else node "$TEST"; fi
 done
 if [ ${#NODE_TESTS[@]} -gt 0 ]; then node --test --test-reporter=spec "${NODE_TESTS[@]}"; fi

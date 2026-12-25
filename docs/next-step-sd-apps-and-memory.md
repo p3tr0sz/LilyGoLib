@@ -316,7 +316,8 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
 or a hardware library outside `infrastructure/` and `services/`. Today's violations go into a list that may only get
 shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds one app's domain and
-application with fakes, without the rest of the firmware: **if an app cannot be tested alone, it is not isolated.**
+application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app cannot be tested alone,
+it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
 
 ### Work by subagents
 

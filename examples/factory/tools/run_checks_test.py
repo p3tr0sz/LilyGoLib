@@ -17,7 +17,8 @@ class RunChecks(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory(prefix="with space ")
         self.addCleanup(temporary.cleanup)
-        self.tools = Path(temporary.name)
+        self.tools = Path(temporary.name) / "tools"
+        self.tools.mkdir()
         shutil.copy(SCRIPT, self.tools)
         self.write("check_architecture.py", 'import sys\nprint("structure", *sys.argv[1:])\n')
         for name in KINDS:
@@ -38,6 +39,12 @@ class RunChecks(unittest.TestCase):
         self.assertEqual(status, 0, said)
         for text in (*(f"ran {name}" for name in KINDS), "ran b_test.mjs", "structure --against some-ref"):
             self.assertIn(text, said)
+
+    def test_a_test_beside_an_app_is_found(self):
+        tests = self.tools.parent / "apps/shop/tests"
+        tests.mkdir(parents=True)
+        (tests / "shop_test.mjs").write_text(FAILS[".mjs"])
+        self.assertNotEqual(self.run_checks()[0], 0)
 
     def test_each_kind_can_fail(self):
         for name in KINDS:

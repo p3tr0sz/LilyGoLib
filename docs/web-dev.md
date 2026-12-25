@@ -96,8 +96,11 @@ node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost
 ## Host tests
 
 `tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. It finds `*_test.py`,
-`run_*_test.sh` and `*_test.mjs` in `tools/` by itself. A test that needs more has a comment line
+`run_*_test.sh` and `*_test.mjs` in `tools/`, and `apps/*/tests/*_test.mjs`, by itself. A test that needs more has a comment line
 `Not in run_checks.sh: <what it needs>.` and is only listed at the end.
+
+While working on one app, `tools/run_app_tests.sh <id>` runs only the tests of `apps/<id>/`, also those with LVGL when
+`LilyGoLib-PlatformIO` is beside the repository. It takes seconds.
 
 The `run_*_host_test.sh` build their programs with `tools/build_host_program.py`: file by file, four at once (`HOST_TEST_JOBS=<n>` changes
 that), and only what changed. A file is compiled again when its contents, a header it uses, a flag or the compiler

@@ -29,8 +29,15 @@ for header in "$ROOT"/core/*/*.h "$ROOT"/services/*/*.h; do
 done | "$ROOT/tools/build_host_program.py" --stdin-as all_headers.cpp -- -std=c++17 -Wall -Wextra -Werror -I"$ROOT" --
 echo "  ok   headers_of_core_and_services_fit_together"
 
-# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here.
+# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
+# its description, and has its empty screens in tests/no_screens.cpp.
 BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
+    if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
+done
+for SCREENS in "$ROOT"/apps/*/tests/no_screens.cpp; do
+    if [ -f "$SCREENS" ]; then BLOCKS+=( "${SCREENS%/tests/no_screens.cpp}"/*_app.cpp ); fi
+done
 TESTS+=( "$ROOT"/shell/tests/*.cpp )
 
 "$ROOT/tools/old_app_stubs.sh" | "$ROOT/tools/build_host_program.py" --out "$OUT" --stdin-as old_apps.cpp -- \

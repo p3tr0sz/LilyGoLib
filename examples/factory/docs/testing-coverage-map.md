@@ -54,7 +54,8 @@ full runs. See the `web-testing-gotchas` memory.
   (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
   `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
   firmware build. Only changed files are compiled again (`tools/build_host_program.py`); that no change is missed is
-  checked by `tools/build_host_program_test.py`, on a small program in a temporary folder.
+  checked by `tools/build_host_program_test.py`, on a small program in a temporary folder. For one app alone:
+  `tools/run_app_tests.sh <id>`.
 - **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
   `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
   `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
