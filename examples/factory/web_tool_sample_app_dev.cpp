@@ -149,7 +149,6 @@ static const Opening *find_opening(const std::string &action)
         { "open_as_recorder", sample_with(recording_app_resources), false },
         { "open_as_player", sample_with(speaker_app_resources), false },
         { "open_as_mic", sample_with(listening_app_resources), false },
-        { "open_as_lora", sample_with(lora_app_resources), false },
     };
     for (const Opening &known : openings) {
         if (action == known.action) return &known;
@@ -256,7 +255,7 @@ bool web_sample_app_dev_handle(web_req_t *r)
     } else if (!run_action(action)) {
         web_resp_error(r, 400, "bad_request",
                        "action: open, open_whole_screen, open_without_memory, open_as_recorder, open_as_player, "
-                       "open_as_mic, open_as_lora, page, field, work, fail or close");
+                       "open_as_mic, page, field, work, fail or close");
         return true;
     }
     answer_trace(r);
