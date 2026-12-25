@@ -22,7 +22,7 @@ static void get_memory(web_req_t *r)
     MemorySnapshot memory;
     bool copied = false;
     if (!tools_on_ui(r, [&] { copied = current_memory(memory); })) return;
-    if (!copied || !memory_has_room_for(MemoryKind::kAny, kMemoryReportRoom)) return answer_busy(r);
+    if (!copied || !memory_has_room_for(HeapToAsk::kAny, kMemoryReportRoom)) return answer_busy(r);
     try {
         web_resp_json(r, 200, memory_report_json(memory));
     } catch (const std::bad_alloc &) {

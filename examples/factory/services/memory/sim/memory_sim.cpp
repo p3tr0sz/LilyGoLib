@@ -23,7 +23,7 @@ internal_ram_t internal_ram_now(void)
     return { s_free, s_largest };
 }
 
-void *memory_trial_block(MemoryKind, size_t bytes)
+void *memory_trial_block(HeapToAsk, size_t bytes)
 {
     return malloc(bytes);          /* the desktop's own, for LVGL too */
 }

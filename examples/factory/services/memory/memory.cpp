@@ -80,7 +80,7 @@ AppRamObserver &app_observer()
 
 bool snapshot(MemorySnapshot &out)
 {
-    if (!memory_has_room_for(MemoryKind::kAny, kRoomToCopy)) return false;
+    if (!memory_has_room_for(HeapToAsk::kAny, kRoomToCopy)) return false;
     try {
         out = s_tracker.snapshot();
         return true;

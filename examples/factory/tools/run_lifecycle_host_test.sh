@@ -22,6 +22,13 @@ BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
+# The shell and the services include headers of several parts at once: two of them must not define the same name.
+for header in "$ROOT"/core/*/*.h "$ROOT"/services/*/*.h; do
+    echo "#include \"${header#"$ROOT"/}\""
+done > "$BUILD/all_headers.cpp"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -I"$ROOT" -fsyntax-only "$BUILD/all_headers.cpp"
+echo "  ok   headers_of_core_and_services_fit_together"
+
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DLIFECYCLE_HOST_TEST -I"$ROOT" \

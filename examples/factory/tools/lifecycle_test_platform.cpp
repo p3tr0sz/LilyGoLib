@@ -20,9 +20,9 @@ internal_ram_t internal_ram_now(void)
     return s_ram;
 }
 
-void *memory_trial_block(MemoryKind kind, size_t bytes)
+void *memory_trial_block(HeapToAsk heap, size_t bytes)
 {
-    if (bytes > (kind == MemoryKind::kPsram ? s_room_psram : s_room_any)) return nullptr;
+    if (bytes > (heap == HeapToAsk::kPsram ? s_room_psram : s_room_any)) return nullptr;
     return operator new(bytes, std::nothrow);          /* which NoMemory refuses; from malloc(), so for free() */
 }
 
@@ -38,9 +38,9 @@ void test_platform_set_ram(size_t free, size_t largest)
     s_ram.largest = largest;
 }
 
-void test_platform_set_room(MemoryKind kind, size_t largest)
+void test_platform_set_room(HeapToAsk heap, size_t largest)
 {
-    (kind == MemoryKind::kPsram ? s_room_psram : s_room_any) = largest;
+    (heap == HeapToAsk::kPsram ? s_room_psram : s_room_any) = largest;
 }
 
 const char *test_platform_log(void)

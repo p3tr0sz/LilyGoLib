@@ -17,7 +17,7 @@ static constexpr size_t kRoomToOpen = 16 * 1024;
 
 static bool open_log(MemoryTracker &tracker)
 {
-    if (!memory_has_room_for(MemoryKind::kAny, kRoomToOpen)) return false;
+    if (!memory_has_room_for(HeapToAsk::kAny, kRoomToOpen)) return false;
     const char *const root = hw_config_flash_root();
     if (!root) return false;
     try {

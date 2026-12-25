@@ -104,11 +104,11 @@ TEST(tracker_takes_no_more_room_for_a_burst_of_failures_than_it_asks_for)
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     watch.heard.lines.clear();
     watch.heard.lines.reserve(16);
-    test_platform_set_room(MemoryKind::kAny, kRoom - 1);
+    test_platform_set_room(HeapToAsk::kAny, kRoom - 1);
     for (size_t i = 0; i < 16; i++) watch.fail(SIZE_MAX);
     watch.run_for(60000);
     EXPECT_TRUE(watch.heard.lines.empty());
-    test_platform_set_room(MemoryKind::kAny, kRoom);
+    test_platform_set_room(HeapToAsk::kAny, kRoom);
     const PeakMemory peak;
     watch.run_for(1100);
     EXPECT_EQ(watch.heard.lines.size(), 16u);
@@ -117,7 +117,7 @@ TEST(tracker_takes_no_more_room_for_a_burst_of_failures_than_it_asks_for)
     size_t kept_by_the_test = 0;
     for (const std::string &line : watch.heard.lines) kept_by_the_test += line.capacity() + 1;
     EXPECT_TRUE(peak.so_far() - kept_by_the_test <= kRoom);
-    test_platform_set_room(MemoryKind::kAny, SIZE_MAX);
+    test_platform_set_room(HeapToAsk::kAny, SIZE_MAX);
 }
 
 TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given)
@@ -175,13 +175,13 @@ TEST(tracker_does_not_tell_about_low_memory_before_there_is_room_for_the_popup)
 {
     Watch watch;
     s_ram.largest = 12000;
-    test_platform_set_room(MemoryKind::kPsram, kRoomToTell - 1);      /* strings would still fit elsewhere */
+    test_platform_set_room(HeapToAsk::kPsram, kRoomToTell - 1);      /* strings would still fit elsewhere */
     watch.run_for(10000);
     EXPECT_TRUE(watch.heard.low.empty());
-    test_platform_set_room(MemoryKind::kPsram, kRoomToTell);
+    test_platform_set_room(HeapToAsk::kPsram, kRoomToTell);
     watch.run_for(10000);
     EXPECT_EQ(watch.heard.low.size(), 1u);
-    test_platform_set_room(MemoryKind::kPsram, SIZE_MAX);
+    test_platform_set_room(HeapToAsk::kPsram, SIZE_MAX);
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

@@ -25,7 +25,7 @@ static constexpr size_t kRoomToWriteDown = 12 * 1024;
 
 static bool room_to_write_down()
 {
-    return memory_has_room_for(MemoryKind::kAny, kRoomToWriteDown);
+    return memory_has_room_for(HeapToAsk::kAny, kRoomToWriteDown);
 }
 
 static std::string failure_line(const MemoryFailure &f)
@@ -96,7 +96,7 @@ void MemoryTracker::check_low_memory()
     const internal_ram_t now = probe_();
     if (!alarm_.rings(now.largest)) return;
     /* Telling takes memory, just now when there is little: still ringing, so the next check tries again. */
-    if (!memory_has_room_for(MemoryKind::kPsram, room_to_tell_)) return;
+    if (!memory_has_room_for(HeapToAsk::kPsram, room_to_tell_)) return;
     try {
         if (listener_.memory_low(now)) alarm_.told();
     } catch (const std::bad_alloc &) {

@@ -10,14 +10,14 @@
 
 #include <cstddef>
 
-enum class MemoryKind {
+enum class HeapToAsk {
     kAny,       /* what new and malloc() take: one kind, then the other */
     kPsram,     /* what LVGL takes and nothing else; new and malloc() find room there too */
 };
 
 /* `bytes`: everything the work holds at once, taken in one piece. Any task. */
-bool memory_has_room_for(MemoryKind kind, size_t bytes);
+bool memory_has_room_for(HeapToAsk heap, size_t bytes);
 
 /* A block for free(), or nullptr, which is not reported as a failed allocation. Implemented per platform in
  * services/memory/esp/ (the watch) and services/memory/sim/ (the simulator); the host tests link a fake. */
-void *memory_trial_block(MemoryKind kind, size_t bytes);
+void *memory_trial_block(HeapToAsk heap, size_t bytes);

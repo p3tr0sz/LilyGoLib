@@ -52,7 +52,7 @@ AppRamRow *RamLedger::row(const char *app)
     const auto found = find_row(rows_, fresh);
     if (found != rows_.end()) return &*found;
     /* Bookkeeping must not stop an app from opening. The list may double when it grows. */
-    if (!memory_has_room_for(MemoryKind::kAny, 2 * (rows_.size() + 1) * sizeof(AppRamRow))) return nullptr;
+    if (!memory_has_room_for(HeapToAsk::kAny, 2 * (rows_.size() + 1) * sizeof(AppRamRow))) return nullptr;
     try {
         rows_.push_back(fresh);
     } catch (const std::bad_alloc &) {

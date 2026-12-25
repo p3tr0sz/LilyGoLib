@@ -6,9 +6,9 @@
 
 #include <cstdlib>
 
-bool memory_has_room_for(MemoryKind kind, size_t bytes)
+bool memory_has_room_for(HeapToAsk heap, size_t bytes)
 {
-    void *const block = memory_trial_block(kind, bytes);
+    void *const block = memory_trial_block(heap, bytes);
     free(block);
     return block != nullptr;
 }

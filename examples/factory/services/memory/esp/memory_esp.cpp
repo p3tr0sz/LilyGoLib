@@ -33,10 +33,10 @@ internal_ram_t internal_ram_now(void)
     return ram;
 }
 
-void *memory_trial_block(MemoryKind kind, size_t bytes)
+void *memory_trial_block(HeapToAsk heap, size_t bytes)
 {
     s_trying = true;
-    void *const block = kind == MemoryKind::kPsram ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+    void *const block = heap == HeapToAsk::kPsram ? heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
                                                    : malloc(bytes);
     s_trying = false;
     return block;
