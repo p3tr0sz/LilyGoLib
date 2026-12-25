@@ -67,22 +67,4 @@ TEST(category_names_are_compared_as_text)
     EXPECT_TRUE(app_group_members(APPS, 6, wifi, members, 8) == 3);
 }
 
-TEST(reordering_a_category_moves_only_its_apps_within_its_own_places)
-{
-    uint32_t ids[] = { 10, 11, 12, 13, 14, 15 };
-    const uint32_t wifi_new[] = { 15, 11, 13 };
-    app_group_reorder(ids, APPS, 6, "WiFi", wifi_new, 3);
-    const uint32_t want[] = { 10, 15, 12, 11, 14, 13 };
-    EXPECT_TRUE(memcmp(ids, want, sizeof(want)) == 0);
-}
-
-TEST(reordering_a_category_with_no_apps_changes_nothing)
-{
-    uint32_t ids[] = { 10, 11, 12, 13, 14, 15 };
-    const uint32_t none[] = { 99 };
-    app_group_reorder(ids, APPS, 6, "Bluetooth", none, 1);
-    const uint32_t want[] = { 10, 11, 12, 13, 14, 15 };
-    EXPECT_TRUE(memcmp(ids, want, sizeof(want)) == 0);
-}
-
 #endif /* LIFECYCLE_HOST_TEST */

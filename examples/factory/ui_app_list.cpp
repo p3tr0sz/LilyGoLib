@@ -13,6 +13,8 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "apps/app_list.h"
+#include "core/app/app_arranging.h"
 #include "lifecycle/app_groups.h"
 #include "services/saved_app_order/saved_app_order.h"
 
@@ -85,29 +87,14 @@ static struct {
 static void app_list_save_order(void)
 {
     if (!open_category) return;
-    /* The rows are one category's apps: they take their new order within the
-     * places the category has in the whole list (app_group_reorder). */
-    const AppDescription *ordered[AppRegistry::CAPACITY];
-    const char *categories[AppRegistry::CAPACITY];
-    uint32_t places[AppRegistry::CAPACITY];     /* which of `ordered` comes at each place */
-    const uint32_t count = (uint32_t)watch_app_list_order(ordered, AppRegistry::CAPACITY);
-    for (uint32_t i = 0; i < count; i++) {
-        categories[i] = app_category_name(ordered[i]->category);
-        places[i] = i;
-    }
-    uint32_t group[AppRegistry::CAPACITY];
-    uint32_t group_count = 0;
+    std::vector<const AppDescription *> rows;
     uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children && group_count < AppRegistry::CAPACITY; i++) {
+    for (uint32_t i = 0; i < children; i++) {
         const void *app = lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
-        for (uint32_t k = 0; app && k < count; k++) {
-            if (ordered[k] == app) group[group_count++] = k;
-        }
+        if (app) rows.push_back((const AppDescription *)app);
     }
-    app_group_reorder(places, categories, count, open_category, group, group_count);
-    std::vector<std::string> ids;
-    for (uint32_t i = 0; i < count; i++) ids.push_back(ordered[places[i]]->id);
-    saved_app_order().save(ids);
+    AppOrderStore &order = saved_app_order();
+    order.save(app_order_after_arranging(order.ids(), APP_LIST, APP_LIST_SIZE, rows));
 }
 
 static void drag_place_row(lv_obj_t *row, int32_t finger_y)
