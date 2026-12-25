@@ -7,56 +7,79 @@
 #if FACTORY_WEB
 
 #include "lifecycle/boot_marks.h"
+#include "core/log/line_ring.h"
 #include "core/memory/memory_probe.h"
 #include "psram_static.h"
 #include "services/notifications/notifications.h"
+#include "web_server.h"
 #include "web_log_sd.h"
 #include <string.h>
 #include <stdlib.h>
-#include <deque>
-#include <mutex>
 #include <vector>
-
-#define LOG_LINES       200
 
 /* ---------------------------------------------------------------- logs */
 
-struct log_entry_t { uint32_t n, ms; std::string text; };
-static std::mutex s_log_mx;
-static std::deque<log_entry_t> s_log;
-static uint32_t s_log_n = 0;
+/* Room for LineRing::kMostLines lines of 80 bytes. Lines are 45 to 50 bytes on average, nine in ten under 80; those
+ * of an app that opens or closes on the watch are 60 to 80. A run of longer ones (at most 159 on the watch) pushes
+ * out the oldest lines before there are 200. */
+static constexpr size_t LOG_TEXT_BYTES = LineRing::kMostLines * 80;
+
+static LineRing s_log(tools_now_ms);
+
+/* PSRAM or nothing: in internal RAM the log would take what it is meant to save. */
+static void *log_block(size_t bytes)
+{
+#ifdef ARDUINO
+    return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+    return malloc(bytes);
+#endif
+}
+
+void web_log_begin(void)
+{
+    static constexpr size_t bytes = LineRing::block_bytes(LOG_TEXT_BYTES);
+    void *const block = log_block(bytes);       /* kept for good */
+    if (!s_log.begin(block, bytes)) web_plat_log("[web] no PSRAM for the log: going on without it");
+}
 
 void web_log_add(const char *line)
 {
-    std::lock_guard<std::mutex> lk(s_log_mx);
-    s_log.push_back({ ++s_log_n, tools_now_ms(), line ? line : "" });
-    while (s_log.size() > LOG_LINES) s_log.pop_front();
+    if (!line) line = "";
+    s_log.add(line, strlen(line));
+}
+
+/* Calls use(line) for each line of the range that is still there. The log is not locked meanwhile. */
+template <typename Use>
+static void for_each_line(const LogRange &range, Use use)
+{
+    LogLine line;
+    for (uint32_t i = 0; i < range.count; i++) {
+        if (s_log.read(range.first + i, line)) use(line);
+    }
 }
 
 /* The last n console lines, oldest first, one per line — for the Terminal `logs` command. */
 void web_log_tail(int n, std::string &out)
 {
-    std::lock_guard<std::mutex> lk(s_log_mx);
-    size_t start = ((int)s_log.size() > n) ? s_log.size() - n : 0;
-    for (size_t i = start; i < s_log.size(); i++) { out += s_log[i].text; out += '\n'; }
-    if (s_log.empty()) out += "(no log lines yet)\n";
+    const LogRange lines = s_log.tail(n > 0 ? (uint32_t)n : 0);
+    for_each_line(lines, [&](const LogLine &line) { out.append(line.text, line.length) += '\n'; });
+    if (lines.count == 0) out += "(no log lines yet)\n";
 }
 
 /* Mirror log lines not yet on the SD card to the persistent log file (web_log_sd.cpp), so a
  * crash reboot keeps the lines that explain it (this RAM ring is lost across the reboot).
- * s_log_sd_n is the highest line already written. UI thread; no-op without a card. */
+ * s_log_sd_n is the last line already written. UI thread; no-op without a card. */
 static uint32_t s_log_sd_n = 0;
 static void log_flush_to_sd(void)
 {
+    const LogRange lines = s_log.after(s_log_sd_n);
     std::string batch;
-    {
-        std::lock_guard<std::mutex> lk(s_log_mx);
-        for (const log_entry_t &l : s_log) {
-            if (l.n <= s_log_sd_n) continue;
-            batch += tools_int(l.ms) + "  " + l.text + "\n";
-            s_log_sd_n = l.n;
-        }
-    }
+    for_each_line(lines, [&](const LogLine &line) {
+        batch += tools_int(line.ms) + "  ";
+        batch.append(line.text, line.length) += '\n';
+    });
+    s_log_sd_n = lines.last();
     if (!batch.empty()) web_log_sd_write(batch);
 }
 
@@ -65,18 +88,17 @@ static void get_logs(web_req_t *r)
     char b[24];
     unsigned long after = 0;
     if (web_query_get(r, "after", b, sizeof(b))) after = strtoul(b, NULL, 10);
+    const LogRange lines = s_log.after(after < UINT32_MAX ? (uint32_t)after : UINT32_MAX);
     std::string j = "{\"lines\":[";
-    std::lock_guard<std::mutex> lk(s_log_mx);
     bool first = true;
-    for (const log_entry_t &l : s_log) {
-        if (l.n <= after) continue;
+    for_each_line(lines, [&](const LogLine &line) {
         if (!first) j += ",";
         first = false;
-        j += "{\"n\":" + tools_int(l.n) + ",\"ms\":" + tools_int(l.ms) + ",\"text\":";
-        web_json_str(j, l.text.c_str());
+        j += "{\"n\":" + tools_int(line.number) + ",\"ms\":" + tools_int(line.ms) + ",\"text\":";
+        web_json_str(j, line.text);
         j += "}";
-    }
-    web_resp_json(r, 200, j + "],\"next\":" + tools_int(s_log_n) + "}");
+    });
+    web_resp_json(r, 200, j + "],\"next\":" + tools_int(lines.last()) + "}");
 }
 
 /* ---------------------------------------------------------------- monitor */
