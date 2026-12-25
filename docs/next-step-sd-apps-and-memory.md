@@ -1,0 +1,584 @@
+# Next step: a small core, apps as packages, and memory we can track
+
+Status: **not started.** Written 2026-12-25 from reading `dev` at 4c3183e; nothing here was run on a watch.
+Implement on a branch from `dev`: `master` does not contain the watch firmware. Firmware paths are relative
+to `examples/factory/`. The target state is explained as a page in [`target-state.html`](target-state.html).
+Separate plan, same period: [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
+
+**Decision, 2026-12-25:** follow the NucleoOS app and memory model. Behaviour only: its firmware is
+non-commercial and its desktop AGPL, so no code, assets, file formats or names are copied.
+
+**Order, a must:** memory tracking, then the app contract, then the apps rewritten one by one. Packages and the
+rest follow. The rules in "Must-have: structure and code rules" apply to every change, whoever writes it.
+
+**Scope now:** steps 1 to 5, then the store for web apps and rules. Step 6 (native apps) is postponed, so a
+new app on the watch screen still needs a flash. The look of the watch and the desktop stays as it is. No SD
+card is available at the moment: card work is done in the simulator, and its check on the watch stays open.
+
+## Target
+
+1. **A core in the firmware**, every new app as a package in `/sd/apps/<id>/`.
+2. **One package format, several kinds of app**, installed, updated and removed the same way.
+3. **Apps declare what they need**: memory, radios, permissions. The system provides it before the app opens
+   and takes it back after it closes.
+4. **A store**: a signed list of apps, browsed on the watch and in the desktop.
+5. **Memory is visible**: a failed allocation, a leak or shrinking memory is recorded with the open app.
+
+### What stays in the firmware
+
+Clock and watch faces, launcher, settings, Wi-Fi and Bluetooth, power, files, monitor, web desktop server,
+updates, the store itself, and the radio, NFC and security tools. The watch must work without a card, and
+these need drivers that a package is not allowed to reach. NucleoOS draws the same line.
+
+### Kinds of app
+
+| `kind` | Runs | Counterpart in NucleoOS | Here |
+|---|---|---|---|
+| `web` | Browser desktop | `web`: 44 of its 46 app manifests | Step 4 |
+| `native` | Watch screen, compiled C/C++ loaded from the card | Its native modules, installed from its store | Step 6, postponed |
+| `rule` | Watch, no screen | None built | Engine exists; step 4 packages it |
+| built in | Compiled into the firmware | `service` | As today |
+
+There is no script kind. NucleoOS lists a script VM in its schema, but no app uses it. Berry stays
+disconnected; it is the fallback if step 6 fails.
+
+### Where the current apps land
+
+Every app this watch can run is rewritten in step 3 into its own folder, `apps/<id>/`, one at a time. That is a source change:
+it stays in the firmware or the desktop package as listed here, and looks the same to the user.
+
+| Current apps | Now | Land in |
+|---|---|---|
+| **System:** Settings, WiFi, Power, Monitor, File Manager, SD Info, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
+| **Radio and hardware:** NFC, NFC Card, LoRa, LoRaWAN, Sub-G, NRF24, Walkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scan, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
+| **Security tools:** WiFi Sniffer, Airspace, Sentinel, Presence, FIDO2 Key, Evil Portal, Deauth Flood, Beacon Spam | Firmware | Firmware, for good |
+| **Could move:** QRCode and DisplayTest first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
+| **Desktop apps:** all 29, from Files to Settings | `/sd/web/apps/`, part of the desktop package | Same place, built in, full access. Most control the watch directly, which the sandbox blocks |
+| **Automation rules** | `/sd/automation/` | Same place. New ones may also come as packages |
+| **New web apps** | Edit in `shell.js` and a new desktop package | `/sd/apps/<id>/` |
+| **New watch-screen apps** | Firmware | Firmware until step 6, then `/sd/apps/<id>/` |
+
+Names are those in `register_app()`; some exist only on other boards, and the list is not exhaustive.
+
+## The UI stays the same
+
+The work is behind the screens: memory, resources, packages. Launcher, app screens, gestures, themes and the
+desktop's look do not change. Only these are added:
+
+| Where | Added |
+|---|---|
+| Monitor, watch and desktop | Memory graph, failures, per-app table |
+| Launcher | Nothing new; the existing "Not enough memory" notice appears for more apps |
+| Desktop launchpad | Icons of installed apps, in the same grid |
+| Desktop | A permission question at first open, and "Open with" in Files |
+| Later | The Store app, in the existing style |
+
+**The UI is only partly isolated today.**
+
+- The desktop is: it reaches the watch only through `/api/*`.
+- The launcher is a good seam: every app is an `app_t` with setup, exit and `resources`, opened by
+  `ui_launch_app()` and closed through `menu_show()`. Steps 1 and 2 fit there, mostly without touching screens.
+- App screens are mixed. Most call the `hw_*` functions, but 28 of the 77 `ui_*.cpp` files include card,
+  radio, Bluetooth or system libraries directly, and 16 allocate memory or start tasks themselves.
+
+So the rewrite in step 3 touches every screen's code, but not its look. The guard is **screenshots before and
+after**: the simulator serves the screen at `/api/screen`. Capture each app and its sub-pages before the change and
+compare after. Fix the clock and sensor values first, or the images differ anyway. Any difference is either in
+the table above or a bug. `web_ui_test.mjs` covers the desktop.
+
+## The app contract
+
+Three parts, each with one job:
+
+| Part | Owns | Does not know |
+|---|---|---|
+| **Shell** (shared UI) | Launcher, search, status bar, back swipe, buttons, theme, opening and closing apps | What any single app does |
+| **App description** | Id, name, category, icon, resources, how to create the screen | Widgets |
+| **App screen** | The app's own widgets and flow, drawn with the shared theme and cards | The launcher, other apps, who opened it |
+
+### Description: the app says who it is
+
+Today this is spread out. The app declares `resources`, but name and icon are in the `register_app()` call, and
+category, description and watch name are three tables in `ui_main.cpp`, matched by display name. The saved app
+order is keyed by a hash of the name, so renaming an app loses its place. Past 48 apps, `register_app()`
+drops the app without a message.
+
+```cpp
+struct AppDescription {
+    const char *id;                              // "ble-scan": permanent, never shown
+    const char *name;                            // "BLE Scanner": may change
+    const char *summary;                         // one line, for the list and Help
+    AppCategory category;                        // from a fixed list; the shell picks colour and order
+    const lv_img_dsc_t *icon;
+    const app_resource_t *const *resources;      // radios and services, as today
+    const AppBuffer *buffers;                    // working memory, given before opening
+    size_t min_free_internal, min_largest_internal;
+    bool (*is_available)();                      // does this watch have the hardware?
+    AppInstance (*create)();                     // called only when the app opens
+};
+```
+
+- Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
+- The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
+- For an installed package, the manifest is read into the same description. The launcher sees one list and does
+  not care where an app came from. Resources are data, so they can be checked without running the app.
+- Duplicate ids and a full registry are logged errors.
+
+### Behaviour: several small interfaces
+
+An app implements only what it uses. Adding an ability means adding an interface, not growing one.
+
+```cpp
+class AppScreen {                                // the only one every app has
+public:
+    virtual ~AppScreen() = default;              // everything the app made is gone after this
+    virtual void build(lv_obj_t *root) = 0;
+};
+class BackHandler   { public: virtual bool handle_back() = 0;            protected: ~BackHandler() = default; };
+class ButtonHandler { public: virtual bool handle_button(AppButton) = 0; protected: ~ButtonHandler() = default; };
+class ThemeListener { public: virtual void theme_changed() = 0;          protected: ~ThemeListener() = default; };
+class PowerListener { public: virtual void screen_off() = 0;
+                              virtual void screen_on() = 0;              protected: ~PowerListener() = default; };
+
+struct AppInstance {                             // what create() returns
+    std::unique_ptr<AppScreen> screen;           // owns the app
+    BackHandler   *back    = nullptr;            // point into the app, or stay empty
+    ButtonHandler *buttons = nullptr;
+    ThemeListener *theme   = nullptr;
+    PowerListener *power   = nullptr;
+};
+```
+
+The build has no run-time type information, so the shell cannot ask an object what it supports. The app says so in
+`AppInstance`. `create()` in the description returns this struct.
+
+- **The shell owns gestures.** It recognises the back swipe, moves the page and calls `handle_back()`. `true`
+  means handled inside, for example a closed sub-page. Otherwise the shell closes the app. An app never detects
+  the swipe or calls `menu_show()`.
+- Sliders, text fields and lists keep their own drags, by the rules already in `ui_navigation.cpp`.
+- **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
+- **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
+- The instance exists only while the app is open, so no state stays behind in static variables.
+
+**Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
+own commit, updates every user of it, and is never part of an app's rewrite.
+
+Tests: every app has a unique id, name, category and icon; an old order file keeps its order; back closes a
+sub-page before the app; the adapter for old apps gives the same screenshots as before.
+
+## Must-have: structure and code rules
+
+These are requirements, not advice. A change that breaks one is not merged.
+
+### Folders
+
+```
+examples/factory/
+  core/                 contract, memory tracking, resource leases: no LVGL, no hardware
+    app/                AppDescription, AppInstance, the small interfaces, registry
+    memory/             probe, ledger, failure ring, history
+    lifecycle/          today's lifecycle/ blocks
+  shell/                launcher, navigation, status bar, notices, opening and closing apps
+  ui_kit/               theme, cards, lists, loader: shared widgets with no app knowledge
+  services/<context>/   what several apps share: connectivity, radio, audio, storage, location, power, time
+    <context>.h         the public interface, the only header others may include
+    esp/  sim/          watch and simulator versions
+  apps/<id>/            one app, self-contained
+    <id>_app.cpp        its AppDescription and create()
+    domain/             rules and data of the app: plain C++, no LVGL, hardware, files or clock
+    application/        what the user can do; the interfaces it needs from outside
+    infrastructure/     those interfaces on esp and sim
+    ui/                 screens and widgets
+    web/                its /api routes, if it has any
+    tests/              host tests and fakes
+  apps/app_list.cpp     one line per app, nothing else
+```
+
+A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+of an app stays in `web/apps/<id>/`, because it ships on the card.
+
+### Boundaries
+
+| Code in | May include | Never |
+|---|---|---|
+| `apps/<id>/domain` | Itself, the C++ library | Anything else |
+| `apps/<id>/application` | Its domain, `core/`, public service headers | LVGL, hardware libraries |
+| `apps/<id>/infrastructure` | Its application and domain, services, hardware libraries | LVGL, its own `ui/` |
+| `apps/<id>/ui` | Its application and domain, `ui_kit/`, `core/app`, LVGL | Hardware libraries, `web_*`, the shell |
+| `apps/<id>/web` | Its application, the web server's public header | LVGL, its own `ui/` |
+| `services/` | `core/`, hardware libraries | Any app, the shell, LVGL |
+| `shell/` | `core/`, `ui_kit/`, services | The inside of any app |
+| `core/` | The C++ library | Everything else |
+
+- **An app never includes another app.** To open one, it asks the shell by id. Shared logic moves to a service only
+  when a second app really needs it.
+- **Each context has its own words.** A "scan" in Bluetooth and in Wi-Fi are different types; no shared `Scan`.
+- The watch screen and the web routes of one app use the same `application/` code, so they cannot disagree.
+- `apps/app_list.cpp` lists apps explicitly. No self-registration through global constructors: their order is
+  undefined and the linker may drop them.
+
+### C++
+
+- **C++17 on the watch.** The watch builds as C++11 today and the host tests as C++17. Changing this is the first
+  task of step 1; the installed compiler (GCC 8.4) supports it. If a library does not build, set the standard for our
+  sources only.
+- Ownership is visible: `std::unique_ptr` or a value. No owning raw pointers, no `new` or `malloc` in app code outside
+  `create()` and declared buffers.
+- Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. Add small wrappers
+  in `core/` and `ui_kit/`.
+- Allocation can fail: handle it and show it. Exceptions do not cross a callback, a task or the contract.
+- `const` by default, `enum class`, no boolean parameter that changes what a function does, no macros for logic.
+- No mutable global or static state in apps.
+- LVGL only on the UI thread. Other tasks post to the existing UI job queue.
+- Avoid what is heavy here: `iostream`, `std::regex`, and deep templates.
+
+### Size and clarity
+
+- File: aim for 200 lines, at most 400. Function: aim for 30, at most 60. Generated data is exempt.
+- One class or one clear purpose per file, named after it. No `utils`, `helpers`, `common` or `manager`.
+- A comment says why, not what. Each app folder starts with a short comment on its purpose in `<id>_app.cpp`.
+
+Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965, `ui_lora_hub.cpp` 2,821,
+`ui_main.cpp` 2,622, `ui_ws2812.cpp` 2,431, `ui_tools.cpp` 2,081.
+
+### Enforced by a check, not by memory
+
+`tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
+or a hardware library outside `infrastructure/` and `services/`. Today's violations go into a list that may only get
+shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds one app's domain and
+application with fakes, without the rest of the firmware: **if an app cannot be tested alone, it is not isolated.**
+
+### Work by subagents
+
+- **One agent, one app.** It may change `apps/<id>/`, its line in `app_list.cpp`, and delete the old file. Nothing else.
+- It works in its own worktree from the current `dev`, and has its own build folder. Two builds in one folder break
+  each other.
+- **It does not change the contract, a service or `ui_kit/`.** If something is missing, it stops and reports what and
+  why. The coordinator adds it in a separate commit.
+- Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
+  examples, the "before" screenshots, and the app's list of behaviours to keep.
+- **Done means:** architecture check passes; host tests cover the domain and the failure cases; `twatch_ultra` and
+  `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
+  deleted.
+- A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
+  app at a time and reruns the full tests.
+- No agent flashes the watch, pushes or commits to `dev`. One-line commit messages, one app per commit series.
+
+## Working without an SD card
+
+The simulator already has a card: the folder `sim_sd/` in `LilyGoLib-PlatformIO` is `/sd`, and `sim_flash/` is
+`/flash`. `TWATCH_SIM_SD` points it at another folder. `POST /api/_dev/sd {"present": false}` pulls the card
+out, `true` puts it back. The mock device (`tools/web_mock_device.mjs`) has the same switch.
+
+To add:
+
+1. **Test cards.** A script that builds a fresh card folder per test run: desktop installed, plus packages that
+   are good, have a broken manifest, a wrong id, an unknown kind, a too-new firmware version, or `..` in a path.
+   Do not test on the everyday `sim_sd/`: it is shared with normal simulator use.
+2. **Failures.** Extend `/api/_dev/sd` in the simulator and the mock with card full, read error after N bytes,
+   write error, and slow reads. Pull the card while an app is open, loading or saving.
+3. **Fake memory.** The simulator always reports 40 KB free and 20 KB largest, so it cannot show a leak. Add
+   `POST /api/_dev/memory` to set the figures and to simulate a failed allocation. This tests the ledger, the
+   graph and the warnings, not the watch's real use.
+
+| Work | Simulator | Watch without a card | Needs a real card |
+|---|---|---|---|
+| 1. Memory tracking | Logic and Monitor app | Real numbers, soak test, `GET /api/memory` | Numbers with the desktop open |
+| 2. Contract and declared resources | Logic and screenshots | Yes | Apps that use the card |
+| 3. Rewrite app by app | Logic, screenshots | Yes | Apps that use the card |
+| 4. Packages and web apps | All of it, in real browsers | No: the desktop is on the card, so only the rescue page is served | Speed, memory and removal while in use |
+| 5. Open with | All of it | No | Large files |
+
+A folder on a Mac does not behave like a FAT card: speed, name case, long names, and a bus shared with other
+parts all differ. **A step that needs the card counts as "done in the simulator" until its watch check passes.**
+
+## Where we are
+
+| Area | Today |
+|---|---|
+| Desktop | Served from `/sd/web`: launchpad, dock, windows, search, notifications, 29 apps |
+| App list | Hard-coded `APPS` in `web/js/shell.js`. A new app needs no firmware flash if the watch already has the API it uses, but it does need an edit there and a new desktop package |
+| App rights | Every app is a module inside the desktop page, with the full API |
+| Files | Previews images, audio and text; "Edit" always opens Notepad. No other app can be chosen |
+| Memory | `lifecycle/ram_watch` logs free and largest at open and close. `/api/monitor` shows current values, boot steps and some stacks. No failed-allocation record, history or per-app totals. The log keeps 200 lines in RAM |
+
+Internal RAM, measured on the watch 2026-12-24 (KB). The largest block decides whether Bluetooth, Wi-Fi or
+a task stack can start:
+
+| State | Free | Largest block |
+|---|---:|---:|
+| Wi-Fi paused | 93 | 74 |
+| Wi-Fi joined | 71 | 59 |
+| Bluetooth running | 57 | 45 |
+| Web desktop on | 55 | 43 |
+
+## Step 1: memory tracking
+
+Preparation, before anything else: C++17 on the watch, `tools/check_architecture.py` with today's exceptions,
+and "before" screenshots of every app the simulator can open. New code goes to `core/memory/`.
+
+First, because without it we cannot tell whether later steps make memory worse.
+
+1. **Failed allocations.** Register `heap_caps_register_failed_alloc_callback()` early in `setup()`. Record
+   size, capabilities, function, task and uptime in a fixed ring of 16. The callback runs inside the failing
+   task, so it must not allocate, log or take a lock. `loop()` drains the ring, adds the open app and the
+   current free/largest, and writes the log line. Some callers try internal RAM and then fall back, so not
+   every entry is a fault. Check that a plain `malloc()` failure reaches the callback in this IDF version.
+2. **Per-app totals.** New `core/memory/ram_ledger.{h,cpp}`, fed by `ram_watch`: opens, refusals, last and worst
+   change in free, last and worst change in the largest block. Wi-Fi may still be coming back when an app
+   closes, so take a second sample once it has settled and count that one.
+3. **History.** One sample a minute for 24 hours, in PSRAM (about 12 KB). It is lost on restart. Failures
+   are also written to a small file in `/flash` (two files of 16 KB, in turn), so they survive a restart
+   without a card.
+4. **Show it.** `GET /api/memory`, and in the Monitor app a graph, a list of failures and a table of apps
+   sorted by worst change. Notify once when the largest block falls below the level Bluetooth needs.
+5. **Soak test.** A script opens and closes each app 20 times on the watch and compares the ledger. The
+   simulator cannot answer this: it does not have the watch's memory. It needs a way to launch apps over
+   the API in a measuring build.
+
+Done when a forced failure shows size, task and app; a deliberate 1 KB leak shows in the ledger; and one
+full soak run is written down as the baseline.
+
+## Step 2: the app contract and declared resources
+
+Most of this extends `lifecycle/`, which already takes and returns radios for an app. Start with
+the contract:
+
+- description, `AppInstance`, the small interfaces and the registry in `core/app/`;
+- an adapter that wraps today's `app_t`, so every old app keeps working until its turn in step 3;
+- an id for every app, and one conversion of the saved order from name hashes to ids. An unknown entry goes last;
+- the `lifecycle/` folder moves under `core/` in a commit of its own, with no other change.
+
+Then the resource rules:
+
+1. **Declared buffers.** An app lists its working buffers with size and memory type (internal or PSRAM). The
+   launcher allocates them before the app's setup and frees them after its exit. If one does not fit, the app
+   does not open and says why. An app's large buffers no longer sit in static memory while it is closed.
+2. **Declared need.** An app states the free and largest internal block it needs. The launcher checks before
+   opening, through the same refusal message as today's resource errors.
+3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
+   background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
+   this way; make it general. Say so on the desktop before its connection drops.
+4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
+   lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
+   Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate
+   restart: it must confirm a pending firmware image first (see the rollback plan). Build it only if step 1
+   shows an app that needs it: a restart on a watch interrupts tracking, alarms and Bluetooth.
+5. **One owner per shared part.** Microphone, speaker, NFC and each radio have one owner at a time. Recorder,
+   Mic, LoRaWAN and LoRa Hub declare nothing today; fix those four first.
+
+Done when every app that uses a radio, audio or a large buffer declares it, and the soak test shows no app
+that keeps internal RAM after closing.
+
+## Step 3: rewrite app by app
+
+Each app moves to `apps/<id>/` under the must-have rules, and its old file is deleted. The watch works after every
+merge, so this can pause at any point.
+
+1. **Two pilots, by hand and in order.** QRCode is the simplest. BLE Scan has a radio, a task, sub-pages and web routes.
+   Then review the contract once with what they taught, before any agent copies the pattern.
+2. **Small apps:** Stopwatch, Timer, Alarm, Compass, Vibration, Help, SD Info, DisplayTest, Power, sensors.
+3. **Apps that declare no resources today:** Recorder, Mic, LoRaWAN, LoRa Hub. They come before the other large ones,
+   because they are the likeliest memory problems.
+4. **Connected apps:** WiFi, WiFi Analyzer, WiFi Tools, BLE HID, Net Radio, Player, NFC, GNSS, Track Log, Wardrive.
+5. **Security tools**, now together in `ui_nucleo_tools.cpp` and the `web_tool_*` files: one folder each.
+6. **System apps:** Settings, File Manager, Monitor, Terminal, Scripts, Automation, Authenticator.
+7. **Other boards' apps:** IR, LED Strip, NRF24, Sub-G and similar. We have no such hardware here, so they stay
+   on the adapter until someone can test them. The `tlora_pager` build must keep compiling after each group.
+
+If step 1 shows a clear culprit, that app goes first after the pilots. Up to three agents work at once, only on apps
+that share no service still being written.
+
+The big shared files shrink along the way: each app takes its part of `hal_interface.cpp` into a service, and
+`ui_main.cpp` becomes the shell. Nobody splits them in one go.
+
+For each app: list today's behaviour, capture screenshots, write domain tests, move the logic, move the screen,
+move the web routes, delete the old file, run the soak test on the watch for that group.
+
+Done when only the other boards' apps use the adapter and the exceptions list holds nothing but their files.
+
+## Step 4: packages, starting with browser apps
+
+### Folder
+
+```
+/sd/apps/calculator/
+  manifest.json
+  index.html
+  icon.svg
+/sd/data/apps/calculator/     the app's own saved data
+```
+
+`/sd/apps` is outside `/sd/web` on purpose: a desktop update replaces the whole of `/sd/web`.
+
+```json
+{
+  "id": "calculator",
+  "title": "Calculator",
+  "version": "1.0.0",
+  "kind": "web",
+  "min_firmware": "1.0.0",
+  "api": 1,
+  "entry": "index.html",
+  "icon": "icon.svg",
+  "caps": [],
+  "permissions": ["storage"],
+  "opens": [{ "ext": "csv", "action": "view" }]
+}
+```
+
+- `id`: `[a-z0-9-]`, 1 to 32 characters, equal to the folder name. A built-in app wins over the same id.
+- `caps`: what the watch must have, as for built-in apps today.
+- `kind`: `web`, `native` or `rule`. An unknown kind is listed as "needs newer firmware", not hidden.
+- `min_firmware`: older firmware refuses the package with that reason.
+- `permissions`: what the app asks the user for. `opens`: file types it handles, to view, edit or play.
+- A native package adds `abi` and `ram`; a rule package holds its rules and is off until the user turns it on.
+
+Packages are read from `/sd/apps` and, for small ones that must work without a card, `/flash/apps` (internal
+storage is about 3.9 MB and shared). NucleoOS uses the card only.
+
+### Firmware
+
+- `GET /api/apps` (paired only) scans `/sd/apps` when the desktop asks, not at boot. Limits: 64 apps, 4 KB per
+  manifest. A bad manifest is listed with its reason and does not hide the others.
+- `GET /x/<id>/<file>` serves the app's files, confined to that folder. These requests carry no session, so
+  the files are readable without pairing, like the desktop's own files. No secrets in an app folder.
+- Every response under `/x/` carries this header, so the page is sandboxed even when opened directly:
+
+  ```
+  Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline';
+    style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; font-src 'self';
+    connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'
+  ```
+
+- Mirror both routes in `tools/web_mock_device.mjs` and document them in `docs/web-api.md`.
+
+### Desktop
+
+- Merge `/api/apps` into the launchpad, search and dock. Built-in apps stay as they are.
+- Open an installed app in `<iframe sandbox="allow-scripts">`. **Never add `allow-same-origin`:** the app
+  would then share the desktop's session and could call everything.
+- Add `frame-src 'self'` to the desktop's own policy, so an app cannot navigate its frame to another site
+  and carry data out in the address.
+- The app talks to the desktop over a `MessageChannel`. The desktop checks each call against the allowed
+  permissions, calls the watch itself and returns the result.
+- App scripts must be classic scripts: module files are blocked from a sandboxed page without extra headers.
+
+### Permissions, first version
+
+| Permission | Gives |
+|---|---|
+| `storage` | Read and write in `/sd/data/apps/<id>/`, with a size limit |
+| `files.open` | Contents of a file the user opened with this app; no paths, no listing |
+| `files.save` | Save through a dialog where the user picks the place |
+| `notify` | A desktop notification with the app's name on it |
+| `device` | Battery, time, theme |
+
+NucleoOS declares permissions but enforces only part of them; here the bridge enforces all of them.
+Asked once at first open, and again when a new version asks for more. Never offered: terminal, scripts,
+settings, firmware update, authenticator, security key, radio and Wi-Fi attack tools, or raw API calls.
+
+The watch serves the event connection and three requests at once, so the bridge allows one request at a
+time per app and limits its size.
+
+### Close this at the same time
+
+`GET /api/files/content` serves `.html` and `.svg` with their real type and no sandbox. Opened in its own
+tab, such a file runs with the desktop's session. Send `Content-Security-Policy: sandbox` with those types.
+Found by reading the code, not tried.
+
+### Tests
+
+An app can be added, opened, updated and removed; a bad manifest does not break the list; `..` is refused;
+an app without a permission is refused; from inside an app, a direct `/api/*` call, reading the desktop's
+page and navigating to another site all fail. Test the last three in Chrome, Safari and Firefox.
+
+Done when a calculator copied to the card appears after a reload, works, and passes those checks: first
+in the simulator, then on the watch with a card. Compare free and largest with step 1's baseline.
+
+## Step 5: open with
+
+- One list of file types from built-in apps and from `opens`. Files gets "Open with" and a remembered default.
+- One app can ask for another by action and file ("view this photo") without knowing which app answers.
+- **Photo viewer** and **media player** are built-in apps, not installed ones: they stream large files from
+  the watch, which a sandboxed app cannot do. An installed app receives the whole file, up to a limit.
+
+## Step 6: native apps on the watch screen (postponed)
+
+Not needed for steps 1 to 5, and the store can start without it.
+
+A compiled module in the package, loaded when opened, one at a time. It appears in the watch's launcher like any
+other app. The November no-go was about saving flash (about 175 KB movable). The goal is now adding apps without
+flashing, which that evaluation named as the reason to reopen it.
+
+What exists on `feat/native-apps-spike`: an interface header, a linker script and a sample module that compiles.
+Nothing has been loaded or run.
+
+1. **Prove it first.** Load the sample on the watch: a label, a button, a timer, a file read. Two places for
+   the code:
+
+   | Place | For | Against |
+   |---|---|---|
+   | PSRAM | No partition change, no flash wear; the watch has 8 MB | Mapping it as code needs low-level calls in this IDF version |
+   | Flash partition, 256 KB | What NucleoOS does; supported mapping call | Repartitioning needs one USB flash and takes space from internal storage, which is erased |
+
+   Try PSRAM first. NucleoOS could not: its board has none.
+2. **Interface.** The module gets one table of functions and pointers it cannot look inside. It never sees LVGL's
+   own types, so an LVGL update does not break installed apps. The table only grows; a module that needs a newer
+   one is refused. No raw radio, sockets, firmware update, settings storage or task creation in the table.
+3. **Closing safely.** The hardest part. Every callback, timer and object a module created must be gone before
+   its code is unloaded, or the watch jumps into missing code. The firmware records them and removes them itself.
+4. **Checks before running.** Signature, file structure, every import and address, interface level, declared RAM.
+5. **Signed only.** A native module runs with the firmware's full rights: the table limits an honest app, not a
+   hostile one. Only modules signed with a key built into the firmware run. The private key stays off the
+   repository. Unsigned modules run only in a development build.
+6. **Memory.** The module's data goes to PSRAM. Its internal RAM is declared and checked as in step 2.
+
+Stop and use Berry instead if the sample cannot be opened and closed 100 times with no internal RAM lost and
+no crash. Berry costs about 133 KB of flash; app slots are 6 MB and the last build is about 4 MB.
+
+Done when one real app, copied to the card, opens from the launcher, passes that test and survives a firmware
+update.
+
+## Step 7: store
+
+Starts with web apps and rules. The points about native modules apply once step 6 exists.
+
+- **Catalog:** a signed list with a serial number that may not go backwards, so an old list cannot be replayed.
+- **Install:** download to a temporary folder, check every file against the signed list, then swap the folder in.
+  A failed install leaves the old version working. Native modules are checked again at every load.
+- **Two front ends, one engine:** a Store app on the watch and one in the desktop. Both show size, version and
+  permissions before installing. Removing an app asks whether to delete its data.
+- **Without the store:** a `web` or `rule` package copied by hand still works, marked as unsigned.
+- **Decide first:** where the catalog is hosted, who may publish, and who keeps the signing key.
+
+## Step 8: fill it
+
+New web packages: calculator, tasks, calendar, contacts, paint, unit converter, games. Window resizing and wallpaper
+belong here too. Before adding mail, chat or other online apps, decide how they reach the internet: the
+sandbox blocks it.
+
+Moving existing apps out of the firmware comes last and is optional: about 28 KB of small apps qualify. If
+one moves:
+
+- first release the store, and only in a later release remove the app;
+- its icon stays and offers to install it;
+- saved data keeps its place.
+
+## Where we differ from the reference
+
+| Point | NucleoOS | Here | Why |
+|---|---|---|---|
+| Native code | Flash region | PSRAM first | The watch has PSRAM |
+| Drawing interface | Shares its graphics classes | Hidden behind a function table | LVGL's internals change between versions |
+| Permissions | Partly enforced | Fully enforced for `web` | An app on the card would otherwise control the watch |
+| Solo boot | Common | Last resort | A watch keeps time, alarms and tracking running |
+| Rule packages | None | Yes | The engine is already built |
+
+## Rules for all steps
+
+- Simulator and mock tests first; every step also needs a run on the watch before it counts as fully done.
+- The must-have rules apply to every step, including packages, store and desktop code where they fit.
+- No visible change outside the table in "The UI stays the same".
+- No step may lower the largest free block with the desktop on (43 KB) without a written reason.
+- When this lands on `dev`, note the new decision in `docs/eval-loadable-native-apps.md` and the web roadmap.

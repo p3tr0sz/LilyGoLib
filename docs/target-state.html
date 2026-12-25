@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Watch target state</title>
+<meta name="claude:search" content="An explainer of the planned target state for smartwatch firmware: a small core, browser and watch apps installed from an SD card, permissions, a store, and memory tracking. Readers pick an app request and see which part allows or stops it. Deep green opening, white sections, simple bars. Also called an architecture overview or roadmap page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1715);--ink:light-dark(#10201d,#e8f0ee);--soft:light-dark(#4c5f5b,#a5b8b3);--line:light-dark(#cfdad7,#2b3f3a);--tint:light-dark(#e6f5c8,#22382c);--bar:light-dark(#00463c,#a9d6a0);--bad:light-dark(#b8321f,#ff8d7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,section{padding:clamp(32px,4.5vw,64px) max(5vw,16px)}
+.in{max-width:1160px;margin:auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,52px);max-width:19ch}h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:12px}h3{font-size:19px;margin-bottom:6px}
+p{max-width:68ch;margin:0 0 14px}code{font-size:.9em;overflow-wrap:anywhere}
+header{background:#00463c;color:#fff}header p{color:#d9ebe6;margin:14px 0 24px}
+.ask{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+button{font:600 15px/1.3 Inter,system-ui,sans-serif;min-height:44px;padding:9px 15px;border-radius:22px;border:1px solid #8fb8ae;background:none;color:#fff;cursor:pointer;text-align:left}
+button[aria-pressed=true]{background:#e6f5c8;color:#00352d;border-color:#e6f5c8}
+button:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+.path{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:30px;list-style:none;padding:0;margin:0}
+.path li{position:relative;padding:18px;border-radius:10px;background:#0b594d;color:#fff}
+.path li p{font-size:15px;margin:0;color:inherit}
+.path li+li::before{content:"→";position:absolute;left:-24px;top:40%;font-size:20px;color:#fff}
+.path .on{background:#e6f5c8;color:#00352d}.path .stop{background:#ff6f59;color:#2b0600}.path .off{background:#07503f;color:#a9c9c0}
+#out{min-height:3.2em;margin:18px 0 0;color:#fff;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:24px}
+.tint{background:var(--tint)}
+ol.s,ul{padding-left:1.2em;margin:0}ol.s li,ul li{margin-bottom:8px}
+.row{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center;margin:12px 0}
+.track{display:flex;align-items:center;gap:10px}.track i{height:26px;background:var(--bar);border-radius:3px}.track b{white-space:nowrap}
+.low i{background:var(--bad)}
+.note{color:var(--soft);font-size:15px}
+table{border-collapse:collapse;width:100%;margin-top:18px}th,td{text-align:left;vertical-align:top;padding:12px 14px 12px 0;border-bottom:1px solid var(--line)}
+.plan{list-style:none;padding:0;margin:22px 0 0}.plan li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.3fr);gap:8px 28px;padding:18px 0;border-top:1px solid var(--line)}
+.plan p{margin:0}
+@media(max-width:760px){.path{grid-template-columns:1fr;gap:28px}.path li{padding:12px 16px}.path li+li::before{content:"↓";left:18px;top:-27px}.two,.plan li{grid-template-columns:1fr}
+.row{grid-template-columns:1fr;gap:4px}thead{display:none}tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}td,tbody th{display:block;border:0;padding:3px 0}td::before{content:attr(data-l) ": ";font-weight:600}}
+</style></head><body>
+<header><div class="in">
+<h1>Copy a folder to the SD card, get a new app</h1>
+<p>The target is a small core in the firmware and every new app as a folder on the card. Not built yet. Below, an installed browser app: it runs in a closed box, and the desktop decides what it may ask of the watch. Pick a request to see where it goes.</p>
+<div class="ask" id="ask"></div>
+<ol class="path" id="path"></ol>
+<p id="out" aria-live="polite"></p>
+</div></header>
+
+<section><div class="in">
+<h2>Adding an app stops being a release</h2>
+<div class="two"><div><h3>Today</h3><ol class="s"><li>Write the app.</li><li>Add it to the fixed list in <code>shell.js</code>.</li><li>Build a new desktop package.</li><li>Install the package on the SD card.</li></ol><p class="note" style="margin-top:12px">A firmware flash is needed only if the app uses something the watch does not offer yet.</p></div>
+<div><h3>Target</h3><ol class="s"><li>Copy the app's folder to <code>/sd/apps/</code>.</li><li>Reload the desktop. The icon is there.</li><li>On first open, allow or refuse what it asks for.</li></ol><p class="note" style="margin-top:12px">Desktop updates leave <code>/sd/apps</code> alone. Deleting the folder removes the app; its saved data stays until you delete that too.</p></div></div>
+</div></section>
+
+<section class="tint"><div class="in">
+<h2>Memory problems get a name and a time</h2>
+<p>Internal memory is the watch's tightest limit. The largest free piece matters most, because Bluetooth, Wi-Fi and every task need one unbroken block. Largest free block, measured 24 December 2026:</p>
+<div id="mem"></div>
+<div class="two"><div><h3>Today</h3><p>The log notes memory when an app opens and closes. It keeps 200 lines, and nothing records a request for memory that failed.</p></div>
+<div><h3>Target</h3><ul><li>Every failed request: size, task and open app.</li><li>For each app: how much it did not give back.</li><li>A 24-hour graph in the Monitor app.</li><li>A warning before Bluetooth can no longer start.</li></ul></div></div>
+</div></section>
+
+<section><div class="in">
+<h2>One package format, several kinds of app</h2>
+<p>Every added app is a folder with a manifest that says what kind it is, what it needs and what it may do. All kinds are installed, updated and removed the same way.</p>
+<table><thead><tr><th>Kind</th><th>Where it runs</th><th>Added without flashing</th><th>Limit</th></tr></thead><tbody>
+<tr><th>Core app</th><td data-l="Runs">Watch, in the firmware</td><td data-l="Without flashing">No</td><td data-l="Limit">Clock, settings, radios, power, store. Works without a card</td></tr>
+<tr><th>Web app</th><td data-l="Runs">Browser, closed box</td><td data-l="Without flashing">Yes, step 4</td><td data-l="Limit">Only what you allowed; no internet</td></tr>
+<tr><th>Native app</th><td data-l="Runs">Watch screen, compiled code from the card</td><td data-l="Without flashing">Later, step 6</td><td data-l="Limit">Signed only, one open at a time</td></tr>
+<tr><th>Rule</th><td data-l="Runs">Watch, no screen</td><td data-l="Without flashing">Engine is ready; as a package in step 4</td><td data-l="Limit">Trigger, condition, action</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="tint"><div class="in">
+<h2>Current apps stay where they are</h2>
+<p>Each app is rewritten into its own source folder, one at a time. It ships in the same place and keeps its look.</p>
+<table><thead><tr><th>Apps</th><th>Now</th><th>Land in</th></tr></thead><tbody>
+<tr><th>Settings, clock tools, WiFi, power, files, monitor, terminal, authenticator</th><td data-l="Now">Firmware</td><td data-l="Land in">Firmware, for good</td></tr>
+<tr><th>NFC, LoRa, GNSS, Bluetooth, sensors and security tools</th><td data-l="Now">Firmware</td><td data-l="Land in">Firmware, for good. They declare what they need</td></tr>
+<tr><th>QR code, player, recorder and a few other small ones</th><td data-l="Now">Firmware</td><td data-l="Land in">Firmware. May move to the card after step 6</td></tr>
+<tr><th>The 29 desktop apps</th><td data-l="Now">Desktop package on the card</td><td data-l="Land in">Same place, still with full access</td></tr>
+<tr><th>New web apps</th><td data-l="Now">Need a new desktop package</td><td data-l="Land in">Their own folder in <code>/sd/apps/</code></td></tr>
+<tr><th>New watch screen apps</th><td data-l="Now">Need a flash</td><td data-l="Land in">Still need a flash until step 6</td></tr>
+</tbody></table>
+<p style="margin-top:22px"><b>What you will see:</b> memory details in Monitor, icons of installed apps in the same launchpad, a permission question when an app first opens, and "Open with" in Files. A Store app comes later.</p>
+</div></section>
+
+<section><div class="in">
+<h2>An app describes itself, the shell does the rest</h2>
+<p>The shared shell owns the launcher, back swipe, buttons and theme. Each app brings its own screen and answers a few calls, such as "go back". The watch provides what an app declares, or refuses with a reason, and takes everything back when it closes.</p>
+<ol class="plan">
+<li><h3>Identity</h3><p>Permanent id, name, one-line summary, category and icon. Built-in and installed apps use the same description.</p><p class="note">Today these are spread over tables in one file.</p></li>
+<li><h3>Declared memory</h3><p>The app lists its large buffers. The watch creates them before opening and frees them after closing.</p><p class="note">Closed apps hold no large buffers.</p></li>
+<li><h3>Exclusive mode</h3><p>The app names services to pause, such as Wi-Fi or the web desktop. They come back when it closes.</p><p class="note">Bluetooth apps already pause Wi-Fi this way.</p></li>
+<li><h3>Solo boot</h3><p>The watch restarts straight into one app with clean memory, then restarts back.</p><p class="note">Last resort: a restart interrupts tracking and Bluetooth.</p></li>
+</ol>
+</div></section>
+
+<section style="padding-top:0"><div class="in">
+<h2>Each app is a closed unit in the code</h2>
+<p>These rules are required, and a script checks the boundaries and file sizes before every merge.</p>
+<ol class="plan">
+<li><h3>Own folder</h3><p>Rules, use cases, hardware access and screens of one app sit together, in separate layers.</p><p class="note">Apps never include each other.</p></li>
+<li><h3>Small interfaces</h3><p>Every app has a screen. Back, buttons, theme and power are separate, and an app takes only what it needs.</p><p class="note">New needs add an interface.</p></li>
+<li><h3>Short files</h3><p>At most 400 lines a file, one purpose each, modern C++ with clear ownership.</p><p class="note">76 files are longer today.</p></li>
+<li><h3>Tested alone</h3><p>An app's logic builds and runs on a computer without the rest of the firmware.</p><p class="note">If it cannot, it is not isolated.</p></li>
+</ol>
+</div></section>
+
+<section class="tint"><div class="in">
+<h2>Eight steps, memory first</h2>
+<p>Without tracking we could not tell whether the later steps make memory worse. There is no SD card at hand now, so card work is built against the simulator's card folder and checked on the watch later.</p>
+<ol class="plan" id="plan"></ol>
+</div></section>
+
+<section><div class="in">
+<h2>What stays off limits</h2>
+<p>Installed apps never get the terminal, scripts, settings, firmware updates, the authenticator, the security key, or the radio and Wi-Fi attack tools. The box enforces this for web apps. A native app runs with full rights, so only signed ones may run. All code is our own; nothing is copied from the project that inspired this.</p>
+<p class="note">Written 25 December 2026 from reading the code. The full plan, with file names and tests, is in <code>docs/next-step-sd-apps-and-memory.md</code>.</p>
+</div></section>
+<script>{
+const $=i=>document.getElementById(i);
+const nodes=['App in its box','Desktop bridge','Watch','SD card'];
+const asks=[
+ ['Open a photo you picked',['Asks for the file you opened with it','Allowed: you chose this file','Reads the file','Holds the photo'],['on','on','on','on'],'Works. The app gets that one photo, not the folder around it.'],
+ ['Save its own settings',['Asks to save a small file','Allowed: storage permission','Writes the file','Stored in the app’s own data folder'],['on','on','on','on'],'Works. The app can write in its own folder and nowhere else.'],
+ ['Delete another file',['Asks to delete a recording','Refused: no such permission','Never asked','Unchanged'],['on','stop','off','off'],'Stopped at the bridge. There is no permission that allows this.'],
+ ['Skip the bridge',['Its direct call to the watch is blocked by the box','Not involved','Never asked','Unchanged'],['stop','off','off','off'],'Stopped in the browser. The box has no network access and does not share your sign-in.']];
+$('ask').innerHTML=asks.map((a,i)=>`<button type="button" id="ask-${i}">${a[0]}</button>`).join('');
+const show=n=>{const a=asks[n];[...$('ask').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ $('path').innerHTML=nodes.map((t,i)=>`<li class="${a[2][i]}"><h3>${t}</h3><p>${a[1][i]}</p></li>`).join('');$('out').textContent=a[3]};
+[...$('ask').children].forEach((b,i)=>b.addEventListener('click',()=>show(i)));show(0);
+$('mem').innerHTML=[['Wi-Fi paused',74],['Wi-Fi joined',59],['Bluetooth running',45],['Web desktop on',43]].map(([t,v])=>`<div class="row${v===43?' low':''}"><span>${t}</span><div class="track"><i style="width:${v}%"></i><b>${v} KB</b></div></div>`).join('');
+$('plan').innerHTML=[
+ ['1. Memory tracking','Record failed requests, per-app losses and 24 hours of history.','A deliberate leak shows up under the right app.'],
+ ['2. App contract','Apps describe themselves: id, category, buffers, services to pause. One owner per shared part.','No app keeps internal memory after closing.'],
+ ['3. Rewrite app by app','QR code and Bluetooth scan first, then the rest in groups. Old apps keep working until their turn.','Each app is tested alone, looks the same, and its old code is gone.'],
+ ['4. Packages and web apps','Folder with a manifest, closed box, bridge and permissions.','A calculator copied to the card opens after a reload and cannot reach anything else.'],
+ ['5. Open with','Files offers the apps that can handle a file. Adds a photo viewer and a media player.','A photo and a recording open in the app you choose.'],
+ ['6. Native apps, later','Load compiled apps from the card onto the watch screen. Starts with a trial.','One app opens and closes 100 times with no crash and no memory lost. If not, Berry scripts replace this step.'],
+ ['7. Store','A signed app list, on the watch and in the desktop. Starts with web apps and rules.','A failed install leaves the old version working.'],
+ ['8. More apps','Tasks, calendar, contacts, paint, unit converter and games.','Each app is a package that can be added or removed alone.']
+].map(([a,b,c])=>`<li><h3>${a}</h3><p>${b}</p><p class="note"><b>Done when:</b> ${c}</p></li>`).join('');
+}</script></body></html>
