@@ -34,7 +34,7 @@ struct edge_swipe_t {
     lv_timer_t *tracking_timer;
     bool threshold_feedback_sent;
 #if FACTORY_WATCH_UI
-    int32_t root_x0;        /* Where the page rests: its x when a swipe starts on it */
+    int32_t root_x0;        /* Where the page rests: its x before it began to follow the finger */
     int32_t caught_dx;      /* How far from there the finger caught it sliding back, else 0 */
     bool following;         /* The page is moving with the finger */
     bool parent_scrollable; /* The parent's SCROLLABLE flag, off while following */
@@ -158,6 +158,15 @@ static void edge_swipe_create_indicator(edge_swipe_t *state, lv_display_t *displ
 }
 
 #if FACTORY_WATCH_UI
+static const uint16_t LONG_PRESS_DEFAULT_MS = 400;   /* LV_INDEV_DEF_LONG_PRESS_TIME */
+
+/* The page's x as lv_obj_set_x() counts it. lv_obj_get_x() would give where
+ * the last layout put the page, which is a frame behind while it slides. */
+static int32_t follow_page_x(const edge_swipe_t *state)
+{
+    return lv_obj_get_style_x(state->root, LV_PART_MAIN);
+}
+
 /* The page starts moving with the finger. */
 static void follow_begin(edge_swipe_t *state, lv_indev_t *indev)
 {
@@ -168,8 +177,18 @@ static void follow_begin(edge_swipe_t *state, lv_indev_t *indev)
     state->parent_scrollable = parent && lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     if (state->parent_scrollable) lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     /* A slow swipe must not turn into a long press (which would cancel it,
-     * or lift an app list row); restored when the finger lets go. */
+     * or lift an app list row). */
     lv_indev_set_long_press_time(indev, 0xFFFF);
+}
+
+/* The page stops following: what follow_begin() took is given back. */
+static void follow_end(edge_swipe_t *state, lv_indev_t *indev)
+{
+    state->following = false;
+    lv_obj_t *parent = lv_obj_get_parent(state->root);
+    if (parent && state->parent_scrollable) lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
+    /* The app never changes it, so back to LVGL's default (private to lv_indev.c). */
+    if (indev) lv_indev_set_long_press_time(indev, LONG_PRESS_DEFAULT_MS);
 }
 #endif
 
@@ -189,8 +208,13 @@ static bool edge_swipe_update_indicator(edge_swipe_t *state, lv_indev_t *indev,
 
 #if FACTORY_WATCH_UI
     /* The page follows the finger (watch-ux-guidelines.md 10.1) once the drag is
-     * clearly sideways; a vertical scroll never moves it. */
-    if (!state->following && inward >= INDICATOR_START_DISTANCE_PX && inward > vertical * 2) {
+     * clearly sideways; a vertical scroll never moves it. Nor does it follow
+     * while its owner slides it in or out (ui_push_page(), ui_pop_page(), the
+     * app list, the shade): where it is then is not where it rests. The swipe
+     * still counts, and goes back when the finger lets go. */
+    if (!state->following && inward >= INDICATOR_START_DISTANCE_PX && inward > vertical * 2 &&
+            !lv_anim_get(state->root, NULL)) {
+        state->root_x0 = follow_page_x(state);
         follow_begin(state, indev);
     }
     if (state->following) {
@@ -245,7 +269,6 @@ static bool edge_swipe_update_indicator(edge_swipe_t *state, lv_indev_t *indev,
 
 #if FACTORY_WATCH_UI
 static const uint32_t FOLLOW_SETTLE_MS = 160;
-static const uint16_t LONG_PRESS_DEFAULT_MS = 400;   /* LV_INDEV_DEF_LONG_PRESS_TIME */
 
 static void follow_set_x(void *obj, int32_t x)
 {
@@ -288,19 +311,14 @@ static bool follow_is_leaving(edge_swipe_t *state)
 static void follow_settle(edge_swipe_t *state, bool accepted, lv_indev_t *indev)
 {
     if (!state->following) return;
-    state->following = false;
     lv_obj_t *parent = lv_obj_get_parent(state->root);
-    if (parent) {
-        lv_obj_scroll_to_x(parent, 0, LV_ANIM_OFF);
-        if (state->parent_scrollable) lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    }
-    /* The app never changes it, so back to LVGL's default (private to lv_indev.c). */
-    if (indev) lv_indev_set_long_press_time(indev, LONG_PRESS_DEFAULT_MS);
+    if (parent) lv_obj_scroll_to_x(parent, 0, LV_ANIM_OFF);
+    follow_end(state, indev);
     int32_t width = lv_display_get_horizontal_resolution(NULL);
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, state->root);
-    lv_anim_set_values(&a, lv_obj_get_x(state->root), accepted ? width : state->root_x0);
+    lv_anim_set_values(&a, follow_page_x(state), accepted ? width : state->root_x0);
     lv_anim_set_duration(&a, FOLLOW_SETTLE_MS);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_set_exec_cb(&a, follow_set_x);
@@ -332,13 +350,17 @@ static void edge_swipe_tracking_timer_cb(lv_timer_t *timer)
     }
     bool timed_out = lv_tick_elaps(state->started_at) > SWIPE_TIMEOUT_MS;
     bool gone = !lv_obj_is_visible(state->root);
+    /* LVGL sends no release when the widget under the finger was disabled
+     * meanwhile (an app greying out a button) or the press was dropped
+     * (lv_indev_wait_release()), so the finger being up ends the swipe too. */
+    bool let_go = lv_indev_get_state(state->pointer) != LV_INDEV_STATE_PRESSED;
 #if FACTORY_WATCH_UI
     /* A slow swipe still goes back, and a page moving with the finger is
      * meant to leave the screen. */
     timed_out = timed_out && !state->following;
     gone = gone && !state->following;
 #endif
-    if (timed_out || gone) {
+    if (timed_out || gone || let_go) {
         edge_swipe_cancel(state, state->pointer);
         return;
     }
@@ -362,8 +384,8 @@ static void edge_swipe_input_cb(lv_event_t *e)
 
     lv_obj_t *target = (lv_obj_t *)lv_event_get_param(e);
     if (code == LV_EVENT_PRESSED) {
-        edge_swipe_stop_tracking(state);
-        state->pointer = NULL;
+        /* A swipe that never got its release (see the tracking timer) ends here. */
+        if (state->pointer) edge_swipe_cancel(state, state->pointer);
         /* Pages can be stacked (ui_push_page), so only the innermost one under the finger goes back. */
         if (!lv_obj_is_visible(state->root) || ui_swipe_back_root(target) != state->root) return;
 
@@ -391,11 +413,11 @@ static void edge_swipe_input_cb(lv_event_t *e)
 #if FACTORY_WATCH_UI
         /* The page itself moves, so no bubble indicator. Caught while it slides
          * back into place, it follows from where it is and still rests where it did. */
-        bool caught = lv_anim_delete(state->root, follow_set_x);
-        if (!caught) state->root_x0 = lv_obj_get_x(state->root);
-        state->caught_dx = lv_obj_get_x(state->root) - state->root_x0;
-        state->following = false;
-        if (caught) follow_begin(state, indev);
+        state->caught_dx = 0;
+        if (lv_anim_delete(state->root, follow_set_x)) {
+            state->caught_dx = follow_page_x(state) - state->root_x0;
+            follow_begin(state, indev);
+        }
 #else
         edge_swipe_create_indicator(state, lv_indev_get_display(indev));
 #endif
@@ -454,6 +476,9 @@ static void edge_swipe_delete_cb(lv_event_t *e)
         state->indicator = NULL;
     }
 #if FACTORY_WATCH_UI
+    /* Deleted under the finger: LVGL's own reset comes after this event and no
+     * longer reaches the swipe, so what following took is given back here. */
+    if (state->following) follow_end(state, state->pointer);
     if (state->deleted) *state->deleted = true;
 #endif
     lv_free(state);
