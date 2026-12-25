@@ -85,7 +85,6 @@ class Watch {
   openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
   launch = (name) => this.call('POST', '/api/_dev/launch', { name });
   tap = (x, y) => this.call('POST', '/api/input', { type: 'tap', x, y });
-  hold = (x, y) => this.call('POST', '/api/input', { type: 'long', x, y });     // 0.9 s
   swipe = (x, y, x2, y2) => this.call('POST', '/api/input', { type: 'swipe', x, y, x2, y2 });   // about 350 ms
 
   // To the firmware the finger stops for longer than any hold: the simulator stands still, its clock does not.
@@ -93,6 +92,16 @@ class Watch {
     this.sim.kill('SIGSTOP');
     await sleep(CLOCK_RUNS_ON_MS);
     this.sim.kill('SIGCONT');
+  }
+
+  // A finger that stays down for seconds, however busy the computer is: a swipe that goes nowhere, stopped
+  // several times. One stop with the finger down is enough, and it holds for much longer than 0.8 s.
+  async hold(x, y) {
+    await this.swipe(x, y, x, y);
+    for (let i = 0; i < 3; i++) {
+      await sleep(80);
+      await this.stopTheFinger();
+    }
   }
 
   async picture(name) {

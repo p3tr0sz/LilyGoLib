@@ -43,7 +43,7 @@ const realHold = (row) => withFreshWatch(SIM, async (watch) => {
   checks.check(`${row.name}: ready for a hold after a swipe`, looksLike(await watch.picture(`${row.name} ready`), before),
     'the screen changed');
   await watch.hold(200, row.y);
-  await sleep(HOLD_IS_OVER_MS);
+  await sleep(HINT_IS_GONE_MS);                         // which a hold cut short would show
   const acted = await watch.picture(`${row.name} held`);
   checks.check(`${row.name}: a real hold acts`, !looksLike(acted, before), 'the screen is as before');
   return acted;
