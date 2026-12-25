@@ -71,6 +71,7 @@ TEST(service_counts_an_app_once_memory_is_at_rest)
     test_platform_set_ram(48976, 30000);
     run_for(14000);
     EXPECT_FALSE(memory_tracking::at_rest());
+    EXPECT_EQ(memory_tracking::app_row("NFC").opens, 1u);
     run_for(2000);
     MemorySnapshot memory;
     EXPECT_TRUE(memory_tracking::snapshot(memory));

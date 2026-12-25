@@ -3,6 +3,7 @@
 // which the mock does not have.
 const DEFAULT_RAM = { free: 40960, largest: 20480 };
 const SETTLE_MS = 300;
+const LEAKED = 'Stopwatch';          // loses 1 KB in testLeak(), so that is its worst change from then on
 
 export async function testMemory({ call, check, dev }) {
   console.log('memory');
@@ -73,20 +74,19 @@ async function closeApp({ call, until }) {
 
 async function testLeak(watch) {
   const { call, check, set, until, row, memory } = watch;
-  const APP = 'Stopwatch';
   await closeApp(watch);
   await set({ free: 60000, largest: 40000 });
   await new Promise((done) => setTimeout(done, 2 * SETTLE_MS));     // at rest: the next open is counted
-  await call('POST', '/api/_dev/launch', { name: APP });
+  await call('POST', '/api/_dev/launch', { name: LEAKED });
   await set({ fail: { size: 777, caps: 4 } });
   const inApp = (await until(memory, (m) => m.failures.some((f) => f.size === 777))).failures.find((f) => f.size === 777);
-  check('memory: a failure in an app carries its name and the RAM left', inApp?.app === APP && inApp.free === 60000, inApp);
+  check('memory: a failure in an app carries its name and the RAM left', inApp?.app === LEAKED && inApp.free === 60000, inApp);
   await set({ free: 60000 - 1024, largest: 40000 });
   await closeApp(watch);
-  const leak = await until(() => row(APP), (a) => a?.counted > 0);
+  const leak = await until(() => row(LEAKED), (a) => a?.counted > 0);
   check('memory: a leak of 1 KB shows in the ledger', leak?.counted === 1 && leak.last_free === -1024 &&
     leak.worst_free === -1024 && leak.last_largest === 0 && leak.failures === 1, leak);
-  check('memory: the app that lost most comes first', (await memory()).apps[0]?.app === APP);
+  check('memory: the app that lost most comes first', (await memory()).apps[0]?.app === LEAKED);
 }
 
 const messageOpen = async ({ call }) => (await call('GET', '/api/_dev/resources')).json?.message_open === true;
@@ -122,7 +122,7 @@ async function testLowMemory(watch) {
   await set({ free: 60000, largest: 40000 });
 }
 
-export async function testSoak({ call, check, until, row }) {
+export async function testSoak({ call, check, until }) {
   const soak = async (body) => (await call('POST', '/api/_dev/soak', body)).status;
   const statuses = [await soak({}), await soak({ apps: [], times: 1, open_ms: 0 }), await soak({ apps: 'Timer', times: 1, open_ms: 0 }),
     await soak({ apps: ['Timer'], times: 0, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1 }),
@@ -131,17 +131,17 @@ export async function testSoak({ call, check, until, row }) {
   check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0 })) === 404);
 
   const state = async () => (await call('GET', '/api/_dev/soak')).json ?? {};
-  const opens = (await row('Timer'))?.opens ?? 0;
-  check('soak starts', (await soak({ apps: ['Timer', 'Alarm'], times: 2, open_ms: 300 })) === 200);
+  check('soak starts', (await soak({ apps: ['Timer', LEAKED], times: 2, open_ms: 300 })) === 200);
   check('soak: a second start is refused', (await soak({ apps: ['Timer'], times: 1, open_ms: 0 })) === 409);
   const { plan, times } = await state();
-  check('soak: which run is going on can be seen, to rejoin it', plan?.join() === 'Timer,Alarm' && times === 2, { plan, times });
+  check('soak: which run is going on can be seen, to rejoin it', plan?.join() === `Timer,${LEAKED}` && times === 2, { plan, times });
   const end = await until(state, (s) => s.state === 'done' || s.state === 'stuck', 40000);
   check('soak opens and closes every app by itself', end.state === 'done' && end.apps_done === 2 && end.not_opened === 0,
     { ...end, known: undefined });
-  const timer = await row('Timer');
-  check('soak rounds are counted in the ledger', timer?.opens === opens + 2 && timer.counted >= 2,
-    timer ?? 'no row for Timer: the run never opened it');
+  const { results = [] } = end;
+  check('soak: every round is counted, and nothing from before the run', results.length === 2 &&
+    results.every((a) => a.opens === 2 && a.counted === 2 && a.worst_free === 0 && a.last_free === 0),
+    results.length ? results : 'no results: the run opened nothing');
 
   await soak({ apps: ['Timer'], times: 50, open_ms: 60000 });
   await until(state, (s) => s.state === 'holding');

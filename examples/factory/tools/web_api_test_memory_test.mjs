@@ -7,7 +7,7 @@ import { testSoak } from './web_api_test_memory.mjs';
 // A watch whose soak run says it is done, although it opened nothing.
 function lazyWatch() {
   let run = null;
-  const known = ['Timer', 'Alarm'];
+  const known = ['Timer', 'Stopwatch'];
   const status = () => ({ state: 'idle', app: '', apps_done: 0, not_opened: 0, known, ...run });
   const start = ({ apps, times, open_ms, stop }) => {
     if (stop) { run.state = 'stopped'; return 200; }
@@ -31,8 +31,8 @@ test('a run that opened nothing is one failed check with a reason, and the check
     for (let i = 0; i < 5; i++) { const value = await read(); if (wanted(value)) return value; }
     return read();
   };
-  await testSoak({ call: lazyWatch(), check: (name, ok, detail) => checks.push({ name, ok, detail }), until, row: async () => undefined });
+  await testSoak({ call: lazyWatch(), check: (name, ok, detail) => checks.push({ name, ok, detail }), until });
   assert.deepEqual(checks.filter(({ ok }) => !ok), [
-    { name: 'soak rounds are counted in the ledger', ok: false, detail: 'no row for Timer: the run never opened it' }]);
+    { name: 'soak: every round is counted, and nothing from before the run', ok: false, detail: 'no results: the run opened nothing' }]);
   assert.equal(checks.at(-1).name, 'soak stops halfway and closes the app');
 });

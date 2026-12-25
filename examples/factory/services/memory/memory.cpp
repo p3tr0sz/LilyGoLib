@@ -94,6 +94,11 @@ bool at_rest()
     return s_tracker.at_rest();
 }
 
+AppRamRow app_row(const char *app)
+{
+    return s_tracker.app_row(app);
+}
+
 #ifndef ARDUINO
 void sim_set_settle_ms(uint32_t settle_ms)
 {

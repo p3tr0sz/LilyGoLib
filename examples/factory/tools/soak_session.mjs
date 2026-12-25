@@ -22,7 +22,7 @@ export async function startOrRejoin(watch, plan, say = console.log) {
   }
 }
 
-// Until the run has ended; returns its last state.
+// Until the run has ended; returns its last state, with the results of its rounds.
 export async function follow(watch, { say = console.log, clock = realClock } = {}) {
   let shown = '';
   for (;;) {
@@ -33,15 +33,15 @@ export async function follow(watch, { say = console.log, clock = realClock } = {
   }
 }
 
-// What the run showed, in lines to print, and whether it is good. `rows` are the apps of GET /api/memory. An app
-// that was never counted is told, but is no failure: it may not fit, or its close was not the last thing going on.
-export function verdict(soak, rows, apps, threshold) {
-  const over = rows.filter((a) => a.counted && a.worst_free < -threshold);
-  const uncounted = apps.filter((name) => !rows.some((a) => a.app === name && a.counted));
+// What the run showed, in lines to print, and whether it is good. An app that was never counted is told, but is no
+// failure: it may not fit, or its close was not the last thing going on.
+export function verdict({ state, app, plan = [], results = [] }, threshold) {
+  const over = results.filter((a) => a.counted && a.worst_free < -threshold);
+  const uncounted = plan.filter((name) => !results.some((a) => a.app === name && a.counted));
   const lines = over.map((a) => `OVER ${threshold} bytes: ${a.app} left ${-a.worst_free}`);
   if (uncounted.length) lines.unshift(`never counted (refused, or interrupted): ${uncounted.join(', ')}`);
-  // idle at the end means the watch restarted: the ledger is gone with it.
-  if (soak.state === 'idle') lines.push('the run did not finish: the watch restarted');
-  else if (soak.state !== 'done') lines.push(`the run did not finish: ${soak.state} at ${soak.app}`);
-  return { lines, good: soak.state === 'done' && !over.length };
+  // idle at the end means the watch restarted: the results are gone with it.
+  if (state === 'idle') lines.push('the run did not finish: the watch restarted');
+  else if (state !== 'done') lines.push(`the run did not finish: ${state} at ${app}`);
+  return { lines, good: state === 'done' && !over.length };
 }

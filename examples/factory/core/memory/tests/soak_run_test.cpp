@@ -1,15 +1,19 @@
 #if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  soak_run_test.cpp
- * @brief Host tests for SoakRun: the order of opening and closing, refusals, apps that do not close.
+ * @brief Host tests for SoakRun: the order of opening and closing, refusals, apps that do not close, results.
  */
 #include "tools/host_test.h"
 
+#include "allocation_control.h"
 #include "core/memory/soak_run.h"
+
+#include <map>
 
 namespace {
 
-/* A watch whose apps close on the swipe number `closes_on` and whose memory rests `settle_polls` later. */
+/* A watch whose apps close on the swipe number `closes_on` and whose memory rests `settle_polls` later. Its ledger
+ * has the change of a close, `leaves`, only then. */
 struct FakeWatch final : SoakActions {
     std::string open_app;
     std::vector<std::string> log;
@@ -18,10 +22,21 @@ struct FakeWatch final : SoakActions {
     unsigned closes_on = 0;
     int settle_polls = 0;
     int settling = 0;
+    std::map<std::string, AppRamRow> ledger;
+    int32_t leaves = 0;
+    std::string settling_app;
 
+    AppRamRow ledger_row(const char *app) override
+    {
+        AppRamRow &row = ledger[app];
+        snprintf(row.app, sizeof(row.app), "%s", app);
+        return row;
+    }
     bool ready_for_tap() override { return awake; }
     void open(const std::string &app) override
     {
+        ledger[app].opens++;
+        if (app == refuses) ledger[app].refusals++;
         log.push_back("open " + app);
         if (settling > 0) log.push_back("too early");
         if (app != refuses) open_app = app;
@@ -32,10 +47,17 @@ struct FakeWatch final : SoakActions {
     {
         if (attempt < closes_on) return;
         log.push_back("close " + open_app);
+        settling_app = open_app;
         open_app.clear();
         settling = settle_polls;
     }
-    bool memory_at_rest() override { return open_app.empty() && settling == 0; }
+    bool memory_at_rest() override
+    {
+        if (!open_app.empty() || settling > 0) return false;
+        if (!settling_app.empty()) add_change(ledger[settling_app], leaves, 2 * leaves);
+        settling_app.clear();
+        return true;
+    }
 };
 
 struct Bench {
@@ -198,6 +220,91 @@ TEST(soak_started_twice_goes_on_with_the_first_plan)
     EXPECT_TRUE(b.run.start({ { "Timer" }, 1, 0 }));       /* done: a new one may begin */
     b.poll_for(1000);
     EXPECT_STREQ(b.watch.log.back().c_str(), "close Timer");
+}
+
+TEST(soak_results_are_of_this_run_alone)
+{
+    Bench b;
+    b.watch.settle_polls = 10;
+    b.watch.ledger["NFC"] = { "", 7, 1, 3, 5, -4000, -9000, 0, -8000 };      /* what a person did before */
+    b.watch.leaves = -100;
+    b.run.start({ { "NFC", "Timer" }, 2, 0 });
+    b.poll_for(10000);
+    EXPECT_TRUE(b.run.state() == SoakState::kDone);
+    EXPECT_EQ(b.run.results().size(), 2u);
+    const AppRamRow nfc = b.run.results()[0];
+    EXPECT_STREQ(nfc.app, "NFC");
+    EXPECT_TRUE(nfc.opens == 2 && nfc.counted == 2 && nfc.refusals == 0 && nfc.failures == 0);
+    EXPECT_TRUE(nfc.last_free == -100 && nfc.worst_free == -100 && nfc.last_largest == -200 && nfc.worst_largest == -200);
+    EXPECT_STREQ(b.run.results()[1].app, "Timer");
+
+    b.watch.leaves = 50;
+    b.run.start({ { "NFC" }, 1, 0 });
+    EXPECT_TRUE(b.run.results().empty());
+    b.poll_for(10000);
+    EXPECT_EQ(b.run.results().size(), 1u);
+    EXPECT_EQ(b.run.results()[0].opens, 1u);
+    EXPECT_EQ(b.run.results()[0].worst_free, 50);
+}
+
+TEST(soak_results_keep_the_worst_round_and_the_failures_of_each_app)
+{
+    Bench b;
+    b.watch.settle_polls = 10;
+    b.watch.leaves = -300;
+    b.run.start({ { "NFC" }, 2, 300 });
+    b.poll_for(200);
+    b.watch.ledger["NFC"].failures += 4;
+    while (b.watch.ledger["NFC"].counted == 0) b.poll_for(50);
+    b.watch.leaves = -10;
+    b.poll_for(10000);
+    const AppRamRow nfc = b.run.results()[0];
+    EXPECT_TRUE(nfc.counted == 2 && nfc.worst_free == -300 && nfc.last_free == -10 && nfc.failures == 4);
+}
+
+TEST(soak_results_show_what_was_refused_and_what_was_never_counted)
+{
+    Bench b;
+    b.watch.refuses = "BLE Scanner";
+    b.run.start({ { "BLE Scanner", "Timer" }, 2, 60000 });
+    b.poll_for(1000);
+    b.run.stop();
+    b.poll_for(1000);
+    EXPECT_TRUE(b.run.state() == SoakState::kStopped);
+    EXPECT_EQ(b.run.results().size(), 2u);
+    const AppRamRow ble = b.run.results()[0], timer = b.run.results()[1];
+    EXPECT_TRUE(ble.opens == 2 && ble.refusals == 2 && ble.counted == 0 && ble.worst_free == 0);
+    EXPECT_TRUE(timer.opens == 1 && timer.counted == 0);
+}
+
+TEST(soak_results_have_the_app_that_never_closed)
+{
+    Bench b;
+    b.watch.closes_on = 1000;
+    b.run.start({ { "Mic" }, 1, 0 });
+    b.poll_for(SoakRun::kCloseRetryMs * (SoakRun::kCloseAttempts + 1));
+    EXPECT_TRUE(b.run.state() == SoakState::kStuck);
+    EXPECT_EQ(b.run.results().size(), 1u);
+    EXPECT_EQ(b.run.results()[0].opens, 1u);
+}
+
+TEST(soak_results_take_no_memory_during_the_rounds)
+{
+    SoakResults results;
+    results.begin(2);
+    const NoMemory none;
+    for (const char *app : { "NFC", "Timer", "NFC" }) {
+        AppRamRow row = {};
+        snprintf(row.app, sizeof(row.app), "%s", app);
+        results.round_begins(row);
+        EXPECT_STREQ(results.open_round(), app);
+        row.opens = 1;
+        results.round_over(row);
+        EXPECT_STREQ(results.open_round(), "");
+    }
+    EXPECT_EQ(results.rows().size(), 2u);
+    EXPECT_EQ(results.rows()[0].opens, 2u);
+    EXPECT_FALSE(none.would_restart());
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

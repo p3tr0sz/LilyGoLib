@@ -44,5 +44,5 @@ SoakReply SoakDesk::start_here(const SoakPlan &plan)
 SoakStatus SoakDesk::status_here()
 {
     return { run_.state(), run_.app(), run_.rounds_done(), run_.apps_done(), run_.not_opened(), run_.plan(),
-             watch_.app_names() };
+             run_.results(), watch_.app_names() };
 }

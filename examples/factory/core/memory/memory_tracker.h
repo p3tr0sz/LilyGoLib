@@ -65,6 +65,7 @@ public:
     bool at_rest() const { return ledger_.at_rest(); }
     void set_settle_ms(uint32_t settle_ms) { ledger_.set_settle_ms(settle_ms); }
 
+    AppRamRow app_row(const char *app) const { return ledger_.row_of(app); }
     /* May throw std::bad_alloc. */
     MemorySnapshot snapshot() const;
 

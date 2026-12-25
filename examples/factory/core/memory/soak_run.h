@@ -8,6 +8,7 @@
  */
 #pragma once
 
+#include "soak_results.h"
 #include "stopwatch.h"
 
 #include <cstddef>
@@ -15,7 +16,7 @@
 #include <string>
 #include <vector>
 
-/* What a person at the watch would do and see. */
+/* What a person at the watch would do and see, and what the memory ledger says about it. */
 class SoakActions {
 public:
     /* The screen is on and takes a tap; wakes it if not, so it is asked until it says yes. */
@@ -26,6 +27,8 @@ public:
     virtual void close(unsigned attempt) = 0;
     /* The change of the app closed last has been taken. */
     virtual bool memory_at_rest() = 0;
+    /* RamLedger::row_of() */
+    virtual AppRamRow ledger_row(const char *app) = 0;
 
 protected:
     ~SoakActions() = default;
@@ -71,6 +74,8 @@ public:
     const SoakPlan &plan() const { return plan_; }
     /* Rounds in which the app did not open: refused, or gone by the time it was looked at. */
     uint32_t not_opened() const { return not_opened_; }
+    /* Of the rounds so far; when the run is done, of all of them. */
+    const std::vector<AppRamRow> &results() const { return results_.rows(); }
 
 private:
     void open_when_ready(uint32_t now_ms);
@@ -78,9 +83,11 @@ private:
     void begin_closing(uint32_t now_ms);
     bool closed(uint32_t now_ms);
     void finish_round();
+    void take_result();
 
     SoakActions &actions_;
     SoakPlan plan_ = {};
+    SoakResults results_;
     SoakState state_ = SoakState::kIdle;
     size_t app_ = 0;
     uint32_t round_ = 0;

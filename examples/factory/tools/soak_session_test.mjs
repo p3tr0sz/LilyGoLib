@@ -59,24 +59,25 @@ test('a run that ends stuck, stopped or with a restart ends the following', asyn
 });
 
 const row = (app, worst_free, counted = 2) => ({ app, worst_free, counted });
+const ended = (state, results, app = 'NFC') => ({ state, app, plan: plan.apps, results });
 
 test('a finished run in which nothing was left behind is good', () => {
-  assert.deepEqual(verdict({ state: 'done' }, [row('Timer', -1024), row('NFC', 0)], plan.apps, 1024), { lines: [], good: true });
+  assert.deepEqual(verdict(ended('done', [row('Timer', -1024), row('NFC', 0)]), 1024), { lines: [], good: true });
 });
 
 test('an app over the threshold is not good', () => {
-  const { lines, good } = verdict({ state: 'done' }, [row('Timer', -1025), row('NFC', 0)], plan.apps, 1024);
+  const { lines, good } = verdict(ended('done', [row('Timer', -1025), row('NFC', 0)]), 1024);
   assert.deepEqual([lines, good], [['OVER 1024 bytes: Timer left 1025'], false]);
 });
 
 test('an app that was never counted is told but is no failure', () => {
-  const { lines, good } = verdict({ state: 'done' }, [row('Timer', -9999, 0)], plan.apps, 1024);
+  const { lines, good } = verdict(ended('done', [row('Timer', -9999, 0)]), 1024);
   assert.deepEqual([lines, good], [['never counted (refused, or interrupted): Timer, NFC'], true]);
 });
 
 test('a run that did not finish is not good and says why', () => {
-  const rows = [row('Timer', 0), row('NFC', 0)];
-  assert.deepEqual(verdict({ state: 'stuck', app: 'NFC' }, rows, plan.apps, 1024),
+  assert.deepEqual(verdict(ended('stuck', [row('Timer', 0), row('NFC', 0)]), 1024),
     { lines: ['the run did not finish: stuck at NFC'], good: false });
-  assert.deepEqual(verdict({ state: 'idle', app: '' }, rows, plan.apps, 1024).lines, ['the run did not finish: the watch restarted']);
+  assert.deepEqual(verdict({ state: 'idle', app: '', plan: [], results: [] }, 1024),
+    { lines: ['the run did not finish: the watch restarted'], good: false });
 });

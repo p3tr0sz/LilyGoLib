@@ -18,6 +18,7 @@ struct FakeWatch final : SoakActions, SoakWatch {
     bool app_is_open() override { return !open_app.empty(); }
     void close(unsigned) override { open_app.clear(); }
     bool memory_at_rest() override { return true; }
+    AppRamRow ledger_row(const char *) override { return { "Timer", 3, 0, 0, 3, 0, -500, 0, 0 }; }
     std::vector<std::string> app_names() override { return { "NFC", "Timer" }; }
     void keep_polling() override { polling++; }
 };
@@ -68,6 +69,18 @@ TEST(soak_desk_never_calls_a_run_that_stops_busy)
     b.jobs_left = 1;
     EXPECT_TRUE(b.desk.look(b.status) == SoakReply::kDone);
     EXPECT_TRUE(b.status.state == SoakState::kStopped);
+}
+
+TEST(soak_desk_shows_the_results_so_far)
+{
+    Bench b;
+    b.desk.start({ { "Timer" }, 1, 0 }, b.status);
+    EXPECT_TRUE(b.status.results.empty());
+    for (uint32_t ms = 0; ms < 1000; ms += 50) b.run.poll(ms);
+    b.desk.look(b.status);
+    EXPECT_TRUE(b.status.state == SoakState::kDone);
+    EXPECT_EQ(b.status.results.size(), 1u);
+    EXPECT_STREQ(b.status.results[0].app, "Timer");
 }
 
 TEST(soak_desk_starts_nothing_while_the_ui_is_busy)

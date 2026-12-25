@@ -50,21 +50,6 @@ std::string failure_json(const MemoryFailure &failure)
     return json + "}";
 }
 
-std::string app_json(const AppRamRow &app)
-{
-    std::string json = "{";
-    add(json, "app", quoted(app.app));
-    add(json, "opens", std::to_string(app.opens));
-    add(json, "refusals", std::to_string(app.refusals));
-    add(json, "failures", std::to_string(app.failures));
-    add(json, "counted", std::to_string(app.counted));
-    add(json, "last_free", std::to_string(app.last_free));
-    add(json, "worst_free", std::to_string(app.worst_free));
-    add(json, "last_largest", std::to_string(app.last_largest));
-    add(json, "worst_largest", std::to_string(app.worst_largest));
-    return json + "}";
-}
-
 /* [item,item,...] */
 template <typename Items, typename ToJson> std::string list_json(const Items &items, ToJson to_json)
 {
@@ -88,6 +73,21 @@ std::string history_json(const std::vector<RamSample> &history)
 
 }  // namespace
 
+std::string app_ram_json(const AppRamRow &app)
+{
+    std::string json = "{";
+    add(json, "app", quoted(app.app));
+    add(json, "opens", std::to_string(app.opens));
+    add(json, "refusals", std::to_string(app.refusals));
+    add(json, "failures", std::to_string(app.failures));
+    add(json, "counted", std::to_string(app.counted));
+    add(json, "last_free", std::to_string(app.last_free));
+    add(json, "worst_free", std::to_string(app.worst_free));
+    add(json, "last_largest", std::to_string(app.last_largest));
+    add(json, "worst_largest", std::to_string(app.worst_largest));
+    return json + "}";
+}
+
 std::string memory_report_json(const MemorySnapshot &memory)
 {
     std::vector<AppRamRow> apps = memory.apps;
@@ -100,7 +100,7 @@ std::string memory_report_json(const MemorySnapshot &memory)
     add(json, "largest", std::to_string(memory.now.largest));
     add(json, "failures", list_json(memory.failures, failure_json));
     add(json, "dropped", std::to_string(memory.dropped));
-    add(json, "apps", list_json(apps, app_json));
+    add(json, "apps", list_json(apps, app_ram_json));
     add(json, "history", history_json(memory.history));
     return json + "}";
 }

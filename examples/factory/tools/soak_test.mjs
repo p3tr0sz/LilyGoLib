@@ -22,9 +22,17 @@ const names = (text) => text.split(',').map((name) => name.trim()).filter(Boolea
 function show(rows) {
   const line = (cells) => console.log(cells.map((cell, i) => (i ? String(cell).padStart(11) : String(cell).padEnd(18))).join(''));
   line(['app', 'opens', 'counted', 'refused', 'failures', 'last free', 'worst free', 'last blk', 'worst blk']);
-  for (const a of rows) {
+  for (const a of rows.toSorted((x, y) => x.worst_free - y.worst_free)) {
     line([a.app, a.opens, a.counted, a.refusals, a.failures, a.last_free, a.worst_free, a.last_largest, a.worst_largest]);
   }
+}
+
+// Prints what the run showed; returns the exit code.
+function report(soak) {
+  show(soak.results ?? []);
+  const { lines, good } = verdict(soak, Number(option('--threshold', 1024)));
+  if (lines.length) console.log(`\n${lines.join('\n')}`);
+  return good ? 0 : 1;
 }
 
 async function soak(watch) {
@@ -32,12 +40,7 @@ async function soak(watch) {
   const skipped = names(option('--skip', ''));
   const apps = (args.includes('--apps') ? names(option('--apps')) : known).filter((name) => !skipped.includes(name));
   await startOrRejoin(watch, { apps, times: Number(option('--times', 20)), open_ms: Number(option('--open-ms', 2000)) });
-  const end = await follow(watch);
-  const rows = (await watch.get('/api/memory')).apps.filter((a) => apps.includes(a.app));
-  show(rows);
-  const { lines, good } = verdict(end, rows, apps, Number(option('--threshold', 1024)));
-  if (lines.length) console.log(`\n${lines.join('\n')}`);
-  return good ? 0 : 1;
+  return report(await follow(watch));
 }
 
 async function main() {

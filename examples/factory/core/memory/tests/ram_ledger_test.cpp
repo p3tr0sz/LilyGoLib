@@ -220,6 +220,18 @@ TEST(ledger_without_memory_for_a_row_leaves_the_other_rows_alone)
     EXPECT_EQ(b.ledger.rows()[0].counted, 1u);
 }
 
+TEST(ledger_gives_the_row_of_one_app)
+{
+    Bench b;
+    const std::string long_name(40, 'x');
+    b.run(long_name.c_str(), { 50000, 30000 }, { 49000, 30000 });
+    EXPECT_EQ(b.ledger.row_of(long_name.c_str()).last_free, -1000);
+    const AppRamRow none = b.ledger.row_of("NFC");
+    EXPECT_STREQ(none.app, "NFC");
+    EXPECT_TRUE(none.opens == 0 && none.counted == 0 && none.worst_free == 0);
+    EXPECT_EQ(b.ledger.rows().size(), 1u);
+}
+
 TEST(ledger_adds_a_row_only_when_the_list_has_room_to_double)
 {
     constexpr size_t kRows = 8;                          /* and room for no more */

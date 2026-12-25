@@ -32,6 +32,7 @@ struct SoakStatus {
     size_t apps_done = 0;
     uint32_t not_opened = 0;
     SoakPlan plan = {};
+    std::vector<AppRamRow> results;        /* SoakRun::results() */
     std::vector<std::string> known;        /* the names a plan may have */
 };
 

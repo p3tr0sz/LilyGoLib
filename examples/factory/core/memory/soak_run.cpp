@@ -11,6 +11,7 @@ bool SoakRun::start(const SoakPlan &plan)
     if (running()) return false;
     stopping_ = false;
     plan_ = plan;
+    results_.begin(plan.apps.size());
     app_ = 0;
     round_ = 0;
     not_opened_ = 0;
@@ -65,15 +66,18 @@ void SoakRun::open_when_ready(uint32_t now_ms)
         return;
     }
     if (stopping_) {
+        take_result();
         state_ = SoakState::kStopped;
         return;
     }
     if (!actions_.memory_at_rest()) return;
+    take_result();
     if (app_ == plan_.apps.size()) {
         state_ = SoakState::kDone;       /* only now: the last close has been counted */
         return;
     }
     if (!actions_.ready_for_tap()) return;
+    results_.round_begins(actions_.ledger_row(plan_.apps[app_].c_str()));
     actions_.open(plan_.apps[app_]);
     if (actions_.app_is_open()) {
         state_ = SoakState::kOpened;
@@ -103,12 +107,20 @@ bool SoakRun::closed(uint32_t now_ms)
     if (!actions_.app_is_open()) return true;
     if (since_close_.elapsed(now_ms) < kCloseRetryMs) return false;
     if (++close_attempt_ >= kCloseAttempts) {
+        take_result();
         state_ = SoakState::kStuck;
         return false;
     }
     since_close_.start(now_ms);
     actions_.close(close_attempt_);
     return false;
+}
+
+/* Of the round before, if there was one. */
+void SoakRun::take_result()
+{
+    const char *const app = results_.open_round();
+    if (app[0]) results_.round_over(actions_.ledger_row(app));
 }
 
 void SoakRun::finish_round()

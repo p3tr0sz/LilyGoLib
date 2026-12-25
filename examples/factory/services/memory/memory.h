@@ -33,6 +33,9 @@ bool snapshot(MemorySnapshot &out);
 /* Everything closed apps give back has come back: an app opened now is counted. */
 bool at_rest();
 
+/* What is known of one app since the watch started. */
+AppRamRow app_row(const char *app);
+
 #ifndef ARDUINO
 /* The simulator's memory is made up; these set it for a test. */
 void sim_set_ram(internal_ram_t ram);

@@ -16,13 +16,40 @@ static int32_t change(size_t before, size_t after)
     return (int32_t)after - (int32_t)before;
 }
 
+static AppRamRow empty_row(const char *app)
+{
+    AppRamRow row = {};
+    snprintf(row.app, sizeof(row.app), "%s", app ? app : "");
+    return row;
+}
+
+/* By the name as a row has it: cut to its size. */
+template <typename Rows> static auto find_row(Rows &rows, const AppRamRow &wanted)
+{
+    return std::find_if(rows.begin(), rows.end(), [&](const AppRamRow &r) { return strcmp(r.app, wanted.app) == 0; });
+}
+
+void add_change(AppRamRow &row, int32_t free, int32_t largest)
+{
+    row.last_free = free;
+    row.last_largest = largest;
+    row.worst_free = row.counted == 0 ? free : std::min(row.worst_free, free);
+    row.worst_largest = row.counted == 0 ? largest : std::min(row.worst_largest, largest);
+    row.counted++;
+}
+
+AppRamRow RamLedger::row_of(const char *app) const
+{
+    const AppRamRow empty = empty_row(app);
+    const auto found = find_row(rows_, empty);
+    return found != rows_.end() ? *found : empty;
+}
+
 /* The app's row, made on first use; nullptr when there is no memory for it. */
 AppRamRow *RamLedger::row(const char *app)
 {
-    AppRamRow fresh = {};
-    snprintf(fresh.app, sizeof(fresh.app), "%s", app ? app : "");
-    const auto found = std::find_if(rows_.begin(), rows_.end(),
-                                    [&](const AppRamRow &r) { return strcmp(r.app, fresh.app) == 0; });
+    const AppRamRow fresh = empty_row(app);
+    const auto found = find_row(rows_, fresh);
     if (found != rows_.end()) return &*found;
     /* Bookkeeping must not stop an app from opening. The list may double when it grows. */
     if (!memory_has_room_for(MemoryKind::kAny, 2 * (rows_.size() + 1) * sizeof(AppRamRow))) return nullptr;
@@ -79,14 +106,5 @@ void RamLedger::settled(internal_ram_t now)
 {
     if (!counts_) return;
     counts_ = false;
-    AppRamRow &closed = rows_[current_];
-    closed.last_free = change(before_.free, now.free);
-    closed.last_largest = change(before_.largest, now.largest);
-    if (closed.counted == 0) {
-        closed.worst_free = closed.last_free;
-        closed.worst_largest = closed.last_largest;
-    }
-    closed.worst_free = std::min(closed.worst_free, closed.last_free);
-    closed.worst_largest = std::min(closed.worst_largest, closed.last_largest);
-    closed.counted++;
+    add_change(rows_[current_], change(before_.free, now.free), change(before_.largest, now.largest));
 }

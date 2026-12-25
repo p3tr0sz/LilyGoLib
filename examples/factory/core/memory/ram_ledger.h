@@ -29,6 +29,9 @@ struct AppRamRow {
     int32_t last_largest, worst_largest;     /* the same for the largest free block */
 };
 
+/* One more change that counts. */
+void add_change(AppRamRow &row, int32_t free, int32_t largest);
+
 class RamLedger {
 public:
     explicit RamLedger(uint32_t settle_ms) : settle_ms_(settle_ms) {}
@@ -49,6 +52,8 @@ public:
 
     /* In the order the apps were first seen. */
     const std::vector<AppRamRow> &rows() const { return rows_; }
+    /* One app's row; all 0 when it has none. */
+    AppRamRow row_of(const char *app) const;
 
 private:
     enum class Phase { kClosing, kSettling, kRest, kOpen };

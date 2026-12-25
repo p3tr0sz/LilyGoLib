@@ -7,15 +7,15 @@
  *                                404 for an unknown name, 409 while one runs
  *                                {stop: true} → closes the open app and ends the run
  *            GET  /api/_dev/soak → {state, app, rounds_done, times, apps_done, apps, not_opened, plan: [names],
- *                                known: [names]}
+ *                                results: [as the apps of GET /api/memory, of this run], known: [names]}
  *
  *            It runs from a timer of its own and needs no browser: apps that use Bluetooth take Wi-Fi down.
- *            What it found is in GET /api/memory.
  */
 #include "web_tools.h"
 
 #if FACTORY_WEB && (!defined(ARDUINO) || defined(LILYGO_DISP_PERF))
 
+#include "apps/monitor/application/memory_report.h"
 #include "core/memory/soak_desk.h"
 #include "services/memory/memory.h"
 #include "ui_define.h"
@@ -38,6 +38,7 @@ public:
         web_dev_swipe_back(attempt % 2 ? WebDevSwipe::kTitleBar : WebDevSwipe::kPage);
     }
     bool memory_at_rest() override { return memory_tracking::at_rest(); }
+    AppRamRow ledger_row(const char *app) override { return memory_tracking::app_row(app); }
 
     std::vector<std::string> app_names() override
     {
@@ -91,6 +92,13 @@ static std::string names_json(const std::vector<std::string> &names)
     return j + "]";
 }
 
+static std::string results_json(const std::vector<AppRamRow> &results)
+{
+    std::string j = "[";
+    for (const AppRamRow &app : results) j += (j.size() > 1 ? "," : "") + app_ram_json(app);
+    return j + "]";
+}
+
 static std::string soak_json(const SoakStatus &soak)
 {
     std::string j = std::string("{\"state\":\"") + state_name(soak.state) + "\",\"app\":";
@@ -99,7 +107,7 @@ static std::string soak_json(const SoakStatus &soak)
            ",\"apps_done\":" + tools_int((long long)soak.apps_done) +
            ",\"apps\":" + tools_int((long long)soak.plan.apps.size()) +
            ",\"not_opened\":" + tools_int(soak.not_opened) + ",\"plan\":" + names_json(soak.plan.apps) +
-           ",\"known\":" + names_json(soak.known) + "}";
+           ",\"results\":" + results_json(soak.results) + ",\"known\":" + names_json(soak.known) + "}";
 }
 
 static void answer(web_req_t *r, SoakReply reply, const SoakStatus &status)
