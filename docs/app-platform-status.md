@@ -34,16 +34,19 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   `shared_widgets.h` to what `ui_kit/` does not have.
 - `unit/web-log`: the last 200 lines of the web log, in one block of PSRAM (a3e788e). Reviewed: nothing serious, three minor
   findings being fixed, then merge. The reviewer's probes are in `review-tests/web-log/`.
-- `unit/contract`: all findings of the second review are fixed, 5398a57 is the last fix. The third review, of the fixes
-  only (decided by the user on 2026-12-25, to save time), and the final checks are running. Tests of the reviewers are in
+- `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
+  is short lets LVGL ask for memory, and on the watch one refused request restarts it. Being fixed, with five minor
+  points. Only that fix is reviewed again, then all checks and the merge. Tests of the reviewers are in
   `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
   deleted.
-- `unit/qr-code`: a second session, "App platform: QR Code rewrite (pilot 1)", from `unit/contract`. Written (8312956),
-  its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
-  coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
-  plan's "QRCode is `domain/` and `ui/`" is corrected at the merge. BLE Scan waits for it and for declared resources.
+- `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
+  ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
+  host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
+  Not run yet: mock tests, pager build, screenshots of the other apps. BLE Scan waits for declared resources.
+- `unit/test-tools`: host tests that compile only what changed, on several cores, and find new tests by themselves; a check
+  for test helpers with the same name; `run_app_tests.sh <id>`. Being written, from 5c3af93.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
   worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
@@ -226,6 +229,9 @@ With a real card: none yet.
   Then Settings and WiFi 5 times, Sensor, Music Eyes, Terminal, Mic and Display Test 3 times: no restart, free 91 to 92 KB.
   Not finished: Power (open at the restart at 18:24, not tried again). Left out on purpose: the apps that attack networks
   (Deauth Flood, Beacon Spam, Evil Portal).
+- QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
+  it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
+- LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took
   the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
