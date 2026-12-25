@@ -100,7 +100,7 @@ Each tool has its capability; the desktop shows an app only when the watch lists
 | Route | Auth | Body → answer |
 |---|---|---|
 | `GET /api/monitor` | paired | see below |
-| `GET /api/logs?after=<n>` | paired | `{lines: [{n, ms, text}], next}`: the last 200 lines the watch logged (web server and tools), only those with `n > after`. `ms` is the watch's uptime; `next` is the `after` for the next call |
+| `GET /api/logs?after=<n>` | paired | `{lines: [{n, ms, text}], next}`: the last 200 lines the watch logged (web server and tools), only those with `n > after`; fewer when they are long (over 80 bytes on average). A line is at most 255 bytes. `ms` is the watch's uptime; `next` is the `after` for the next call |
 
 ```json
 { "uptime_s": 812, "cpu_mhz": 240, "app": "GNSS",

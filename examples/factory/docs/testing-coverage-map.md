@@ -82,6 +82,11 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
 
+### The log (`core/log/`, `GET /api/logs`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
+  cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
+- **Only the watch:** that its block is in PSRAM, and the internal RAM an open and closed app no longer takes.
+
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.

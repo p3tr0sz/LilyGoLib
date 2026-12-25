@@ -7,8 +7,8 @@
 # Tests are tools/lifecycle_test_*.cpp (one per block) plus the fake platform half
 # (tools/lifecycle_test_platform.cpp), compiled with the address and UB sanitizers. Newer code keeps its tests
 # beside it, in the tests/ folder of its part of core/, services/ and apps/, and is found there.
-# What several tasks use at once, FailureRing and Notifications, also runs under the thread sanitizer. Run from
-# anywhere.
+# What several tasks use at once, FailureRing, LineRing and Notifications, also runs under the thread sanitizer.
+# Run from anywhere.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -46,7 +46,9 @@ echo "  ok   harness_reports_failure"
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
     "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
+    "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
+    "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
     "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
     -o "$OUT.threads"
-echo "FailureRing and Notifications under the thread sanitizer:"
+echo "FailureRing, LineRing and Notifications under the thread sanitizer:"
 "$OUT.threads"
