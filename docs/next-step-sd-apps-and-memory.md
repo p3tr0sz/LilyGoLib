@@ -106,6 +106,7 @@ drops the app without a message.
 ```cpp
 struct AppContext {                              // what the shell gives the app when it opens
     const AppMemory &memory;                     // the buffers it declared
+    AppCloser &closer;                           // to ask to be closed: closer.close()
 };
 
 struct AppDescription {
