@@ -144,10 +144,12 @@ with `ready`: compare two builds step by step to see where one of them lost memo
 All figures are internal RAM, in bytes unless the name says otherwise.
 
 - `failures`: the last 16 failed allocations, oldest first. `caps` are the ESP-IDF `MALLOC_CAP_*` bits, `app` is the app
-  open then (`""` for none). `free` and `largest` are from when the failure was picked up, up to a second later. Some
-  code tries one kind of memory and then another, so not every entry is a fault. `dropped` counts those that came too
-  fast to be kept. They are also written to `/flash/log/memory-failures.log` (and `memory-failures-previous.log`, 16 KB
-  each, at most 16 lines a minute), which survives a restart.
+  open then (`""` for none). `free` and `largest` are from when the failure was picked up: up to a second later, or
+  only once there was memory again to write it down. Some code tries one kind of memory and then another, so not every
+  entry is a fault. `dropped` counts those that never got into this list: they came too fast, or an app opened or closed
+  while there was no memory to write them down. Those in the list are also written to
+  `/flash/log/memory-failures.log` (and `memory-failures-previous.log`, 16 KB each, at most 16 lines a minute), which
+  survives a restart.
 - `apps`: since the watch started, the app with the worst change in `free` first. A change is what was there 15 s after the
   app closed, less what was there before it opened: negative is RAM that did not come back. It is `counted` only when
   nothing else opened in those 15 s and nothing was still settling when the app opened (start-up counts as settling).
@@ -157,7 +159,8 @@ All figures are internal RAM, in bytes unless the name says otherwise.
   slept. `uptime_ms` of a failure is the same clock, but starts again after 49 days.
 
 When the largest block falls under the 20 KB Bluetooth needs, the watch raises one notification ("Memory is low"), and
-again only after it recovered to 24 KB.
+again only after it recovered to 24 KB. The notice waits while another message is open or there is no memory to show it,
+and is dropped if the block has recovered by then.
 
 ### Notifications (`notify`)
 

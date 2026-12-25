@@ -12,7 +12,8 @@
 #include <cstdint>
 #include <vector>
 
-/* A failed allocation with what was only known when the UI thread picked it up, up to a second later. */
+/* A failed allocation with what was only known when the UI thread picked it up: up to a second later, or only once
+ * there was memory again to write it down. */
 struct MemoryFailure {
     AllocationFailure allocation;
     char app[32];              /* open then, "" for none */
@@ -23,7 +24,7 @@ struct MemorySnapshot {
     uint32_t uptime_s = 0;                   /* now, on the clock of the history */
     internal_ram_t now = {};
     std::vector<MemoryFailure> failures;     /* the last ones, oldest first */
-    uint32_t dropped = 0;                    /* failures that came too fast to be kept */
+    uint32_t dropped = 0;                    /* never in `failures`: too fast, or no memory to keep them */
     std::vector<AppRamRow> apps;             /* in the order they were first opened */
     std::vector<RamSample> history;          /* oldest first */
 };
