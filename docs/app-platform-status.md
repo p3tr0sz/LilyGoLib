@@ -40,7 +40,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
-  deleted.
+  deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding, its
+  independent review is running. Its watch and pager builds wait for the fix in `unit/contract`, which it then merges.
 - `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
   ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
   host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
@@ -122,7 +123,8 @@ Next, in this order:
 | 1 | Monitor screens for memory | In progress, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
-| 2 | Declared buffers, need, exclusive mode | Open |
+| 2 | Declared buffers and need | In review, `unit/app-memory` |
+| 2 | Exclusive mode, one owner per shared part | Open |
 | 3 | QR Code | In progress, `unit/qr-code` |
 | 3 | The other apps | Open |
 
