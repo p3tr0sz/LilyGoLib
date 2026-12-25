@@ -46,9 +46,10 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   Tests of the reviewers are in `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
-  deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding, its
-  independent review is running. Now it gets the reserve for closing, see above, and merges `unit/contract`;
-  the reserve gets a review of its own. Watch and pager are built once after that.
+  deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding.
+  Review of 426c89d finished: one serious finding (nothing checks that PSRAM still has room for the page after the
+  buffers were taken) and six minor ones, all being fixed; tests in `review-tests/app-memory/`. Now it gets the reserve for closing, see above, and merges `unit/contract`;
+  the same reviewer then checks what is new since 426c89d. Watch and pager are built once after that.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Started from 426c89d of `unit/app-memory`. The users are listed and the
   design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
