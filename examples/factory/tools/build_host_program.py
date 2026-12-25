@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Compiles the changed files of a host test, several at once, and links the program. Used by the run_*.sh.
+
+    tools/build_host_program.py [--out FILE] [--stdin-as NAME.cpp] -- <flags> -- <sources> [-- <more to link>]
+
+--out        the program, or a library when it ends in .a; without it the sources are only compiled
+--stdin-as   one more source, read from the standard input: for one that a script writes
+
+Objects are kept in build/host_tests/ of the worktree, which git ignores (HOST_TEST_BUILD: another folder);
+host_object.py says when one is used again. The program is linked anew each time, from the sources named here and
+nothing else. HOST_TEST_JOBS: how many files at once, 4 unless set, as others work on the same computer.
+"""
+import argparse
+import fcntl
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from host_object import Compiler, FileContents, HostObject, IncludeFolders
+
+WORKTREE = Path(__file__).resolve().parents[3]
+UNUSED_DAYS = 7
+
+
+def split_arguments(arguments):
+    """The options, and the lists after each "--"."""
+    lists = [[]]
+    for argument in arguments:
+        if argument == "--":
+            lists.append([])
+        else:
+            lists[-1].append(argument)
+    if not 3 <= len(lists) <= 4:
+        raise SystemExit(__doc__)
+    options, flags, sources, *more = lists
+    parser = argparse.ArgumentParser(usage=__doc__)
+    parser.add_argument("--out")
+    parser.add_argument("--stdin-as", metavar="NAME")
+    return parser.parse_args(options), flags, sources, more[0] if more else []
+
+
+def lock(folder):
+    """One run at a time in this worktree. The system unlocks it when the program ends, however it ends."""
+    file = open(folder / "lock", "w")
+    try:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("waiting for another run that builds host tests in this worktree", file=sys.stderr, flush=True)
+        fcntl.flock(file, fcntl.LOCK_EX)
+    return file
+
+
+def remove_unused(objects):
+    """Objects of deleted files and old flags, and what a stopped run left behind."""
+    long_ago = time.time() - UNUSED_DAYS * 24 * 3600
+    for path in objects.iterdir():
+        if path.suffix in (".tmp", ".uses"):
+            path.unlink()
+        elif path.suffix == ".o":
+            record = path.with_suffix(".json")
+            if (record if record.exists() else path).stat().st_mtime < long_ago:
+                path.unlink()
+                record.unlink(missing_ok=True)
+
+
+def keep_generated(folder, name, text):
+    """The source from the standard input as a file, touched only when it is a different one."""
+    path = folder / name
+    if not path.exists() or path.read_text() != text:
+        path.write_text(text)
+    return str(path)
+
+
+def compile_changed(objects, contents, folders):
+    """False when a file does not compile. Files not started by then are left out."""
+    changed = [each for each in objects if not each.up_to_date(contents, folders)]
+    failed = []
+
+    def compile_one(each):
+        if not failed and not each.compile(contents, folders):
+            failed.append(each)
+
+    with ThreadPoolExecutor(int(os.environ.get("HOST_TEST_JOBS") or 4)) as pool:
+        list(pool.map(compile_one, changed))
+    for each in failed or objects:
+        sys.stderr.write(each.said)
+    return not failed
+
+
+def link(out, compiler, flags, objects, more):
+    files = [str(each.path) for each in objects]
+    command = ["ar", "-rcs", out, *files] if out.endswith(".a") else [compiler, *flags, *files, *more, "-o", out]
+    Path(out).unlink(missing_ok=True)                  # a failure leaves no program of an earlier run
+    return subprocess.run(command).returncode == 0
+
+
+def build(options, flags, sources, more, folder):
+    objects_folder, generated = folder / "objects", folder / "generated"
+    for each in (objects_folder, generated):
+        each.mkdir(exist_ok=True)
+    remove_unused(objects_folder)
+    if options.stdin_as:
+        sources = [*sources, keep_generated(generated, options.stdin_as, sys.stdin.read())]
+
+    programs = {"c": os.environ.get("CC") or "cc", "c++": os.environ.get("CXX") or "c++"}
+    language_of = {source: "c" if source.endswith(".c") else "c++" for source in sources}
+    compilers = {language: Compiler(programs[language], language, flags, folder)
+                 for language in set(language_of.values())}
+    objects = [HostObject(objects_folder, compilers[language_of[source]], os.path.abspath(source))
+               for source in sources]
+    if not compile_changed(objects, FileContents(), IncludeFolders(flags)):
+        return False
+    return not options.out or link(options.out, programs["c++"], flags, objects, more)
+
+
+def main():
+    options, flags, sources, more = split_arguments(sys.argv[1:])
+    if options.out:
+        options.out = os.path.abspath(options.out)
+    folder = Path(os.environ.get("HOST_TEST_BUILD") or WORKTREE / "build" / "host_tests").resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    with lock(folder):
+        return 0 if build(options, flags, sources, more, folder) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

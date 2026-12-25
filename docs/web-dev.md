@@ -93,6 +93,14 @@ node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost
   (`LILYGO_NFC_HAS_CE` in `src/nfc/LilyGoNfcService.cpp`), so don't re-add a hard `#include` of it.
 - Commit style: one-line messages, no `Co-Authored-By` trailer (repo convention).
 
+## Host tests
+
+`tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. The `run_*_host_test.sh` it
+calls build their programs with `tools/build_host_program.py`: file by file, four at once (`HOST_TEST_JOBS=<n>` changes
+that), and only what changed. A file is compiled again when its contents, a header it uses, a flag or the compiler
+changed; dates do not matter. The objects are in `build/host_tests/` of the worktree, which git ignores and which can
+be deleted at any time. A second run in the same worktree waits until the first has built.
+
 ## FIDO2 host conformance test
 
 The CTAP2 authenticator core (`examples/factory/fido2_core.cpp`) is platform-independent; run it on the

@@ -1,0 +1,158 @@
+"""One compiled source file of a host test, and when it may be used again (build_host_program.py).
+
+It may only when everything that went into it is the same: compiler, flags, and the contents of the source and of
+every header, the system's too. Contents, not times: make 3.81 of macOS compares whole seconds, so it misses a file
+changed in the second it was compiled, and one replaced by an older copy.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+ASKED_FOR = re.compile(rb'__has_include\s*\(\s*[<"]([^>"]+)[>"]')
+ESCAPED = re.compile(r"\\([ #\\])")
+READ_BY_COMPILERS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
+
+
+def digest(*parts):
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+RECORDED_BY = digest(Path(__file__).read_text())       # another version of this file does not trust the records
+
+
+class FileContents:
+    """Hashes of files, each read once while it stays as it is."""
+
+    def __init__(self):
+        self.known = {}        # path: (time of its last change, hash, names in __has_include)
+        self.at_start = {}
+
+    def now(self, path):
+        while True:
+            changed = os.stat(path).st_ctime_ns        # not st_mtime: cp -p and git can set that back
+            if self.known.get(path, (None,))[0] == changed:
+                return self.known[path]
+            data = Path(path).read_bytes()
+            asked = [os.path.basename(name.decode(errors="replace")) for name in ASKED_FOR.findall(data)]
+            if os.stat(path).st_ctime_ns == changed:
+                self.known[path] = (changed, hashlib.sha256(data).hexdigest(), asked)
+
+    def when_started(self, path):
+        """The same without looking again, for the objects of earlier runs; None: no such file."""
+        if path not in self.at_start:
+            try:
+                self.at_start[path] = self.now(path)[1]
+            except OSError:
+                self.at_start[path] = None
+        return self.at_start[path]
+
+
+class IncludeFolders:
+    """Which files the include folders have. A new header can take the place of another one of its name."""
+
+    def __init__(self, flags):
+        self.places = {}
+        folders = {os.path.realpath(folder) for folder in self.named_in(flags)}
+        for folder in folders:
+            if any(folder.startswith(other + os.sep) for other in folders):
+                continue                               # comes with the folder above it
+            for parent, _, names in os.walk(folder):
+                for name in names:
+                    self.places.setdefault(name, []).append(parent)
+
+    @staticmethod
+    def named_in(flags):
+        for at, flag in enumerate(flags):
+            if flag in ("-I", "-isystem", "-iquote"):
+                yield flags[at + 1]
+            elif flag.startswith("-I"):
+                yield flag[2:]
+
+    def with_names(self, names):
+        return digest([[name, sorted(self.places.get(name, []))] for name in sorted(names)])
+
+
+class Compiler:
+    def __init__(self, program, language, flags, folder):
+        self.command = [program, "-x", language, *flags]
+        self.folder = folder                           # compiles there, so it does not matter where a script is called
+        found = shutil.which(program)
+        if not found:
+            raise SystemExit(f"no compiler {program}")
+        state = os.stat(found)
+        # What the driver would run: names its version, the SDK and the target.
+        plan = subprocess.run([*self.command, "-###", "-c", os.devnull, "-o", "none.o"], cwd=folder,
+                              capture_output=True, text=True)
+        surroundings = [os.environ.get(name) for name in READ_BY_COMPILERS]
+        self.identity = digest(RECORDED_BY, found, state.st_size, state.st_mtime_ns, self.command, plan.stderr, surroundings)
+
+
+class HostObject:
+    def __init__(self, folder, compiler, source):
+        self.compiler, self.source = compiler, source
+        name = f"{Path(source).stem}-{digest(compiler.identity, source)[:16]}"
+        self.path = folder / f"{name}.o"
+        self.record = folder / f"{name}.json"          # what went into the object; written last
+
+    def up_to_date(self, contents, folders):
+        """Whether the object of an earlier run is still right. Its warnings are then in `said`."""
+        try:
+            record = json.loads(self.record.read_text())
+        except (OSError, ValueError):
+            return False
+        if not self.path.exists() or folders.with_names(record["names"]) != record["places"]:
+            return False
+        if any(contents.when_started(path) != was for path, was in record["inputs"].items()):
+            return False
+        os.utime(self.record)                          # still in use, see remove_unused()
+        self.said = record["said"]
+        return True
+
+    def compile(self, contents, folders):
+        """True when it compiled. What the compiler said is in `said`."""
+        self.record.unlink(missing_ok=True)
+        made, uses = (self.path.with_suffix(f".{os.getpid()}.{kind}") for kind in ("tmp", "uses"))
+        uses.touch()
+        started = uses.stat().st_ctime_ns              # by the clock of the file system, as the times compared with it
+        run = subprocess.run([*self.compiler.command, "-MD", "-MF", str(uses), "-c", self.source, "-o", str(made)],
+                             cwd=self.compiler.folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, errors="replace")
+        self.said = run.stdout
+        if run.returncode == 0:
+            made.replace(self.path)
+            self.write_record(self.read_uses(uses.read_text()), started, contents, folders)
+        uses.unlink(missing_ok=True)                   # a compiler that fails removes it
+        return run.returncode == 0
+
+    def read_uses(self, rule):
+        """The files in the makefile rule the compiler wrote."""
+        files = rule.replace("\\\n", " ").split(": ", 1)[1]
+        words = re.findall(r"(?:\\.|[^\s\\])+", files)
+        paths = (ESCAPED.sub(r"\1", word).replace("$$", "$") for word in words)
+        return {self.shortest(os.path.join(self.compiler.folder, path)) for path in paths}
+
+    @staticmethod
+    def shortest(path):
+        """One name for a file that is included as a/../b.h, c/../b.h and so on, so that it is read once."""
+        short = os.path.normpath(path)
+        return short if os.path.exists(short) and os.path.samefile(short, path) else path
+
+    def write_record(self, uses, started, contents, folders):
+        inputs, names = {}, set()
+        for path in uses:
+            try:
+                changed, inputs[path], asked = contents.now(path)
+            except OSError:
+                return
+            if changed >= started:
+                return             # changed while it was compiled: nobody knows which version went in, so compile again
+            names.update(asked, [os.path.basename(path)])
+        text = json.dumps({"inputs": inputs, "names": sorted(names), "places": folders.with_names(names),
+                           "said": self.said})
+        unfinished = self.record.with_suffix(f".{os.getpid()}.tmp")
+        unfinished.write_text(text)
+        unfinished.replace(self.record)

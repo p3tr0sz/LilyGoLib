@@ -1,0 +1,250 @@
+#!/usr/bin/env python3
+"""Tests of build_host_program.py: whatever changes is in the next program, and nothing else is compiled again.
+
+Each test builds a small program in a folder of its own. The compiler is a script that notes what it compiles.
+What went into the program is read from its file, as macOS takes most of a second to start a new program. The
+tests mostly wait for compilers, so several run at once.
+"""
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+TOOLS = Path(__file__).resolve().parent
+BUILDER = TOOLS / "build_host_program.py"
+COMPILER = """#!/bin/sh
+# {version}
+for word; do case "$word" in -###) plan=1;; *.cpp|*.c) source="$word";; esac; done
+if [ -n "$source" ] && [ -z "$plan" ]; then echo "$(basename "$source")" >> "{log}"; {meanwhile}; fi
+exec c++ "$@"
+"""
+SCRIPT = """set -euo pipefail
+"{tools}/build_host_program.py" --out "{folder}/program" -- -DLIFECYCLE_HOST_TEST -I"{tools}" -- \\
+    "{tools}/lifecycle_host_test.cpp" "{folder}/src/sum_test.cpp"
+"{folder}/program"
+"""
+FILES = {
+    "main.cpp": '#include "value.h"\nint other();\nchar value[] = "value " VALUE;\nint main() { return other(); }\n',
+    "other.cpp": 'char text[] = "other 0";\nint other() { return 0; }\n',
+    "value.h": '#define VALUE "0"\n',
+}
+ALL = ["main.cpp", "other.cpp"]
+
+
+class BuildHostProgram(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name)
+        self.log, self.program = self.folder / "compiled", self.folder / "program"
+        for name, text in FILES.items():
+            self.write(name, text)
+        self.use_compiler()
+
+    def write(self, name, text):
+        path = self.folder / "src" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def use_compiler(self, version="1", meanwhile=":"):
+        compiler = self.folder / "compiler"
+        compiler.write_text(COMPILER.format(version=version, log=self.log, meanwhile=meanwhile))
+        compiler.chmod(0o755)
+
+    def start(self, *flags, sources=ALL, more=(), options=()):
+        source_folder = self.folder / "src"
+        command = [BUILDER, "--out", self.program, *options, "--", f"-I{source_folder}", *flags, "--",
+                   *(source_folder / name for name in sources), "--", *more]
+        settings = {"CXX": str(self.folder / "compiler"), "CC": str(self.folder / "compiler"),
+                    "HOST_TEST_BUILD": str(self.folder / "build")}
+        return subprocess.Popen(command, env={**os.environ, **settings}, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+
+    def build(self, *flags, stdin="", **how):
+        """(files compiled, exit status of the builder, what it said)"""
+        self.log.write_text("")
+        run = self.start(*flags, **how)
+        said, _ = run.communicate(stdin)
+        return sorted(self.log.read_text().split()), run.returncode, said
+
+    def assert_builds(self, compiled, *flags, holds="", **how):
+        self.assertEqual(self.build(*flags, **how), (compiled, 0, ""))
+        self.assertIn(holds.encode(), self.program.read_bytes())
+
+    def write_other(self, text, before=""):
+        self.write("other.cpp", f"{before}char text[] = {text};\nint other() {{ return 0; }}\n")
+
+    def test_nothing_is_compiled_twice(self):
+        self.assert_builds(ALL)
+        self.assert_builds([])
+
+    def test_a_changed_source(self):
+        self.assert_builds(ALL)
+        self.write_other('"other 5"')
+        self.assert_builds(["other.cpp"], holds="other 5")
+
+    def test_a_changed_header_also_with_its_old_size_and_time(self):
+        self.assert_builds(ALL)
+        header = self.folder / "src/value.h"
+        before = header.stat()
+        header.write_text('#define VALUE "7"\n')
+        os.utime(header, ns=(before.st_atime_ns, before.st_mtime_ns))
+        self.assert_builds(["main.cpp"], holds="value 7")
+
+    def test_a_header_put_back(self):
+        self.assert_builds(ALL)
+        self.write("value.h", '#define VALUE "7"\n')
+        self.assert_builds(["main.cpp"], holds="value 7")
+        self.write("value.h", FILES["value.h"])
+        self.assert_builds(["main.cpp"], holds="value 0")
+
+    def test_a_changed_flag(self):
+        self.write_other("OTHER")
+        self.assert_builds(ALL, '-DOTHER="flag 1"', holds="flag 1")
+        self.assert_builds(ALL, '-DOTHER="flag 2"', holds="flag 2")
+        self.assert_builds([], '-DOTHER="flag 1"', holds="flag 1")
+
+    def test_a_changed_compiler(self):
+        self.assert_builds(ALL)
+        self.use_compiler(version="2, longer")
+        self.assert_builds(ALL)
+
+    def test_a_deleted_source_is_not_in_the_program(self):
+        self.assert_builds(ALL)
+        (self.folder / "src/other.cpp").unlink()
+        compiled, status, said = self.build(sources=["main.cpp"])
+        self.assertEqual((compiled, status), ([], 1))
+        self.assertIn("other()", said)
+        self.assertFalse(self.program.exists())
+
+    def test_a_source_named_but_not_there(self):
+        self.assert_builds(ALL)
+        (self.folder / "src/other.cpp").unlink()
+        self.assertEqual(self.build()[1], 1)
+
+    def test_a_deleted_header(self):
+        self.assert_builds(ALL)
+        (self.folder / "src/value.h").unlink()
+        compiled, status, said = self.build()
+        self.assertEqual((compiled, status), (["main.cpp"], 1))
+        self.assertIn("value.h", said)
+
+    def test_a_renamed_and_an_added_source(self):
+        self.assert_builds(ALL)
+        (self.folder / "src/other.cpp").rename(self.folder / "src/renamed.cpp")
+        self.write("added.cpp", "int added = 0;\n")
+        self.assert_builds(["added.cpp", "renamed.cpp"], sources=["main.cpp", "renamed.cpp", "added.cpp"])
+
+    def test_a_new_header_in_front_of_another_of_its_name(self):
+        first, second = self.folder / "src/first", self.folder / "src/second"
+        first.mkdir()
+        self.write("second/size.h", '#define SIZE "second"\n')
+        self.write_other("SIZE", before="#include <size.h>\n")
+        flags = (f"-I{first}", f"-I{second}")
+        self.assert_builds(ALL, *flags, holds="second")
+        self.write("first/size.h", '#define SIZE "first"\n')
+        self.assert_builds(["other.cpp"], *flags, holds="first")
+
+    def test_a_new_header_a_source_asked_for(self):
+        self.write_other("EXTRA", before='#if __has_include("extra.h")\n#define EXTRA "with extra"\n'
+                                         '#else\n#define EXTRA "without"\n#endif\n')
+        self.assert_builds(ALL)
+        self.write("extra.h", "")
+        self.assert_builds(["other.cpp"], holds="with extra")
+
+    def test_a_header_changed_while_it_is_compiled(self):
+        header = self.folder / "src/value.h"
+        # Changed as soon as the compiler has read it.
+        self.use_compiler(meanwhile=f'c++ "$@"; status=$?; echo "#define VALUE \\"9\\"" > "{header}"; exit $status')
+        self.assertEqual(self.build()[1], 0)
+        self.use_compiler()
+        self.assert_builds(ALL, holds="value 9")
+
+    def test_an_error_until_it_is_corrected(self):
+        self.write("other.cpp", "int other() { return nothing; }\n")
+        for _ in range(2):
+            compiled, status, said = self.build()
+            self.assertIn("other.cpp", compiled)
+            self.assertEqual(status, 1)
+            self.assertIn("nothing", said)
+            self.assertFalse(self.program.exists())
+        self.write("other.cpp", FILES["other.cpp"])
+        self.assertEqual(self.build()[1], 0)
+
+    def test_a_warning_is_repeated(self):
+        self.write("other.cpp", "int other() { int unused; return 0; }\n")
+        for compiled in (ALL, []):
+            again, status, said = self.build("-Wall")
+            self.assertEqual((again, status), (compiled, 0))
+            self.assertIn("unused", said)
+
+    def test_a_generated_source(self):
+        how = {"sources": ["main.cpp"], "options": ["--stdin-as", "made.cpp"]}
+        made = 'char text[] = "made %d"; int other() { return 0; }'
+        self.assert_builds(["made.cpp", "main.cpp"], stdin=made % 1, holds="made 1", **how)
+        self.assert_builds([], stdin=made % 1, holds="made 1", **how)
+        self.assert_builds(["made.cpp"], stdin=made % 2, holds="made 2", **how)
+
+    def test_a_library_of_c_files(self):
+        self.write("part.c", "char part_text[] = PART;\nint part(void) { return 0; }\n")
+        self.write("other.cpp", 'extern "C" int part(void);\nint other() { return part(); }\n')
+        program, library = self.program, self.folder / "parts.a"
+        for part in ("part 4", "part 6"):
+            self.program = library
+            self.assertEqual(self.build(f'-DPART="{part}"', sources=["part.c"]), (["part.c"], 0, ""))
+            self.program = program
+            self.assertEqual(self.build(more=[library])[1], 0)
+            self.assertIn(part.encode(), program.read_bytes())
+
+    def test_a_script_fails_as_soon_as_a_test_does(self):
+        script = self.folder / "run_sum_test.sh"
+        script.write_text(SCRIPT.format(tools=TOOLS, folder=self.folder))
+        for expected, status in ((2, 0), (3, 1), (2, 0)):
+            self.write("sum_test.cpp", f'#include "host_test.h"\nTEST(sum) {{ EXPECT_EQ({expected}, 1 + 1); }}\n')
+            run = subprocess.run(["bash", script], env={**os.environ, "HOST_TEST_BUILD": str(self.folder / "build")},
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, status, run.stdout + run.stderr)
+            self.assertIn(f"2 tests, {status} failed", run.stdout)
+
+    def test_two_runs_at_once(self):
+        self.log.write_text("")
+        runs = [self.start(f"-DRUN={run}") for run in (1, 1, 2)]
+        for run in runs:
+            run.communicate("")
+        self.assertEqual([run.returncode for run in runs], [0, 0, 0])
+        self.assertEqual(sorted(self.log.read_text().split()), sorted(ALL * 2))
+
+    def test_what_a_stopped_run_left(self):
+        self.use_compiler(meanwhile="exec sleep 60")
+        run = self.start()
+        while not self.log.exists() or not self.log.read_text():
+            time.sleep(0.01)
+        os.killpg(run.pid, signal.SIGKILL)
+        run.communicate()
+        self.use_compiler()
+        self.assert_builds(ALL)
+        self.assertEqual({path.suffix for path in (self.folder / "build/objects").iterdir()}, {".o", ".json"})
+
+
+def run(test):
+    result = unittest.TestResult()
+    test.run(result)
+    return [trace for _, trace in result.failures + result.errors]
+
+
+def main():
+    tests = list(unittest.defaultTestLoader.loadTestsFromTestCase(BuildHostProgram))
+    with ThreadPoolExecutor(4) as pool:
+        problems = sum(pool.map(run, tests), [])
+    print(*problems, f"Ran {len(tests)} tests: {'FAILED' if problems else 'OK'}", sep="\n")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
