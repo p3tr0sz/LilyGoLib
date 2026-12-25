@@ -10,6 +10,7 @@
 #include "hal_interface.h"
 #include "hw_config.h"
 #include "web_server.h"
+#include "lifecycle/resources/wifi_station.h"
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
@@ -3398,12 +3399,10 @@ void hw_set_wifi_connect(wifi_conn_params_t &params)
     wifi_station_wanted = true;
     LILYGO_LOG_PRINTF("hw_set_wifi_connect:ssid:<%s> password <redacted>\n", params.ssid);
 #ifdef ARDUINO
-    String ssid = params.ssid;
-    String password = params.password;
-    LILYGO_LOG_PRINT("SSID :"); LILYGO_LOG_PRINTLN(ssid);
+    LILYGO_LOG_PRINT("SSID :"); LILYGO_LOG_PRINTLN(params.ssid);
     LILYGO_LOG_PRINT("PWD :"); LILYGO_LOG_PRINTLN("<redacted>");
     wifi_pending_set(params);
-    WiFi.begin(ssid, password);
+    wifi_station_join(params.ssid, params.password);
 #endif
 }
 
