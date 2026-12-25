@@ -181,6 +181,18 @@ TEST(control_disabled_while_pressed_does_not_act_even_when_enabled_again)
     EXPECT_EQ(0, actions);
 }
 
+TEST(control_acts_for_a_finger_that_slips_over_its_edge)
+{
+    Page page;
+    page.screen.press(page.screen.finger, MIDDLE_X, CONTROL_Y + CONTROL_H - 3);
+    page.screen.slide(page.screen.finger, 0, 10, 200);      /* 8 px below the last row of the control */
+    EXPECT_TRUE(page.fill_is_shown());
+    page.screen.run(1000);
+    page.screen.lift(page.screen.finger);
+    EXPECT_EQ(1, actions);
+    EXPECT_EQ(0, hints);
+}
+
 TEST(control_does_not_act_once_the_finger_has_left_it)
 {
     Page page;
@@ -191,6 +203,7 @@ TEST(control_does_not_act_once_the_finger_has_left_it)
     page.screen.run(2000);                                  /* back on it, but the hold is over */
     page.screen.lift(page.screen.finger);
     EXPECT_EQ(0, actions);
+    EXPECT_EQ(1, hints);
 }
 
 /* A back swipe that slopes, and is slower than the hold. */

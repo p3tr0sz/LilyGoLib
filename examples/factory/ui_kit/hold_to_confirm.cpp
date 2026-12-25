@@ -65,19 +65,16 @@ static void hold_cancel(HoldState *state)
     hold_fill_remove(state);
 }
 
-/* The finger now does something else: it scrolls, moves the page back, or has left the control. */
-static bool hold_finger_went_elsewhere(const HoldState *state)
+/* The finger now scrolls or moves the page back. */
+static bool hold_finger_moves_the_page(const HoldState *state)
 {
-    lv_obj_t *obj = state->obj;
     lv_indev_t *indev = lv_indev_active();
     if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return false;
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
-    return lv_indev_get_scroll_obj(indev) || state->surroundings->page_is_moving(obj) ||
-           !lv_obj_hit_test(obj, &point);
+    return lv_indev_get_scroll_obj(indev) || state->surroundings->page_is_moving(state->obj);
 }
 
-/* Counted from the control's corner, so a control that moves away from under the finger ends the hold too. */
+/* It may be off the control: a finger near the edge slips over it easily, and how far it moved is what counts.
+ * Counted from the control's corner, so a control that moves away from under the finger ends the hold too. */
 static TouchPoint hold_touch_point(const HoldState *state)
 {
     lv_indev_t *indev = lv_indev_active();
@@ -92,7 +89,7 @@ static TouchPoint hold_touch_point(const HoldState *state)
 static void hold_still_down(HoldState *state)
 {
     lv_obj_t *obj = state->obj;
-    if (hold_finger_went_elsewhere(state)) {
+    if (hold_finger_moves_the_page(state)) {
         hold_cancel(state);
         return;
     }
@@ -116,7 +113,7 @@ static void hold_event_cb(lv_event_t *e)
     switch (press_end(code)) {
     case PressEnd::Lifted:
         /* A quick scroll may start after the last report that the finger is down. */
-        if (hold_finger_went_elsewhere(state)) state->press.cancel();
+        if (hold_finger_moves_the_page(state)) state->press.cancel();
         hold_fill_remove(state);
         if (state->press.release()) state->surroundings->show_hint(state->hint);
         return;
