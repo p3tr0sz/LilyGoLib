@@ -24,7 +24,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 ## Now
 
 - `unit/memory`: written, reviewed three times. The third found one serious, rare fault (failures that vanish from the
-  report when an app is opened with no memory left) and nine minor ones; being fixed. Then a fourth review.
+  report when an app is opened with no memory left) and nine minor ones; being fixed. Then a fourth review, of the fixes
+  only (decided by the user for this unit).
 - `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
   review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
 - `unit/hold`: a fix for the hold bug, see "Known problems". Reviewed, nothing serious; the minor findings are being fixed,
