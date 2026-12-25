@@ -23,6 +23,7 @@ typedef struct _lv_obj_t lv_obj_t;
  *     LV_EVENT_INDEV_RESET), and a close it asks for now does nothing.
  *  2. The app is destroyed. Its widgets are still there, so a destructor may write to them.
  *  3. The page is deleted, with every widget on it.
+ *  4. The declared buffers are freed (app_buffer.h), then the resources given back.
  * In step 3 LVGL calls whoever listens for LV_EVENT_DELETE, and LV_EVENT_ALL includes it. A callback of the
  * app would get a pointer to the destroyed app, so an app registers for neither. The same goes for
  * lv_obj_null_on_delete() and lv_anim_set_deleted_cb(). check_architecture.py refuses all four. An app that
