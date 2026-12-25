@@ -5,6 +5,7 @@
 #pragma once
 
 #include "app_description.h"
+#include "app_order_store.h"
 
 #include <string>
 #include <vector>
@@ -19,3 +20,9 @@
 std::vector<std::string> app_order_after_arranging(const std::vector<std::string> &saved,
                                                    const AppDescription *const *known, size_t known_count,
                                                    const std::vector<const AppDescription *> &rows);
+
+/* The same rows, saved. false: the person has to be told that they were not. Nothing is thrown, because LVGL
+ * calls this and an exception in LVGL ends the firmware. order.ids() is what counts after that: the old order
+ * when memory ran out, and the new one, until the next start, when only the file could not be written. */
+bool save_arranged_apps(AppOrderStore &order, const AppDescription *const *known, size_t known_count,
+                        const AppDescription *const *rows, size_t row_count) noexcept;

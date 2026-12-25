@@ -83,7 +83,7 @@ full runs. See the `web-testing-gotchas` memory.
 
 ### The order of the app list (`core/app/app_order*`, `app_arranging.*`, `ui_app_list.cpp`)
 - **Host (seconds):** `core/app/tests/`, in `run_checks.sh`: reading and writing the file, files of older firmware,
-  damaged ones, and apps that are not there.
+  damaged ones, apps that are not there, and saving without memory.
 - **Simulator:** `tools/app_order_restart_test.mjs <simulator binary> <port>` starts the simulator again and again on
   one card: the order stays, also from a file of older firmware, and arranging the apps of a category by finger saves
   it. Run it after a change in these files. About a minute; it starts the simulator itself.
