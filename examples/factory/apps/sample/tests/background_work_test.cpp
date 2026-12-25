@@ -13,10 +13,11 @@ typedef BackgroundWork::StopSign StopSign;
 
 const std::chrono::milliseconds PLENTY(10000);      /* reached only when a test fails */
 const std::chrono::milliseconds NONE(0);
+const std::chrono::hours LONGER_THAN_ANYBODY_WAITS(24);
 
 bool until_stopped(StopSign &stop)
 {
-    return stop.wait_for(PLENTY);
+    return stop.wait_for(LONGER_THAN_ANYBODY_WAITS);
 }
 
 void wait_until_not_busy(const BackgroundWork &work)
@@ -99,7 +100,7 @@ TEST(sample_work_destroyed_while_busy_has_ended_its_thread)
     {
         BackgroundWork work(PLENTY);
         work.start([&](StopSign &stop) {
-            stop.wait_for(PLENTY);
+            stop.wait_for(LONGER_THAN_ANYBODY_WAITS);
             has_ended = true;
             return true;
         });

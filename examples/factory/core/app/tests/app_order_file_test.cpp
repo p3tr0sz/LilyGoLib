@@ -21,6 +21,7 @@ TEST(order_file_with_no_apps_is_whole)
     EXPECT_TRUE(app_order_format({}) == "{\"order\":[]}\n");
     EXPECT_TRUE(app_order_parse("{\"order\":[]}").is_whole);
     EXPECT_TRUE(app_order_parse(" { \"order\" : [ \"wifi\" ,\n \"nfc\" ] }").ids == (Ids{ "wifi", "nfc" }));
+    EXPECT_TRUE(app_order_parse("{\"order\":[\r\n\t\"wifi\",\r\n\t\"nfc\"\r\n]}\r\n").ids == (Ids{ "wifi", "nfc" }));
 }
 
 TEST(order_file_of_older_firmware_becomes_ids)
@@ -48,7 +49,8 @@ TEST(order_file_damaged_gives_nothing)
 {
     const char *const damaged[] = {
         "\xff\xff\xff\xff", "null", "{\"orders\":[\"wifi\"]}", "{\"order\":\"wifi\"}", "{\"order\":[\"wifi\",]}",
-        "{\"order\":[\"wifi\" \"nfc\"]}", "{\"order\":[\"wi\\\"fi\"]}", "{\"order\":[-1]}", "{\"order\":[1.5]}",
+        "{\"order\":[\"wifi\" \"nfc\"]}", "{\"order\":[\"wi\\\"fi\"]}", "{\"order\":[\"wi\\\\fi\"]}", "{\"order\":[-1]}",
+        "{\"order\":[1.5]}",
         "{\"order\":[4294967296]}", "{\"order\":[99999999999999999999999999]}", "{\"order\":[[\"wifi\"]]}",
     };
     for (const char *text : damaged) {
