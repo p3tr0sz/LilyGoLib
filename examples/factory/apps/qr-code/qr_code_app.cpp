@@ -1,7 +1,8 @@
 /**
  * @file  qr_code_app.cpp
  * @brief Shows a QR code with something useful about the watch (its name and address, the Wi-Fi network,
- *        the position) or a web address; boards with keys can also type the text.
+ *        the position) or a web address; the boards without the watch UI can also
+ *        type the text.
  *
  * domain/ writes the text, infrastructure/ asks the watch for what is in it, ui/ has the two screens.
  */
