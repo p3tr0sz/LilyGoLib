@@ -33,7 +33,9 @@ Next, in this order:
 1. Review and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
 2. A unit for the Monitor screens: memory graph, failures, table per app, low-memory notice.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
-4. Declared buffers, declared need, exclusive mode, one owner per shared part.
+4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
+   `run_app_tests.sh <id>` builds one app alone. Before the pilots.
+5. Declared buffers, declared need, exclusive mode, one owner per shared part.
 
 ## Rules for the work
 
@@ -45,6 +47,8 @@ Next, in this order:
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
+- Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
+  cases, the reviewer looks for missing ones, and a unit without them is not merged.
 - After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
   The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
 - No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card

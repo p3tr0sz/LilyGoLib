@@ -250,6 +250,26 @@ of an app stays in `web/apps/<id>/`, because it ships on the card.
 Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965, `ui_lora_hub.cpp` 2,821,
 `ui_main.cpp` 2,622, `ui_ws2812.cpp` 2,431, `ui_tools.cpp` 2,081.
 
+### Automated unit tests
+
+- Every `.cpp` in `core/`, `domain/` and `application/`, and all logic in `services/` that needs no hardware, has unit
+  tests in the same commit series. They run on the computer with the address and undefined-behaviour sanitizers.
+- **Corner cases are listed first**, in the unit's brief, and each has a test named after the behaviour. Consider for
+  each unit, and test every case that applies:
+  - nothing, one, exactly full, one too many; null, empty, longest and too long text; smallest and largest numbers
+  - clock and counter overflow, time that jumps back, zero duration
+  - memory refused, file missing, cut off, damaged or not writable, card removed halfway
+  - resource busy or refused, start fails halfway, stop before start, start or stop twice
+  - app closed while work is running, a late result after closing, opened again at once
+  - data from an older version, unknown values, malformed input from the web or a radio
+- A test checks results a user or caller can see, not private details. Time, random numbers, files and hardware are
+  fakes, so a test never sleeps and gives the same result each time.
+- A bug fix starts with a test that fails without the fix.
+- `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
+  editing a list. The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+- What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
+  an open check on the watch.
+
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
@@ -266,7 +286,7 @@ application with fakes, without the rest of the firmware: **if an app cannot be 
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; host tests cover the domain and the failure cases; `twatch_ultra` and
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; `twatch_ultra` and
   `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
