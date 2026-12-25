@@ -7,6 +7,7 @@
  * 
  */
 #include "ui_define.h"
+#include "ui_kit/widget_life.h"
 
 #if FACTORY_HAS_TOUCH_INPUT
 
@@ -290,7 +291,7 @@ static void follow_return_kept_page(edge_swipe_t *state)
 static void follow_out_done_cb(lv_anim_t *a)
 {
     edge_swipe_t *state = (edge_swipe_t *)lv_anim_get_user_data(a);
-    if (lv_obj_is_valid(state->back_target)) {
+    if (ui_exists(state->back_target)) {
         bool page_deleted = false;
         state->deleted = &page_deleted;
         lv_obj_send_event(state->back_target, state->back_event, NULL);
@@ -435,7 +436,7 @@ static void edge_swipe_input_cb(lv_event_t *e)
     gone = gone && !state->following;
 #endif
     if (too_slow || gone || !edge_swipe_contains(state->root, target) ||
-            !lv_obj_is_valid(state->back_target) || lv_obj_has_state(state->back_target, LV_STATE_DISABLED)) {
+            !ui_exists(state->back_target) || lv_obj_has_state(state->back_target, LV_STATE_DISABLED)) {
         edge_swipe_cancel(state, indev);
         return;
     }
