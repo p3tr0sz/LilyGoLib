@@ -14,7 +14,6 @@ public:
 };
 
 const NoMemory NO_MEMORY;
-const AppContext CONTEXT = { NO_MEMORY };
 
 /* The page's back callback carries no user data; only one titled page is open at a time. */
 AppHost *s_page_owner = nullptr;
@@ -70,7 +69,7 @@ void AppHost::build(lv_obj_t *area)
         page_ = ui_create_app_page(area, app_->name, page_back_cb);
         root = page_;
     }
-    instance_ = app_->create(CONTEXT);
+    instance_ = app_->create({ NO_MEMORY, *this });
     if (!instance_.screen) throw std::bad_alloc();
     instance_.screen->build(root);
 }

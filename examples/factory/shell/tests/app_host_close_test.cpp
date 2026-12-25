@@ -229,6 +229,41 @@ TEST(close_rule_4_every_call_from_another_thread_is_refused)
     for (const std::string &line : trace()) EXPECT_TRUE(line.find("refused") != std::string::npos);
 }
 
+TEST(closer_app_closes_itself_from_its_own_button_asking_twice)
+{
+    Watch watch;
+    watch.host.open(watch.app);
+    trace().clear();
+    s_closer->close();
+    s_closer->close();
+    EXPECT_TRUE(trace().empty());
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(closer_app_closes_itself_from_build)
+{
+    Watch watch;
+    s_script.on_build = [] { s_closer->close(); };
+    EXPECT_TRUE(watch.host.open(watch.app));
+    EXPECT_TRUE(trace() == OPENED);
+    trace().clear();
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(closer_asked_from_the_destructor_does_nothing)
+{
+    Watch watch;
+    s_script.on_destroy = [] { s_closer->close(); };
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.host.close();
+    watch.stage.run_jobs();
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
 TEST(host_opens_the_same_app_again_at_once)
 {
     Watch watch;

@@ -20,6 +20,7 @@ struct Script {
     std::function<void()> on_destroy = [] {};
 };
 inline Script s_script;
+inline AppCloser *s_closer = nullptr;       /* what the open app got in its context */
 
 class ScriptedApp final : public AppScreen, public BackHandler, public ThemeListener, public PowerListener {
 public:
@@ -50,8 +51,9 @@ private:
     }
 };
 
-inline AppInstance create_with_every_ability(const AppContext &)
+inline AppInstance create_with_every_ability(const AppContext &context)
 {
+    s_closer = &context.closer;
     auto app = std::make_unique<ScriptedApp>();
     AppInstance instance;
     instance.back = app.get();

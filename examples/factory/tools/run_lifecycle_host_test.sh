@@ -21,8 +21,9 @@ OLD_APPS="$OUT.old_apps.cpp"
     grep -hoE 'extern app_t [a-z0-9_]+' "$ROOT"/shell/old_apps/*.cpp | sort -u | sed 's/^extern //; s/$/ = {};/'
     grep -hoE 'extern const app_resource_t \*const [a-z0-9_]+\[\]' "$ROOT"/shell/old_apps/*.cpp | sort -u | sed 's/$/ = { nullptr };/'
 } > "$OLD_APPS"
-BLOCKS+=( "$ROOT"/core/*/*.cpp "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" )
-TESTS+=( "$ROOT"/core/*/tests/*.cpp "$ROOT"/shell/tests/*.cpp )
+BLOCKS+=( "$ROOT"/core/*/*.cpp "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" \
+          "$ROOT"/apps/*/application/*.cpp )
+TESTS+=( "$ROOT"/core/*/tests/*.cpp "$ROOT"/shell/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \

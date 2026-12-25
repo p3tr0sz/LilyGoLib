@@ -14,10 +14,11 @@
 #pragma once
 
 #include "app_stage.h"
+#include "core/app/app_closer.h"
 
 typedef struct _lv_event_t lv_event_t;
 
-class AppHost {
+class AppHost final : public AppCloser {
 public:
     explicit AppHost(AppStage &stage) : stage_(stage) {}
     AppHost(const AppHost &) = delete;
@@ -27,8 +28,8 @@ public:
      * true also when the app threw while opening and the launcher is back. */
     bool open(const AppDescription &app);
 
-    /* Closes the open app soon. Safe to call from the app's own callbacks. */
-    void close();
+    /* Closes the open app soon; the app itself asks through this, as its AppCloser. */
+    void close() override;
 
     /* Closes the open app at once. Only for old apps (menu_show()): their callback goes on
      * running, which is safe because their code is not in the instance. */

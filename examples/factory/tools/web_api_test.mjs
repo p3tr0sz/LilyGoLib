@@ -1343,6 +1343,36 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('closed twice from its own button: once, and only after the callback has returned',
     trace === `${opened}, callback done, destroyed, page gone, resource back`, trace);
 
+  // Rule 5 of the closing specification: it closes the same way from every state, and leaves no
+  // timer, work or resource behind.
+  const sampleState = async () => (await call('GET', '/api/_dev/sample')).json;
+  const closedTrace = `${opened}, callback done, destroyed, page gone, resource back`;
+  const settled = async (timers) => {
+    const j = await waitFor(sampleState, (x) => x?.trace?.at(-1) === 'resource back' && x.work === 'closed' && x.timers <= timers);
+    return { ok: j?.trace?.join(', ') === closedTrace && j.work === 'closed' && j.timers <= timers, j };
+  };
+  await sleep(1500);
+  const timersBefore = (await sampleState()).timers;
+  for (const [state, actions, work] of [['just opened', [], 'idle'], ['busy', ['work'], 'busy'],
+    ['on a sub-page', ['page'], 'idle'], ['after an error', ['fail'], 'failed'],
+    ['busy on a sub-page', ['work', 'page'], 'busy']]) {
+    await sample('open');
+    for (const action of actions) await sample(action);
+    const before = await waitFor(sampleState, (x) => x?.work === work);
+    await sample('close');
+    const after = await settled(timersBefore);
+    check(`sample app closes properly ${state}`, before?.work === work && after.ok, { before, after: after.j, timersBefore });
+  }
+  let rounds = 0;
+  for (; rounds < 20; rounds++) {
+    await sample('open');
+    await sample('work');
+    await sample('close');
+    if (!(await settled(timersBefore)).ok) break;
+  }
+  s = await lifecycle();
+  check('sample app opened and closed 20 times leaves nothing behind', rounds === 20 && s?.app === '' && s.held?.length === 0, { rounds, s });
+
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
   // hushed in Bluetooth's name), and the desktop is told why before its link goes down (the

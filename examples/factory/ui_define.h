@@ -366,11 +366,6 @@ lv_obj_t *ui_create_status_bar(lv_obj_t *parent);
 void ui_status_bar_update(void);
 
 #if FACTORY_WATCH_UI
-/* ── Nested pages (ui_watch_pages.cpp) ──
- * ui_push_page() slides a sub-page, laid out like ui_create_app_page(), over the
- * page that holds `from` and returns its content. Swiping right pops it. */
-lv_obj_t *ui_push_page(lv_obj_t *from, const char *title);
-void ui_pop_page(lv_obj_t *content);
 /* An option line that begins with this byte is drawn as a non-selectable section
  * header (caption styling, no check mark) in the radio list a picker opens. It
  * still holds its option index, so the dropdown's selection stays aligned. */
