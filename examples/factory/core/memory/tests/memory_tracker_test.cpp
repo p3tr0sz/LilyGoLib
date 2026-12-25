@@ -20,7 +20,11 @@ struct Heard final : MemoryListener {
     std::vector<std::string> lines;
     std::vector<size_t> low;
     void allocation_failed(const char *line) override { lines.push_back(line); }
-    void memory_low(internal_ram_t now) override { low.push_back(now.largest); }
+    void memory_low(internal_ram_t now) override
+    {
+        const std::string text(100, 'x');        /* as a real notice, which is made of strings */
+        low.push_back(now.largest);
+    }
 };
 
 struct Watch {
@@ -211,6 +215,19 @@ TEST(tracker_goes_on_when_failures_cannot_be_written)
     watch.run_for(1100);
     EXPECT_EQ(watch.heard.lines.size(), 1u);
     EXPECT_EQ(watch.tracker.snapshot().failures.size(), 1u);
+}
+
+TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given)
+{
+    Watch watch;
+    s_ram.largest = 12000;
+    {
+        const NoMemory none;
+        watch.run_for(10000);
+    }
+    EXPECT_TRUE(watch.heard.low.empty());
+    watch.run_for(10000);
+    EXPECT_EQ(watch.heard.low.size(), 1u);
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

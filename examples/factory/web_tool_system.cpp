@@ -216,17 +216,23 @@ void web_notify_raise(const std::string &title, const std::string &body, const s
     n.body = body.size() > 512 ? body.substr(0, 512) : body;
     n.level = (level == "warn" || level == "alert") ? level : "info";
     n.ts = tools_epoch();
+    std::string json;                   /* made first: out of memory here means nothing was shown or kept */
     {
         std::lock_guard<std::mutex> lk(s_note_mx);
         n.id = "n" + tools_int(++s_note_seq);
+        json = note_json(n);
         s_notes.push_front(n);
         while (s_notes.size() > NOTIFY_KEEP) s_notes.pop_back();
     }
     int lv = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
     if (on_ui_thread) web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate);
     else web_ui_call([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate); });
-    web_plat_log("[web] notification: %s", n.title.c_str());
-    web_events_publish("notify", note_json(n).c_str());
+    try {
+        web_plat_log("[web] notification: %s", n.title.c_str());
+        web_events_publish("notify", json.c_str());
+    } catch (const std::bad_alloc &) {
+        /* The person has seen it: the caller must not take this for a notification that failed. */
+    }
 }
 
 static void post_notify(web_req_t *r)

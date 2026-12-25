@@ -26,7 +26,8 @@ class MemoryListener {
 public:
     /* One line for the log about one failed allocation. */
     virtual void allocation_failed(const char *line) = 0;
-    /* The largest block is under the level now; said once per fall. */
+    /* The largest block is under the level now. Once per fall; if this throws std::bad_alloc, nobody was told,
+     * and it is called again at a later check. */
     virtual void memory_low(internal_ram_t now) = 0;
 
 protected:
@@ -79,6 +80,7 @@ private:
 
     void take_failures();
     void keep(const MemoryFailure &failure);
+    void check_low_memory();
 
     Probe probe_;
     MemoryListener &listener_;

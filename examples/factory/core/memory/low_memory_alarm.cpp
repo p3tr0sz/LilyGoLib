@@ -4,10 +4,8 @@
  */
 #include "low_memory_alarm.h"
 
-bool LowMemoryAlarm::falls_low(size_t largest)
+bool LowMemoryAlarm::rings(size_t largest)
 {
     if (largest >= level_ + margin_) armed_ = true;
-    if (!armed_ || largest >= level_) return false;
-    armed_ = false;
-    return true;
+    return armed_ && largest < level_;
 }

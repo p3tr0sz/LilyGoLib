@@ -11,8 +11,10 @@ class LowMemoryAlarm {
 public:
     LowMemoryAlarm(size_t level, size_t margin) : level_(level), margin_(margin) {}
 
-    /* True when this value is the one that sets the alarm off. */
-    bool falls_low(size_t largest);
+    /* True while there is an alarm to tell about: from the value that set it off until told(). */
+    bool rings(size_t largest);
+    /* The person knows: quiet until the block has recovered. */
+    void told() { armed_ = false; }
 
 private:
     size_t level_;

@@ -73,9 +73,18 @@ void MemoryTracker::poll(uint32_t now_ms)
     }
     if (drain_.due(now_ms)) take_failures();
     if (ledger_.settles_now(now_ms)) ledger_.settled(probe_());
-    if (check_.due(now_ms)) {
-        const internal_ram_t now = probe_();
-        if (alarm_.falls_low(now.largest)) listener_.memory_low(now);
+    if (check_.due(now_ms)) check_low_memory();
+}
+
+void MemoryTracker::check_low_memory()
+{
+    const internal_ram_t now = probe_();
+    if (!alarm_.rings(now.largest)) return;
+    try {
+        listener_.memory_low(now);
+        alarm_.told();
+    } catch (const std::bad_alloc &) {
+        /* Telling takes memory, just now when there is little: still ringing, so the next check tries again. */
     }
 }
 
