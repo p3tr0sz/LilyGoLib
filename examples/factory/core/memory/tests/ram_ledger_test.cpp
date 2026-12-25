@@ -209,6 +209,7 @@ TEST(ledger_without_memory_for_a_row_leaves_the_other_rows_alone)
         b.ledger.opened("B", { 50000, 30000 });
         b.ledger.failed("B");
         b.ledger.refused();
+        EXPECT_FALSE(none.would_restart());
     }
     b.wait(kSettleMs, { 100, 100 });
     EXPECT_TRUE(b.ledger.at_rest());

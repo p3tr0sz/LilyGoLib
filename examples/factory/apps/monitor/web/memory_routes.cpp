@@ -8,6 +8,7 @@
 
 #include "../application/current_memory.h"
 #include "../application/memory_report.h"
+#include "core/memory/memory_room.h"
 
 #include <new>
 
@@ -21,11 +22,11 @@ static void get_memory(web_req_t *r)
     MemorySnapshot memory;
     bool copied = false;
     if (!tools_on_ui(r, [&] { copied = current_memory(memory); })) return;
-    if (!copied) return answer_busy(r);
+    if (!copied || !memory_has_room_for(MemoryKind::kAny, kMemoryReportRoom)) return answer_busy(r);
     try {
         web_resp_json(r, 200, memory_report_json(memory));
     } catch (const std::bad_alloc &) {
-        answer_busy(r);
+        answer_busy(r);            /* another task was faster */
     }
 }
 

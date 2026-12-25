@@ -74,6 +74,7 @@ TEST(service_says_when_there_is_no_memory_for_a_snapshot)
     MemorySnapshot memory;
     const NoMemory none;
     EXPECT_FALSE(memory_tracking::snapshot(memory));
+    EXPECT_FALSE(none.would_restart());
 }
 
 TEST(service_takes_missing_callbacks)
@@ -86,6 +87,22 @@ TEST(service_takes_missing_callbacks)
     EXPECT_TRUE(memory_tracking::snapshot(memory));
     EXPECT_EQ(memory.failures.size(), 2u);
     test_platform_set_ram(40 * 1024, 20 * 1024);
+}
+
+TEST(service_takes_no_more_room_for_a_full_snapshot_than_it_asks_for)
+{
+    for (int i = 0; i < 64; i++) {
+        memory_tracking::app_observer().app_opened(std::to_string(i).c_str(), { 50000, 30000 });
+        memory_fakes_ring()->record(4096, 0x804, "malloc", "t", 5);
+        memory_tracking::app_observer().app_closed();
+    }
+    for (int minute = 0; minute < 24 * 60; minute++) memory_tracking::poll(s_now_ms += 60000);
+    run_for(20000);
+    const PeakMemory peak;
+    MemorySnapshot memory;
+    EXPECT_TRUE(memory_tracking::snapshot(memory));
+    EXPECT_TRUE(memory.history.size() == RamHistory::kSamples && memory.failures.size() == 16);
+    EXPECT_EQ(peak.so_far(), 32u * 1024);                /* the trial itself, and nothing above it */
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

@@ -6,6 +6,7 @@
 #include "tools/host_test.h"
 
 #include "apps/monitor/application/memory_report.h"
+#include "core/memory/tests/allocation_control.h"
 
 static AppRamRow row(const char *app, int32_t worst_free, int32_t worst_largest)
 {
@@ -56,6 +57,20 @@ TEST(report_gives_the_history_in_whole_kilobytes)
     MemorySnapshot memory;
     memory.history = { { 40960, 20480 }, { 40959, 1023 } };
     EXPECT_TRUE(memory_report_json(memory).find("\"free_kb\":[40,39],\"largest_kb\":[20,0]") != std::string::npos);
+}
+
+TEST(report_of_a_full_day_takes_no_more_room_than_it_says)
+{
+    MemorySnapshot memory;
+    memory.failures.assign(16, { { UINT32_MAX, UINT32_MAX, "heap_caps_malloc", "a task's name..", UINT32_MAX },
+                                 "an app with a very long name...", { UINT32_MAX, UINT32_MAX } });
+    memory.apps.assign(64, row("an app with a very long name...", INT32_MIN, INT32_MIN));
+    memory.history.assign(RamHistory::kSamples, { 999 * 1024, 999 * 1024 });
+    const PeakMemory peak;
+    const std::string json = memory_report_json(memory);
+    EXPECT_TRUE(json.size() > 20000);
+    EXPECT_TRUE(peak.so_far() <= kMemoryReportRoom);
+    EXPECT_TRUE(peak.so_far() > kMemoryReportRoom / 4);              /* and not far too much */
 }
 
 TEST(report_keeps_the_largest_numbers_whole)

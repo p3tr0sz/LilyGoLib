@@ -5,6 +5,7 @@
 #include "memory.h"
 
 #include "core/memory/bluetooth_need.h"
+#include "core/memory/memory_room.h"
 #include "core/memory/memory_tracker.h"
 #include "failure_log_opener.h"
 #include "memory_platform.h"
@@ -19,6 +20,11 @@ namespace {
  * pause, a few seconds. */
 constexpr uint32_t kSettleMs = 15 * 1000;
 constexpr size_t kRecoveredBy = 4 * 1024;
+/* The popup took 10.5 KB of LVGL's memory in the simulator, drawing included. The rest is for the strings and for
+ * what a screen that wakes up draws besides. */
+constexpr size_t kRoomToTell = 48 * 1024;
+/* A copy of a full day, of every app and of the last failures. */
+constexpr size_t kRoomToCopy = 32 * 1024;
 
 class Findings final : public MemoryListener {
 public:
@@ -46,7 +52,8 @@ private:
 /* Static, not made on first use: a failing malloc() on another task must never be what constructs it. In
  * internal RAM: its ring is written while PSRAM may be the thing that fails. */
 Findings s_findings;
-MemoryTracker s_tracker(internal_ram_now, s_findings, { kSettleMs, kBluetoothLargestBlock, kRecoveredBy });
+MemoryTracker s_tracker(internal_ram_now, s_findings, { kSettleMs, kBluetoothLargestBlock, kRecoveredBy,
+                                                         kRoomToTell });
 
 FailureLogOpener s_failure_log;      /* from poll(), not begin(): flash is mounted later in setup() */
 
@@ -73,11 +80,12 @@ AppRamObserver &app_observer()
 
 bool snapshot(MemorySnapshot &out)
 {
+    if (!memory_has_room_for(MemoryKind::kAny, kRoomToCopy)) return false;
     try {
         out = s_tracker.snapshot();
         return true;
     } catch (const std::bad_alloc &) {
-        return false;
+        return false;              /* another task was faster */
     }
 }
 

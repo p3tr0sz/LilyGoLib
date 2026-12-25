@@ -4,6 +4,7 @@
  */
 #include "failure_log_opener.h"
 
+#include "core/memory/memory_room.h"
 #include "hw_config.h"
 
 #include <cerrno>
@@ -11,8 +12,12 @@
 #include <string>
 #include <sys/stat.h>
 
+/* Mounting the volume, when nobody has yet, and making the folder. */
+static constexpr size_t kRoomToOpen = 16 * 1024;
+
 static bool open_log(MemoryTracker &tracker)
 {
+    if (!memory_has_room_for(MemoryKind::kAny, kRoomToOpen)) return false;
     const char *const root = hw_config_flash_root();
     if (!root) return false;
     try {
@@ -21,7 +26,7 @@ static bool open_log(MemoryTracker &tracker)
         tracker.keep_failures_in(folder + "/memory-failures");
         return true;
     } catch (const std::bad_alloc &) {
-        return false;
+        return false;              /* another task was faster */
     }
 }
 

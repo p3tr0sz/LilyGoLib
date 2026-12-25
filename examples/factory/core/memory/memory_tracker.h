@@ -26,8 +26,8 @@ class MemoryListener {
 public:
     /* One line for the log about one failed allocation. */
     virtual void allocation_failed(const char *line) = 0;
-    /* The largest block is under the level now. Once per fall; if this throws std::bad_alloc, nobody was told,
-     * and it is called again at a later check. */
+    /* The largest block is under the level now. Once per fall, and only when there is MemoryLimits::room_to_tell;
+     * if this still throws std::bad_alloc, nobody was told, and it is called again at a later check. */
     virtual void memory_low(internal_ram_t now) = 0;
 
 protected:
@@ -38,6 +38,7 @@ struct MemoryLimits {
     uint32_t settle_ms;           /* RamLedger's quiet time */
     size_t low_level;             /* LowMemoryAlarm's level and margin, for the largest block */
     size_t low_margin;
+    size_t room_to_tell;          /* what the listener's memory_low() takes, of the kind LVGL takes */
 };
 
 class MemoryTracker final : public AppRamObserver {
@@ -78,7 +79,9 @@ private:
         bool started_ = false;
     };
 
-    void take_failures();
+    void write_down_failures();
+    void settle_failures();
+    bool take_failure();
     void keep(const MemoryFailure &failure);
     void check_low_memory();
 
@@ -88,6 +91,7 @@ private:
     RamLedger ledger_;
     RamHistory history_;
     LowMemoryAlarm alarm_;
+    size_t room_to_tell_;
     std::unique_ptr<RotatingLog> log_;
     std::vector<MemoryFailure> recent_;
     char open_app_[32] = "";

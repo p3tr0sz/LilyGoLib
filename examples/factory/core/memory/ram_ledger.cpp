@@ -4,6 +4,8 @@
  */
 #include "ram_ledger.h"
 
+#include "memory_room.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -22,10 +24,12 @@ AppRamRow *RamLedger::row(const char *app)
     const auto found = std::find_if(rows_.begin(), rows_.end(),
                                     [&](const AppRamRow &r) { return strcmp(r.app, fresh.app) == 0; });
     if (found != rows_.end()) return &*found;
+    /* Bookkeeping must not stop an app from opening. The list may double when it grows. */
+    if (!memory_has_room_for(MemoryKind::kAny, 2 * (rows_.size() + 1) * sizeof(AppRamRow))) return nullptr;
     try {
         rows_.push_back(fresh);
     } catch (const std::bad_alloc &) {
-        return nullptr;            /* bookkeeping must not stop an app from opening */
+        return nullptr;            /* another task was faster */
     }
     return &rows_.back();
 }

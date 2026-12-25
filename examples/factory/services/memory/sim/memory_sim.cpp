@@ -7,9 +7,11 @@
 
 #include "../memory.h"
 #include "../memory_platform.h"
+#include "core/memory/memory_room.h"
 
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 
 static std::atomic<size_t> s_free{40 * 1024};
 static std::atomic<size_t> s_largest{20 * 1024};
@@ -19,6 +21,11 @@ static FailureRing *s_ring = nullptr;
 internal_ram_t internal_ram_now(void)
 {
     return { s_free, s_largest };
+}
+
+void *memory_trial_block(MemoryKind, size_t bytes)
+{
+    return malloc(bytes);          /* the desktop's own, for LVGL too */
 }
 
 void memory_platform_watch_failures(FailureRing &ring)

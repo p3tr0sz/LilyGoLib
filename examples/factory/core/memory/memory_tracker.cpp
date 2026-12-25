@@ -4,6 +4,8 @@
  */
 #include "memory_tracker.h"
 
+#include "memory_room.h"
+
 #include <cstdio>
 #include <new>
 
@@ -14,6 +16,8 @@ static constexpr size_t kRecentFailures = 16;
 static constexpr size_t kLogFileBytes = 16 * 1024;
 /* A caller that retries for ever must not wear out the flash; the log in RAM still gets every line. */
 static constexpr uint32_t kFileLinesPerMinute = 16;
+/* One failure: its line in the log and, with the buffers of an open file, on flash. */
+static constexpr size_t kRoomToWriteDown = 8 * 1024;
 
 static std::string failure_line(const MemoryFailure &f)
 {
@@ -35,7 +39,7 @@ bool MemoryTracker::Interval::due(uint32_t now_ms)
 
 MemoryTracker::MemoryTracker(Probe probe, MemoryListener &listener, const MemoryLimits &limits)
     : probe_(probe), listener_(listener), ledger_(limits.settle_ms), alarm_(limits.low_level, limits.low_margin),
-      drain_(kDrainEveryMs), check_(kCheckEveryMs), minute_(RamHistory::kSampleEverySeconds * 1000)
+      room_to_tell_(limits.room_to_tell), drain_(kDrainEveryMs), check_(kCheckEveryMs), minute_(RamHistory::kSampleEverySeconds * 1000)
 {
 }
 
@@ -46,21 +50,21 @@ void MemoryTracker::keep_failures_in(const std::string &base)
 
 void MemoryTracker::app_opened(const char *app, internal_ram_t before)
 {
-    take_failures();          /* those so far are not this app's */
+    settle_failures();        /* those so far are not this app's */
     snprintf(open_app_, sizeof(open_app_), "%s", app ? app : "");
     ledger_.opened(open_app_, before);
 }
 
 void MemoryTracker::app_refused()
 {
-    take_failures();          /* while the app still has its name on them */
+    settle_failures();        /* while the app still has its name on them */
     open_app_[0] = '\0';
     ledger_.refused();
 }
 
 void MemoryTracker::app_closed()
 {
-    take_failures();
+    settle_failures();
     open_app_[0] = '\0';
     ledger_.closed();
 }
@@ -71,7 +75,7 @@ void MemoryTracker::poll(uint32_t now_ms)
         history_.add(probe_());
         file_lines_left_ = kFileLinesPerMinute;
     }
-    if (drain_.due(now_ms)) take_failures();
+    if (drain_.due(now_ms)) write_down_failures();
     if (ledger_.settles_now(now_ms)) ledger_.settled(probe_());
     if (check_.due(now_ms)) check_low_memory();
 }
@@ -80,29 +84,48 @@ void MemoryTracker::check_low_memory()
 {
     const internal_ram_t now = probe_();
     if (!alarm_.rings(now.largest)) return;
+    /* Telling takes memory, just now when there is little: still ringing, so the next check tries again. */
+    if (!memory_has_room_for(MemoryKind::kPsram, room_to_tell_)) return;
     try {
         listener_.memory_low(now);
         alarm_.told();
     } catch (const std::bad_alloc &) {
-        /* Telling takes memory, just now when there is little: still ringing, so the next check tries again. */
+        /* Another task was faster. */
     }
 }
 
-void MemoryTracker::take_failures()
+/* In both of these at most one ring's worth: writing them down can itself fail to allocate. */
+
+/* While there is no room for that they wait in the ring, where they cost nothing. */
+void MemoryTracker::write_down_failures()
 {
-    /* At most one ring's worth: writing them down can itself fail to allocate. */
     for (uint32_t i = 0; i < FailureRing::kSlots; i++) {
-        MemoryFailure failure = {};
-        if (!ring_.take(failure.allocation)) return;
-        snprintf(failure.app, sizeof(failure.app), "%s", open_app_);
-        failure.ram = probe_();
-        ledger_.failed(failure.app);
-        try {
-            keep(failure);
-        } catch (const std::bad_alloc &) {
-            /* No memory to write down that there is no memory; the per-app count has it. */
-        }
+        if (!memory_has_room_for(MemoryKind::kAny, kRoomToWriteDown) || !take_failure()) return;
     }
+}
+
+/* The open app changes, and with it whose they are: none may wait. */
+void MemoryTracker::settle_failures()
+{
+    for (uint32_t i = 0; i < FailureRing::kSlots && take_failure(); i++) {}
+}
+
+/* false: there was none. */
+bool MemoryTracker::take_failure()
+{
+    MemoryFailure failure = {};
+    if (!ring_.take(failure.allocation)) return false;
+    snprintf(failure.app, sizeof(failure.app), "%s", open_app_);
+    failure.ram = probe_();
+    ledger_.failed(failure.app);
+    /* No memory to write down that there is no memory? The per-app count has it. */
+    if (!memory_has_room_for(MemoryKind::kAny, kRoomToWriteDown)) return true;
+    try {
+        keep(failure);
+    } catch (const std::bad_alloc &) {
+        /* Another task was faster. */
+    }
+    return true;
 }
 
 void MemoryTracker::keep(const MemoryFailure &failure)

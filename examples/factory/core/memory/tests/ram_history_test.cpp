@@ -44,6 +44,7 @@ TEST(history_without_memory_keeps_nothing_and_starts_when_there_is_some)
     {
         const NoMemory none;
         history.add({ 1, 1 });
+        EXPECT_FALSE(none.would_restart());
     }
     EXPECT_EQ(history.size(), 0u);
     history.add({ 2, 2 });

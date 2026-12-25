@@ -26,7 +26,7 @@ struct Bench {
     const std::string folder = flash.file("log");
     const std::string root = folder.substr(0, folder.size() - 4);
     Silent listener;
-    MemoryTracker tracker{[] { return internal_ram_t{ 50000, 30000 }; }, listener, { 1000, 20000, 4000 }};
+    MemoryTracker tracker{[] { return internal_ram_t{ 50000, 30000 }; }, listener, { 1000, 20000, 4000, 0 }};
     FailureLogOpener opener;
     uint32_t tracker_ms = 0;
 
@@ -78,6 +78,7 @@ TEST(failure_log_opens_later_when_memory_was_refused_at_first)
     {
         const NoMemory none;
         b.opener.poll(b.tracker, 0);
+        EXPECT_FALSE(none.would_restart());
     }
     EXPECT_FALSE(b.failures_reach_flash());
     b.opener.poll(b.tracker, kRetryMs);

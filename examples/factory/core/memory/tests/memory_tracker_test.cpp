@@ -8,9 +8,11 @@
 #include "allocation_control.h"
 #include "core/memory/memory_tracker.h"
 #include "temporary_folder.h"
+#include "tools/lifecycle_test_platform.h"
 
 #include <algorithm>
 
+static constexpr size_t kRoomToTell = 5000;
 static internal_ram_t s_ram;
 static internal_ram_t probe(void) { return s_ram; }
 
@@ -29,7 +31,7 @@ struct Heard final : MemoryListener {
 
 struct Watch {
     Heard heard;
-    MemoryTracker tracker{probe, heard, { 1000, 20000, 4000 }};
+    MemoryTracker tracker{probe, heard, { 1000, 20000, 4000, kRoomToTell }};
     uint32_t now_ms = 0;
 
     Watch() { s_ram = { 50000, 30000 }; }
@@ -193,18 +195,69 @@ TEST(tracker_warns_again_after_a_recovery)
     EXPECT_EQ(watch.heard.low.size(), 2u);
 }
 
-TEST(tracker_without_memory_still_counts_the_failure_for_its_app)
+TEST(tracker_without_memory_writes_the_failure_down_once_there_is_some)
 {
     Watch watch;
     watch.tracker.app_opened("NFC", probe());
     watch.fail(4096);
     {
         const NoMemory none;
-        watch.run_for(1100);
+        watch.run_for(5000);
+        EXPECT_FALSE(none.would_restart());
     }
+    EXPECT_TRUE(watch.heard.lines.empty());
+    watch.run_for(1100);
+    EXPECT_EQ(watch.heard.lines.size(), 1u);
+    const MemorySnapshot memory = watch.tracker.snapshot();
+    EXPECT_EQ(memory.apps[0].failures, 1u);
+    EXPECT_EQ(memory.failures.size(), 1u);
+    EXPECT_STREQ(memory.failures[0].app, "NFC");
+}
+
+TEST(tracker_without_memory_still_counts_the_failure_of_an_app_that_closes)
+{
+    Watch watch;
+    watch.tracker.app_opened("NFC", probe());
+    watch.fail(4096);
+    {
+        const NoMemory none;
+        watch.tracker.app_closed();
+        EXPECT_FALSE(none.would_restart());
+    }
+    watch.run_for(1100);
     const MemorySnapshot memory = watch.tracker.snapshot();
     EXPECT_EQ(memory.apps[0].failures, 1u);
     EXPECT_TRUE(memory.failures.empty());
+}
+
+TEST(tracker_opens_and_closes_an_app_it_has_no_memory_for)
+{
+    Watch watch;
+    const NoMemory none;
+    watch.tracker.app_opened("NFC", probe());
+    watch.fail(4096);
+    watch.run_for(3000);
+    watch.tracker.app_closed();
+    watch.run_for(3000);
+    EXPECT_FALSE(none.would_restart());
+}
+
+TEST(tracker_takes_no_more_room_for_a_failure_than_it_asks_for)
+{
+    TemporaryFolder folder;
+    const std::string current = folder.file("fail.log");
+    Watch watch;
+    watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
+    test_platform_set_room(MemoryKind::kAny, 8 * 1024 - 1);
+    watch.fail(4096);
+    watch.run_for(1100);
+    EXPECT_TRUE(watch.heard.lines.empty());              /* it asks for 8 KB, */
+    test_platform_set_room(MemoryKind::kAny, 8 * 1024);
+    const PeakMemory peak;
+    watch.run_for(1100);
+    EXPECT_EQ(watch.heard.lines.size(), 1u);
+    EXPECT_TRUE(peak.so_far() < 8 * 1024 + 1024);        /* and besides that block only the line stays */
+    test_platform_set_room(MemoryKind::kAny, SIZE_MAX);
 }
 
 TEST(tracker_goes_on_when_failures_cannot_be_written)
@@ -224,10 +277,24 @@ TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given
     {
         const NoMemory none;
         watch.run_for(10000);
+        EXPECT_FALSE(none.would_restart());
     }
     EXPECT_TRUE(watch.heard.low.empty());
     watch.run_for(10000);
     EXPECT_EQ(watch.heard.low.size(), 1u);
+}
+
+TEST(tracker_does_not_tell_about_low_memory_before_there_is_room_for_the_popup)
+{
+    Watch watch;
+    s_ram.largest = 12000;
+    test_platform_set_room(MemoryKind::kPsram, kRoomToTell - 1);      /* strings would still fit elsewhere */
+    watch.run_for(10000);
+    EXPECT_TRUE(watch.heard.low.empty());
+    test_platform_set_room(MemoryKind::kPsram, kRoomToTell);
+    watch.run_for(10000);
+    EXPECT_EQ(watch.heard.low.size(), 1u);
+    test_platform_set_room(MemoryKind::kPsram, SIZE_MAX);
 }
 
 #endif /* LIFECYCLE_HOST_TEST */
