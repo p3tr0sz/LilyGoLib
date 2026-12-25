@@ -18,6 +18,7 @@
 #include "apps/monitor/application/memory_report.h"
 #include "core/memory/soak_desk.h"
 #include "services/memory/memory.h"
+#include "shell/app_catalog.h"
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "web_dev_tap.h"
@@ -43,7 +44,7 @@ public:
     std::vector<std::string> app_names() override
     {
         std::vector<std::string> names;
-        for (uint32_t i = 0; i < ui_app_registry_count(); i++) names.push_back(ui_app_registry_get(i)->name);
+        for (size_t i = 0; i < app_catalog().count(); i++) names.push_back(app_catalog().at(i)->name);
         return names;
     }
     void keep_polling() override { lv_timer_create(soak_timer_cb, SOAK_POLL_MS, NULL); }

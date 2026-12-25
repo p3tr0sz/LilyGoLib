@@ -15,6 +15,7 @@
 
 #include "ui_define.h"
 #include "lifecycle/resource_scope.h"
+#include "shell/app_catalog.h"
 #include "lifecycle/resources/bluetooth_resource.h"
 #include <string.h>
 #include <stdio.h>
@@ -44,7 +45,7 @@ static void sleep_ms(uint32_t ms)
 
 const char *web_hw_current_app(void)
 {
-    return hw_current_app();
+    return app_catalog_name(hw_current_app_id());
 }
 
 void web_hw_monitor(web_hw_monitor_t *out)

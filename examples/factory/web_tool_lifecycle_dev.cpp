@@ -73,7 +73,7 @@ static void gate_json(std::string &j, const resource_gate_t *gate)
     j += "}";
 }
 
-/* {"app":"BLE Scan","held":["Bluetooth"],"holders":{"Bluetooth":1},
+/* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},
  *  "gates":{"Wi-Fi":{"running":true,"wanted":2,"required":0,"hushes":0}}} — read on the UI
  * thread, where the lease, the counters and the gates live. */
 static std::string lifecycle_json(void)
@@ -113,12 +113,12 @@ static void dev_launch(web_req_t *r)
     std::string body, name;
     if (!tools_read_json(r, body, 256)) return;
     if (!web_json_get_str(body, "name", name) || name.empty()) {
-        web_resp_error(r, 400, "bad_request", "name: an app list name");
+        web_resp_error(r, 400, "bad_request", "name: an app's id or name");
         return;
     }
     auto known = std::make_shared<bool>(false);
     on_ui_thread(known, [name](bool &found) {
-        found = ui_app_registry_find(name.c_str()) != NULL;
+        found = app_catalog_find(name.c_str()) != NULL;
     });
     if (!*known) {
         web_resp_error(r, 404, "not_found", "no app with that name");

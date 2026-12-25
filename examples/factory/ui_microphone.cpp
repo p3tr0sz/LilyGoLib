@@ -398,7 +398,7 @@ void ui_microphone_enter(lv_obj_t *parent)
     visible_mic_mask = es7210_ui ? HW_ES7210_DEFAULT_MIC_MASK :
                        (uint8_t)((1U << microphone_channels) - 1U);
 
-    page_container = ui_create_app_page(parent, "Microphone", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     int screen_h = lv_display_get_vertical_resolution(NULL);
     int screen_w = lv_display_get_horizontal_resolution(NULL);
     bool compact_watch = screen_w == 240 && screen_h == 240;

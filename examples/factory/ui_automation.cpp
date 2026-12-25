@@ -110,7 +110,7 @@ static void back_event_handler(lv_event_t *e)
 
 static void ui_automation_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Automation", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_flex_flow(page_container, LV_FLEX_FLOW_COLUMN);
 
     lv_obj_t *reload = lv_btn_create(page_container);

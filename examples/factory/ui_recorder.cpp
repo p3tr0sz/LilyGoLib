@@ -772,7 +772,7 @@ void ui_recorder_enter(lv_obj_t *parent)
     }
 #endif
 
-    page_container = ui_create_app_page(parent, "Recorder", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     build_recorder_ui(page_container);
 
     s_tick_timer = lv_timer_create(tick_timer_cb, 100, NULL);

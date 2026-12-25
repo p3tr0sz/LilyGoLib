@@ -345,7 +345,7 @@ Wi-Fi attack detection from passive capture. The blue-team counterpart of the of
 | `POST /api/airspace/start` | paired | → `{ok}`. Starts passive monitoring |
 | `POST /api/airspace/stop` | paired | → `{ok}` |
 
-Alerts are published as `airspace` events: `{type:"deauth_flood"|"beacon_flood"|"evil_twin", detail, bssid, rssi}`. `503 busy` while the watch's Wi-Fi Sniffer app is open (they share the promiscuous mode).
+Alerts are published as `airspace` events: `{type:"deauth_flood"|"beacon_flood"|"evil_twin", detail, bssid, rssi}`. `503 busy` while the watch's WiFi Sniffer app is open (they share the promiscuous mode).
 
 ### Sentinel (`sentinel`)
 
@@ -569,7 +569,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/sd` | `{present}`: insert or remove the simulated card (F3 in the simulator window does the same) |
 | `GET /api/_dev/input` | the last `/api/input` body |
 | `POST /api/_dev/theme` | `{preset}` 0–7: switch the watch's colour preset |
-| `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (`""` for none), for the `busy` answers |
+| `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
@@ -582,6 +582,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/deauthflood` | `{action:"fail-target"}` fails only the running campaign target |
 | `POST /api/_dev/beaconspam` | `{action:"fail-target"}` fails only the running campaign SSID |
 | `POST /api/_dev/wifi-switch` | `{on}`: the user's Wi-Fi switch (the quick-settings tile) turned on or off and saved, as a tap does; answers like `GET /api/_dev/resources`, whose `wifi_switch` reports it. Off gives back only the switch's want on the Wi-Fi gate (simulator only) |
+| `POST /api/_dev/sample` | `{action}`: `open` the sample app, which only the simulator has (`examples/factory/apps/sample/`), `open_whole_screen` without a title bar, or `open_without_memory` left for its widgets; `page` pushes a sub-page, `field` puts the focus in its text field, `work` starts work that lasts until it is stopped, `fail` work that fails, `close` taps its close button twice. Answers `{trace: [...], timers, on_tile, work}`: what happened to it so far, how many LVGL timers there are, how many pages are on the tile that apps are shown on, and `idle`, `busy`, `done`, `failed` or `closed`; so does `GET /api/_dev/sample` (simulator only) |
 | `POST /api/_dev/memory` | `{free, largest}`: what internal RAM reads from now on, in bytes; `{fail:{size, caps}}`: an allocation fails on the task `sim-task`; `{settle_ms}`: how long after a close an app's change is taken (15000). Bad or missing fields → `400`. The mock takes all of them, but has no apps to open |
 | `POST /api/_dev/soak` | `{apps:[names], times:1-1000, open_ms:0-600000}`: open each app like a tap, hold it, close it with the back swipe and wait until memory has settled, `times` times, one app after the other. It runs by itself, because Bluetooth apps take Wi-Fi down. `404` unknown app, `409` while one runs. `{stop:true}` closes the open app and ends it. Simulator and measuring build; used by `tools/soak_test.mjs` |
 | `GET /api/_dev/soak` | `{state, app, rounds_done, times, apps_done, apps, not_opened, plan:[names], results:[…], known:[names]}`. `state`: `idle`, `clearing` (an app was left open), `waiting`, `holding`, `closing`, `done`, `stopped`, or `stuck` (`app` did not close, the rest was not tried). `plan` are the apps of the run started last and `results` what its rounds showed so far, one entry per app with the fields of `apps` in `GET /api/memory`, but counted from the start of the run. Both stay after its end, until the next start or a restart. `known`: the names `apps` takes |

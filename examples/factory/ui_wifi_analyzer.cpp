@@ -8,7 +8,6 @@
  * WiFi Analyzer: RF environment overview, channel overlap graph and AP details.
  */
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources */
 
 #ifndef EXCLUDE_WIFI_ANALYZER
 
@@ -817,7 +816,7 @@ static void open_options_cb(lv_event_t *e)
 
 void ui_wifi_analyzer_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "WiFi Analyzer", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 #if FACTORY_WATCH_UI
     {
         /* The chart is what the app is for: it comes first, under one summary
@@ -945,7 +944,6 @@ app_t ui_wifi_analyzer_main = {
     .setup_func_cb = ui_wifi_analyzer_enter,
     .exit_func_cb = ui_wifi_analyzer_exit,
     .user_data = nullptr,
-    .resources = wifi_app_resources,
 };
 
 #endif /* EXCLUDE_WIFI_ANALYZER */

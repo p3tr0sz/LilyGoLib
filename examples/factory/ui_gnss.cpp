@@ -1108,7 +1108,7 @@ static void show_gnss_unavailable_msgbox(void)
     static const char *btns[] = {"OK", ""};
     gnss_unavailable_msgbox = create_msgbox(
                                   lv_scr_act(),
-                                  "GNSS",
+                                  ui_app_title(),
                                   "GNSS not detected.",
                                   btns,
                                   gnss_unavailable_msgbox_cb,
@@ -1133,7 +1133,7 @@ void ui_gnss_enter(lv_obj_t *parent)
     last_pps_event_time = 0;
     last_fix_beep_time = 0;
 
-    page_container = ui_create_app_page(parent, "GNSS", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     hw_gps_attach_pps();
 
     timer = lv_timer_create(timer_cb, 1000, NULL);

@@ -9,6 +9,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "core/app/app_past_names.h"
 #include "psram_static.h"
 
 #if FACTORY_WATCH_UI
@@ -56,66 +57,10 @@ static void editor_close_timer_cb(lv_timer_t *t)
     editor_close();
 }
 
-/* FNV-1a, so a saved slot keeps its app however the app list is ordered. */
-uint32_t watch_app_name_hash(const char *name)
-{
-    uint32_t hash = 2166136261u;
-    for (; name && *name; name++) {
-        hash ^= (uint8_t)*name;
-        hash *= 16777619u;
-    }
-    return hash;
-}
-
-/* Apps that were renamed, so slots saved under the old name still find them */
-static const struct {
-    const char *old_name;
-    const char *name;
-} app_renames[] = {
-    { "Setting", "Settings" },
-    { "Clock Tools", "Alarm" },     /* Split into Stopwatch, Timer and Alarm */
-    /* Watch list names now match the page titles (watch_app_names[] in ui_main.cpp) */
-    { "BLE Scan", "BLE Scanner" },
-    { "I2C Scan", "I2C Scanner" },
-    { "SD Info", "SD Card" },
-    { "File Manager", "Files" },
-    { "QRCode", "QR Code" },
-    { "DisplayTest", "Display Test" },
-    { "LoRa", "LoRa Hub" },
-    { "IMU", "Sensor" },
-    { "Accel", "Sensor" },
-    { "IR Record", "IR Recorder" },
-    { "IR Play", "IR Player" },
-    { "Walkie", "Walkie Talkie" },
-};
-
-static bool app_matches_hash(const ui_app_entry_t *entry, uint32_t hash)
-{
-    if (!entry) return false;
-    if (watch_app_name_hash(entry->name) == hash) return true;
-    for (size_t i = 0; i < sizeof(app_renames) / sizeof(app_renames[0]); i++) {
-        if (strcmp(entry->name, app_renames[i].name) == 0 &&
-                watch_app_name_hash(app_renames[i].old_name) == hash) {
-            return true;
-        }
-    }
-    return false;
-}
-
-const ui_app_entry_t *watch_app_find_by_hash(uint32_t hash)
-{
-    uint32_t count = ui_app_registry_count();
-    for (uint32_t i = 0; i < count; i++) {
-        const ui_app_entry_t *entry = ui_app_registry_get(i);
-        if (app_matches_hash(entry, hash)) return entry;
-    }
-    return NULL;
-}
-
 /* The picker lists apps in the app list's order, so they are where the person
  * put them. Rebuilt each time it is needed; the order can change in between. */
-static const ui_app_entry_t *picker_apps[WATCH_APP_ORDER_MAX * 2];
-static uint32_t picker_app_count = 0;
+static const AppDescription *picker_apps[AppRegistry::CAPACITY];
+static size_t picker_app_count = 0;
 
 static void picker_apps_refresh(void)
 {
@@ -163,8 +108,7 @@ static void picker_lines_build(void)
         if (strcmp(cats[c], "All") == 0) continue;
         bool header_done = false;
         for (uint32_t a = 0; a < picker_app_count; a++) {
-            if (emitted[a] || !picker_apps[a]->category) continue;
-            if (strcmp(picker_apps[a]->category, cats[c]) != 0) continue;
+            if (emitted[a] || strcmp(app_category_name(picker_apps[a]->category), cats[c]) != 0) continue;
             if (!header_done) { picker_line_push(LINE_HEADER, 0, cats[c]); header_done = true; }
             picker_line_push(LINE_APP, (uint16_t)a, NULL);
             emitted[a] = true;
@@ -184,6 +128,7 @@ static void picker_lines_build(void)
  * on it. Falls back to the "None" line when the app or value is gone. */
 static uint16_t slot_option_index(const watch_slot_setting_t &slot)
 {
+    const AppDescription *app = slot.type == WATCH_SLOT_APP ? app_of_saved_hash(app_catalog(), slot.app_hash) : NULL;
     uint16_t none_line = 0;
     for (uint16_t i = 0; i < picker_line_count; i++) {
         if (picker_lines[i].kind == LINE_VALUE) {
@@ -191,8 +136,7 @@ static uint16_t slot_option_index(const watch_slot_setting_t &slot)
             if (slot.type != WATCH_SLOT_APP && slot_value_types[picker_lines[i].ref] == slot.type) {
                 return i;
             }
-        } else if (picker_lines[i].kind == LINE_APP && slot.type == WATCH_SLOT_APP &&
-                   app_matches_hash(picker_apps[picker_lines[i].ref], slot.app_hash)) {
+        } else if (picker_lines[i].kind == LINE_APP && picker_apps[picker_lines[i].ref] == app) {
             return i;
         }
     }
@@ -211,7 +155,7 @@ static void slot_picker_cb(lv_event_t *e)
         slot.type = slot_value_types[picker_lines[option].ref];
     } else {    /* LINE_APP */
         slot.type = WATCH_SLOT_APP;
-        slot.app_hash = watch_app_name_hash(picker_apps[picker_lines[option].ref]->name);
+        slot.app_hash = app_text_hash(picker_apps[picker_lines[option].ref]->id);
     }
     hw_set_watch_face_slot(index, slot);
     watch_face_rebuild();
@@ -313,7 +257,7 @@ static void editor_page_delete_cb(lv_event_t *e)
 static void editor_enter(lv_obj_t *parent)
 {
     editor_direct = false;
-    editor_page = ui_create_app_page(parent, "Watch face", editor_back_cb);
+    editor_page = ui_create_main_page(parent, editor_back_cb);
     lv_obj_add_event_cb(editor_page, editor_page_delete_cb, LV_EVENT_DELETE, NULL);
     watch_face_editor_build(editor_page);
 }
@@ -329,9 +273,23 @@ static app_t editor_app = {
     .user_data = nullptr,
 };
 
+/* Not in the app list: only the face opens it. */
+static AppDescription editor_description()
+{
+    AppDescription app = {};
+    app.id = "watch-face-editor";
+    app.name = "Watch face";
+    app.summary = "Choose what the corners of the watch face show.";
+    app.category = AppCategory::Tools;
+    app.create = create_old_app<editor_app>;
+    app.frame = AppFrame::OldApp;
+    return app;
+}
+
 void watch_face_editor_open(int slot)
 {
-    watch_shell_launch(&editor_app, WATCH_VIEW_FACE);
+    static const AppDescription editor = editor_description();
+    watch_shell_launch(editor, WATCH_VIEW_FACE);
     if (slot >= 0 && slot < WATCH_FACE_SLOT_COUNT && editor_page &&
             watch_shell_get_view() == WATCH_VIEW_APP) {
         /* Open that corner's choices straight away. */

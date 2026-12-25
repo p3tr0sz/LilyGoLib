@@ -390,7 +390,7 @@ static void campaign_fail_current(const char *reason)
 
 /* ---------------------------------------------------------------- API */
 
-static const char *const APPS[] = { "Beacon Spam", NULL };
+static const char *const APPS[] = { "beacon-spam", NULL };
 
 /* UI thread. */
 static std::string status_text(void)

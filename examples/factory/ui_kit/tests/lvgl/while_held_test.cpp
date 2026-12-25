@@ -9,11 +9,11 @@
 #include "ui_kit/while_held.h"
 
 static bool talking;
-static int starts;
+static int starts, ends;
 
 static const WhileHeld TALK = {
     []() { talking = true; starts++; },
-    []() { talking = false; },
+    []() { talking = false; ends++; },
 };
 
 /* A talk button in the middle of the screen, gone at the end of the test. */
@@ -22,7 +22,7 @@ public:
     TalkButton() : screen(ScriptedScreen::get())
     {
         talking = false;
-        starts = 0;
+        starts = ends = 0;
         button = lv_button_create(lv_screen_active());
         lv_obj_set_size(button, 200, 200);
         lv_obj_center(button);
@@ -34,6 +34,7 @@ public:
     ~TalkButton()
     {
         if (button) lv_obj_delete(button);
+        EXPECT_EQ(starts, ends);
         screen.finger.down = screen.encoder.down = false;
         screen.run(100);
     }
@@ -84,6 +85,23 @@ TEST(talk_stops_when_the_button_is_deleted)
     talk.press();
     lv_obj_delete(talk.button);
     talk.button = nullptr;
+    EXPECT_FALSE(talking);
+}
+
+TEST(talk_does_not_end_when_a_button_nobody_holds_is_deleted)
+{
+    TalkButton talk;
+    lv_obj_delete(talk.button);
+    talk.button = nullptr;
+    EXPECT_EQ(0, ends);
+}
+
+TEST(talk_stops_when_the_held_button_loses_the_focus)
+{
+    TalkButton talk;
+    talk.screen.press(talk.screen.encoder);
+    EXPECT_TRUE(talking);
+    lv_group_remove_obj(talk.button);
     EXPECT_FALSE(talking);
 }
 

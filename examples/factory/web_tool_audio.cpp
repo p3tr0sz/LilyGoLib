@@ -30,7 +30,7 @@
 #define WAV_HEADER      44
 #define EVENT_MS        250
 
-static const char *const APPS[] = { "Recorder", "Player", "Net Radio", "Walkie", NULL };
+static const char *const APPS[] = { "recorder", "player", "net-radio", "walkie-talkie", NULL };
 
 /* ---------------------------------------------------------------- recorder state */
 

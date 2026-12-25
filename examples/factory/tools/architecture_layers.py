@@ -31,6 +31,8 @@ def layer_of(name):
     parts = PurePosixPath(name).parts
     if parts[0] in ("core", "shell", "ui_kit", "services") and len(parts) > 1:
         return Layer("tests" if "tests" in parts else parts[0], None)
+    if parts[0] == "apps" and parts[2:4] == ("tests", "lvgl") and len(parts) > 4:
+        return Layer("app_tests/lvgl", parts[1])
     if parts[0] == "apps" and len(parts) > 2:
         kind = f"app_{parts[2]}" if len(parts) > 3 else "app_description"
         return Layer(kind if kind in ALLOWED else "unknown", parts[1])
@@ -104,6 +106,9 @@ ALLOWED = {
                     headers=WEB_SERVER_HEADERS),
     "app_tests": rule({"standard", "system"}, folders=("core/", "tools/"),
                       own=("domain/", "application/", "tests/")),
+    # tests/lvgl/: screens on real LVGL, which comes with ui_kit/ (tools/run_lvgl_host_test.sh).
+    "app_tests/lvgl": rule({"standard", "system"}, folders=("core/", "tools/", "ui_kit/"),
+                             own=("domain/", "application/", "ui/", "tests/")),
     "unknown": lambda layer, include: False,       # an app folder the plan does not name
     "legacy": rule({"standard", "system", "lvgl", "old_hardware", "log"}, folders=("",)),
 }

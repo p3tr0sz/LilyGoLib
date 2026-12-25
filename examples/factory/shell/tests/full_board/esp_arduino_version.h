@@ -1,0 +1,5 @@
+/* The Arduino core that the watch builds with, as far as left_out.h asks (run_app_table_host_test.sh). */
+#pragma once
+
+#define ESP_ARDUINO_VERSION_VAL(major, minor, patch) (((major) << 16) | ((minor) << 8) | (patch))
+#define ESP_ARDUINO_VERSION ESP_ARDUINO_VERSION_VAL(3, 3, 0)

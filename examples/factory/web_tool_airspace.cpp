@@ -189,7 +189,7 @@ static void check_thresholds(void)
 
 /* ---------------------------------------------------------------- API and shared lifecycle */
 
-static const char *const APPS[] = { "Airspace", NULL };
+static const char *const APPS[] = { "airspace", NULL };
 
 /* UI thread. */
 static std::string status_text(void)

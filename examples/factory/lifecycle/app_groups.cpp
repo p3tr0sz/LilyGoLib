@@ -36,12 +36,3 @@ uint32_t app_group_members(const char *const *categories, uint32_t apps, const c
     }
     return members;
 }
-
-void app_group_reorder(uint32_t *ids, const char *const *categories, uint32_t apps,
-                       const char *category, const uint32_t *group_ids, uint32_t group_count)
-{
-    uint32_t next = 0;
-    for (uint32_t i = 0; i < apps && next < group_count; i++) {
-        if (in_category(categories[i], category)) ids[i] = group_ids[next++];
-    }
-}

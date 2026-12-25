@@ -12,7 +12,7 @@
 
 TEST(tracker_names_the_app_that_was_open_when_an_allocation_failed)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(2000);
     watch.tracker.app_opened("BLE Scanner", probe());
     watch.fail(4096);
@@ -34,7 +34,7 @@ TEST(tracker_names_the_app_that_was_open_when_an_allocation_failed)
 
 TEST(tracker_does_not_blame_an_app_for_a_failure_before_it_opened)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.fail(4096);
     watch.tracker.app_opened("NFC", probe());
     watch.tracker.app_refused();
@@ -45,7 +45,7 @@ TEST(tracker_does_not_blame_an_app_for_a_failure_before_it_opened)
 
 TEST(tracker_gives_a_refused_app_its_failures_and_no_later_ones)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(100);
     watch.tracker.app_opened("BLE Scanner", probe());
     watch.fail(20480);                                   /* why it is refused */
@@ -61,7 +61,7 @@ TEST(tracker_gives_a_refused_app_its_failures_and_no_later_ones)
 
 TEST(tracker_finds_a_leak_of_one_kilobyte)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(2000);
     watch.tracker.app_opened("NFC", probe());
     s_ram.free = 20000;
@@ -78,7 +78,7 @@ TEST(tracker_finds_a_leak_of_one_kilobyte)
 
 TEST(tracker_warns_once_per_fall)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(3000);
     EXPECT_TRUE(watch.heard.low.empty());
     s_ram.largest = 12000;
@@ -89,7 +89,7 @@ TEST(tracker_warns_once_per_fall)
 
 TEST(tracker_samples_once_a_minute)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(3 * 60 * 1000 + 100);
     EXPECT_EQ(watch.tracker.snapshot().history.size(), 4u);        /* at 0, 1, 2 and 3 minutes */
 }
@@ -97,7 +97,7 @@ TEST(tracker_samples_once_a_minute)
 TEST(tracker_samples_show_a_night_of_sleep_as_a_gap)
 {
     constexpr uint32_t kNight = 8 * 3600;
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(61000);                                /* at 0 and 60 s, then the loop stands still */
     watch.now_ms = 60000 + kNight * 1000;
     watch.run_for(61000);
@@ -110,7 +110,7 @@ TEST(tracker_samples_show_a_night_of_sleep_as_a_gap)
 
 TEST(tracker_keeps_the_last_failures_and_reports_the_dropped)
 {
-    Watch watch;
+    TrackerBench watch;
     for (size_t i = 0; i < 20; i++) watch.fail(i);
     watch.run_for(1000);
     watch.fail(500);
@@ -126,7 +126,7 @@ TEST(tracker_writes_failures_down_but_spares_the_flash_from_a_storm)
 {
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     for (int second = 0; second < 30; second++) {
         watch.fail(4096);
@@ -143,7 +143,7 @@ TEST(tracker_writes_failures_down_but_spares_the_flash_from_a_storm)
 
 TEST(tracker_leaves_a_failure_that_comes_from_writing_one_down_for_the_next_look)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.heard.at_line = [&] { watch.fail(2); };
     watch.fail(4096);
     watch.run_for(5000);                                 /* it looks 5 times */
@@ -154,7 +154,7 @@ TEST(tracker_leaves_a_failure_that_comes_from_writing_one_down_for_the_next_look
 
 TEST(tracker_takes_one_ring_at_a_time_from_a_task_that_never_stops_failing)
 {
-    Watch watch;
+    TrackerBench watch;
     s_at_look = [&] { watch.fail(1); };
     watch.tracker.poll(0);
     EXPECT_EQ(watch.heard.lines.size(), FailureRing::kSlots);
@@ -164,7 +164,7 @@ TEST(tracker_takes_one_ring_at_a_time_from_a_task_that_never_stops_failing)
 
 TEST(tracker_with_nothing_recorded_gives_an_empty_snapshot)
 {
-    Watch watch;
+    TrackerBench watch;
     const MemorySnapshot memory = watch.tracker.snapshot();
     EXPECT_EQ(memory.now.free, 50000u);
     EXPECT_TRUE(memory.failures.empty() && memory.apps.empty() && memory.history.empty());
@@ -174,7 +174,7 @@ TEST(tracker_with_nothing_recorded_gives_an_empty_snapshot)
 TEST(tracker_samples_every_minute_and_with_the_right_time_across_the_clock_wrapping_around)
 {
     constexpr uint64_t kDay = 24 * 3600 * 1000, kWrap = 1ull << 32;      /* after 49.7 days */
-    Watch watch;
+    TrackerBench watch;
     for (uint64_t ms = 0; ms < kWrap - kDay; ms += kDay) watch.tracker.poll((uint32_t)ms);
     const size_t days = watch.tracker.snapshot().history.size();
     for (uint64_t ms = kWrap - 90000; ms < kWrap + 120000; ms += 30000) watch.tracker.poll((uint32_t)ms);
@@ -187,7 +187,7 @@ TEST(tracker_samples_every_minute_and_with_the_right_time_across_the_clock_wrapp
 
 TEST(tracker_waits_a_full_minute_after_the_clock_jumped_back)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.poll(10 * 60000);
     watch.tracker.poll(5000);
     watch.tracker.poll(5000 + 59999);
@@ -198,7 +198,7 @@ TEST(tracker_waits_a_full_minute_after_the_clock_jumped_back)
 
 TEST(tracker_warns_about_a_small_block_although_much_is_free)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram = { 200000, 19999 };
     watch.run_for(100);
     EXPECT_EQ(watch.heard.low.size(), 1u);
@@ -206,7 +206,7 @@ TEST(tracker_warns_about_a_small_block_although_much_is_free)
 
 TEST(tracker_warns_again_after_a_recovery)
 {
-    Watch watch;
+    TrackerBench watch;
     for (int fall = 0; fall < 2; fall++) {
         s_ram.largest = 12000;
         watch.run_for(4000);
@@ -220,7 +220,7 @@ TEST(tracker_writes_a_burst_to_the_file_in_one_go)
 {
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log"), previous = folder.file("fail-previous.log");
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     const std::string before(16 * 1024 - 1000, 'x');     /* room for a few lines, not for a burst */
     FILE *const file = fopen(current.c_str(), "w");
@@ -239,7 +239,7 @@ TEST(tracker_shares_the_lines_of_a_minute_between_bursts)
 {
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     for (size_t i = 1; i <= 20; i++) {
         watch.fail(i);
@@ -254,7 +254,7 @@ TEST(tracker_shares_the_lines_of_a_minute_between_bursts)
 
 TEST(tracker_goes_on_when_failures_cannot_be_written)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.keep_failures_in("/no/such/folder/fail");
     watch.fail(4096);
     watch.run_for(1100);

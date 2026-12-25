@@ -996,7 +996,7 @@ static void poll_peers(void)
 
 /* ---------------------------------------------------------------- JSON/API */
 
-static const char *const APPS[] = { "Presence", "Nearby Peers", NULL };
+static const char *const APPS[] = { "presence", NULL };
 
 static std::string zone_json_locked(bool faro, uint32_t now_ms)
 {

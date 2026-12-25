@@ -1350,8 +1350,7 @@ const memory = createMockMemory(uptimeMs, () => watchApp);
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
   audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
   hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
-// The watch shows a few apps under another name (watch_app_names in ui_main.cpp); the lists use
-// the register_app names, so a list matches either (ui_app_register_name in the firmware).
+// A few apps have another name now than in the lists above (core/app/app_past_names.cpp has them all).
 const REGISTER_NAME = { 'BLE Scanner': 'BLE Scan', 'I2C Scanner': 'I2C Scan', 'SD Card': 'SD Info',
   'Files': 'File Manager', 'QR Code': 'QRCode', 'Display Test': 'DisplayTest', 'LoRa Hub': 'LoRa',
   'Sensor': 'IMU', 'IR Recorder': 'IR Record', 'IR Player': 'IR Play', 'Walkie Talkie': 'Walkie' };

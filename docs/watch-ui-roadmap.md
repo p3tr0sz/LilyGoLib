@@ -343,7 +343,7 @@ Every item above, checked app by app in the simulator. Other boards are unchange
 Asked for: the app list's order is the person's, set by dragging, and kept through power off, like the face's corner shortcuts.
 
 - **Drag:** long-press a row (it lifts: accent outline, shadow, a tap buzz) and drag it; a grey outline shows where it will land, and the other rows make room. Holding the finger within 70 px of the list's top or bottom edge scrolls the list. Letting go drops it there. The release after a drag doesn't open the app; a plain tap still does. While a row is held it doesn't pass vertical drags to the list, so the list doesn't scroll under the finger, and the back swipe is off (a long press cancels it).
-- **Saved** by app name hash (`watch_app_name_hash()`, renames covered as for face slots) through `hw_get/set_watch_app_order()`. That's up to 64 hashes, too many for the settings blob's 11 spare bytes, so they have their own file, `config/app_order.json` on internal flash (mirrored to `/sd/config`, see README "Where settings live"). The simulator writes it under `sim_flash/config`. The old NVS namespace (`app_order`) and the simulator's `watch_app_order.bin` are read once and moved over.
+- **Saved** as the ids of the apps in `config/app_order.json` on internal flash (mirrored to `/sd/config`, see README "Where settings live"); `core/app/app_order_file.h` describes the format and what older firmware makes of it: going back shows the default order and leaves the file alone until apps are arranged there, and face corners picked in the newer firmware are empty. The simulator writes it under `sim_flash/config`. Orders from older firmware (hashes of the names in that file, in the NVS namespace `app_order` or in the simulator's `watch_app_order.bin`) are read and moved over. A damaged file is not overwritten until the person arranges apps.
 - **Building the list:** saved order first (apps that are gone are skipped), then any app not in it, in registry order, so a newly added app shows at the end.
 - **Not done:** guideline 2.4 says a long press is never the only way to do something, and here it is. An "Arrange apps" row at the end of the list that turns on dragging without the long press, or the same list in Settings, would give it a visible way in. The face corner picker still lists apps in registry order, not this one.
 
@@ -354,7 +354,7 @@ Asked for: no long lists, so the "Extra fast" display speed can go.
 - **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, USB, GNSS, Sensors, Media, Clock, Security, Tools). A row shows the icon of the category's first app, its apps' names on one line and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
 - **Back:** swipe right, or tap the title bar ("< WiFi"), goes from a category to the categories; swipe right there goes to the face. Leaving an app returns to its category. The list reopens on the categories after the screen was off or the list was closed.
 - **Only one level exists at a time:** the rows of the other level are deleted, so the list holds at most 12 rows (it held 48 plus their pictures).
-- **Order:** "Arrange apps" and the long-press drag work inside a category. The category's apps keep the places the category had in the saved order and take the new order among themselves (`lifecycle/app_groups.cpp`, host-tested), so `config/app_order.json` keeps its format. The categories' own order is fixed.
+- **Order:** "Arrange apps" and the long-press drag work inside a category. The category's apps take the new order among themselves, and an app that is not there at the moment (a sensor unplugged, the other USB mode) keeps its place behind the app it followed (`core/app/app_arranging.cpp`, host-tested). The categories' own order is fixed.
 - **Display speed:** "Extra fast" (84-row strips, 68.9 KB of internal RAM) is withdrawn; a watch that saved it runs Fast (55.8 KB).
 - **Checked in the simulator:** both levels, both ways back, opening an app and coming back, reordering and reopening. **Not checked on the watch:** scroll speed at Balanced, which decides whether Fast can go too.
 
@@ -492,7 +492,7 @@ Items 2–6 of the previous next-steps list.
 
 - **Arrange apps:** the last row of the app list. Tapping it shows a drag handle (≡) on every app row and turns the row into "Done". Dragging a handle moves its row straight away, with no long press, and dragging elsewhere on the row scrolls the list. The long press stays as a shortcut, so it is no longer the only way to reorder (2.4). The mode ends when the list closes.
 - **Corner picker order:** it lists apps in the app list's order (`watch_app_list_order()` in `ui_app_list.cpp`, which the list uses too).
-- **App names = page titles** on the watch (`watch_app_names[]` in `ui_main.cpp`):
+- **App names = page titles**, since then on every board: both come from the app's description (`shell/old_apps/`), and `tools/app_titles_test.py` refuses a typed title. Renamed then:
   - BLE Scan → BLE Scanner, I2C Scan → I2C Scanner, SD Info → SD Card, IMU/Accel → Sensor
   - File Manager → Files (its title too), QRCode → QR Code (its title too)
   - DisplayTest → Display Test, LoRa → LoRa Hub, IR Record/Play → IR Recorder/Player, Walkie → Walkie Talkie
@@ -650,7 +650,6 @@ Items 2–6 of the previous next-steps list.
   - Largest: `ui_compass` 14, `ui_wifi_analyzer` 9, `ui_nfc_emulation` 9, `ui_ina219` 8, `ui_thermal` 7, `ui_music_player` 7, `ui_sensor` 6, `ui_sd_manager` 6, `ui_lora_hub` 6.
 - **Compass** isn't in the simulator build (`EXCLUDE_COMPASS` on desktop). Its dial is laid out by hand, so it needs checking on hardware after its fonts change.
 - **Apps that set their own sizes:** some override sizes after using the shared helpers, e.g. `lv_obj_set_width(dd, …)` on dropdowns. Clock Tools was fixed; check the others (23 files use dropdowns), or move them to pickers (see Phase 3 follow-ups).
-- **App names:** shown as registered (e.g. "DisplayTest"). Watch-friendly names could be passed to `register_app()` under the flag.
 
 ## Later
 
@@ -684,7 +683,7 @@ Items 2–6 of the previous next-steps list.
   - Swipe up on the face for the app list, and swipe right to go back.
   - Settings: open a section, then a picker (e.g. Display → Theme). Each swipe right goes back one page.
   - Long-press a face corner to change it. Steps show a fixed 6420 on desktop.
-  - App list: long-press a row, drag it up or down and let go. Restart the simulator; the order stays (delete `watch_app_order.bin` to reset it).
+  - App list: long-press a row, drag it up or down and let go. Restart the simulator; the order stays (delete `sim_flash/config/app_order.json` to reset it).
   - Lock mode: set Settings → Display → Timeout to 10 s and Settings → Lock screen to Clock. Then leave the face idle; set the timeout back afterwards.
   - Clock Tools: Date → move the wheels → Set date. The face shows the new date; restarting the simulator resets it.
   - Display Test: tap, long press, then swipe right.

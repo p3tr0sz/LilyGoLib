@@ -2514,71 +2514,6 @@ void hw_set_watch_lock_mode(uint8_t mode)
     save_app_settings();
 }
 
-/* The app list order (app name hashes) has its own file, app_order.json, next
- * to settings.json. Older firmware kept it in NVS ("app_order"), and older
- * simulators in watch_app_order.bin; the first read moves it over. */
-#define APP_ORDER_FILE "app_order.json"
-static uint32_t app_order[WATCH_APP_ORDER_MAX];
-static uint8_t app_order_count = 0;
-static bool app_order_loaded = false;
-
-static void app_order_save(void)
-{
-    std::string json = "{\"order\":[";
-    for (uint8_t i = 0; i < app_order_count; i++) {
-        char buf[16];
-        snprintf(buf, sizeof(buf), "%s%lu", i ? "," : "", (unsigned long)app_order[i]);
-        json += buf;
-    }
-    json += "]}\n";
-    hw_config_write(APP_ORDER_FILE, json);
-}
-
-uint8_t hw_get_watch_app_order(uint32_t *out, uint8_t max)
-{
-    if (!app_order_loaded) {
-        app_order_loaded = true;
-        std::string json, raw;
-        if (hw_config_read(APP_ORDER_FILE, json) && cfg_json_raw(json, "order", raw)) {
-            std::vector<std::string> items;
-            cfg_json_items(raw, items);
-            for (size_t i = 0; i < items.size() && app_order_count < WATCH_APP_ORDER_MAX; i++) {
-                app_order[app_order_count++] = (uint32_t)strtoul(items[i].c_str(), NULL, 10);
-            }
-        } else {
-            size_t bytes = 0;
-#ifdef ARDUINO
-            Preferences order_prefs;
-            if (order_prefs.begin("app_order", true)) {
-                bytes = order_prefs.getBytes("order", app_order, sizeof(app_order));
-                order_prefs.end();
-            }
-#else
-            FILE *f = fopen("watch_app_order.bin", "rb");
-            if (f) {
-                bytes = fread(app_order, 1, sizeof(app_order), f);
-                fclose(f);
-            }
-#endif
-            app_order_count = (uint8_t)(bytes / sizeof(uint32_t));
-            if (app_order_count) app_order_save();
-        }
-    }
-    uint8_t n = app_order_count < max ? app_order_count : max;
-    memcpy(out, app_order, n * sizeof(uint32_t));
-    return n;
-}
-
-void hw_set_watch_app_order(const uint32_t *hashes, uint8_t count)
-{
-    if (count > WATCH_APP_ORDER_MAX) count = WATCH_APP_ORDER_MAX;
-    app_order_loaded = true;
-    if (count == app_order_count && memcmp(app_order, hashes, count * sizeof(uint32_t)) == 0) return;
-    memcpy(app_order, hashes, count * sizeof(uint32_t));
-    app_order_count = count;
-    app_order_save();
-}
-
 watch_slot_setting_t hw_get_watch_face_slot(uint8_t index)
 {
     watch_slot_setting_t slot = {WATCH_SLOT_DEFAULT, 0};
@@ -4999,7 +4934,7 @@ bool hw_set_haptic_effect(uint8_t effect)
 typedef struct {
     uint32_t magic;
     uint32_t forced;      /* CRASH_MAGIC when hw_crash_restart() restarted the watch */
-    char app[32];
+    char app[33];         /* the open app's id, "" when none is open */
 } crash_record_t;
 
 #ifdef ARDUINO
@@ -5012,21 +4947,21 @@ static volatile bool ui_watchdog_paused = false;
 static crash_record_t crash_record;
 #endif
 
-/* The open app's name is set on the UI thread (menu_show, ui_launch_app) and read on the web
+/* The open app's id is set on the UI thread (menu_show, ui_launch_app) and read on the web
  * server task (tools_busy, lifecycle_json), so these two accessors guard crash_record.app. The
  * crash-path readers (hw_crash_restart, hw_crash_take_report) do not lock: the first is terminal
  * and the second runs once at boot before any other task. */
 static std::mutex s_crash_app_mx;
 
-void hw_crash_note_app(const char *name)
+void hw_crash_note_app(const char *app_id)
 {
     std::lock_guard<std::mutex> lk(s_crash_app_mx);
     crash_record.magic = CRASH_MAGIC;
     crash_record.forced = 0;
-    snprintf(crash_record.app, sizeof(crash_record.app), "%s", name ? name : "");
+    snprintf(crash_record.app, sizeof(crash_record.app), "%s", app_id ? app_id : "");
 }
 
-const char *hw_current_app(void)
+const char *hw_current_app_id(void)
 {
     /* A per-thread copy, so the caller's pointer stays valid while the buffer is rewritten. */
     static thread_local char copy[sizeof(crash_record.app)];
@@ -5048,7 +4983,7 @@ void hw_crash_restart(const char *reason)
 #endif
 }
 
-bool hw_crash_take_report(char *app_name, size_t len)
+bool hw_crash_take_report(char *app_id, size_t len)
 {
     bool crashed = false;
 #ifdef ARDUINO
@@ -5066,8 +5001,8 @@ bool hw_crash_take_report(char *app_name, size_t len)
         break;
     }
 #endif
-    if (app_name && len) {
-        snprintf(app_name, len, "%s", crashed && crash_record.magic == CRASH_MAGIC ? crash_record.app : "");
+    if (app_id && len) {
+        snprintf(app_id, len, "%s", crashed && crash_record.magic == CRASH_MAGIC ? crash_record.app : "");
     }
     hw_crash_note_app(NULL);
     return crashed;
@@ -5096,7 +5031,7 @@ const char *hw_reset_reason(void)
 }
 
 /* hw_crash_take_report() runs once at boot and then clears the RTC record, so later readers would
- * see nothing. setupGui() stashes its result here right after that call; hw_last_crash() hands the
+ * see nothing. setupGui() stashes its result here right after that call, with the name; hw_last_crash() hands the
  * copy back for the rest of the run (the web desktop's /api/monitor). */
 static bool s_last_crash = false;
 static char s_last_crash_app[32];

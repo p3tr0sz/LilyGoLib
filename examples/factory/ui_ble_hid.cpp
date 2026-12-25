@@ -273,7 +273,7 @@ static void show_unavailable_msgbox()
     static const char *buttons[] = {"OK", ""};
     unavailable_msgbox = create_msgbox(
                              lv_scr_act(),
-                             "BLE HID",
+                             ui_app_title(),
                              "Keyboard and pointer input are not detected.",
                              buttons,
                              unavailable_msgbox_cb,
@@ -289,7 +289,7 @@ void ui_ble_hid_enter(lv_obj_t *parent)
 
     cleanup();
     bluetooth_device_name(hid_device_name, sizeof(hid_device_name));
-    page_container = ui_create_app_page(parent, "BLE HID", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *status_card = ui_create_card(page_container, "Status");
     lv_obj_t *row = ui_create_card_info(status_card, LV_SYMBOL_BLUETOOTH,
@@ -392,7 +392,6 @@ app_t ui_ble_hid_main = {
     .setup_func_cb = ui_ble_hid_enter,
     .exit_func_cb = ui_ble_hid_exit,
     .user_data = nullptr,
-    .resources = bluetooth_app_resources,
 };
 
 #endif

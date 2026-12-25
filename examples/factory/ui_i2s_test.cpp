@@ -523,7 +523,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_i2s_test_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "I2S Test", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     ui_app_page_disable_nav_auto_hide(page_container);
 
     stop_requested = false;

@@ -122,7 +122,7 @@ static void show_nrf24_unavailable_msgbox(void)
     static const char *btns[] = {"OK", ""};
     nrf24_unavailable_msgbox = create_msgbox(
                                    lv_scr_act(),
-                                   "NRF24",
+                                   ui_app_title(),
                                    "NRF24 module was not detected.\nCheck power and SPI wiring.",
                                    btns,
                                    nrf24_unavailable_msgbox_cb,
@@ -664,7 +664,7 @@ void ui_nrf24_enter(lv_obj_t *parent)
         return;
     }
 
-    page_container = ui_create_app_page(parent, "NRF24", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     hw_get_nrf24_params(radio_params_copy);
     sync_nrf24_address_index();

@@ -555,7 +555,7 @@ static const char *vendor_name(int id)
 
 /* ═══════════════════════════════════════════════ API handler ═════════════════ */
 
-static const char *const APPS[] = { "Evil Portal", NULL };
+static const char *const APPS[] = { "evil-portal", NULL };
 
 /* UI thread. */
 static std::string status_text(void)
