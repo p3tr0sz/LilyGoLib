@@ -2,10 +2,10 @@
  * @file  app_host.h
  * @brief Opens and closes the one app that is open, from its description.
  *
- * Closing follows "Closing an app: specification" in docs/next-step-sd-apps-and-memory.md: the
- * instance is destroyed, then the page it was built on, then its resources are given back, then the
- * launcher shows, each once per opening. With no app open, closing does nothing. Calls from another
- * thread than the UI's are refused and logged.
+ * Closing follows "Closing an app: specification" in docs/next-step-sd-apps-and-memory.md: focus and
+ * touch are taken off the page, the instance is destroyed, then the page it was built on, then its
+ * resources are given back, then the launcher shows, each once per opening. With no app open, closing
+ * does nothing. Calls from another thread than the UI's are refused and logged.
  *
  * An app is never destroyed while its own code runs. Back comes from the page's back button or
  * from the end of its slide, and both belong to the shell. close() may come from a button or timer
@@ -49,6 +49,7 @@ private:
     static void page_back_cb(lv_event_t *event);
     static void close_job(void *host);
     bool is_wrong_thread(const char *call);
+    lv_obj_t *make_page(lv_obj_t *area);
     void build(lv_obj_t *area);
     void log_unheard_buttons();
     void back();
@@ -60,7 +61,7 @@ private:
     AppStage &stage_;
     const AppDescription *app_ = nullptr;
     AppInstance instance_;
-    lv_obj_t *page_ = nullptr;
+    lv_obj_t *page_ = nullptr;          /* made and deleted here; an old app has none */
     bool in_app_ = false;               /* a call into the app is on the stack */
     bool close_when_returned_ = false;
     bool is_close_asked_ = false;       /* close_job is on its way */

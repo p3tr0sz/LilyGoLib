@@ -282,7 +282,7 @@ static AppDescription editor_description()
     app.summary = "Choose what the corners of the watch face show.";
     app.category = AppCategory::Tools;
     app.create = create_old_app<editor_app>;
-    app.frame = AppFrame::WholeScreen;
+    app.frame = AppFrame::OldApp;
     return app;
 }
 

@@ -21,9 +21,12 @@ struct AppContext {
     AppCloser &closer;                          /* to ask to be closed */
 };
 
+/* The page build() gets. The shell makes it and deletes it, and back works the same on both kinds: the
+ * swipe, or the board's back key or encoder. */
 enum class AppFrame : uint8_t {
-    TitledPage,     /* the shell draws the title bar and the scrolling page; build() fills it */
-    WholeScreen,    /* build() gets the bare screen */
+    TitledPage,     /* a title bar, and a page that scrolls */
+    WholeScreen,    /* the whole screen, black: no bar, title, margin or scrolling */
+    OldApp,         /* no page: an app from before this contract makes and deletes its own */
 };
 
 struct AppDescription {

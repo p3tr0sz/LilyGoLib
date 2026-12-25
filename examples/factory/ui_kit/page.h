@@ -1,6 +1,6 @@
 /**
  * @file  page.h
- * @brief The page every app is shown on: title bar, back and a scrolling area.
+ * @brief The page every app is shown on: title bar, back and a scrolling area, or just back.
  */
 #pragma once
 
@@ -11,7 +11,19 @@ typedef void (*lv_event_cb_t)(lv_event_t *e);
 
 /* Returns the page's content area. back_cb: the back button was pressed or the page swiped away. */
 lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb);
+/* The same without bar, title, margin or scrolling: the content is the whole parent. */
+lv_obj_t *ui_create_bare_page(lv_obj_t *parent, lv_event_cb_t back_cb);
+/* For either kind, by its content. */
 void ui_destroy_app_page(lv_obj_t *content);
+
+/* Ends focus, editing and every touch, for a page whose app is about to be destroyed: the widgets are told
+ * now, while the app is there to hear it, and not when the page is deleted. There is no default group
+ * after this, until the launcher sets its own. */
+void ui_release_app_page(lv_obj_t *content);
+
+/* Every other way back this board has clicks `back_btn` too: the swipe, or the back key. With touch the button
+ * itself is hidden. For what makes a page; an app gets a page that has it. */
+void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn);
 
 /* Watch only: slides a sub-page, laid out like an app's page, over the page that holds `from`, and
  * returns its content. Swiping right pops it. */

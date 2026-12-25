@@ -19,7 +19,6 @@ file-too-long ui_ble_scanner.cpp over 400 lines
 file-too-long ui_cc1101_tool.cpp over 400 lines
 file-too-long ui_clock_tools.cpp over 400 lines
 file-too-long ui_compass.cpp over 400 lines
-file-too-long ui_define.h over 400 lines
 file-too-long ui_display_test.cpp over 400 lines
 file-too-long ui_gnss.cpp over 400 lines
 file-too-long ui_i2s_test.cpp over 400 lines

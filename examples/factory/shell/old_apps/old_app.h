@@ -40,7 +40,7 @@ constexpr AppDescription old_app(const char *id, const char *name, const char *s
     app.category = category;
     app.icon = code.create ? icon : nullptr;    /* the picture of an app left out stays out too */
     app.create = code.create;
-    app.frame = AppFrame::WholeScreen;
+    app.frame = AppFrame::OldApp;
     app.is_available = code.is_available;
     app.resources = code.resources;
     return app;

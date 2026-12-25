@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Tests of ui_kit/ that need LVGL's own events (ui_kit/tests/lvgl/): touch, encoder and keyboard are
-# scripted, and so is the clock. They need no simulator, but LVGL's sources, which are not in this
-# repository, and build them once (later runs reuse that): so run_checks.sh does not run these tests.
+# Tests that need LVGL's own events: of ui_kit/ and the shell's app host (tests/lvgl/ in each) and of the
+# screens of the apps (apps/<id>/tests/lvgl/). Touch, encoder and keyboard are scripted, and so is the clock.
+# They need no simulator, but LVGL's sources, which are not in this repository, and build them once (later
+# runs reuse that): so run_checks.sh does not run these tests.
 #
 #   tools/run_lvgl_host_test.sh <LVGL folder> [<LVGL folder of another version>...]
 #
@@ -9,23 +10,36 @@
 # twatch_ultra/lvgl and emulator_watch_ultra/lvgl.
 set -euo pipefail
 
-[ $# -gt 0 ] || { sed -n '2,10p' "$0"; exit 2; }
+[ $# -gt 0 ] || { sed -n '2,11p' "$0"; exit 2; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # LVGL's defaults, with what matters here as in src/lv_conf.h; memory from the C library, so the address
-# sanitizer sees a use after free.
-SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB )
+# sanitizer sees a use after free, also one by LVGL itself.
+SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_USE_QRCODE=1 )
+LVGL_FLAGS=( -O1 -g -w -fno-omit-frame-pointer -fsanitize=address "${SETTINGS[@]}" )
+FLAGS_ID="$(printf '%s ' "${LVGL_FLAGS[@]}" | cksum | cut -d' ' -f1)"       # other flags, another build
 
 build_lvgl() {      # <LVGL folder> <build folder>
     mkdir -p "$2"
     (cd "$2" && find "$1/src" -name '*.c' -print0 |
-        xargs -0 -P 4 -n 20 "${CC:-cc}" -c -O1 -g -w "${SETTINGS[@]}")
+        xargs -0 -P 4 -n 20 "${CC:-cc}" -c "${LVGL_FLAGS[@]}")
     ar -rcs "$2/lvgl.a" "$2"/*.o 2> /dev/null
 }
+
+# An app comes with everything of its own that needs no hardware.
+APPS=()
+for TESTS in "$ROOT"/apps/*/tests/lvgl; do
+    [ -d "$TESTS" ] || continue
+    for PART in domain application ui tests/lvgl; do
+        for SOURCE in "${TESTS%/tests/lvgl}/$PART"/*.cpp; do
+            if [ -f "$SOURCE" ]; then APPS+=( "$SOURCE" ); fi
+        done
+    done
+done
 
 for FOLDER in "$@"; do
     LVGL="$(cd "$FOLDER" && pwd)"
     VERSION="$(sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' "$LVGL/library.json" | head -1)"
-    BUILD="${TMPDIR:-/tmp}/lvgl_host_test/$VERSION"
+    BUILD="${TMPDIR:-/tmp}/lvgl_host_test/$VERSION-$FLAGS_ID"
     [ -f "$BUILD/lvgl.a" ] || build_lvgl "$LVGL" "$BUILD"
 
     TEST="$(mktemp "$BUILD/test.XXXXXX")"
@@ -34,6 +48,7 @@ for FOLDER in "$@"; do
         -fsanitize=address,undefined -fno-sanitize-recover=undefined \
         -DLIFECYCLE_HOST_TEST -DLVGL_HOST_TEST "${SETTINGS[@]}" -I"$ROOT" -isystem "$LVGL" \
         "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/ui_kit/*.cpp "$ROOT"/ui_kit/tests/lvgl/*.cpp \
+        "$ROOT/shell/app_host.cpp" "$ROOT"/shell/tests/lvgl/*.cpp ${APPS[@]+"${APPS[@]}"} \
         "$BUILD/lvgl.a" -o "$TEST"
     echo "LVGL $VERSION:"
     RESULT=0; "$TEST" || RESULT=$?

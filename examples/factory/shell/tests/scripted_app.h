@@ -7,6 +7,7 @@
 #include "core/app/tests/app_fixture.h"
 #include "fake_stage.h"
 #include "shell/app_host.h"
+#include "tools/host_test.h"
 
 #include <functional>
 #include <new>
@@ -98,7 +99,14 @@ inline AppDescription app_with(AppInstance (*create)(const AppContext &), const 
 }
 
 inline const Trace OPENED = { "resources for sample", "before sample", "page Sample", "build", "shown" };
-inline const Trace CLOSED = { "destroyed", "page gone", "resources back", "launcher" };
+inline const Trace CLOSED = { "page released", "destroyed", "page gone", "resources back", "launcher" };
+
+inline void expect_each_step_once()
+{
+    for (const char *step : { "page released", "destroyed", "page gone", "resources back", "launcher" }) {
+        EXPECT_EQ(times_traced(step), 1u);
+    }
+}
 
 struct Watch {
     Watch() { s_script = Script(); }

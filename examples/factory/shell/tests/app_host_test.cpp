@@ -11,30 +11,62 @@ TEST(host_opens_an_app_on_a_titled_page)
     EXPECT_TRUE(trace() == OPENED);
 }
 
-TEST(host_whole_screen_app_gets_no_page)
+static AppDescription framed(AppDescription app, AppFrame frame)
 {
-    Watch watch;
-    AppDescription app = watch.app;
-    app.frame = AppFrame::WholeScreen;
-    EXPECT_TRUE(watch.host.open(app));
-    watch.host.close_old_app();
-    EXPECT_EQ(times_traced("page Sample"), 0u);
-    EXPECT_EQ(times_traced("page gone"), 0u);
-    EXPECT_EQ(times_traced("destroyed"), 1u);
+    app.frame = frame;
+    return app;
 }
 
-TEST(host_whole_screen_app_after_a_titled_one_destroys_no_page)
+TEST(host_whole_screen_app_gets_a_bare_page_and_closes_like_any_other)
+{
+    Watch watch;
+    const AppDescription app = framed(watch.app, AppFrame::WholeScreen);
+    EXPECT_TRUE(watch.host.open(app));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "bare page", "build", "shown" }));
+    trace().clear();
+    watch.host.close();
+    watch.stage.run_jobs();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(host_back_on_a_whole_screen_app_asks_the_app_first)
+{
+    Watch watch;
+    const AppDescription app = framed(watch.app, AppFrame::WholeScreen);
+    bool in_a_mode = true;
+    s_script.on_back = [&] { return std::exchange(in_a_mode, false); };
+    watch.host.open(app);
+    trace().clear();
+    press_back();
+    EXPECT_TRUE(trace() == Trace{ "back" });
+    trace().clear();
+    press_back();
+    EXPECT_EQ(trace().front(), "back");
+    trace().erase(trace().begin());
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(host_back_closes_a_whole_screen_app_without_a_handler)
+{
+    Watch watch;
+    const AppDescription app = framed(app_with(create_without_abilities), AppFrame::WholeScreen);
+    watch.host.open(app);
+    trace().clear();
+    press_back();
+    EXPECT_TRUE(trace() == CLOSED);
+}
+
+TEST(host_old_app_gets_no_page_also_after_an_app_that_had_one)
 {
     Watch watch;
     watch.host.open(watch.app);
     press_back();
-    AppDescription whole_screen = watch.app;
-    whole_screen.frame = AppFrame::WholeScreen;
-    watch.host.open(whole_screen);
+    const AppDescription old = framed(watch.app, AppFrame::OldApp);
     trace().clear();
+    watch.host.open(old);
     watch.host.close_old_app();
-    EXPECT_EQ(times_traced("page gone"), 0u);
-    EXPECT_EQ(times_traced("destroyed"), 1u);
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "build", "shown", "destroyed",
+                                   "resources back", "launcher" }));
 }
 
 TEST(host_back_while_the_app_is_being_built_does_nothing)
@@ -105,8 +137,8 @@ TEST(host_create_without_a_screen_goes_back_to_the_launcher)
     Watch watch;
     const AppDescription app = app_with(fixture_create);
     EXPECT_TRUE(watch.host.open(app));
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "page gone",
-                                   "area cleared", "resources back", "launcher", "stopped Sample" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "page released",
+                                   "page gone", "area cleared", "resources back", "launcher", "stopped Sample" }));
     EXPECT_TRUE(watch.host.open(watch.app));
 }
 

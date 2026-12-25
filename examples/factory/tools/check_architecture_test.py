@@ -14,6 +14,9 @@ FILES = {
     "apps/qr/domain/code.h": "",
     "apps/qr/ui/screen.h": "",
     "apps/other/domain/thing.h": "",
+    "apps/other/ui/screen.h": "",
+    "ui_kit/tests/lvgl/scripted_screen.h": "",
+    "shell/app_host.h": "",
     "web_tools.h": "",
     "hal_interface.h": "",
 }
@@ -58,6 +61,15 @@ class ArchitectureRules(unittest.TestCase):
                                       '"../../../hal_interface.h"', '"../../../web_tools.h"'),
                          ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
 
+    def test_only_tests_with_lvgl_operate_the_screens_of_their_app(self):
+        headers = ('"apps/qr/ui/screen.h"', '"ui_kit/card.h"', '"ui_kit/tests/lvgl/scripted_screen.h"')
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", *headers, '"apps/qr/domain/code.h"',
+                                      '"core/app/app_description.h"'), [])
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", '"apps/other/ui/screen.h"',
+                                      '"shell/app_host.h"', '"hal_interface.h"'),
+                         ["apps/other/ui/screen.h", "shell/app_host.h", "hal_interface.h"])
+        self.assertEqual(len(self.refused("apps/qr/tests/code_test.cpp", *headers)), 3)
+
     def test_core_knows_nothing_else(self):
         self.assertEqual(self.refused("core/app/registry.cpp", '"app_description.h"', "<lvgl.h>", "<esp_log.h>",
                                       '"../../services/radio/radio.h"'),
@@ -80,6 +92,14 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(findings("auto *a = new Thing();"), 1)
         self.assertEqual(findings("menu_show();"), 1)
         self.assertEqual(findings("auto a = std::make_unique<Thing>(); A(const A &) = delete;"), 0)
+
+    def test_app_is_not_called_after_its_end(self):
+        findings = lambda code: [finding.split()[2] for finding in checker.check_app_code("apps/qr/ui/a.cpp", code)]
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_ALL, this);"), ["LV_EVENT_ALL:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(page, gone_cb, LV_EVENT_DELETE, this);"), ["LV_EVENT_DELETE:"])
+        self.assertEqual(findings("lv_obj_null_on_delete(&field_); lv_anim_set_deleted_cb(&a, gone_cb);"),
+                         ["lv_anim_set_deleted_cb:", "lv_obj_null_on_delete:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_DEFOCUSED, this);"), [])
 
     def test_comments_do_not_count(self):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
