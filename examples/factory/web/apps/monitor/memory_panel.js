@@ -2,6 +2,7 @@
 // each app leaves behind. All of it from GET /api/memory (docs/web-api.md, "Memory").
 import { h, errorText } from '../../js/ui.js';
 import { toolApp } from '../../js/toolapp.js';
+import { wholeAnswer } from './memory_answer.js';
 import { memoryChart } from './memory_chart.js';
 import { memoryGraph } from './memory_graph.js';
 import { TEXT, age, amount, change, failureAge, lowest, notRecorded, taskName, worstFirst } from './memory_words.js';
@@ -61,22 +62,31 @@ export function memoryPanel(api) {
     h('div', { class: 'panel mem-overview' }, h('h3', {}, 'Memory inside the chip'), status, overview), lists);
   let memory = null, error = null;
 
+  function draw() {
+    const graph = memoryGraph(memory);
+    overview.hidden = lists.hidden = false;
+    free.textContent = amount(memory.free);
+    largest.textContent = amount(memory.largest);
+    low.textContent = graph.lowest ? lowest(graph) : '';
+    chart.show(graph);
+    failures.replaceChildren(h('h3', {}, TEXT.failures), ...failuresView(memory).filter(Boolean));
+    apps.replaceChildren(h('h3', {}, TEXT.apps), ...appsView(memory));
+  }
+
   const app = toolApp({
     name: 'Memory',
     // An error is something to show too, after every try: what is on the page stays, it was right a moment ago.
-    read: () => api.memory().then((next) => ({ memory: next, error: null }), (e) => ({ memory, error: e })),
+    read: () => api.memory().then(wholeAnswer)
+      .then((next) => ({ memory: next, error: null }), (e) => ({ memory, error: e })),
     apply: (next) => { ({ memory, error } = next); },
     render() {
       status.textContent = error ? trouble(error) : memory ? '' : 'Loading…';
       if (!memory || error) return;
-      const graph = memoryGraph(memory);
-      overview.hidden = lists.hidden = false;
-      free.textContent = amount(memory.free);
-      largest.textContent = amount(memory.largest);
-      low.textContent = graph.lowest ? lowest(graph) : '';
-      chart.show(graph);
-      failures.replaceChildren(h('h3', {}, TEXT.failures), ...failuresView(memory).filter(Boolean));
-      apps.replaceChildren(h('h3', {}, TEXT.apps), ...appsView(memory));
+      // toolApp says nothing about an error in here.
+      try { draw(); } catch (e) {
+        console.warn(e);
+        status.textContent = trouble(new Error('The answer of the watch cannot be shown.'));
+      }
     },
     interval: EVERY_MS,
   });

@@ -1,7 +1,7 @@
 /**
  * @file  row_list.h
- * @brief The rows of a card that show a list which changes: rows are made once, used again and hidden when there are
- *        too many, so a page that stays open does not flicker or grow.
+ * @brief The rows of a card that show a list which changes: rows are made once and used again, so a page that stays
+ *        open does not flicker. For lists that never get shorter while the watch runs.
  */
 #pragma once
 
@@ -21,8 +21,6 @@ public:
     void start(lv_obj_t *card) { card_ = card; }
     /* The row at `i`, made now if there was none. */
     void show(size_t i, const RowText &text);
-    /* Hides the rows from `count` on. */
-    void end_at(size_t count);
 
 private:
     lv_obj_t *card_ = nullptr;

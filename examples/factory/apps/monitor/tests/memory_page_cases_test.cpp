@@ -129,6 +129,15 @@ static std::string stretches(const MemoryGraph &graph)
     return text;
 }
 
+TEST(shared_cases_lowest)
+{
+    for (const Fields &f : cases_of("lowest")) {
+        MemoryGraph graph;
+        graph.lowest = { (uint16_t)number(f[0]), (uint16_t)number(f[1]) };
+        expect_text(memory_words::lowest(graph), f[2]);
+    }
+}
+
 TEST(shared_cases_graph)
 {
     for (const Fields &f : cases_of("graph")) {
@@ -138,7 +147,8 @@ TEST(shared_cases_graph)
             history.push_back({ number(of[0]), number(of[1]) * 1024 + 1023, number(of[2]) * 1024 });
         }
         const Fields now = split(f[0], ':');
-        const MemoryGraph graph = memory_graph(history, { number(now[0]), number(now[1]) * 1024 + 1023, number(now[2]) * 1024 });
+        const MemoryGraph graph = memory_graph(history, { number(now[0]), number(now[1]) * 1024 + 1023,
+                                                          number(now[2]) * 1024 });
         EXPECT_EQ(graph.hours, number(f[2]));
         EXPECT_EQ(graph.top_kb, number(f[3]));
         expect_text(figures(graph.lowest), f[4]);

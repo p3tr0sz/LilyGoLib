@@ -99,6 +99,15 @@ TEST(page_data_is_refused_without_room_for_the_page)
     test_platform_set_room(HeapToAsk::kPsram, SIZE_MAX);
 }
 
+TEST(message_is_shown_only_with_room_for_it)
+{
+    test_platform_set_room(HeapToAsk::kPsram, kMessageRoom - 1);
+    EXPECT_FALSE(has_room_for_a_message());
+    test_platform_set_room(HeapToAsk::kPsram, kMessageRoom);
+    EXPECT_TRUE(has_room_for_a_message());
+    test_platform_set_room(HeapToAsk::kPsram, SIZE_MAX);
+}
+
 TEST(page_data_is_refused_without_room_for_the_copy)
 {
     MemoryPageData data;

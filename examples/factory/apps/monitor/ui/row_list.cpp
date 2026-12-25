@@ -22,12 +22,4 @@ void RowList::show(size_t i, const RowText &text)
     ui_label_set_text_if_changed(lv_obj_get_child(words, 0), text.title.c_str());
     ui_label_set_text_if_changed(lv_obj_get_child(words, 1), text.detail.c_str());
     ui_label_set_text_if_changed(lv_obj_get_child(row, 1), text.value.c_str());
-    if (lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN)) ui_card_row_set_hidden(row, false);
-}
-
-void RowList::end_at(size_t count)
-{
-    for (size_t i = count; i < rows_.size(); i++) {
-        if (!lv_obj_has_flag(rows_[i], LV_OBJ_FLAG_HIDDEN)) ui_card_row_set_hidden(rows_[i], true);
-    }
 }

@@ -26,6 +26,7 @@ amount	1127	1.1 KB
 amount	1536	1.5 KB
 amount	10239	9.9 KB
 amount	10240	10 KB
+amount	10752	10 KB
 amount	58879	57 KB
 amount	1048575	1023 KB
 amount	1048576	1 MB
@@ -82,6 +83,10 @@ order	Never:0:0:0|Gains:1:2048:1024|Leaks:1:-1:0	Leaks|Gains|Never
 order	Z:0:0:0|Y:0:0:0	Y|Z
 order	Most:1:2147483647:0|Least:1:-2147483648:0	Least|Most
 
+# lowest <free_kb> <largest_kb> <text>
+lowest	38	21	Lowest: 38 KB, 21 KB in one piece
+lowest	0	0	Lowest: 0 KB, 0 KB in one piece
+
 # graph <now, as uptime_s:free_kb:largest_kb> <at_s:free_kb:largest_kb>... <hours> <top in KB> <lowest free:largest, or -
 # for none> <the 120 columns as stretches: how many, then free:largest in KB, or - for a gap>
 graph	0:55:43		1	32	-	120x-
@@ -100,3 +105,7 @@ graph	3600:9:9	0:9:9	3	32	9:9	79x-|1x9:9|39x-|1x9:9
 graph	100000:50:40	0:200:200|99960:50:40	24	64	50:40	119x-|1x50:40
 graph	5:300:200	0:300:200	1	384	300:200	119x-|1x300:200
 graph	5:600:200	0:600:200	1	768	600:200	119x-|1x600:200
+graph	5:64:64	0:64:64	1	64	64:64	119x-|1x64:64
+graph	5:65:64	0:64:64	1	96	64:64	119x-|1x64:64
+graph	5:512:64	0:64:64	1	512	64:64	119x-|1x64:64
+graph	172800:90:70	87090:30:10|87150:90:70	24	96	30:10	1x30:10|118x-|1x90:70

@@ -1,9 +1,11 @@
 // The history of internal RAM as the columns a graph can show. The watch does the same in
-// apps/monitor/application/memory_graph.cpp; apps/monitor/tests/memory_page_cases.tsv holds both to it.
+// apps/monitor/application/memory_graph.cpp, with as many columns, because how far back the graph and its lowest
+// figures reach depends on them; apps/monitor/tests/memory_page_cases.tsv holds both to it.
 //
 // Each column keeps the lowest figures of its time, because the low points are what matters. The time axis is as
 // short as the history allows.
 
+const COLUMNS = 120;
 const HOURS = [1, 3, 6, 12, 24];
 const TOPS = [32, 64, 96, 128, 192, 256, 384, 512];
 
@@ -15,18 +17,19 @@ const lower = (column, free, largest) => (column
 
 // memory: the answer of GET /api/memory. Its reading of this moment ends the graph: the last sample can be a minute
 // old, and the graph must not end at other figures than those shown beside it. Without a history there is no graph.
-// count: a divisor of 3600, for whole seconds in each column. columns: {free, largest} in KB, oldest first, or null where the watch slept or was off.
-export function memoryGraph(memory, count = 240) {
-  const { uptime_s: uptimeS, history: { every_s: every, at_s: at, free_kb: free, largest_kb: largest } } = memory;
-  const firstOf = (hours) => Math.floor(uptimeS / (hours * 3600 / count)) + 1 - count;
-  const isShown = (atS, hours) => Math.floor(atS / (hours * 3600 / count)) >= firstOf(hours);
+// columns: {free, largest} in KB, oldest first, or null where the watch slept or was off.
+export function memoryGraph(memory) {
+  const { uptime_s: uptimeS, history } = memory;
+  const { every_s: every, at_s: at, free_kb: free, largest_kb: largest } = history;
+  const firstOf = (hours) => Math.floor(uptimeS / (hours * 3600 / COLUMNS)) + 1 - COLUMNS;
+  const isShown = (atS, hours) => Math.floor(atS / (hours * 3600 / COLUMNS)) >= firstOf(hours);
   const hours = at.length ? HOURS.find((h) => isShown(at[0], h)) ?? HOURS.at(-1) : HOURS[0];
-  const seconds = hours * 3600 / count, first = firstOf(hours);
-  const columns = Array(count).fill(null);
+  const seconds = hours * 3600 / COLUMNS, first = firstOf(hours);
+  const columns = Array(COLUMNS).fill(null);
   let lowest = null, highest = 0;
   const add = (atS, end, freeKb, largestKb) => {
     const from = Math.max(Math.floor(atS / seconds) - first, 0);
-    const to = Math.min(Math.floor((end - 1) / seconds) - first, count - 1);
+    const to = Math.min(Math.floor((end - 1) / seconds) - first, COLUMNS - 1);
     if (from > to) return;
     for (let column = from; column <= to; column++) columns[column] = lower(columns[column], freeKb, largestKb);
     lowest = lower(lowest, freeKb, largestKb);

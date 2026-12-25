@@ -34,3 +34,8 @@ bool read_memory_page(MemoryPageData &out)
     out = memory_page_data(std::move(memory));
     return true;
 }
+
+bool has_room_for_a_message()
+{
+    return memory_has_room_for(HeapToAsk::kPsram, kMessageRoom);
+}

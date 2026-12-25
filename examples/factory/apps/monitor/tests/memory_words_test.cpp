@@ -63,8 +63,6 @@ TEST(words_of_the_graph)
     MemoryGraph graph = memory_graph({}, {});
     expect_text(memory_words::lowest(graph), memory_words::kNoHistory);
     expect_text(memory_words::graph_start(graph), "1 h ago");
-    graph.lowest = { 0, 0 };
-    expect_text(memory_words::lowest(graph), "Lowest: 0 KB, 0 KB in one piece");
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

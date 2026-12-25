@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sampleDay, DAY_UPTIME_S } from './memory_sample_day.mjs';
 import { createMockMemory } from './web_mock_memory.mjs';
+import { wholeAnswer } from '../web/apps/monitor/memory_answer.js';
 import { columnAge, memoryGraph } from '../web/apps/monitor/memory_graph.js';
 import * as words from '../web/apps/monitor/memory_words.js';
 
@@ -31,7 +32,7 @@ const answer = (samples, uptime_s, { free_kb, largest_kb } = samples.at(-1)) => 
 
 function graphFields(now, samples) {
   const sample = (text) => { const [at_s, free_kb, largest_kb] = numbers(text); return { at_s, free_kb, largest_kb }; };
-  const { hours, top, lowest, columns } = memoryGraph(answer(list(samples).map(sample), sample(now).at_s, sample(now)), 120);
+  const { hours, top, lowest, columns } = memoryGraph(answer(list(samples).map(sample), sample(now).at_s, sample(now)));
   return [String(hours), String(top), figures(lowest), inStretches(columns)];
 }
 
@@ -49,6 +50,7 @@ const RUN = {
   failure_age: (uptimeS, uptimeMs) => [String(words.failureAge(+uptimeS, +uptimeMs))],
   not_recorded: (count) => [words.notRecorded(+count)],
   order: orderedNames,
+  lowest: (free, largest) => [words.lowest({ lowest: { free: +free, largest: +largest } })],
   graph: graphFields,
 };
 
@@ -68,14 +70,14 @@ test('the shared cases hold every text and no function nobody runs', () => {
   assert.deepEqual([...new Set(cases.map(([of]) => of))].sort(), Object.keys(RUN).sort());
 });
 
-test('a day in twice as many columns as on the watch still shows its one bad minute and the night', () => {
+test('a day still shows its one bad minute and the night', () => {
   const graph = memoryGraph(answer(sampleDay(), DAY_UPTIME_S));
-  assert.equal(graph.columns.length, 240);
+  assert.equal(graph.columns.length, 120);
   assert.equal(graph.hours, 24);
   assert.deepEqual(graph.lowest, { free: 21, largest: 9 });
   assert.equal(graph.columns.filter((column) => column?.largest === 9).length, 1);
   const night = graph.columns.filter((column) => !column).length;
-  assert.ok(night >= 69 && night <= 70, `${night} empty columns for 7 hours of 6 minutes each`);
+  assert.ok(night >= 34 && night <= 35, `${night} empty columns for 7 hours of 12 minutes each`);
 });
 
 test('the mock device reads now what its history ends with', () => {
@@ -85,8 +87,31 @@ test('the mock device reads now what its history ends with', () => {
 
 test('the age of a column is that of its middle', () => {
   const graph = memoryGraph(answer([{ at_s: 0, free_kb: 1, largest_kb: 1 }], 30));
-  assert.equal(columnAge(graph, 239), 8);                     // 15 s wide
-  assert.equal(columnAge(graph, 0), 3593);
+  assert.equal(columnAge(graph, 119), 15);                    // 30 s wide
+  assert.equal(columnAge(graph, 0), 3585);
+});
+
+test('a watch that takes a sample every two minutes has no gaps between them', () => {
+  const memory = answer([{ at_s: 0, free_kb: 90, largest_kb: 70 }, { at_s: 240, free_kb: 80, largest_kb: 60 }], 600);
+  memory.history.every_s = 120;
+  assert.equal(inStretches(memoryGraph(memory).columns), '99x-|8x90:70|4x80:60|8x-|1x80:60');
+});
+
+test('an answer that lacks something is refused, whatever it is', () => {
+  const whole = () => ({ ...answer([{ at_s: 0, free_kb: 90, largest_kb: 70 }], 30), failures: [], apps: [], dropped: 0 });
+  const kept = whole();
+  assert.equal(wholeAnswer(kept), kept);
+  for (const part of ['uptime_s', 'free', 'largest', 'failures', 'apps', 'history']) {
+    assert.throws(() => wholeAnswer({ ...whole(), [part]: undefined }), /not complete/, part);
+  }
+  for (const part of ['every_s', 'at_s', 'free_kb', 'largest_kb']) {
+    const memory = whole();
+    delete memory.history[part];
+    assert.throws(() => wholeAnswer(memory), /not complete/, part);
+  }
+  for (const other of [null, undefined, '', '{"uptime_s":30,"free":9', []]) assert.throws(() => wholeAnswer(other), /not complete/);
+  assert.throws(() => wholeAnswer({ ...whole(), history: { ...whole().history, free_kb: [] } }), /not complete/);
+  assert.throws(() => wholeAnswer({ ...whole(), history: { ...whole().history, free_kb: [null] } }), /not complete/);
 });
 
 test('sorting leaves the report as it was', () => {
@@ -101,5 +126,4 @@ test('a task without a name is left out', () => {
 
 test('no history says so instead of figures', () => {
   assert.equal(words.lowest(memoryGraph(answer([], 100, { free_kb: 90, largest_kb: 70 }))), words.TEXT.noHistory);
-  assert.equal(words.lowest({ lowest: { free: 0, largest: 0 } }), 'Lowest: 0 KB, 0 KB in one piece');
 });

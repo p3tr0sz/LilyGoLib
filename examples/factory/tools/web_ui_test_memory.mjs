@@ -7,8 +7,9 @@ const LONG_NAME = 'An app with a very long name <b>';                 // 31 char
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 2, mobile: true };
 const WIDE = { width: 1720, height: 1000, deviceScaleFactor: 1, mobile: false };
 
-const row = (app, counted, worst_free, worst_largest) => ({ app, opens: 3, refusals: 1, failures: 0, counted, last_free: worst_free,
-  worst_free, last_largest: worst_largest, worst_largest });
+// The last time was never as bad as the worst one.
+const row = (app, counted, worst_free, worst_largest) => ({ app, opens: 3, refusals: 1, failures: 0, counted,
+  last_free: counted ? worst_free + 512 : 0, worst_free, last_largest: counted ? worst_largest + 256 : 0, worst_largest });
 
 const NOTHING = { uptime_s: 3, free: 90000, largest: 70000, failures: [], dropped: 0, apps: [],
   history: { every_s: 60, at_s: [], free_kb: [], largest_kb: [] } };
@@ -34,7 +35,7 @@ const FAKE_WATCH = `
       if (path !== '/api/memory') return realFetch(path, options);
       window.$asked++;
       if (window.$answer.away) throw new TypeError('Failed to fetch');
-      return new Response(JSON.stringify(window.$answer.body), { status: window.$answer.status ?? 200 });
+      return new Response(window.$answer.text ?? JSON.stringify(window.$answer.body), { status: window.$answer.status ?? 200 });
     };
   }`;
 const BUSY = { status: 503, body: { error: 'busy', message: 'not enough memory for the report; try again' } };
@@ -50,6 +51,7 @@ export async function testMemoryPanel(page) {
     await testFull(page);
     await testNarrowAndWide(page);
     await testBusyAndAway(page);
+    await testCutOff(page);
     await testStaysOpen(page);
   } finally {
     await js('sessionStorage.removeItem("memoryAnswer"); return true;');
@@ -96,12 +98,15 @@ async function testFull(page) {
   await show(page, { body: fullReport() });
   await waitFor(`${LISTS}[0]?.querySelector('tbody tr')`);
   const sizes = await columnText(page, 0, 0), apps = await columnText(page, 1, 0), changes = await columnText(page, 1, 1);
+  const pieces = await columnText(page, 1, 2), last = await columnText(page, 1, 3);
   check('Memory: 16 failures, the newest first', sizes.split('|').length === 16 && sizes.startsWith('16 KB|15 KB') && sizes.endsWith('|1 KB'), sizes);
   check('Memory: a failure without task or app', (await columnText(page, 0, 1)).endsWith('wifi|–') && (await columnText(page, 0, 2)).endsWith('|none'));
   check('Memory: when it was, and how many were not recorded', (await columnText(page, 0, 3)).startsWith('1 min ago|2 min ago')
     && await js(`return ${LISTS}[0].textContent.includes('2 more were not recorded.');`));
   check('Memory: the app that lost most first, the never measured one last', apps === `${LONG_NAME}|Alarm|Timer|Gains|Never`, apps);
   check('Memory: changes in words, none for the never measured one', changes === '-4 KB|0 B|0 B|+2 KB|–', changes);
+  check('Memory: the worst change of the largest piece', pieces === '-1 KB|0 B|0 B|0 B|–', pieces);
+  check('Memory: and the last change beside the worst', last === '-3.5 KB|+512 B|+512 B|+2.5 KB|–', last);
   check('Memory: with history nothing covers the graph', await js('return !document.querySelector(".mem-none").checkVisibility();'));
   await testPointing(page);
   await scrollToMemory(page);
@@ -149,8 +154,20 @@ async function testBusyAndAway(page) {
   check('Memory: busy later keeps what is there', await says(TEXT.busy) && await contentShown());
   await answerNow(page, { away: true });
   check('Memory: a watch that is away says so', await says('The watch is not answering. Trying again.') && await contentShown());
+  await answerNow(page, { body: { ...fullReport(), history: undefined } });
+  const incomplete = 'The answer of the watch is not complete. Trying again.';
+  check('Memory: an answer without its history says so', await says(incomplete) && await contentShown());
+  await answerNow(page, { body: { ...fullReport(), failures: [null] } });
+  check('Memory: an answer that cannot be shown is not passed over in silence',
+    await says('The answer of the watch cannot be shown. Trying again.'));
   await answerNow(page, { body: NOTHING });
   check('Memory: and is asked again', await says('') && await waitFor('!document.querySelector(".mem-lists table")'));
+}
+
+async function testCutOff(page) {
+  const { waitFor, check } = page;
+  await show(page, { text: JSON.stringify(fullReport()).slice(0, 900) });
+  check('Memory: a first answer that was cut off says so', await waitFor(`${STATUS} === 'The answer of the watch is not complete. Trying again.'`));
 }
 
 async function testStaysOpen(page) {

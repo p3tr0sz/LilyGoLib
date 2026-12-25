@@ -81,6 +81,27 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     return number;
 }
 
+/* Lies over the lower end of the view wherever the page is scrolled to, and moves nothing. Made with its text, because
+ * it is needed when there is no memory. Hidden at first. */
+lv_obj_t *busy_message(lv_obj_t *content)
+{
+    lv_obj_t *message = made(lv_label_create(content));
+    lv_obj_add_flag(message, (lv_obj_flag_t)(LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN));
+    lv_label_set_text(message, memory_words::kBusy);
+    lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(message, LV_PCT(90));
+    lv_obj_set_style_text_font(message, look::kCaptionFont, 0);
+    lv_obj_set_style_text_color(message, look::text(), 0);
+    lv_obj_set_style_text_align(message, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_bg_color(message, look::message(), 0);
+    lv_obj_set_style_bg_opa(message, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(message, 28, 0);
+    lv_obj_set_style_pad_hor(message, 28, 0);
+    lv_obj_set_style_pad_ver(message, 14, 0);
+    lv_obj_align(message, LV_ALIGN_BOTTOM_MID, 0, -24);
+    return message;
+}
+
 struct TimerDeleter {
     void operator()(lv_timer_t *timer) const { lv_timer_delete(timer); }
 };
@@ -123,6 +144,7 @@ void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
     no_apps_ = statement(card);
     about_apps_ = paragraph(card, "");
     apps_.start(card);
+    busy_ = busy_message(content);
     show(data);
     timer_.reset(made(lv_timer_create([](lv_timer_t *timer) {
         static_cast<MemoryPage *>(lv_timer_get_user_data(timer))->refresh();
@@ -132,7 +154,6 @@ void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
 void MemoryPage::build_graph_card(lv_obj_t *content)
 {
     lv_obj_t *card = made(ui_create_card(content, nullptr));
-    busy_ = statement(card);
     lv_obj_t *numbers = box(card, LV_PCT(100), LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_bottom(numbers, 12, 0);
     free_ = headline(numbers, memory_words::kFree, look::text(), 3);
@@ -155,12 +176,12 @@ void MemoryPage::refresh()
     } catch (const std::bad_alloc &) {
         /* Another task was faster. */
     }
-    say(busy_, memory_words::kBusy);
+    lv_obj_remove_flag(busy_, LV_OBJ_FLAG_HIDDEN);
 }
 
 void MemoryPage::show(const MemoryPageData &data)
 {
-    say(busy_, "");
+    lv_obj_add_flag(busy_, LV_OBJ_FLAG_HIDDEN);
     ui_label_set_text_if_changed(free_, memory_words::amount((uint32_t)data.now.free).c_str());
     ui_label_set_text_if_changed(largest_, memory_words::amount((uint32_t)data.now.largest).c_str());
     graph_.show(data.graph);
@@ -179,7 +200,6 @@ void MemoryPage::show_failures(const MemoryPageData &data)
         failures_.show(i, { memory_words::failure_title(data.failures[i]),
                             memory_words::failure_detail(data.failures[i], data.uptime_s), "" });
     }
-    failures_.end_at(data.failures.size());
 }
 
 void MemoryPage::show_apps(const MemoryPageData &data)
@@ -190,7 +210,6 @@ void MemoryPage::show_apps(const MemoryPageData &data)
         const AppRamRow &app = data.apps[i];
         apps_.show(i, { app.app, memory_words::app_detail(app), memory_words::app_change(app) });
     }
-    apps_.end_at(data.apps.size());
 }
 
 /* The page ends with its content: swiped away, or deleted with the Monitor below it. */
@@ -223,7 +242,8 @@ void open_memory_page(lv_obj_t *from)
     } catch (const std::bad_alloc &) {
         /* Another task was faster. */
     }
-    ui_toast("Not enough memory");
+    /* With even less there is no way to say so: the page just does not open. */
+    if (has_room_for_a_message()) ui_toast("Not enough memory");
 }
 
 #endif /* ARDUINO_T_WATCH_S3_ULTRA */

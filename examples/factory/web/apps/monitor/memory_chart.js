@@ -88,7 +88,10 @@ export function memoryChart() {
   });
   canvas.addEventListener('pointerleave', () => { if (graph) point(null); });
   const none = h('p', { class: 'mem-none' }, TEXT.noHistory);
-  const el = h('div', {}, h('div', { class: 'mem-axis' }, top, pointed), h('div', { class: 'mem-plot' }, canvas, none), h('div', { class: 'mem-axis' }, start, h('span', {}, 'now')));
+  const el = h('div', {},
+    h('div', { class: 'mem-axis' }, top, pointed),
+    h('div', { class: 'mem-plot' }, canvas, none),
+    h('div', { class: 'mem-axis' }, start, h('span', {}, 'now')));
   return {
     el,
     redraw,

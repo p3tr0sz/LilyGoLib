@@ -19,8 +19,6 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);
  * value. */
 lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title, const char *detail,
                                     const char *value, lv_color_t color, lv_event_cb_t callback, void *user_data);
-/* Together with the divider under it. */
-void ui_card_row_set_hidden(lv_obj_t *row, bool hidden);
 /* Repaints only when the text is another one. */
 void ui_label_set_text_if_changed(lv_obj_t *label, const char *text);
 
@@ -38,6 +36,7 @@ constexpr const lv_font_t *kNumberFont = &font_latin_48;
 inline lv_color_t accent() { return lv_color_hex(ui_active_accent); }
 inline lv_color_t text() { return lv_color_white(); }
 inline lv_color_t quiet_text() { return lv_color_hex(0xA0A0A0); }
+inline lv_color_t message() { return lv_color_hex(0x2A2A2A); }
 inline lv_color_t line() { return lv_color_hex(0x333333); }
 
 }  // namespace look
