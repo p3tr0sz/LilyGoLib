@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Checks, sleep, withFreshWatch } from './fresh_watch.mjs';
+import { Checks, makeCard, sleep, withFreshWatch, withWatchOn } from './fresh_watch.mjs';
 
 const checks = new Checks();
 const folder = mkdtempSync(join(tmpdir(), 'fresh_watch_test.'));
@@ -67,6 +67,12 @@ const taken = whenStarted().then(() => listen(other, port, '127.0.0.1'));
 await refuses('pairing with another simulator is noticed', standIn('sleeps', 'exec sleep 60'), port, /ended \(SIGKILL\)/);
 await taken;
 await close(other);
+
+const card = makeCard();
+const saves = standIn('saves', 'echo x >> saved\nexit 3');
+for (let start = 0; start < 2; start++) await withWatchOn(card, { program: saves, port }, () => {}).catch(() => {});
+checks.check('a watch started again has what it saved before', readFileSync(join(card, 'saved'), 'utf8') === 'x\nx\n', 'the card is another one');
+rmSync(card, { recursive: true, force: true });
 
 rmSync(folder, { recursive: true, force: true });
 checks.exit();

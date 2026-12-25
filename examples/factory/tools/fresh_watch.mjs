@@ -1,4 +1,5 @@
-// A simulator on a fresh card for one test: starts it, pairs, touches the screen, takes pictures.
+// A simulator for one test, on a fresh card or on a given one: starts it, pairs, touches the screen, takes
+// pictures.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
@@ -84,6 +85,7 @@ class Watch {
 
   openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
   launch = (name) => this.call('POST', '/api/_dev/launch', { name });
+  wake = () => this.call('POST', '/api/input', { type: 'button', name: 'wake' });
   tap = (x, y) => this.call('POST', '/api/input', { type: 'tap', x, y });
   swipe = (x, y, x2, y2) => this.call('POST', '/api/input', { type: 'swipe', x, y, x2, y2 });   // about 350 ms
 
@@ -116,11 +118,16 @@ class Watch {
   }
 }
 
-// pictures: a folder that gets every picture as a PNG, or null.
-export async function withFreshWatch({ program, port, pictures }, work) {
-  await refuseIfTaken(port);
+export function makeCard() {
   const card = mkdtempSync(join(tmpdir(), 'fresh_watch.'));
   execFileSync(join(TOOLS, 'make_test_card.sh'), [card]);
+  return card;
+}
+
+// The card stays, so the next watch on it is the same one started again.
+// pictures: a folder that gets every picture as a PNG, or null.
+export async function withWatchOn(card, { program, port, pictures }, work) {
+  await refuseIfTaken(port);
   const sim = spawn(resolve(program), [], { cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: 'ignore' });
   const ended = new Promise((done) => sim.once('exit', done));
   try {
@@ -130,6 +137,14 @@ export async function withFreshWatch({ program, port, pictures }, work) {
   } finally {
     sim.kill('SIGKILL');
     await ended;
+  }
+}
+
+export async function withFreshWatch(simulator, work) {
+  const card = makeCard();
+  try {
+    return await withWatchOn(card, simulator, work);
+  } finally {
     rmSync(card, { recursive: true, force: true });
   }
 }
