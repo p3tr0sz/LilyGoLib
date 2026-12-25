@@ -42,14 +42,14 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   purpose: LVGL needs memory for that in many places, and one refused request restarts the watch. **Decided:** the shell
   holds 64 KB of PSRAM while an app is open and frees it as the first step of closing (LVGL allocates with `ps_malloc` on
   the watch). The worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. Built in `unit/app-memory`.
-  Follow-ups that may still come: two tests, and what the reviewer finds in the keyboard fix (36a2c53). Tests of the
+  The review of the
+  keyboard fix (36a2c53) is finished: sound for closing; a small follow-up is being written for two older gaps that no
+  screen reaches today (a card that escapes its page, a key tapped after its field is gone) and three small points. Tests of the
   reviewers are in `review-tests/contract/`.
-- `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
-  already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
-  deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding.
-  Review of 426c89d finished: one serious finding (nothing checks that PSRAM still has room for the page after the
-  buffers were taken) and six minor ones, all being fixed; tests in `review-tests/app-memory/`. Now it gets the reserve for closing, see above, and merges `unit/contract`;
-  the same reviewer then checks what is new since 426c89d. Watch and pager are built once after that.
+- `unit/app-memory`: declared buffers and declared need, allocated after the resources are taken, freed after the page is
+  deleted; 64 KB kept back for closing; and an app opens only with 64 KB of room for its page. All seven findings of the
+  review of 426c89d are fixed (b616303), read by the coordinator. The same reviewer checks what is new since then, while
+  `feat/app-platform` is merged into it. Then watch and pager builds, once. Tests in `review-tests/app-memory/`.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Started from 426c89d of `unit/app-memory`. The users are listed and the
   design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
@@ -58,8 +58,10 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 - `unit/qr-code`: **ready**, two reviews, read by the coordinator. `feat/app-platform` with the contract is merged into it,
   its tests are running on that; it is merged when the checks of `unit/contract` are through. Not run yet: mock tests,
   pager build, screenshots of the other apps; they come with the checks after the merge.
-- `unit/test-tools`: host tests that compile only what changed, on several cores, and find new tests by themselves; a check
-  for test helpers with the same name; `run_app_tests.sh <id>`. Being written, from 5c3af93.
+- `unit/test-tools`: all five parts are committed: the host tests compile only what changed (main script 123 s before,
+  45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
+  `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
+  untested logic. It merges `feat/app-platform` once QR Code is in, then the coordinator reads it.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
   worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
@@ -218,6 +220,8 @@ With a real card: none yet.
 
 ## Review findings not fixed
 
+- `unit/contract`: a lift record of the keyboard that outlives its page and names a card at an address used again: the card
+  is not put back. Contrived, only in the reviewer's test.
 - `unit/memory`: with no memory left at all, a `throw` anywhere in the firmware still restarts the watch, because the
   C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
   a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
