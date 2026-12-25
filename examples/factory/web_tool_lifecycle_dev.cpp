@@ -33,6 +33,7 @@
 #include "lifecycle/resources/bluetooth_resource.h"
 #include "lifecycle/resources/nfc_resource.h"
 #include "lifecycle/resources/wifi_resource.h"
+#include "lifecycle/watch_parts.h"
 
 #include <chrono>
 #include <memory>
@@ -45,6 +46,9 @@ static const app_resource_t *const COUNTED_RESOURCES[] = {
 #if FACTORY_HAS_NFC
     &nfc_resource,
 #endif
+    &microphone_part.counted,
+    &speaker_part.counted,
+    &lora_radio_part.counted,
     NULL,
 };
 

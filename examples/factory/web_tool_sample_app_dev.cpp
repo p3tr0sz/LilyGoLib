@@ -8,6 +8,7 @@
 #include "ui_watch_shell.h"
 #include "apps/sample/sample_app.h"
 #include "lifecycle/app_resource.h"
+#include "lifecycle/watch_parts.h"
 #include "services/memory/memory.h"
 #include "shell/app_host.h"
 
@@ -124,6 +125,14 @@ static AppDescription sample_on(AppFrame frame)
     return sample;
 }
 
+/* The sample app in the place of an app that this build does not have, holding what that one declares. */
+static AppDescription sample_with(const app_resource_t *const *resources)
+{
+    AppDescription sample = sample_on(AppFrame::TitledPage);
+    sample.resources = resources;
+    return sample;
+}
+
 struct Opening {
     const char *action;
     const AppDescription app;
@@ -137,6 +146,10 @@ static const Opening *find_opening(const std::string &action)
         { "open", sample_on(AppFrame::TitledPage), false },
         { "open_whole_screen", sample_on(AppFrame::WholeScreen), false },
         { "open_without_memory", sample_on(AppFrame::TitledPage), true },
+        { "open_as_recorder", sample_with(recording_app_resources), false },
+        { "open_as_player", sample_with(speaker_app_resources), false },
+        { "open_as_mic", sample_with(listening_app_resources), false },
+        { "open_as_lora", sample_with(lora_app_resources), false },
     };
     for (const Opening &known : openings) {
         if (action == known.action) return &known;
@@ -242,7 +255,8 @@ bool web_sample_app_dev_handle(web_req_t *r)
         open_sample(*opening);
     } else if (!run_action(action)) {
         web_resp_error(r, 400, "bad_request",
-                       "action: open, open_whole_screen, open_without_memory, page, field, work, fail or close");
+                       "action: open, open_whole_screen, open_without_memory, open_as_recorder, open_as_player, "
+                       "open_as_mic, open_as_lora, page, field, work, fail or close");
         return true;
     }
     answer_trace(r);
