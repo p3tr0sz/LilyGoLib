@@ -1323,8 +1323,8 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('back closes it', s?.app === '' && s.held?.length === 0, s);
   const lines = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
   check('internal RAM logged at open and close',
-    lines.some((t) => /^open 'timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
-    lines.some((t) => /^close 'timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
+    lines.some((t) => /^open 'Timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
+    lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
     lines.slice(-6));
 
   // An app also opens by its id, and by a name it had in older firmware; what comes back is its name.
@@ -1491,7 +1491,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json?.gates);
   const refusals = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
   check('the refusal is logged with its reason',
-    refusals.includes("refused 'ble-scan': Bluetooth refused (simulator test)."), refusals.slice(-4));
+    refusals.includes("refused 'BLE Scanner': Bluetooth refused (simulator test)."), refusals.slice(-4));
   await new Promise((x) => setTimeout(x, 400));
   await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
   await new Promise((x) => setTimeout(x, 600));
@@ -1523,7 +1523,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     check('BLE Scanner refused while the Sniffer runs, and Wi-Fi keeps running',
       r.json?.app === '' && r.json.holders?.Bluetooth === 0 && wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json);
     wifiLog = await logLines();
-    check('the refusal names the tool to stop', wifiLog.includes("refused 'ble-scan': Stop Wi-Fi Sniffer first."), wifiLog.slice(-3));
+    check('the refusal names the tool to stop', wifiLog.includes("refused 'BLE Scanner': Stop Wi-Fi Sniffer first."), wifiLog.slice(-3));
     await new Promise((x) => setTimeout(x, 400));
     await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
     await new Promise((x) => setTimeout(x, 600));
@@ -1563,9 +1563,9 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     s = await closeApp();
     check('back gives NFC back', s?.app === '' && s.held?.length === 0 && s.holders?.NFC === 0, s);
     let log = await logText();
-    const opened = log.findLastIndex((t) => t.startsWith("open 'nfc':"));
+    const opened = log.findLastIndex((t) => t.startsWith("open 'NFC':"));
     const off = log.findLastIndex((t) => t === 'NFC stopped and powered off');
-    const closed = log.findLastIndex((t) => t.startsWith("close 'nfc':"));
+    const closed = log.findLastIndex((t) => t.startsWith("close 'NFC':"));
     check('closing NFC stops the front-end and powers it off', opened >= 0 && opened < off && off < closed, log.slice(-4));
     r = await call('POST', '/api/nfc/scan', { seconds: 10 });
     check('web NFC reads once the app has closed', r.status === 200 && r.json?.ok === true, r.json);
@@ -1587,7 +1587,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     r = await call('POST', '/api/_dev/launch', { name: 'NFC' });
     check('a refused NFC app does not open', r.json?.app === '' && r.json.held?.length === 0 && r.json.holders?.NFC === 0, r.json);
     log = await logText();
-    check('the refusal is logged', log.includes("refused 'nfc': NFC refused (simulator test)."), log.slice(-3));
+    check('the refusal is logged', log.includes("refused 'NFC': NFC refused (simulator test)."), log.slice(-3));
     await call('POST', '/api/input', { type: 'tap', x: 251, y: 205 });
     await call('POST', '/api/_dev/refuse', { resource: 'NFC' });
     r = await call('POST', '/api/nfc/scan', { seconds: 10 });
