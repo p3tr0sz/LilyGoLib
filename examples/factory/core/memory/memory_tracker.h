@@ -26,9 +26,10 @@ class MemoryListener {
 public:
     /* One line for the log about one failed allocation. */
     virtual void allocation_failed(const char *line) = 0;
-    /* The largest block is under the level now. Once per fall, and only when there is MemoryLimits::room_to_tell;
-     * if this still throws std::bad_alloc, nobody was told, and it is called again at a later check. */
-    virtual void memory_low(internal_ram_t now) = 0;
+    /* The largest block is under the level now. Called only when there is MemoryLimits::room_to_tell. true: the
+     * person was told, once per fall. If this returns false or throws std::bad_alloc, nobody was, and it is
+     * called again at a later check. */
+    virtual bool memory_low(internal_ram_t now) = 0;
 
 protected:
     ~MemoryListener() = default;

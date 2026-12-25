@@ -12,13 +12,15 @@
 #include "web_tools.h"
 #endif
 
-static void tell_memory_is_low(const char *title, const char *text)
+static bool tell_memory_is_low(const char *title, const char *text)
 {
+    if (ui_msg_is_open()) return false;      /* a second message would not be shown, yet be kept in the list */
 #if FACTORY_WEB
     web_notify_raise(title, text, "warn", true, true);      /* on the UI thread, as poll() is */
 #else
     ui_msg_pop_up(title, text);
 #endif
+    return true;
 }
 
 void memory_tracking_connect(void)

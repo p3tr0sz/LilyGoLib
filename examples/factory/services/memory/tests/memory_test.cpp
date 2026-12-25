@@ -14,6 +14,7 @@
 #include "tools/lifecycle_test_platform.h"
 
 static std::string s_logged, s_warned;
+static bool s_message_open = false;
 static uint32_t s_now_ms = 0;
 
 static void run_for(uint32_t ms)
@@ -28,7 +29,11 @@ TEST(service_writes_failures_of_start_up_to_flash_and_the_log)
     const std::string root = log_folder.substr(0, log_folder.size() - 4);
     test_platform_set_ram(50000, 30000);
     memory_tracking::begin({ [](const char *line) { s_logged += line; },
-                             [](const char *title, const char *text) { s_warned += std::string(title) + "|" + text; } });
+                             [](const char *title, const char *text) {
+                                 if (s_message_open) return false;
+                                 s_warned += std::string(title) + "|" + text;
+                                 return true;
+                             } });
     memory_fakes_ring()->record(4096, 0x804, "malloc", "setup", 5);       /* flash is not mounted yet */
     memory_fakes_set_flash_root(root.c_str());
     run_for(100);
@@ -47,6 +52,10 @@ TEST(service_does_not_warn_while_bluetooth_can_still_start)
 TEST(service_warns_in_words_when_the_largest_block_is_too_small)
 {
     test_platform_set_ram(50000, 12 * 1024);
+    s_message_open = true;
+    run_for(5000);
+    EXPECT_TRUE(s_warned.empty());
+    s_message_open = false;
     run_for(5000);
     EXPECT_STREQ(s_warned.c_str(), "Memory is low|Bluetooth may not start: 12 KB in one piece, it needs 20 KB. "
                                    "Restarting the watch frees memory.");

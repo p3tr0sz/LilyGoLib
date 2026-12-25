@@ -87,8 +87,7 @@ void MemoryTracker::check_low_memory()
     /* Telling takes memory, just now when there is little: still ringing, so the next check tries again. */
     if (!memory_has_room_for(MemoryKind::kPsram, room_to_tell_)) return;
     try {
-        listener_.memory_low(now);
-        alarm_.told();
+        if (listener_.memory_low(now)) alarm_.told();
     } catch (const std::bad_alloc &) {
         /* Another task was faster. */
     }

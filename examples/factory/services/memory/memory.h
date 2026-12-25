@@ -17,7 +17,8 @@ namespace memory_tracking {
 
 struct Callbacks {
     void (*log)(const char *line);                      /* a failed allocation */
-    void (*memory_low)(const char *title, const char *text);     /* tell the person, once per fall */
+    /* Tell the person, once per fall. false: not possible just now, so it is called again a little later. */
+    bool (*memory_low)(const char *title, const char *text);
 };
 
 void begin(const Callbacks &callbacks);

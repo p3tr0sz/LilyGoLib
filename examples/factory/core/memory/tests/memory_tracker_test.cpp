@@ -21,11 +21,16 @@ namespace {
 struct Heard final : MemoryListener {
     std::vector<std::string> lines;
     std::vector<size_t> low;
+    bool busy = false;                           /* something else covers the screen */
+    int asked = 0;
     void allocation_failed(const char *line) override { lines.push_back(line); }
-    void memory_low(internal_ram_t now) override
+    bool memory_low(internal_ram_t now) override
     {
+        asked++;
+        if (busy) return false;
         const std::string text(100, 'x');        /* as a real notice, which is made of strings */
         low.push_back(now.largest);
+        return true;
     }
 };
 
@@ -282,6 +287,31 @@ TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given
     EXPECT_TRUE(watch.heard.low.empty());
     watch.run_for(10000);
     EXPECT_EQ(watch.heard.low.size(), 1u);
+}
+
+TEST(tracker_repeats_a_low_memory_notice_that_could_not_be_shown_until_it_was)
+{
+    Watch watch;
+    s_ram.largest = 12000;
+    watch.heard.busy = true;
+    watch.run_for(10000);
+    EXPECT_EQ(watch.heard.asked, 5);                     /* every 2 s, not every loop */
+    watch.heard.busy = false;
+    watch.run_for(10000);
+    EXPECT_EQ(watch.heard.low.size(), 1u);
+    EXPECT_EQ(watch.heard.asked, 6);
+}
+
+TEST(tracker_drops_a_low_memory_notice_that_is_no_longer_true)
+{
+    Watch watch;
+    s_ram.largest = 12000;
+    watch.heard.busy = true;
+    watch.run_for(3000);
+    s_ram.largest = 30000;
+    watch.heard.busy = false;
+    watch.run_for(3000);
+    EXPECT_TRUE(watch.heard.low.empty());
 }
 
 TEST(tracker_does_not_tell_about_low_memory_before_there_is_room_for_the_popup)

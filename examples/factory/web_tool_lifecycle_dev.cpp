@@ -3,10 +3,11 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch}: the open
- *                                              app, what its lease holds, the holders of each
- *                                              shared resource, the state of each gate (Wi-Fi)
- *                                              and of the user's Wi-Fi switch
+ *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
+ *                                              the open app, what its lease holds, the holders of
+ *                                              each shared resource, the state of each gate (Wi-Fi)
+ *                                              and of the user's Wi-Fi switch, and whether a pop-up
+ *                                              message is on the screen
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
@@ -98,6 +99,8 @@ static std::string lifecycle_json(void)
         }
         j += "},\"wifi_switch\":";
         j += wifi_switch_is_on() ? "true" : "false";
+        j += ",\"message_open\":";
+        j += ui_msg_is_open() ? "true" : "false";
     });
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());

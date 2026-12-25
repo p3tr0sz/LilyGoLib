@@ -86,16 +86,36 @@ async function testLeak(watch) {
   check('memory: the app that lost most comes first', (await memory()).apps[0].app === APP);
 }
 
-async function testLowMemory({ call, check, set, until }) {
-  const notices = async () => (await call('GET', '/api/notify')).json.items.filter((n) => n.title === 'Memory is low').length;
+const messageOpen = async ({ call }) => (await call('GET', '/api/_dev/resources')).json?.message_open === true;
+
+// A tap anywhere closes it.
+async function closeMessage(watch) {
+  for (let attempt = 0; attempt < 5 && (await messageOpen(watch)); attempt++) {
+    await watch.call('POST', '/api/input', { type: 'tap', x: 205, y: 250 });
+    await watch.until(() => messageOpen(watch), (open) => !open, 1500);
+  }
+}
+
+async function testLowMemory(watch) {
+  const { call, check, set, until } = watch;
+  const told = async () => (await call('GET', '/api/notify')).json.items.filter((n) => n.title === 'Memory is low').length;
+  const twoChecks = () => new Promise((done) => setTimeout(done, 4500));          // it looks every 2 s
+  await closeMessage(watch);
   await set({ free: 60000, largest: 40000 });
-  await new Promise((done) => setTimeout(done, 2500));              // it looks every 2 s
-  const before = await notices();
+  await twoChecks();
+  const before = await told();
+  await call('POST', '/api/notify', { title: 'In the way', vibrate: false });
   await set({ free: 60000, largest: 12000 });
-  await until(notices, (n) => n > before);
-  await new Promise((done) => setTimeout(done, 4500));
-  const after = await notices();
-  check('memory: low memory is told once', after === before + 1, { before, after });
+  await twoChecks();
+  check('memory: low memory waits while another message is open', (await told()) === before, { before, now: await told() });
+  await closeMessage(watch);
+  const shown = await until(() => messageOpen(watch), (open) => open);
+  check('memory: low memory is told when that one is closed', shown && (await told()) === before + 1,
+    { shown, before, now: await told() });
+  await closeMessage(watch);
+  await twoChecks();
+  check('memory: low memory is told once', !(await messageOpen(watch)) && (await told()) === before + 1,
+    { open: await messageOpen(watch), before, now: await told() });
   await set({ free: 60000, largest: 40000 });
 }
 

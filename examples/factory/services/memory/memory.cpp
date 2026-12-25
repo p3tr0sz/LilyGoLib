@@ -35,14 +35,14 @@ public:
         if (callbacks_.log) callbacks_.log(line);
     }
 
-    void memory_low(internal_ram_t now) override
+    bool memory_low(internal_ram_t now) override
     {
-        if (!callbacks_.memory_low) return;
+        if (!callbacks_.memory_low) return true;
         char text[128];
         snprintf(text, sizeof(text), "Bluetooth may not start: %u KB in one piece, it needs %u KB. "
                  "Restarting the watch frees memory.", (unsigned)(now.largest / 1024),
                  (unsigned)(kBluetoothLargestBlock / 1024));
-        callbacks_.memory_low("Memory is low", text);
+        return callbacks_.memory_low("Memory is low", text);
     }
 
 private:

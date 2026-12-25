@@ -20,6 +20,11 @@ static void msgbox_event(lv_event_t *e)
     set_low_power_mode_flag(true);
 }
 
+bool ui_msg_is_open(void)
+{
+    return msgbox != NULL;
+}
+
 void ui_msg_pop_up(const char *title_txt, const char *msg_txt)
 {
 

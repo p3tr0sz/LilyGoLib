@@ -16,7 +16,7 @@ namespace {
 
 struct Silent final : MemoryListener {
     void allocation_failed(const char *) override {}
-    void memory_low(internal_ram_t) override {}
+    bool memory_low(internal_ram_t) override { return true; }
 };
 
 /* A tracker, a flash volume that a test mounts, and a way to see whether failures reach it. */
