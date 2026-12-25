@@ -8,7 +8,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
+# A folder of its own: another checkout may run its tests at the same time.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
+OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp )
@@ -25,4 +28,4 @@ if "$OUT" --deliberate-failure > /dev/null; then
 fi
 echo "  ok   harness_reports_failure"
 
-exec "$OUT"
+"$OUT"

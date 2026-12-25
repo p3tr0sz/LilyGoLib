@@ -7,7 +7,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/fido2_host_test"
+# A folder of its own: another checkout may run its tests at the same time.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/fido2_host_test.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
+OUT="$BUILD/test"
 
 OPENSSL_PREFIX="$(brew --prefix openssl@3 2>/dev/null || brew --prefix openssl 2>/dev/null || echo /usr/local/opt/openssl@3)"
 
@@ -19,4 +22,4 @@ OPENSSL_PREFIX="$(brew --prefix openssl@3 2>/dev/null || brew --prefix openssl 2
     -L"$OPENSSL_PREFIX/lib" -lssl -lcrypto \
     -o "$OUT"
 
-exec "$OUT"
+"$OUT"
