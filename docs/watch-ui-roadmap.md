@@ -9,7 +9,7 @@ All watch-only code is behind `FACTORY_WATCH_UI` (in `examples/factory/hal_inter
 ## Agreed design
 
 - **Home is the watch face:** time, date and 4 corner slots. Each slot is an app shortcut or a value such as battery, Wi-Fi, steps or calories. Tapping a slot opens its app.
-- **App list:** swipe up from the bottom of the face (Xiaomi style). It's a vertical list with 4–5 rows on screen.
+- **App list:** swipe up from the bottom of the face (Xiaomi style). It's a vertical list with 4–5 rows on screen, in two levels since 2026-12-25: categories, then the apps of one (see "App list in two levels").
 - **Inside apps:** also vertical lists with 4–5 rows on screen.
 - **Back:** a left-to-right swipe started anywhere, except on sliders, text fields, keyboards and horizontally scrolling content.
 - **Lock screen:** configurable. It can be fully black (screen off) to save energy.
@@ -344,6 +344,17 @@ Asked for: the app list's order is the person's, set by dragging, and kept throu
 - **Saved** by app name hash (`watch_app_name_hash()`, renames covered as for face slots) through `hw_get/set_watch_app_order()`. That's up to 64 hashes, too many for the settings blob's 11 spare bytes, so they have their own file, `config/app_order.json` on internal flash (mirrored to `/sd/config`, see README "Where settings live"). The simulator writes it under `sim_flash/config`. The old NVS namespace (`app_order`) and the simulator's `watch_app_order.bin` are read once and moved over.
 - **Building the list:** saved order first (apps that are gone are skipped), then any app not in it, in registry order, so a newly added app shows at the end.
 - **Not done:** guideline 2.4 says a long press is never the only way to do something, and here it is. An "Arrange apps" row at the end of the list that turns on dragging without the long press, or the same list in Settings, would give it a visible way in. The face corner picker still lists apps in registry order, not this one.
+
+### App list in two levels (2026-12-25)
+
+Asked for: no long lists, so the "Extra fast" display speed can go.
+
+- **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, USB, GNSS, Sensors, Media, Clock, Security, Tools). A row shows the icon of the category's first app, its apps' names on one line and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
+- **Back:** swipe right, or tap the title bar ("< WiFi"), goes from a category to the categories; swipe right there goes to the face. Leaving an app returns to its category. The list reopens on the categories after the screen was off or the list was closed.
+- **Only one level exists at a time:** the rows of the other level are deleted, so the list holds at most 12 rows (it held 48 plus their pictures).
+- **Order:** "Arrange apps" and the long-press drag work inside a category. The category's apps keep the places the category had in the saved order and take the new order among themselves (`lifecycle/app_groups.cpp`, host-tested), so `config/app_order.json` keeps its format. The categories' own order is fixed.
+- **Display speed:** "Extra fast" (84-row strips, 68.9 KB of internal RAM) is withdrawn; a watch that saved it runs Fast (55.8 KB).
+- **Checked in the simulator:** both levels, both ways back, opening an app and coming back, reordering and reopening. **Not checked on the watch:** scroll speed at Balanced, which decides whether Fast can go too.
 
 ### Crash recovery (2026-11-05)
 

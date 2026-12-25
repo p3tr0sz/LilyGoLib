@@ -511,7 +511,7 @@ static void update_timer_cb(lv_timer_t *t)
 static void list_back_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    if (view == WATCH_VIEW_LIST) {
+    if (view == WATCH_VIEW_LIST && !app_list_back()) {
         watch_shell_show_face(true);
     }
 }

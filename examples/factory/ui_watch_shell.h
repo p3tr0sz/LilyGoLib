@@ -85,7 +85,7 @@ const ui_app_entry_t *watch_app_find_by_hash(uint32_t hash);
 /* Apps in the app list's order (the person's saved order, then the rest);
  * returns how many it wrote to out. */
 uint32_t watch_app_list_order(const ui_app_entry_t **out, uint32_t max);
-/* The category chip order ("All" first), shared with the face-corner picker so
+/* The category order ("All" first), shared with the face-corner picker so
  * its sections match the app list. Writes the entry count to *count. */
 const char *const *watch_app_category_order(uint32_t *count);
 void watch_face_editor_build(lv_obj_t *content);
@@ -107,7 +107,10 @@ void ui_clock_settings_build(lv_obj_t *content);
 /* App list (ui_app_list.cpp) */
 lv_obj_t *app_list_create(lv_obj_t *parent);
 void app_list_update(void);
-void app_list_scroll_to_top(void);
+void app_list_scroll_to_top(void);    /* back on the categories, from the top */
+/* Swipe right on the list: leaves the open category. false: the categories
+ * were listed already, so the swipe goes back to the face. */
+bool app_list_back(void);
 
 /* Quick settings shade (ui_quick_settings.cpp) */
 lv_obj_t *quick_settings_create(lv_obj_t *parent);

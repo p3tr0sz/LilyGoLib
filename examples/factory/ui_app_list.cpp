@@ -3,25 +3,31 @@
  * @license   MIT
  * @date      2026-11-03
  *
- * Vertical app list opened by swiping up on the watch face. Rows are sized so
- * four to five fit on screen at once; swiping right returns to the face.
- * Long-press a row and drag it to change the order, which is saved.
+ * App list opened by swiping up on the watch face, in two levels: the
+ * categories first (WiFi, Bluetooth, RF...), then the apps of the one tapped.
+ * No list is longer than its category, and only the rows of the level on
+ * screen exist. Rows are sized so four to five fit on screen at once. Swiping
+ * right goes back a level: from a category to the categories, from those to
+ * the face. Inside a category, long-press a row and drag it to change the
+ * order, which is saved.
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "lifecycle/app_groups.h"
 
 #if FACTORY_WATCH_UI
 
 #define APP_LIST_HEADER_H      40
-#define APP_LIST_CHIP_BAR_H    58    /* Category filter chips, under the clock */
+#define APP_LIST_TITLE_BAR_H   58    /* "Apps", or the open category with its way back, under the clock */
 #define APP_LIST_ROW_H         88
 #define APP_LIST_ROW_GAP       8
 #define APP_LIST_ICON_DISC     52
 #define APP_LIST_ICON_SIZE     34
 #define APP_LIST_PAD_HOR       UI_SCREEN_MARGIN
 
-/* "All" plus the categories ui_app_category_for() can return, in chip order.
- * A chip appears only when at least one registered app has that category. */
+/* "All" plus the categories ui_app_category_for() can return, in list order.
+ * A category is listed only when at least one registered app has it. "All" is
+ * for the face-corner picker, which shares this order; the app list skips it. */
 #define APP_CATEGORY_ALL       "All"
 static const char *const APP_CATEGORY_ORDER[] = {
     APP_CATEGORY_ALL, "WiFi", "Bluetooth", "RF", "IR", "NFC", "USB",
@@ -46,14 +52,19 @@ static const char *const APP_CATEGORY_ORDER[] = {
 static struct {
     lv_obj_t *root;
     lv_obj_t *time;
-    lv_obj_t *chips;      /* Horizontal category filter bar */
+    lv_obj_t *title;      /* Title bar: tapping it leaves the open category */
+    lv_obj_t *title_label;
     lv_obj_t *scroll;
     int32_t bar_offset;   /* Our own scrollbar: px from the list's top, */
     int32_t bar_length;   /* and its length; 0 when the list fits */
 } list_ui;
 
-/* The selected filter chip; a pointer from APP_CATEGORY_ORDER (never freed). */
-static const char *active_filter = APP_CATEGORY_ALL;
+/* The category whose apps are listed, a pointer from APP_CATEGORY_ORDER (never
+ * freed); NULL while the categories themselves are listed. */
+static const char *open_category = NULL;
+
+static void app_list_fill(void);
+static void app_list_fill_soon(void);
 
 #define APP_LIST_HANDLE_W      110   /* Arrange mode: the row's right end that drags */
 
@@ -72,15 +83,27 @@ static struct {
 
 static void app_list_save_order(void)
 {
+    if (!open_category) return;
+    /* The rows are one category's apps: they take their new order within the
+     * places the category has in the whole list (app_group_reorder). */
+    const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX];
+    const char *categories[WATCH_APP_ORDER_MAX];
     uint32_t hashes[WATCH_APP_ORDER_MAX];
-    uint8_t count = 0;
+    uint32_t count = watch_app_list_order(ordered, WATCH_APP_ORDER_MAX);
+    for (uint32_t i = 0; i < count; i++) {
+        categories[i] = ordered[i]->category;
+        hashes[i] = watch_app_name_hash(ordered[i]->name);
+    }
+    uint32_t group[WATCH_APP_ORDER_MAX];
+    uint32_t group_count = 0;
     uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children && count < WATCH_APP_ORDER_MAX; i++) {
+    for (uint32_t i = 0; i < children && group_count < WATCH_APP_ORDER_MAX; i++) {
         const ui_app_entry_t *entry =
             (const ui_app_entry_t *)lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
-        if (entry) hashes[count++] = watch_app_name_hash(entry->name);
+        if (entry) group[group_count++] = watch_app_name_hash(entry->name);
     }
-    hw_set_watch_app_order(hashes, count);
+    app_group_reorder(hashes, categories, count, open_category, group, group_count);
+    hw_set_watch_app_order(hashes, (uint8_t)count);
 }
 
 static void drag_place_row(lv_obj_t *row, int32_t finger_y)
@@ -213,7 +236,11 @@ static void app_list_row_event_cb(lv_event_t *e)
     }
 }
 
-static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
+/* A list row: icon disc, a title, a one-line hint under it when there is one,
+ * and a label at the right end (the row's last child), hidden until asked for.
+ * The row's picture holder goes in after the disc (app_list_add_picture()). */
+static lv_obj_t *app_list_row_create(lv_obj_t *parent, const lv_image_dsc_t *image, const char *category,
+                                     const char *title, const char *hint, const char *end_text)
 {
     /* Shared styles, so a theme change in Settings recolours the list too. */
     ui_styles_init();
@@ -237,32 +264,30 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_user_data(row, (void *)entry);
-    lv_obj_add_event_cb(row, app_list_row_event_cb, LV_EVENT_ALL, NULL);
 
     lv_obj_t *disc = lv_obj_create(row);
     lv_obj_set_size(disc, APP_LIST_ICON_DISC, APP_LIST_ICON_DISC);
     lv_obj_add_style(disc, &ui_styles.accent_btn, 0);
-    /* Vivid/Expressive: tint each icon disc by the app's category. */
-    if (ui_style_has_category_colors() && entry->category) {
-        lv_obj_set_style_bg_color(disc, lv_color_hex(ui_category_color(entry->category)), 0);
+    /* Vivid/Expressive: tint each icon disc by the category. */
+    if (ui_style_has_category_colors() && category) {
+        lv_obj_set_style_bg_color(disc, lv_color_hex(ui_category_color(category)), 0);
     }
     lv_obj_set_style_radius(disc, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_pad_all(disc, 0, 0);
     lv_obj_remove_flag(disc, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(disc, LV_OBJ_FLAG_CLICKABLE);
 
-    if (entry->icon) {
+    if (image) {
         lv_obj_t *icon = lv_image_create(disc);
         /* Pre-scaled icon: no image transform per frame while the list scrolls. */
-        const lv_image_dsc_t *scaled = ui_icon_scaled(entry->icon, APP_LIST_ICON_SIZE);
+        const lv_image_dsc_t *scaled = ui_icon_scaled(image, APP_LIST_ICON_SIZE);
         lv_obj_set_style_image_recolor(icon, lv_color_white(), 0);
         lv_obj_set_style_image_recolor_opa(icon, LV_OPA_COVER, 0);
         if (scaled) {
             lv_image_set_src(icon, scaled);
         } else {
-            lv_image_set_src(icon, entry->icon);
-            uint32_t img_max = LV_MAX(entry->icon->header.w, entry->icon->header.h);
+            lv_image_set_src(icon, image);
+            uint32_t img_max = LV_MAX(image->header.w, image->header.h);
             if (img_max > 0) lv_image_set_scale(icon, APP_LIST_ICON_SIZE * 256 / img_max);
         }
         lv_obj_set_size(icon, APP_LIST_ICON_SIZE, APP_LIST_ICON_SIZE);
@@ -272,10 +297,9 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
         lv_obj_center(icon);
     }
 
-    /* Name, with a one-line "what this does" beneath it when the app has a
-     * blurb (ui_app_help_for). The two stack in a transparent column that takes
-     * the row's free width so both truncate rather than push the handle off. */
-    const char *blurb = ui_app_help_for(entry->name);
+    /* Title, with a one-line hint beneath it when there is one. The two stack
+     * in a transparent column that takes the row's free width so both truncate
+     * rather than push the end label off. */
     lv_obj_t *textcol = lv_obj_create(row);
     lv_obj_remove_style_all(textcol);
     lv_obj_set_height(textcol, LV_SIZE_CONTENT);
@@ -286,7 +310,7 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
     lv_obj_remove_flag(textcol, LV_OBJ_FLAG_CLICKABLE);
 
     lv_obj_t *name = lv_label_create(textcol);
-    lv_label_set_text(name, entry->name);
+    lv_label_set_text(name, title);
     lv_obj_set_style_text_font(name, &lv_font_montserrat_28, 0);
     lv_obj_set_style_text_color(name, UI_COLOR_TEXT_PRIMARY, 0);
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
@@ -295,31 +319,68 @@ static void app_list_add_row(lv_obj_t *parent, const ui_app_entry_t *entry)
      * worked out on every repaint, which showed up in the scroll profile. */
     lv_obj_remove_flag(name, LV_OBJ_FLAG_SCROLLABLE);
 
-    if (blurb && blurb[0]) {
+    if (hint && hint[0]) {
         lv_obj_t *sub = lv_label_create(textcol);
-        lv_label_set_text(sub, blurb);
+        lv_label_set_text(sub, hint);
         lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0);
         lv_obj_set_style_text_color(sub, UI_COLOR_TEXT_SECONDARY, 0);
-        /* One line, ellipsised: it's a hint. The full text lives in the Help
-         * app. Pin the height to one line so a long blurb can't grow the row. */
+        /* One line, ellipsised: it's a hint. Pin the height to one line so a
+         * long one can't grow the row. */
         lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
         lv_obj_set_width(sub, lv_pct(100));
         lv_obj_set_height(sub, lv_font_montserrat_14.line_height);
         lv_obj_remove_flag(sub, LV_OBJ_FLAG_SCROLLABLE);
     }
 
-    /* Drag handle, shown in arrange mode (the row's last child) */
-    lv_obj_t *handle = lv_label_create(row);
-    lv_label_set_text(handle, LV_SYMBOL_BARS);
-    lv_obj_set_style_text_font(handle, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(handle, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_pad_hor(handle, 12, 0);
-    lv_obj_remove_flag(handle, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(handle, LV_OBJ_FLAG_HIDDEN);
-    if (arrange.arranging) lv_obj_remove_flag(handle, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *end = lv_label_create(row);
+    lv_label_set_text(end, end_text);
+    lv_obj_set_style_text_font(end, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(end, UI_COLOR_TEXT_SECONDARY, 0);
+    lv_obj_set_style_pad_hor(end, 12, 0);
+    lv_obj_remove_flag(end, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(end, LV_OBJ_FLAG_HIDDEN);
 
-    /* The row's picture sits between the disc (child 0) and the handle (last). */
+    /* The row's picture sits between the disc (child 0) and the end label (last). */
     lv_obj_move_to_index(ui_row_cache_attach(row), 1);
+    return row;
+}
+
+/* An app's row: its "what this does" line (ui_app_help_for) as the hint; the
+ * end label is the drag handle, shown in arrange mode. */
+static void app_list_add_app_row(lv_obj_t *parent, const ui_app_entry_t *entry)
+{
+    lv_obj_t *row = app_list_row_create(parent, entry->icon, entry->category, entry->name,
+                                        ui_app_help_for(entry->name), LV_SYMBOL_BARS);
+    lv_obj_set_user_data(row, (void *)entry);
+    lv_obj_add_event_cb(row, app_list_row_event_cb, LV_EVENT_ALL, NULL);
+}
+
+static void category_row_cb(lv_event_t *e)
+{
+    if (watch_shell_input_guard_active()) return;
+    open_category = (const char *)lv_obj_get_user_data(lv_event_get_current_target_obj(e));
+    app_list_fill_soon();
+}
+
+/* A category's row: the icon of its first app, its apps' names as the hint
+ * and how many there are at the end. */
+static void app_list_add_category_row(lv_obj_t *parent, const app_group_t *group,
+                                      const ui_app_entry_t *const *ordered, const uint32_t *members)
+{
+    char names[160] = "";
+    size_t used = 0;
+    for (uint32_t i = 0; i < group->apps && used < sizeof(names) - 1; i++) {
+        int wrote = lv_snprintf(names + used, sizeof(names) - used, "%s%s", i ? ", " : "", ordered[members[i]]->name);
+        if (wrote < 0) break;
+        used += (size_t)wrote;
+    }
+    char count[8];
+    lv_snprintf(count, sizeof(count), "%u", (unsigned)group->apps);
+    lv_obj_t *row = app_list_row_create(parent, ordered[group->first]->icon, group->category,
+                                        group->category, names, count);
+    lv_obj_remove_flag(lv_obj_get_child(row, -1), LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_user_data(row, (void *)group->category);
+    lv_obj_add_event_cb(row, category_row_cb, LV_EVENT_CLICKED, NULL);
 }
 
 /* How far a row is from the list's visible area, in px (0 = on screen). */
@@ -494,43 +555,42 @@ uint32_t watch_app_list_order(const ui_app_entry_t **out, uint32_t max)
     return n;
 }
 
-static void chip_set_selected(lv_obj_t *chip, bool on)
-{
-    /* Vivid/Expressive: the selected chip glows in its category's colour. */
-    lv_color_t sel = UI_COLOR_ACCENT;
-    const char *cat = (const char *)lv_obj_get_user_data(chip);
-    if (ui_style_has_category_colors() && cat) {
-        sel = lv_color_hex(ui_category_color(cat));
-    }
-    lv_obj_set_style_bg_color(chip, on ? sel : UI_COLOR_CARD_BG, 0);
-    lv_obj_t *label = lv_obj_get_child(chip, 0);
-    if (label) {
-        lv_obj_set_style_text_color(label, on ? lv_color_black() : UI_COLOR_TEXT_SECONDARY, 0);
-    }
-}
-
-/* Show only the rows in the active category (all rows under "All"); the
- * "Arrange apps" row and reordering are offered only under "All". */
-static void app_list_apply_filter(void)
+/* Builds the rows of the level on screen: the categories, or the apps of the
+ * open one followed by "Arrange apps". The rows of the other level are deleted,
+ * so the list never holds more than a category's worth of objects. */
+static void app_list_fill(void)
 {
     if (!list_ui.scroll) return;
-    bool all = strcmp(active_filter, APP_CATEGORY_ALL) == 0;
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children; i++) {
-        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
-        const ui_app_entry_t *entry = (const ui_app_entry_t *)lv_obj_get_user_data(row);
-        bool show = entry ? (all || (entry->category && strcmp(entry->category, active_filter) == 0))
-                          : all;   /* The Arrange row has no entry: All only */
-        if (show) lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
-    }
-    if (list_ui.chips) {
-        uint32_t n = lv_obj_get_child_count(list_ui.chips);
-        for (uint32_t i = 0; i < n; i++) {
-            lv_obj_t *chip = lv_obj_get_child(list_ui.chips, i);
-            const char *cat = (const char *)lv_obj_get_user_data(chip);
-            chip_set_selected(chip, cat && strcmp(cat, active_filter) == 0);
+    if (drag.row) drag_drop();
+    app_list_drop_pictures();
+    lv_obj_clean(list_ui.scroll);
+    arrange.arrange_row = NULL;
+    arrange.arrange_label = NULL;
+    arrange.arranging = false;
+
+    const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX];
+    const char *categories[WATCH_APP_ORDER_MAX];
+    uint32_t members[WATCH_APP_ORDER_MAX];
+    uint32_t count = watch_app_list_order(ordered, WATCH_APP_ORDER_MAX);
+    for (uint32_t i = 0; i < count; i++) categories[i] = ordered[i]->category;
+
+    if (open_category) {
+        uint32_t n = app_group_members(categories, count, open_category, members, WATCH_APP_ORDER_MAX);
+        for (uint32_t i = 0; i < n; i++) app_list_add_app_row(list_ui.scroll, ordered[members[i]]);
+        if (n > 1) app_list_add_arrange_row(list_ui.scroll);
+        lv_label_set_text_fmt(list_ui.title_label, LV_SYMBOL_LEFT "  %s", open_category);
+        lv_obj_add_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
+    } else {
+        const size_t total = sizeof(APP_CATEGORY_ORDER) / sizeof(APP_CATEGORY_ORDER[0]);
+        app_group_t groups[sizeof(APP_CATEGORY_ORDER) / sizeof(APP_CATEGORY_ORDER[0])];
+        uint32_t n = app_groups_list(categories, count, APP_CATEGORY_ORDER + 1, (uint32_t)total - 1,
+                                     groups, (uint32_t)total);
+        for (uint32_t g = 0; g < n; g++) {
+            app_group_members(categories, count, groups[g].category, members, WATCH_APP_ORDER_MAX);
+            app_list_add_category_row(list_ui.scroll, &groups[g], ordered, members);
         }
+        lv_label_set_text(list_ui.title_label, "Apps");
+        lv_obj_remove_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
     }
     lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
     lv_obj_update_layout(list_ui.scroll);
@@ -538,74 +598,40 @@ static void app_list_apply_filter(void)
     lv_obj_invalidate(list_ui.scroll);
 }
 
-/* Recolour the already-built launcher in place when the UI Style changes, so
- * switching styles in Settings is live — no reopen/reboot. Each row's icon disc
- * follows its category (Vivid/Expressive) or the theme accent (Classic/Deep);
- * chips refresh through the filter pass. */
-void ui_app_list_restyle(void)
+static void app_list_fill_async_cb(void *unused)
 {
-    app_list_drop_pictures();   /* they show the old colours */
-    if (list_ui.scroll) {
-        uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-        for (uint32_t i = 0; i < children; i++) {
-            lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
-            const ui_app_entry_t *entry = (const ui_app_entry_t *)lv_obj_get_user_data(row);
-            if (!entry) continue;                       /* skip the Arrange row */
-            lv_obj_t *disc = lv_obj_get_child(row, 0);  /* icon disc is child 0 */
-            if (!disc) continue;
-            lv_color_t c = (ui_style_has_category_colors() && entry->category)
-                           ? lv_color_hex(ui_category_color(entry->category))
-                           : UI_COLOR_ACCENT;
-            lv_obj_set_style_bg_color(disc, c, 0);
-        }
-    }
-    app_list_apply_filter();   /* refreshes chip colours for the active filter */
+    LV_UNUSED(unused);
+    app_list_fill();
 }
 
-static void chip_event_cb(lv_event_t *e)
+/* From a row's or the title's own event: the rows are rebuilt once the event
+ * is over, since the rebuild deletes the row that was tapped. */
+static void app_list_fill_soon(void)
 {
-    lv_obj_t *chip = lv_event_get_current_target_obj(e);
-    const char *cat = (const char *)lv_obj_get_user_data(chip);
-    if (!cat || cat == active_filter) return;
-    if (arrange.arranging) app_list_set_arranging(false);
-    active_filter = cat;
-    app_list_apply_filter();
+    lv_async_call_cancel(app_list_fill_async_cb, NULL);
+    lv_async_call(app_list_fill_async_cb, NULL);
     hw_feedback();
 }
 
-/* A chip per category that at least one app uses, in APP_CATEGORY_ORDER order,
- * "All" always first. */
-static void app_list_build_chips(lv_obj_t *bar)
+bool app_list_back(void)
 {
-    const size_t total = sizeof(APP_CATEGORY_ORDER) / sizeof(APP_CATEGORY_ORDER[0]);
-    bool present[sizeof(APP_CATEGORY_ORDER) / sizeof(APP_CATEGORY_ORDER[0])] = {false};
-    uint32_t count = ui_app_registry_count();
-    for (uint32_t i = 0; i < count; i++) {
-        const ui_app_entry_t *entry = ui_app_registry_get(i);
-        if (!entry || !entry->category) continue;
-        for (size_t c = 1; c < total; c++) {
-            if (strcmp(entry->category, APP_CATEGORY_ORDER[c]) == 0) { present[c] = true; break; }
-        }
-    }
-    for (size_t c = 0; c < total; c++) {
-        if (c != 0 && !present[c]) continue;
-        lv_obj_t *chip = lv_obj_create(bar);
-        lv_obj_remove_style_all(chip);
-        lv_obj_set_height(chip, LV_PCT(100));
-        lv_obj_set_width(chip, LV_SIZE_CONTENT);
-        lv_obj_set_style_radius(chip, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-        lv_obj_set_style_pad_hor(chip, 22, 0);
-        lv_obj_set_style_pad_ver(chip, 0, 0);
-        lv_obj_remove_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_user_data(chip, (void *)APP_CATEGORY_ORDER[c]);
-        lv_obj_add_event_cb(chip, chip_event_cb, LV_EVENT_CLICKED, NULL);
-        lv_obj_t *label = lv_label_create(chip);
-        lv_label_set_text(label, APP_CATEGORY_ORDER[c]);
-        lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
-        lv_obj_center(label);
-        chip_set_selected(chip, c == 0);
-    }
+    if (!open_category) return false;
+    open_category = NULL;
+    app_list_fill_soon();
+    return true;
+}
+
+static void title_event_cb(lv_event_t *e)
+{
+    LV_UNUSED(e);
+    app_list_back();
+}
+
+/* The UI Style changed in Settings: build the rows again in the new colours,
+ * so the switch is live with no reopen or restart. */
+void ui_app_list_restyle(void)
+{
+    app_list_fill();
 }
 
 lv_obj_t *app_list_create(lv_obj_t *parent)
@@ -626,27 +652,27 @@ lv_obj_t *app_list_create(lv_obj_t *parent)
     lv_label_set_text(list_ui.time, "--:--");
     lv_obj_align(list_ui.time, LV_ALIGN_TOP_MID, 0, 12);
 
-    /* Category filter chips, scrolling sideways under the clock. A horizontally
-     * scrollable object is exempt from the swipe-right-to-go-back gesture
-     * (ui_navigation.cpp), so the bar and the back gesture don't fight. */
-    lv_obj_t *chips = lv_obj_create(root);
-    lv_obj_remove_style_all(chips);
-    lv_obj_set_size(chips, LV_PCT(100), APP_LIST_CHIP_BAR_H);
-    lv_obj_align(chips, LV_ALIGN_TOP_MID, 0, APP_LIST_HEADER_H);
-    lv_obj_set_style_pad_hor(chips, APP_LIST_PAD_HOR, 0);
-    lv_obj_set_style_pad_ver(chips, 3, 0);
-    lv_obj_set_style_pad_column(chips, 8, 0);
-    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_scroll_dir(chips, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
-    list_ui.chips = chips;
-    app_list_build_chips(chips);
+    /* Title bar under the clock: "Apps", or the open category with an arrow.
+     * Tapping it then goes back to the categories: the visible way, next to
+     * the swipe right (a gesture is never the only way: watch-ux-guidelines.md 2.4). */
+    lv_obj_t *title = lv_obj_create(root);
+    lv_obj_remove_style_all(title);
+    lv_obj_set_size(title, LV_PCT(100), APP_LIST_TITLE_BAR_H);
+    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, APP_LIST_HEADER_H);
+    lv_obj_set_style_pad_hor(title, APP_LIST_PAD_HOR + 8, 0);
+    lv_obj_remove_flag(title, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(title, title_event_cb, LV_EVENT_CLICKED, NULL);
+    list_ui.title = title;
+    list_ui.title_label = lv_label_create(title);
+    lv_obj_set_style_text_font(list_ui.title_label, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(list_ui.title_label, UI_COLOR_TEXT_SECONDARY, 0);
+    lv_obj_set_style_text_color(list_ui.title_label, UI_COLOR_TEXT_PRIMARY, LV_STATE_PRESSED);
+    lv_obj_align(list_ui.title_label, LV_ALIGN_LEFT_MID, 0, 0);
 
     lv_obj_t *scroll = lv_obj_create(root);
     lv_obj_set_size(scroll, LV_PCT(100),
-                    lv_display_get_vertical_resolution(NULL) - APP_LIST_HEADER_H - APP_LIST_CHIP_BAR_H);
-    lv_obj_align(scroll, LV_ALIGN_TOP_MID, 0, APP_LIST_HEADER_H + APP_LIST_CHIP_BAR_H);
+                    lv_display_get_vertical_resolution(NULL) - APP_LIST_HEADER_H - APP_LIST_TITLE_BAR_H);
+    lv_obj_align(scroll, LV_ALIGN_TOP_MID, 0, APP_LIST_HEADER_H + APP_LIST_TITLE_BAR_H);
     lv_obj_set_style_bg_opa(scroll, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(scroll, 0, 0);
     lv_obj_set_style_radius(scroll, 0, 0);
@@ -667,12 +693,7 @@ lv_obj_t *app_list_create(lv_obj_t *parent)
     lv_obj_add_event_cb(scroll, app_list_scroll_cb, LV_EVENT_SCROLL, NULL);
     list_ui.scroll = scroll;
 
-    const ui_app_entry_t *ordered[WATCH_APP_ORDER_MAX * 2];
-    uint32_t count = watch_app_list_order(ordered, sizeof(ordered) / sizeof(ordered[0]));
-    for (uint32_t i = 0; i < count; i++) app_list_add_row(scroll, ordered[i]);
-    app_list_add_arrange_row(scroll);
-
-    app_list_apply_filter();
+    app_list_fill();
     lv_timer_create(app_list_picture_tick, APP_LIST_PICTURE_TICK_MS, NULL);
 
     return root;
@@ -689,12 +710,12 @@ void app_list_update(void)
 void app_list_scroll_to_top(void)
 {
     if (drag.row) drag_drop();   /* The screen went off mid-drag */
-    app_list_set_arranging(false);
-    /* Reopen on the full list, chips scrolled back to "All". */
-    active_filter = APP_CATEGORY_ALL;
-    if (list_ui.chips) lv_obj_scroll_to_x(list_ui.chips, 0, LV_ANIM_OFF);
-    app_list_apply_filter();
-    if (list_ui.scroll) {
+    /* Reopen on the categories. They are usually what is listed already: then
+     * there is nothing to build, only the scroll to undo. */
+    if (open_category) {
+        open_category = NULL;
+        app_list_fill();
+    } else if (list_ui.scroll) {
         lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
     }
 }
