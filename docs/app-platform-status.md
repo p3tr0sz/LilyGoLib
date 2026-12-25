@@ -10,7 +10,9 @@ Neither is pushed.
 
 A fresh session starts after each milestone and takes over from this file. A milestone is finished when its units are
 reviewed, merged and checked, no agent is running, and this file is up to date and committed. Only one session
-coordinates at a time: the old one stops when the new one starts.
+coordinates at a time: the old one stops when the new one starts. The coordinator does this without asking again: once
+everything is clean it commits on `feat/app-platform` and starts the new session for the next milestone (the user,
+2026-12-25). Pushing still needs a question.
 
 | Milestone | Contents | State |
 |---|---|---|
@@ -122,8 +124,11 @@ On the watch:
 - Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
-- Wi-Fi dropped four times between 18:04 and 18:22 on 2026-12-25 during that run, and rejoined only minutes after the
-  restart. Cause unknown; compare with the old firmware.
+- Wi-Fi of the watch, code from before this work and not changed by it. On 2026-12-25 it was lost four times between
+  18:04 and 18:22, cause unknown. After a restart (18:24) and after the last Bluetooth app (18:46) it did not get back on
+  the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
+  point after 1 to 3 s instead of 20 s. From the code: `web_plat_net_tick()` keeps `s_sta_lost_since` over the pause.
+  Not tested: that the access point, or a new `WiFi.begin()` during a join, is what stops the watch from joining.
 - That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
@@ -145,6 +150,8 @@ None yet.
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
   internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
   keeps about 16 KB for some seconds after it is closed.
+- Second run on the watch: BLE Scanner and Sentinel 20 times each, no restart. Free internal RAM after closing went from
+  100.7 to 94.8 KB with BLE Scanner and levelled off, then stayed at about 94.3 KB with Sentinel. Largest block 78 to 82 KB.
 
 ## How to build and check
 
