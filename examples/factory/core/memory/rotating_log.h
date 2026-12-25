@@ -1,9 +1,9 @@
 /**
  * @file  rotating_log.h
- * @brief A text log bounded in size: two files in turn. When a line does not fit the current file, that file
+ * @brief A text log bounded in size: two files in turn. When a text does not fit the current file, that file
  *        takes the place of the previous one and a new one begins, so the newest lines are always there.
  *
- * Every line is written and closed at once: the reason to keep these lines is a watch that restarts.
+ * Every text is written and closed at once: the reason to keep these lines is a watch that restarts.
  */
 #pragma once
 
@@ -15,9 +15,9 @@ public:
     /* <base>.log is the current file, <base>-previous.log the one before. The folder must exist. */
     RotatingLog(const std::string &base, size_t max_file_bytes);
 
-    /* Adds `line` and a newline. false: not written (no room on the disk, no folder, or a line longer than a
-     * whole file). */
-    bool append(const std::string &line);
+    /* Adds `text`, one line or several, and a newline. false: not written, or not all of it (no room on the disk,
+     * no folder, or a text longer than a whole file). */
+    bool append(std::string text);
 
 private:
     std::string current_;

@@ -279,21 +279,49 @@ TEST(tracker_opens_and_closes_an_app_it_has_no_memory_for)
     EXPECT_FALSE(none.would_restart());
 }
 
-TEST(tracker_takes_no_more_room_for_a_failure_than_it_asks_for)
+TEST(tracker_writes_a_burst_to_the_file_in_one_go)
 {
+    TemporaryFolder folder;
+    const std::string current = folder.file("fail.log"), previous = folder.file("fail-previous.log");
+    Watch watch;
+    watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
+    const std::string before(16 * 1024 - 1000, 'x');     /* room for a few lines, not for a burst */
+    FILE *const file = fopen(current.c_str(), "w");
+    fputs((before + "\n").c_str(), file);
+    fclose(file);
+    for (size_t i = 0; i < 16; i++) watch.fail(1000 + i);
+    watch.run_for(100);
+    EXPECT_TRUE(contents_of(previous) == before + "\n");
+    const std::string burst = contents_of(current);
+    EXPECT_EQ(std::count(burst.begin(), burst.end(), '\n'), 16);
+    EXPECT_TRUE(burst.find("alloc failed: 1000 bytes") == 0 && burst.back() == '\n');
+    EXPECT_TRUE(burst.find("\nalloc failed: 1015 bytes") != std::string::npos);
+}
+
+TEST(tracker_takes_no_more_room_for_a_burst_of_failures_than_it_asks_for)
+{
+    constexpr size_t kRoom = 12 * 1024;
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
     Watch watch;
+    for (size_t i = 0; i < 16; i++) watch.fail(SIZE_MAX);
+    watch.run_for(1100);                                 /* the list of the last failures has its size now */
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
-    test_platform_set_room(MemoryKind::kAny, 8 * 1024 - 1);
-    watch.fail(4096);
-    watch.run_for(1100);
-    EXPECT_TRUE(watch.heard.lines.empty());              /* it asks for 8 KB, */
-    test_platform_set_room(MemoryKind::kAny, 8 * 1024);
+    watch.heard.lines.clear();
+    watch.heard.lines.reserve(16);
+    test_platform_set_room(MemoryKind::kAny, kRoom - 1);
+    for (size_t i = 0; i < 16; i++) watch.fail(SIZE_MAX);
+    watch.run_for(60000);
+    EXPECT_TRUE(watch.heard.lines.empty());
+    test_platform_set_room(MemoryKind::kAny, kRoom);
     const PeakMemory peak;
     watch.run_for(1100);
-    EXPECT_EQ(watch.heard.lines.size(), 1u);
-    EXPECT_TRUE(peak.so_far() < 8 * 1024 + 1024);        /* and besides that block only the line stays */
+    EXPECT_EQ(watch.heard.lines.size(), 16u);
+    const std::string written = contents_of(current);
+    EXPECT_EQ(std::count(written.begin(), written.end(), '\n'), 16);
+    size_t kept_by_the_test = 0;
+    for (const std::string &line : watch.heard.lines) kept_by_the_test += line.capacity() + 1;
+    EXPECT_TRUE(peak.so_far() - kept_by_the_test <= kRoom);
     test_platform_set_room(MemoryKind::kAny, SIZE_MAX);
 }
 

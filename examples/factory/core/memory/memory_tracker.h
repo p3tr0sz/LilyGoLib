@@ -83,9 +83,9 @@ private:
 
     void write_down_failures();
     void settle_failures();
-    bool take_failure();
+    bool take_failure(MemoryFailure &failure);
     bool keep(const MemoryFailure &failure);
-    void write_down(const MemoryFailure &failure);
+    void write_down_last(size_t count);
     void check_low_memory();
 
     Probe probe_;
