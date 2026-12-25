@@ -2,6 +2,8 @@
 #include "scripted_app.h"
 #include "tools/host_test.h"
 
+#include <type_traits>
+
 TEST(host_opens_an_app_on_a_titled_page)
 {
     Watch watch;
@@ -185,4 +187,7 @@ TEST(host_app_cannot_open_another_from_its_destructor)
     EXPECT_EQ(times_traced("destroyed"), 1u);
     EXPECT_TRUE(watch.host.open(watch.app));
 }
+
+/* What the contract promises to whoever destroys an app, and why nothing there needs to be caught. */
+static_assert(std::is_nothrow_destructible<AppScreen>::value, "the destructor of an app does not throw");
 #endif

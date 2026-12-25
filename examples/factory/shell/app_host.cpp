@@ -144,7 +144,9 @@ void AppHost::destroy_app()
     is_close_asked_ = false;
     std::unique_ptr<AppScreen> screen = std::move(instance_.screen);
     instance_ = AppInstance();
-    call_app([&] { screen.reset(); });
+    in_app_ = true;             /* no try: a destructor that throws ends the firmware anyway */
+    screen.reset();
+    in_app_ = false;
     if (page_) ui_destroy_app_page(std::exchange(page_, nullptr));
 }
 

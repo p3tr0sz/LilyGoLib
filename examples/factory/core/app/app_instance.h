@@ -21,7 +21,8 @@ typedef struct _lv_obj_t lv_obj_t;
 class AppScreen {
 public:
     /* Closing. Gives back everything the app took, from any state it can be in: tasks, timers, files,
-     * radios, callbacks, memory. Nothing of the app runs after this. Must not throw. */
+     * radios, callbacks, memory. Nothing of the app runs after this. Must not throw: a destructor
+     * is noexcept, so nobody can catch it and the firmware ends. */
     virtual ~AppScreen() = default;
     virtual void build(lv_obj_t *root) = 0;     /* root: an empty page the shell owns and deletes */
 };
