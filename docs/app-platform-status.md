@@ -13,8 +13,10 @@ Neither is pushed.
 | 1 | C++17 on the watch | Done, builds. Not run on a watch |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
-| 1 | Memory tracking | In progress |
-| 2 | App contract and declared resources | Open |
+| 1 | Memory tracking | In progress, `unit/memory` |
+| 2 | App contract: interfaces in `core/app/` | Done |
+| 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
+| 2 | Declared buffers, need, exclusive mode | Open |
 | 3 | Rewrite app by app | Open |
 
 ## Sizes
@@ -24,11 +26,13 @@ Bytes, as PlatformIO reports them at the end of a build.
 | After | Watch flash | Watch static RAM | Pager flash | Pager static RAM |
 |---|---:|---:|---:|---:|
 | Start, e352bcd | 4,442,193 | 113,808 | 3,072,193 | 95,356 |
-| C++17 | 4,439,037 | 113,808 | not built yet | not built yet |
+| C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
 
 ## Contract changes
 
-None yet.
+- `create()` takes an `AppContext`, so declared buffers reach the app without static variables.
+- `AppFrame` says whether the shell draws the title bar and page, or the app fills the screen.
+- `icon` is an untyped LVGL image source, because `core/` does not know LVGL.
 
 ## Open checks
 
