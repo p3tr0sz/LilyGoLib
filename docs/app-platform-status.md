@@ -130,6 +130,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 - Every board shows the same app names, the ones the watch has. On boards without the watch UI 12 names change, for
   example BLE Scan to BLE Scanner, LoRa to LoRa Hub and IMU to Sensor. Old names must still lead to the app. Decided by
   the user on 2026-12-25.
+- Short names under the icons of boards without the watch UI stand only where the full name does not fit, and are
+  recognisable from it (list in `shell/app_grid_label.cpp` of `unit/contract`). Shown to the user on 2026-12-25, no objection.
 - The title of an app's main page is its name in the app list, without exceptions, on the watch too: Microphone becomes
   Mic, NFC Reader becomes NFC, Wi-Fi Sniffer becomes WiFi Sniffer. Other boards: QRCode, SD Manager, IR Remote and
   Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. Replace the "before" screenshots
