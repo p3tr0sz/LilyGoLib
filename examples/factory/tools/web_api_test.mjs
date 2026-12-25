@@ -1437,7 +1437,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     await sample('work');
     await sample('close');
     const { ok, j } = await settled(timersBefore);
-    if (!ok || j.buffers !== 0) break;
+    if (!ok || j.blocks !== 0) break;
   }
   s = await lifecycle();
   const freeAfter = await freeRam();

@@ -82,19 +82,25 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
 
-### Declared memory of an app (`core/app/app_buffers.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
+### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never
   hands out zeroed memory (`core/app/tests/fake_heap.h`; it fails a test that gives a block back twice or never): all buffers or none, both
-  kinds, zeroed again at every opening, the need just met and just missed, the words of every refusal, and the order of
-  opening and closing with an app that throws or asks to close at every step (`shell/tests/app_host_memory_test.cpp`).
-  `shell/tests/app_table_test.cpp` finds a mistake in what a listed app declares, for every board.
+  kinds, zeroed again at every opening, the need just met and just missed, room for the page just enough and one byte
+  short, the words of every refusal, and the order of opening and closing with an app that throws or asks to close at
+  every step (`shell/tests/app_host_memory_test.cpp`, `app_host_reserve_test.cpp`). The reserve for closing is freed
+  once and before anything else, whichever way the app closes. `shell/tests/app_table_test.cpp` finds a mistake in
+  what a listed app declares, for every board.
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** a canvas that draws from a buffer, closed with its page.
+  Every test of closing runs with LVGL's memory used up: it gets none until the reserve is freed, then as much as the
+  reserve holds (`ui_kit/tests/lvgl/lvgl_memory.h`), and closing holds less than a quarter of that, also while a list
+  of 200 rows scrolls (`shell/tests/lvgl/closing_without_memory_test.cpp`). An app refused for its memory asks LVGL
+  for nothing.
 - **Simulator (`web_api_test_app_memory.mjs`, part of `web_api_test.mjs`):** the sample app with two internal buffers and
   a large one. It opens with just enough memory, and is refused in every way with the right words, in the log, the ledger
   and the list of failed allocations. `POST /api/_dev/memory` sets what fits, and the trace of the sample app says when a
-  buffer is freed too early or too late. Without memory for the message either, only the log says why.
-- **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal with memory
-  really used up.
+  block is freed too early or too late. Without memory for the message either, only the log says why.
+- **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
+  with memory really used up.
 
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a

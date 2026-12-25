@@ -38,7 +38,7 @@ void SampleScreen::show_picture()
     if (memory_.readings[0] || memory_.filter[0]) probe_.note("memory not zeroed");
     picture_ = ui_made(lv_canvas_create(page_));
     lv_canvas_set_buffer(picture_, memory_.picture, SampleMemory::PICTURE_SIDE, SampleMemory::PICTURE_SIDE,
-                         LV_COLOR_FORMAT_RGB565);
+                         LV_COLOR_FORMAT_ARGB8888);
     take_reading();
 }
 
