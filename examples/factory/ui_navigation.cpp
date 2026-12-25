@@ -521,3 +521,19 @@ lv_obj_t *ui_swipe_back_root(lv_obj_t *obj)
 #endif
     return NULL;
 }
+
+bool ui_swipe_back_is_moving(lv_obj_t *obj)
+{
+#if FACTORY_HAS_TOUCH_INPUT && FACTORY_WATCH_UI
+    lv_obj_t *root = ui_swipe_back_root(obj);
+    const uint32_t count = root ? lv_obj_get_event_count(root) : 0;
+    for (uint32_t i = 0; i < count; i++) {
+        lv_event_dsc_t *dsc = lv_obj_get_event_dsc(root, i);
+        if (!dsc || lv_event_dsc_get_cb(dsc) != edge_swipe_delete_cb) continue;
+        if (static_cast<const edge_swipe_t *>(lv_event_dsc_get_user_data(dsc))->following) return true;
+    }
+#else
+    LV_UNUSED(obj);
+#endif
+    return false;
+}

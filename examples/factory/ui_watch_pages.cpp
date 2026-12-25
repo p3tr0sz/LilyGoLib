@@ -14,6 +14,7 @@
  */
 #include "ui_define.h"
 #include "word_list.h"
+#include "ui_kit/hold_to_confirm.h"
 
 #if FACTORY_WATCH_UI
 
@@ -25,7 +26,6 @@
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-#define HOLD_CONFIRM_MS         800
 #define TOAST_MS                1400
 #define ACTION_PILL_H           82
 
@@ -1423,102 +1423,7 @@ void ui_toast(const char *text)
     lv_obj_delete_delayed(toast_obj, TOAST_MS);
 }
 
-/* ── Hold to confirm ──
- * The control's own LV_EVENT_CLICKED handlers run only after a full hold. A
- * fill sweeps across the control while it is held. */
-
-typedef struct {
-    lv_obj_t *obj;
-    lv_obj_t *fill;
-    const char *hint;   /* Shown on a short tap; static text */
-    bool allow_click;
-} hold_state_t;
-
-static void hold_fill_set_width(void *obj, int32_t w)
-{
-    lv_obj_set_width((lv_obj_t *)obj, w);
-}
-
-static void hold_fill_remove(hold_state_t *state)
-{
-    if (!state->fill) return;
-    lv_obj_delete(state->fill);     /* Also deletes its animation */
-    state->fill = NULL;
-}
-
-static void hold_confirmed_cb(lv_anim_t *a)
-{
-    hold_state_t *state = (hold_state_t *)lv_anim_get_user_data(a);
-    lv_obj_t *obj = state->obj;
-
-    hw_haptic(HW_HAPTIC_SUCCESS);
-    state->allow_click = true;
-    lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL);
-    /* The action may have deleted the control, and its state with it. */
-    if (!lv_obj_is_valid(obj)) return;
-    state->allow_click = false;
-}
-
-static void hold_event_cb(lv_event_t *e)
-{
-    lv_obj_t *obj = lv_event_get_current_target_obj(e);
-    hold_state_t *state = (hold_state_t *)lv_event_get_user_data(e);
-
-    switch (lv_event_get_code(e)) {
-    case LV_EVENT_CLICKED:
-        /* Registered as a preprocess handler: block clicks that weren't a full hold. */
-        if (!state->allow_click) lv_event_stop_processing(e);
-        break;
-    case LV_EVENT_PRESSED: {
-        if (lv_obj_has_state(obj, LV_STATE_DISABLED)) break;
-        hold_fill_remove(state);
-        lv_obj_update_layout(obj);
-        int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
-        state->fill = lv_obj_create(obj);
-        lv_obj_remove_style_all(state->fill);
-        lv_obj_add_flag(state->fill, LV_OBJ_FLAG_FLOATING);
-        lv_obj_remove_flag(state->fill, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(state->fill, lv_color_white(), 0);
-        lv_obj_set_style_bg_opa(state->fill, LV_OPA_30, 0);
-        /* Child positions start inside the padding; the fill covers the whole control. */
-        lv_obj_set_pos(state->fill, -lv_obj_get_style_pad_left(obj, LV_PART_MAIN) - border,
-                       -lv_obj_get_style_pad_top(obj, LV_PART_MAIN) - border);
-        lv_obj_set_size(state->fill, 0, lv_obj_get_height(obj));
-        lv_obj_set_style_clip_corner(obj, true, 0);
-
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, state->fill);
-        lv_anim_set_values(&a, 0, lv_obj_get_width(obj));
-        lv_anim_set_duration(&a, HOLD_CONFIRM_MS);
-        lv_anim_set_exec_cb(&a, hold_fill_set_width);
-        lv_anim_set_user_data(&a, state);
-        lv_anim_set_completed_cb(&a, hold_confirmed_cb);
-        lv_anim_start(&a);
-        break;
-    }
-    case LV_EVENT_PRESSING: {
-        /* A scroll that started on the control cancels the hold. */
-        lv_indev_t *indev = lv_indev_active();
-        if (indev && lv_indev_get_scroll_obj(indev)) hold_fill_remove(state);
-        break;
-    }
-    case LV_EVENT_RELEASED: {
-        bool was_holding = state->fill && lv_obj_get_width(state->fill) < lv_obj_get_width(obj);
-        hold_fill_remove(state);
-        if (was_holding) ui_toast(state->hint ? state->hint : "Hold to confirm");
-        break;
-    }
-    case LV_EVENT_PRESS_LOST:
-        hold_fill_remove(state);
-        break;
-    case LV_EVENT_DELETE:
-        lv_free(state);
-        break;
-    default:
-        break;
-    }
-}
+/* ── Hold to confirm ── */
 
 void ui_require_hold(lv_obj_t *obj)
 {
@@ -1527,18 +1432,12 @@ void ui_require_hold(lv_obj_t *obj)
 
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint)
 {
-    if (!obj) return;
-    hold_state_t *state = (hold_state_t *)lv_malloc_zeroed(sizeof(hold_state_t));
-    if (!state) return;
-    state->obj = obj;
-    state->hint = hint;
-    lv_obj_add_event_cb(obj, hold_event_cb,
-                        (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), state);
-    lv_obj_add_event_cb(obj, hold_event_cb, LV_EVENT_PRESSED, state);
-    lv_obj_add_event_cb(obj, hold_event_cb, LV_EVENT_PRESSING, state);
-    lv_obj_add_event_cb(obj, hold_event_cb, LV_EVENT_RELEASED, state);
-    lv_obj_add_event_cb(obj, hold_event_cb, LV_EVENT_PRESS_LOST, state);
-    lv_obj_add_event_cb(obj, hold_event_cb, LV_EVENT_DELETE, state);
+    static const HoldSurroundings surroundings = {
+        []() { hw_haptic(HW_HAPTIC_SUCCESS); },
+        ui_toast,
+        ui_swipe_back_is_moving,
+    };
+    hold_to_confirm(obj, hint ? hint : "Hold to confirm", surroundings);
 }
 
 #else

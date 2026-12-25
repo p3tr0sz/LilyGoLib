@@ -1,0 +1,18 @@
+/**
+ * @file  hold_to_confirm.h
+ * @brief Turns a tap on a control into press-and-hold, for actions that can't be undone.
+ */
+#pragma once
+
+#include <lvgl.h>
+
+/* What a hold needs from the rest of the UI. */
+struct HoldSurroundings {
+    void (*confirmed)();                        /* Held long enough; the action follows */
+    void (*show_hint)(const char *hint);
+    bool (*page_is_moving)(lv_obj_t *obj);      /* The page that contains obj follows a back swipe */
+};
+
+/* The control's own LV_EVENT_CLICKED handlers run only after a full hold; a tap shows the hint.
+ * hint and surroundings must outlive the control. */
+void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &surroundings);

@@ -357,6 +357,8 @@ void ui_enable_edge_swipe_back(lv_obj_t *root, lv_obj_t *back_target,
                                lv_event_code_t back_event = LV_EVENT_CLICKED);
 /* Innermost object containing obj that has swipe-back (an app page or pushed page), or NULL. */
 lv_obj_t *ui_swipe_back_root(lv_obj_t *obj);
+/* The page that contains obj is moving with the finger in a back swipe. */
+bool ui_swipe_back_is_moving(lv_obj_t *obj);
 /* Swipe-back normally ignores swipes that start on sliders, text fields and button
  * matrices. An object with this flag (and its children) lets them through; it must
  * then act on release, not press (e.g. LV_BUTTONMATRIX_CTRL_CLICK_TRIG). */
