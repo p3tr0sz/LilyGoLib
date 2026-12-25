@@ -32,11 +32,13 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   then its review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
   the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
   `shared_widgets.h` to what `ui_kit/` does not have.
-- `unit/web-log`: the last 200 lines of the web log, in one block of PSRAM (a3e788e). Reviewed: nothing serious, three minor
-  findings being fixed, then merge. The reviewer's probes are in `review-tests/web-log/`.
+- `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
+  its three minor findings fixed and checked by the coordinator. The checks after the merge are running, results in
+  `main/checks/web-log/`. The reviewer's probes are in `review-tests/web-log/`.
 - `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
   is short lets LVGL ask for memory, and on the watch one refused request restarts it. Being fixed, with five minor
-  points. Only that fix is reviewed again, then all checks and the merge. Tests of the reviewers are in
+  points. That fix is committed (081d8f5) and in a short review; a gap in it, a card that the keyboard has lifted to the
+  top layer, is being closed in a small commit that the same reviewer covers. Then all checks and the merge. Tests of the reviewers are in
   `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
@@ -63,7 +65,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 Next, in this order:
 
 1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
-2. Finish, review and merge `unit/monitor` and `unit/web-log`.
+2. Finish, review and merge `unit/monitor`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
    over 100 files one after another, each time); `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
@@ -120,6 +122,7 @@ Next, in this order:
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
+| 1 | Web log out of internal RAM | Merged, checks running |
 | 1 | Monitor screens for memory | In progress, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
@@ -189,6 +192,8 @@ On the watch:
   touch or an alarm, as before. Rejoining by itself would cost battery. This is no fault to fix.
 - That Power no longer restarts the watch by itself, now that `unit/hold` is merged. It happened once, at 18:24. With it:
   "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
+- `unit/web-log`: the block is really in PSRAM, opening and closing an app no longer keeps 76 to 80 bytes of internal RAM
+  per log line, and a "no PSRAM" message right after `Serial.begin()` reaches a connected computer.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
 
