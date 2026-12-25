@@ -19,7 +19,10 @@ constexpr uint32_t LARGE_CAPS = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
 
 class WatchHeap final : public AppHeap {
 public:
-    internal_ram_t internal_ram() override { return internal_ram_now(); }
+    internal_ram_t internal_ram() override
+    {
+        return { heap_caps_get_free_size(INTERNAL_CAPS), heap_caps_get_largest_free_block(INTERNAL_CAPS) };
+    }
 
     void *take(size_t bytes, MemoryKind kind) override
     {

@@ -12,6 +12,8 @@
 
 class AppHeap {
 public:
+    /* What take() could give as Internal. The watch has up to 8 KB more that DMA cannot use, and the Memory page counts
+     * them, so a refusal can show a smaller figure than that page. */
     virtual internal_ram_t internal_ram() = 0;
 
     /* nullptr: there is no piece that large. Never throws, and never takes the other kind instead. What is
