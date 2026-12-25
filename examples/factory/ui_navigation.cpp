@@ -34,9 +34,11 @@ struct edge_swipe_t {
     lv_timer_t *tracking_timer;
     bool threshold_feedback_sent;
 #if FACTORY_WATCH_UI
-    int32_t root_x0;        /* The page's x when the finger went down */
+    int32_t root_x0;        /* Where the page rests: its x when a swipe starts on it */
+    int32_t caught_dx;      /* How far from there the finger caught it sliding back, else 0 */
     bool following;         /* The page is moving with the finger */
     bool parent_scrollable; /* The parent's SCROLLABLE flag, off while following */
+    bool *deleted;          /* Set if the page is deleted while its back event runs */
 #endif
 };
 
@@ -155,6 +157,22 @@ static void edge_swipe_create_indicator(edge_swipe_t *state, lv_display_t *displ
     lv_obj_center(state->indicator_arrow);
 }
 
+#if FACTORY_WATCH_UI
+/* The page starts moving with the finger. */
+static void follow_begin(edge_swipe_t *state, lv_indev_t *indev)
+{
+    state->following = true;
+    /* Moving the page past the edge makes its parent scrollable sideways,
+     * and the same drag would scroll it too. */
+    lv_obj_t *parent = lv_obj_get_parent(state->root);
+    state->parent_scrollable = parent && lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
+    if (state->parent_scrollable) lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
+    /* A slow swipe must not turn into a long press (which would cancel it,
+     * or lift an app list row); restored when the finger lets go. */
+    lv_indev_set_long_press_time(indev, 0xFFFF);
+}
+#endif
+
 static bool edge_swipe_update_indicator(edge_swipe_t *state, lv_indev_t *indev,
         const lv_point_t &point)
 {
@@ -173,18 +191,10 @@ static bool edge_swipe_update_indicator(edge_swipe_t *state, lv_indev_t *indev,
     /* The page follows the finger (watch-ux-guidelines.md 10.1) once the drag is
      * clearly sideways; a vertical scroll never moves it. */
     if (!state->following && inward >= INDICATOR_START_DISTANCE_PX && inward > vertical * 2) {
-        state->following = true;
-        /* Moving the page past the edge makes its parent scrollable sideways,
-         * and the same drag would scroll it too. */
-        lv_obj_t *parent = lv_obj_get_parent(state->root);
-        state->parent_scrollable = parent && lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-        if (state->parent_scrollable) lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-        /* A slow swipe must not turn into a long press (which would cancel it,
-         * or lift an app list row); restored when the finger lets go. */
-        lv_indev_set_long_press_time(indev, 0xFFFF);
+        follow_begin(state, indev);
     }
     if (state->following) {
-        lv_obj_set_x(state->root, state->root_x0 + inward);
+        lv_obj_set_x(state->root, state->root_x0 + state->caught_dx + inward);
     }
     return threshold_reached;
 #endif
@@ -242,11 +252,36 @@ static void follow_set_x(void *obj, int32_t x)
     lv_obj_set_x((lv_obj_t *)obj, x);
 }
 
+/* Going back does not always close the page: an app may show its previous
+ * screen on the same page (the LoRa Hub's chat goes back to its profile list)
+ * or refuse to leave for now (USB Disk while the computer holds the card). The
+ * swipe has slid the page off the screen, where no swipe reaches it again, so
+ * a page that is still there comes back. A page that something is animating
+ * is on its way out (ui_pop_page(), the app list, the shade) and is left to it. */
+static void follow_return_kept_page(edge_swipe_t *state)
+{
+    if (lv_anim_get(state->root, NULL)) return;
+    lv_obj_set_x(state->root, state->root_x0);
+}
+
 static void follow_out_done_cb(lv_anim_t *a)
 {
     edge_swipe_t *state = (edge_swipe_t *)lv_anim_get_user_data(a);
-    if (!lv_obj_is_valid(state->back_target)) return;
-    lv_obj_send_event(state->back_target, state->back_event, NULL);
+    if (lv_obj_is_valid(state->back_target)) {
+        bool page_deleted = false;
+        state->deleted = &page_deleted;
+        lv_obj_send_event(state->back_target, state->back_event, NULL);
+        if (page_deleted) return;   /* The usual end, and state went with the page */
+        state->deleted = NULL;
+    }
+    follow_return_kept_page(state);
+}
+
+/* Sliding out after an accepted swipe (the slide back into place carries no state). */
+static bool follow_is_leaving(edge_swipe_t *state)
+{
+    lv_anim_t *slide = lv_anim_get(state->root, follow_set_x);
+    return slide && lv_anim_get_user_data(slide) == state;
 }
 
 /* Let go: the page slides back, or out and then goes back. */
@@ -339,6 +374,8 @@ static void edge_swipe_input_cb(lv_event_t *e)
 #if FACTORY_WATCH_UI
         /* Watch: back is a left-to-right swipe started anywhere. */
         if (edge_swipe_starts_on_horizontal_control(state->root, target)) return;
+        /* A page sliding out is owed its back: the slide finishes. */
+        if (follow_is_leaving(state)) return;
         state->direction = 1;
 #else
         if (point.x < EDGE_WIDTH_PX) state->direction = 1;
@@ -352,10 +389,13 @@ static void edge_swipe_input_cb(lv_event_t *e)
         state->min_distance = LV_CLAMP(40, width / 5, 80);
         state->threshold_feedback_sent = false;
 #if FACTORY_WATCH_UI
-        /* The page itself moves, so no bubble indicator. */
-        lv_anim_delete(state->root, follow_set_x);
-        state->root_x0 = lv_obj_get_x(state->root);
+        /* The page itself moves, so no bubble indicator. Caught while it slides
+         * back into place, it follows from where it is and still rests where it did. */
+        bool caught = lv_anim_delete(state->root, follow_set_x);
+        if (!caught) state->root_x0 = lv_obj_get_x(state->root);
+        state->caught_dx = lv_obj_get_x(state->root) - state->root_x0;
         state->following = false;
+        if (caught) follow_begin(state, indev);
 #else
         edge_swipe_create_indicator(state, lv_indev_get_display(indev));
 #endif
@@ -413,6 +453,9 @@ static void edge_swipe_delete_cb(lv_event_t *e)
         lv_obj_delete(state->indicator);
         state->indicator = NULL;
     }
+#if FACTORY_WATCH_UI
+    if (state->deleted) *state->deleted = true;
+#endif
     lv_free(state);
 }
 

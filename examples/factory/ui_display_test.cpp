@@ -282,10 +282,12 @@ static void caption_timer_cb(lv_timer_t *timer)
     show_controls(false);
 }
 
+/* The back swipe: leave now. A page still there after "back" is one the app
+ * kept, and the swipe puts it back on the screen (ui_navigation.cpp). */
 static void exit_target_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    pending_exit.store(true);
+    cleanup_and_exit();
 }
 #endif
 
