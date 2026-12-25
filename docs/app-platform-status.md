@@ -28,19 +28,25 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
   screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
-- `unit/monitor`: the Monitor screens for it, watch and desktop, being written.
-- `unit/contract`: the second review is finished. Two serious findings, fixed (39878c3, 7b11e2f): events still reached an
-  app after it was destroyed, and an app that fills the screen got no back swipe and left its widgets behind. Being
-  added: `ui_kit` headers for cards, buttons, colours and keyboard, a layer for LVGL tests of apps, and five minor points.
-  Then a third review, of the fixes only (decided by the user on 2026-12-25, to save time). Tests of both reviewers are in `review-tests/contract/`.
+- `unit/monitor`: the Monitor screens for it, watch and desktop. Written and committed (0c4b6fe), simulator tests running,
+  then its review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
+  the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
+  `shared_widgets.h` to what `ui_kit/` does not have.
+- `unit/web-log`: the last 200 lines of the web log, in one block of PSRAM (a3e788e). Written, being reviewed.
+- `unit/contract`: all findings of the second review are fixed, 5398a57 is the last fix. The third review, of the fixes
+  only (decided by the user on 2026-12-25, to save time), and the final checks are running. Tests of the reviewers are in
+  `review-tests/contract/`.
+- `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
+  already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
+  deleted.
 - `unit/qr-code`: a second session, "App platform: QR Code rewrite (pilot 1)", from `unit/contract`. Written (8312956),
   its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
   coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
   plan's "QRCode is `domain/` and `ui/`" is corrected at the merge. BLE Scan waits for it and for declared resources.
 - `unit/wifi`: Wi-Fi that does not get back on the network. Written (ac3c90c), checks and both builds passed, being
   reviewed. Not on the watch yet; what to try there is under "Open checks".
-- Merging `unit/contract` next: expect conflicts with the memory tracking in `docs/web-api.md`, `testing-coverage-map.md`,
-  `run_checks.sh`, `run_lifecycle_host_test.sh`, `web_tools.*` and `web_tool_lifecycle_dev.cpp`.
+- Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
+  Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
 - `~/Development/app-platform-build/merge_checks.sh <name> [env...]` runs all checks of the merged branch, results in
   `main/checks/<name>/`. The screenshot run ends with "STUCK Mic": the known fault of Mic, which is last on purpose.
@@ -48,12 +54,11 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 Next, in this order:
 
 1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
-2. Finish `unit/monitor`: memory graph, failures, table per app. A small unit that moves the last 200 lines of
-   the web log out of internal RAM.
+2. Finish, review and merge `unit/monitor` and `unit/web-log`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
-5. Declared buffers, declared need, exclusive mode, one owner per shared part.
+5. `unit/app-memory`, then exclusive mode and one owner per shared part.
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
