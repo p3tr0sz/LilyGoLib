@@ -1255,9 +1255,11 @@ void ui_wireless_enter(lv_obj_t *parent)
     page_container = ui_create_app_page(parent, "WiFi", back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "Connection");
-    lv_obj_t *row = ui_create_card_switch(card, LV_SYMBOL_WIFI, "WiFi", hw_get_wifi_connected(), wifi_switch_cb);
+    /* The saved switch, not the link: a station that is between networks is still switched on. */
+    const bool switched_on = wifi_switch_is_on() || hw_get_wifi_connected();
+    lv_obj_t *row = ui_create_card_switch(card, LV_SYMBOL_WIFI, "WiFi", switched_on, wifi_switch_cb);
     wifi_switch = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
-    wifi_enabled = hw_get_wifi_connected();
+    wifi_enabled = switched_on;
 
     row = ui_create_card_info(card, LV_SYMBOL_WIFI, FACTORY_WATCH_UI ? "Network" : "State", "Offline");
     status_label = lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);

@@ -7,9 +7,15 @@
 #include "wifi_runner.h"
 #include "wifi_resource.h"     /* wifi_switch_is_on */
 
+#include "../lifecycle_log.h"
+#include "../station_keeper.h"
 #include "../station_rejoin.h"
 #include "../../hal_interface.h"
 #include "../../web_server.h"
+#if FACTORY_WEB
+#include "../../web_provision.h"
+#include "../../web_tools.h"
+#endif
 
 #include <WiFi.h>
 
@@ -56,6 +62,37 @@ static void rejoin_while_switched_on(void)
 static station_rejoin_t s_rejoin = STATION_REJOIN_INIT(rejoin_while_switched_on, station_on_network);
 
 const app_resource_t wifi_rejoin = { "Wi-Fi rejoin", station_rejoin_acquire, station_rejoin_release, &s_rejoin };
+
+/* ---------------------------------------------------------------- keeper */
+
+/* On a network is where the station belongs while the user's switch is on, Wi-Fi runs (not
+ * paused for Bluetooth), a join was asked for and not undone by "Disconnect", and nothing else
+ * is using the radio its own way: a web Wi-Fi tool holding it, or setup from the phone. */
+static bool station_should_be_on(void)
+{
+    if (!wifi_switch_is_on() || !resource_gate_running(&wifi_gate) || !hw_wifi_station_wanted()) return false;
+#if FACTORY_WEB
+    const char *tool = tools_wifi_owner();
+    if ((tool && *tool) || web_provision_busy()) return false;
+#endif
+    return true;
+}
+
+static bool station_connected(void)
+{
+    return WiFi.isConnected();
+}
+
+static station_keeper_t s_keeper = STATION_KEEPER_INIT(station_should_be_on, station_connected,
+                                                       hw_wifi_autoconnect, 5000, 15000);
+
+void wifi_station_keep(uint32_t now_ms)
+{
+    static uint32_t last_ms = 0;
+    if (now_ms - last_ms < 1000) return;         /* once a second is plenty */
+    last_ms = now_ms;
+    if (station_keeper_poll(&s_keeper, now_ms)) lifecycle_log("Wi-Fi dropped off its network: rejoining");
+}
 
 /* ---------------------------------------------------------------- web desktop link */
 

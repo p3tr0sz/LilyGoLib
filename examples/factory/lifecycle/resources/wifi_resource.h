@@ -37,6 +37,10 @@ void wifi_switch_turn_on(void);
 void wifi_switch_turn_off(void);
 bool wifi_switch_is_on(void);
 
+/* Main loop: rejoins the saved network when the station dropped off it while it should be on
+ * (light sleep with the screen off, the router letting go). Does nothing in the simulator. */
+void wifi_station_keep(uint32_t now_ms);
+
 /* The web desktop's soft want, held from web_server_start() to web_server_stop(). */
 void wifi_want_for_web_desktop(void);
 void wifi_unwant_for_web_desktop(void);

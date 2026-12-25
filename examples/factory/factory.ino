@@ -274,6 +274,7 @@ void loop()
     uint64_t perf_t2 = esp_timer_get_time();
 #endif
     hw_wifi_poll();
+    wifi_station_keep(millis());
     hw_steps_poll();
     instanceLockGive();
 #if defined(LILYGO_DISP_PERF)
