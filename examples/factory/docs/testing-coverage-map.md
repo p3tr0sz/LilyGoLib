@@ -89,6 +89,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).
 
+### QR Code (`apps/qr-code/`)
+- **Host (seconds):** `run_checks.sh` tests the texts and templates (`tests/`). `run_lvgl_host_test.sh` tests the
+  screen with the text field (`tests/lvgl/`): what it shows, and closing it from every state.
+- **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
+  the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
+- **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)
@@ -102,7 +109,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).
