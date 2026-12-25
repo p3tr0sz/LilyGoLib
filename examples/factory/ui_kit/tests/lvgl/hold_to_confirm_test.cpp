@@ -193,6 +193,55 @@ TEST(control_does_not_act_once_the_finger_has_left_it)
     EXPECT_EQ(0, actions);
 }
 
+/* A back swipe that slopes, and is slower than the hold. */
+TEST(control_dragged_over_slowly_does_not_act_but_shows_the_hint)
+{
+    Page page;
+    page.screen.press(page.screen.finger, CONTROL_X + 20, CONTROL_Y + 15);
+    page.screen.slide(page.screen.finger, 60, 45, 870);
+    EXPECT_FALSE(page.fill_is_shown());
+    page.screen.run(1000);
+    EXPECT_EQ(0, hints);                                    /* not before the finger is lifted */
+    page.screen.lift(page.screen.finger);
+    EXPECT_EQ(0, actions);
+    EXPECT_EQ(1, hints);
+}
+
+TEST(control_acts_for_a_finger_that_is_not_quite_still)
+{
+    Page page;
+    page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
+    for (int32_t i = 0; i < 5; i++) {
+        page.screen.slide(page.screen.finger, 14, -14, 100);
+        page.screen.slide(page.screen.finger, -14, 14, 100);
+    }
+    EXPECT_EQ(1, actions);
+}
+
+TEST(control_that_moves_away_from_under_the_finger_does_not_act)
+{
+    Page page;
+    page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
+    page.screen.run(300);
+    lv_obj_set_y(page.control, CONTROL_Y + 25);             /* the finger is still on it */
+    page.screen.run(2000);
+    EXPECT_EQ(0, actions);
+}
+
+/* The scroll starts at the only report between the press and the release. */
+TEST(control_under_a_flick_shows_no_hint)
+{
+    Page page;
+    lv_obj_add_flag(page.root, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(lv_obj_create(page.root), 0, 900);
+    page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
+    page.screen.finger.point.y -= 30;
+    page.screen.run(16);
+    page.screen.lift(page.screen.finger);
+    EXPECT_TRUE(lv_obj_get_scroll_y(page.root) > 0);
+    EXPECT_EQ(0, hints);
+}
+
 /* The state of the hold goes with the control: the sanitizer finds any use after that. */
 TEST(control_deleted_by_its_action_is_left_alone)
 {

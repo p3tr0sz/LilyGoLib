@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Rows that need press-and-hold (Power: "Power off" and "Restart") act only while a finger holds
-// them: not after a back swipe of any length that started on them, nor during a slow one, but still
-// after a real hold. The simulator cannot power off or restart, so the action is seen by its last
-// screen ("Restarting...").
+// them: not after a back swipe of any length that started on them, nor during a slow one or a slow drag
+// within the row, but still after a real hold. The simulator cannot power off or restart, so the
+// action is seen by its last screen ("Restarting...").
 //
 //   node tools/hold_rows_test.mjs <simulator binary> <port> [<folder for pictures>]
 import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
@@ -68,12 +68,27 @@ const backSwipe = (row, length, acted, { slow }) => withFreshWatch(SIM, async (w
   }
 });
 
+// Too steep for a back swipe and too short to scroll, from one corner of the row towards the other.
+const slopingDrag = (row, acted) => withFreshWatch(SIM, async (watch) => {
+  const name = `${row.name}: a slow sloping drag`;
+  const before = await openPower(watch);
+  await watch.swipe(SWIPE_START_X, row.y - 25, SWIPE_START_X + 60, row.y + 20);
+  await sleep(MIDDLE_OF_SWIPE_MS);
+  await watch.stopTheFinger();
+  await sleep(HOLD_IS_OVER_MS);
+  checks.check(`${name} does not act`, !looksLike(await watch.picture(name), acted), 'it acted, and nobody held the row');
+  await sleep(HINT_IS_GONE_MS);
+  checks.check(`${name} leaves the page as it was`, looksLike(await watch.picture(`${name} later`), before),
+    'the screen changed');
+});
+
 const actedScreens = [];
 for (const row of ROWS) {
   const acted = await realHold(row);
   actedScreens.push(acted);
   for (const length of [...TOO_SHORT, ...LONG_ENOUGH]) await backSwipe(row, length, acted, { slow: false });
   for (const length of [77, 200]) await backSwipe(row, length, acted, { slow: true });
+  await slopingDrag(row, acted);
 }
 checks.check('the two rows act differently', !looksLike(...actedScreens), 'the same last screen');
 checks.exit();

@@ -8,6 +8,9 @@
 #include <new>
 
 static const uint32_t HOLD_CONFIRM_MS = 800;
+/* Twice the 10 px at which LVGL starts to scroll and a page starts to follow a back swipe: a resting finger
+ * has to stay below those anyway. On the T-Watch Ultra (315 px per inch) it is 1.6 mm. */
+static const int32_t HOLD_REACH_PX = 20;
 
 struct HoldState {
     lv_obj_t *obj;
@@ -74,6 +77,18 @@ static bool hold_finger_went_elsewhere(const HoldState *state)
            !lv_obj_hit_test(obj, &point);
 }
 
+/* Counted from the control's corner, so a control that moves away from under the finger ends the hold too. */
+static TouchPoint hold_touch_point(const HoldState *state)
+{
+    lv_indev_t *indev = lv_indev_active();
+    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return {};
+    lv_point_t point;
+    lv_area_t area;
+    lv_indev_get_point(indev, &point);
+    lv_obj_get_coords(state->obj, &area);
+    return { point.x - area.x1, point.y - area.y1 };
+}
+
 static void hold_still_down(HoldState *state)
 {
     lv_obj_t *obj = state->obj;
@@ -81,7 +96,10 @@ static void hold_still_down(HoldState *state)
         hold_cancel(state);
         return;
     }
-    if (!state->press.still_down(lv_tick_get())) return;
+    if (!state->press.still_down(lv_tick_get(), hold_touch_point(state))) {
+        if (!state->press.holding()) hold_fill_remove(state);
+        return;
+    }
 
     state->surroundings->confirmed();
     /* The action may delete the control, and its state with it. */
@@ -97,6 +115,8 @@ static void hold_event_cb(lv_event_t *e)
 
     switch (press_end(code)) {
     case PressEnd::Lifted:
+        /* A quick scroll may start after the last report that the finger is down. */
+        if (hold_finger_went_elsewhere(state)) state->press.cancel();
         hold_fill_remove(state);
         if (state->press.release()) state->surroundings->show_hint(state->hint);
         return;
@@ -115,7 +135,7 @@ static void hold_event_cb(lv_event_t *e)
     case LV_EVENT_PRESSED:
         if (lv_obj_has_state(obj, LV_STATE_DISABLED)) break;
         hold_fill_start(state);
-        state->press.press(lv_tick_get());
+        state->press.press(lv_tick_get(), hold_touch_point(state));
         break;
     case LV_EVENT_PRESSING:
     case LV_EVENT_LONG_PRESSED_REPEAT:      /* All an encoder reports of a button held down */
@@ -138,7 +158,7 @@ void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &su
     if (!obj) return;
     void *memory = lv_malloc(sizeof(HoldState));
     if (!memory) return;
-    HoldState *state = new (memory) HoldState{ obj, NULL, hint, &surroundings, HoldPress(HOLD_CONFIRM_MS) };
+    HoldState *state = new (memory) HoldState{ obj, NULL, hint, &surroundings, HoldPress(HOLD_CONFIRM_MS, HOLD_REACH_PX) };
     lv_obj_add_event_cb(obj, hold_event_cb,
                         (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), state);
     static const lv_event_code_t CODES[] = {
