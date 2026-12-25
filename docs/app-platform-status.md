@@ -65,7 +65,7 @@ Next, in this order:
 
 | Step | Unit | State |
 |---|---|---|
-| 1 | C++17 on the watch | Done, builds. Not run on a watch |
+| 1 | C++17 on the watch | Done. Starts on the watch and opens apps, 2026-12-25 |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | In progress, `unit/memory` |
@@ -94,12 +94,21 @@ Bytes, as PlatformIO reports them at the end of a build.
 - Closing is specified as idempotent ("Closing an app: specification" in the plan): after a successful close, closing again does nothing.
 - Closing properly is a duty of every app (rule 5 there), with tests. No Future and no function that waits for a close: decided by the user.
 
+## Accepted changes to the look
+
+- Apps take their colour from the category in their description. Renamed apps fell back to the grey of "Tools", because
+  the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
+  Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
+  screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
+
 ## Open checks
 
 On the watch:
 
-- C++17 build starts and runs.
-- Real memory numbers and the first soak run, once memory tracking is merged.
+- Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
+- Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
+  `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
+  the watch from before, which contains passwords and must not be shared or committed.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
 
