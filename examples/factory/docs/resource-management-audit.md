@@ -141,7 +141,7 @@ but every one needs the watch to confirm.
 Done when: opening and closing Walkie with Wi-Fi off leaves internal RAM within a few hundred
 bytes of where it started, and the Wi-Fi tile is correct throughout.
 
-### Step 2: bound the web workers — done in the simulator (2026-12-25), not run on a watch
+### Step 2: bound the web workers — done (2026-12-25), one worker seen on a watch
 
 What was built (`web_workers.cpp` over `lifecycle/background_jobs.h`): at most two worker tasks
 exist at once. A job past that waits and runs on a worker that has finished its own job, so the
@@ -151,6 +151,8 @@ chosen over answering "busy" because each caller has already marked itself runni
 spawns; a refusal would need an undo at every call site. `/api/monitor` reports `workers`
 (`running`, `waiting`, `max`). Verified: host tests (cap, order, failed start, threads), and the
 API suite passes on a simulator whose first three worker starts fail (`TWATCH_SIM_WORKER_FAIL=3`).
+On the watch a BLE scan ran on one worker and left 9.3 KB of its 12 KB stack unused; two jobs at
+once and a failed start were only exercised in the simulator.
 Left: trimming the 12 KB from a device high-water mark; `tools/stack_depth.py` gives the known
 chains (2.6 to 4 KB for the scans, see below).
 
@@ -224,6 +226,18 @@ Confirm on the watch whether the receiver draws power with no GNSS app open. If 
   heap. The 2026-12-24 numbers above (largest block 59 KB after three Bluetooth cycles) do not
   show the fragmentation that would justify a restart per app; "Restart watch" in the activity
   manager covers the case if it comes back.
+
+## Found on the watch on 2026-12-25
+
+- **The web desktop could not save files.** Its flash path was `/ffat`, but the board mounts the
+  volume at `/fs`. The on/off switch, the paired browsers and `/flash` in the file manager all
+  failed, so the web desktop was off after every restart. Fixed: `hw_config_flash_root()` is the
+  one place that knows the mount. Verified: the switch survives a restart, `/flash` lists files.
+- **202 and 403 went out as 500** from the watch's own HTTP transport (`web_transport_esp.cpp`),
+  which the simulator does not use. Fixed and verified (a scan answers 202).
+- A web BLE scan with Wi-Fi up took internal RAM down to about 19.7 KB free / 11.8 KB largest, and
+  the largest block was 36.9 KB afterwards (61.4 KB before). Not addressed.
+- The loop task stack is 16 KB (not 30 KB as section 8 says); 8.4 to 11 KB of it was unused.
 
 ## What this audit did not cover
 
