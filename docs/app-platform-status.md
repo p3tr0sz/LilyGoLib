@@ -182,7 +182,8 @@ With a real card: none yet.
   shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
   the pager; read in the code only. For small units of their own.
 - The simulator of the T-Watch S3 (`emulator_twatchs3`) does not compile: `ui_sys.cpp`, about line 483, uses `ui_toast`,
-  which only the watch UI has. Older than this work; the firmware builds of such boards may have the same fault, not tried.
+  which only the watch UI has. Since 1f68162 (2026-12-24). Read in the code: the guard there takes in every simulator, but
+  no firmware of other boards. To fix together with the test tooling.
 - The desktop test "Nearby peer appears in separate list" fails now and then.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
