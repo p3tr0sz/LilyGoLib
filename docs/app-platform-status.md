@@ -168,8 +168,8 @@ On the watch:
   restart; BLE Scanner opened and closed once and five times quickly (no second "joining", no access point within 20 s);
   router off for 2 minutes and on again, once with a phone on the access point; a wrong password; Wi-Fi off during a
   join; no saved network and phone setup; 10 minutes of sleep, then a touch; an hour with the screen on, noting reasons.
-- For the user to decide: in light sleep, with no browser connected, the watch joins Wi-Fi again only after a touch or
-  an alarm. Changing that costs battery. Older than this work, left as it is.
+- Decided by the user on 2026-12-25: in light sleep, with no browser connected, the watch joins Wi-Fi again only after a
+  touch or an alarm, as before. Rejoining by itself would cost battery. This is no fault to fix.
 - That Power no longer restarts the watch by itself, now that `unit/hold` is merged. It happened once, at 18:24. With it:
   "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
