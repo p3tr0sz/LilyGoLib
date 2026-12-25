@@ -9,6 +9,7 @@ OUT="${TMPDIR:-/tmp}/app_table_host_test"
 "$ROOT/tools/old_app_stubs.sh" > "$OUT.old_apps.cpp"
 SOURCES=( "$ROOT"/core/app/*.cpp "$ROOT/shell/app_catalog.cpp" "$ROOT/shell/old_app_adapter.cpp" \
           "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OUT.old_apps.cpp" \
+          "$ROOT"/lifecycle/{watch_parts,one_owner_part,owner_claim,resource_counter,refusal_switch,app_resource}.cpp \
           "$ROOT/shell/tests/app_table_test.cpp" "$ROOT/shell/tests/fake_board.cpp" "$ROOT/tools/lifecycle_host_test.cpp" )
 
 run_on()
