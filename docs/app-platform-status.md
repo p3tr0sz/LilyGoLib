@@ -24,7 +24,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 ## Now
 
-- `unit/hold`: merged (41cc272). The checks after the merge are running; the watch build and screenshots are not done yet.
+- `unit/hold`: merged (41cc272), all checks after the merge passed: host tests, API and UI tests on the simulator and the
+  mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: written, reviewed three times, all findings fixed. Final checks are running. Then a fourth review, of the
   fixes only (decided by the user for this unit).
 - `unit/contract`: written, the 12 findings of the first review are fixed. The second review is running. The first
@@ -36,8 +37,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge. Both also had an
   enum named `MemoryKind`; the one in `core/memory` is being renamed.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
-- `feat/app-platform` was last built in full before the contract headers were added. The API and UI test suites have
-  not been run on it yet.
+- `~/Development/app-platform-build/merge_checks.sh <name> [env...]` runs all checks of the merged branch, results in
+  `main/checks/<name>/`. The screenshot run ends with "STUCK Mic": the known fault of Mic, which is last on purpose.
 
 Next, in this order:
 
@@ -114,6 +115,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 |---|---:|---:|---:|---:|
 | Start, e352bcd | 4,442,193 | 113,808 | 3,072,193 | 95,356 |
 | C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
+| Press-and-hold fix, 41cc272 | 4,439,881 | 113,808 | not built | not built |
 
 ## Contract changes
 
@@ -155,7 +157,7 @@ On the watch:
   the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
   point after 1 to 3 s instead of 20 s. From the code: `web_plat_net_tick()` keeps `s_sta_lost_since` over the pause.
   Not tested: that the access point, or a new `WiFi.begin()` during a join, is what stops the watch from joining.
-- That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24. With it:
+- That Power no longer restarts the watch by itself, now that `unit/hold` is merged. It happened once, at 18:24. With it:
   "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
