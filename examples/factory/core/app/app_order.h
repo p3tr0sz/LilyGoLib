@@ -20,6 +20,7 @@ std::vector<std::string> app_order_from_hashes(const uint32_t *hashes, size_t co
 size_t apps_in_order(const AppRegistry &apps, const std::vector<std::string> &order,
                      const AppDescription **out, size_t max);
 
-/* A face corner saves app_text_hash() of the id, and older firmware that of the name.
+/* A face corner saves app_text_hash() of the id, and older firmware that of the name. Firmware from
+ * before the ids does not know the first and shows nothing in such a corner.
  * nullptr when this watch has no such app. */
 const AppDescription *app_of_saved_hash(const AppRegistry &apps, uint32_t hash);

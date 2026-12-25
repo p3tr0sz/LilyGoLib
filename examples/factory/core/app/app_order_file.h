@@ -2,6 +2,11 @@
  * @file  app_order_file.h
  * @brief The text of app_order.json: {"order":["ble-scan","wifi"]}. Firmware before the ids wrote
  *        numbers there, hashes of names; they are turned into ids while reading.
+ *
+ * Going back to that firmware: it reads each id as the number 0, so it shows its default order and leaves
+ * the file alone. The order is there again after the next update, unless the person rearranges the
+ * apps in the meantime: then that firmware writes its hashes over it. A face corner set to an app by
+ * firmware with ids stays empty there (app_of_saved_hash() in app_order.h).
  */
 #pragma once
 
