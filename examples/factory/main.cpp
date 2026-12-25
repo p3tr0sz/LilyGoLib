@@ -21,6 +21,7 @@
 #include "examples/lv_examples.h"
 
 #include "hal_interface.h"
+#include "lifecycle/boot_marks.h"
 #include "lifecycle/resources/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
@@ -115,17 +116,24 @@ extern "C" int main(void)
 
     hal_setup();
     LILYGO_LOG_PRINTF("hello lvgl\n");
+    boot_mark("display", SDL_GetTicks());   /* the same steps as the watch's setup() */
     //****************** */
     hw_init();
+    boot_mark("hardware", SDL_GetTicks());
 #if FACTORY_WEB
     web_server_init();
 #endif
+    boot_mark("services", SDL_GetTicks());
     setupGui();
+    boot_mark("gui", SDL_GetTicks());
     wifi_switch_restore();      /* as on the watch; the simulator's Wi-Fi parts only start and stop */
+    boot_mark("wifi", SDL_GetTicks());
 #if FACTORY_WEB
     SDL_AddEventWatch(sdl_sd_key_watch, NULL);
     if (web_server_enabled()) web_server_start();     /* on by default in the simulator */
 #endif
+    boot_mark("ready", SDL_GetTicks());
+    boot_marks_log();
 
 
     //****************** */

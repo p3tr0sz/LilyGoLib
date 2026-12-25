@@ -15,6 +15,7 @@
 #include "hal_interface.h"
 #include "psram_static.h"
 #include "display_speed.h"
+#include "lifecycle/boot_marks.h"
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
@@ -129,6 +130,7 @@ void setup()
     const uint32_t perf_boot_psram_used = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) -
                                           heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
 #endif
+    boot_mark("start", millis());        /* what the static initialisers left */
     setCpuFrequencyMhz(240);
 
     /* Keep internal RAM for the radios: see PSRAM_MALLOC_THRESHOLD. */
@@ -172,6 +174,7 @@ void setup()
 #else
     instance.begin();
 #endif
+    boot_mark("board", millis());
 
 #if defined(ARDUINO_T_LORA_PAGER) && !defined(EXCLUDE_WS2812_STRIP)
     ui_ws2812_init();
@@ -185,8 +188,10 @@ void setup()
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
     display_speed_boot_granted(lvHelperGetInternalDrawRows());
 #endif
+    boot_mark("display", millis());
 
     hw_init();
+    boot_mark("hardware", millis());
 
 #if defined(LILYGO_USB_FIDO_HID)
     /* Bring up internal-flash credentials and the USB CTAPHID interface before
@@ -197,8 +202,11 @@ void setup()
 #if FACTORY_WEB
     web_server_init();
 #endif
+    boot_mark("services", millis());     /* the security key and the web server's tables */
     setupGui();
+    boot_mark("gui", millis());
     wifi_switch_restore();      /* the user's Wi-Fi switch, on unless saved off: rejoins the newest saved network */
+    boot_mark("wifi", millis());
 #if FACTORY_WEB
 #if defined(LILYGO_DISP_PERF)
     web_server_start();         /* perf build: always on, so /api/input can drive scroll tests */
@@ -213,6 +221,8 @@ void setup()
 #if defined(USING_BHI260_SENSOR)
     startDeferredBhi260Init();
 #endif
+    boot_mark("ready", millis());        /* web desktop started if it is switched on */
+    boot_marks_log();
 
 #if defined(LILYGO_DISP_PERF)
     {
