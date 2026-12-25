@@ -446,6 +446,18 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   const has = (c) => capsNow.includes(c);
   const listNames = async (dir) => ((await (await call('GET', `/api/files?path=${encodeURIComponent(dir)}`)).json().catch(() => ({}))).entries || []).map((e) => e.name);
   await call('POST', '/api/_dev/app', { name: '' });
+  // The simulator really opens the app, which then has the radio. The mock only pretends.
+  const isSimulator = (await call('GET', '/api/_dev/resources')).status === 200;
+  const openOnWatch = (name) => call('POST', isSimulator ? '/api/_dev/launch' : '/api/_dev/app', { name });
+  const closeOnWatch = async () => {
+    if (!isSimulator) return call('POST', '/api/_dev/app', { name: '' });
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await sleep(500);                                     // a swipe while the app slides in does not count
+      await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
+      await sleep(500);
+      if ((await (await call('GET', '/api/_dev/resources')).json()).app === '') return;
+    }
+  };
 
   if (has('notify')) {
     console.log('notify');
@@ -553,10 +565,10 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('Save log writes the log to the card', saved.length === 1 && /^log-.*\.json$/.test(saved[0]), saved);
     saved.forEach((n) => made.push(`/sd/data/lora/${n}`));
     await shot('13-lora');
-    await call('POST', '/api/_dev/app', { name: 'LoRa' });
+    await openOnWatch('LoRa Hub');
     await go('#app=lora');
-    check('LoRa open on the watch: the desktop says so', await waitFor('document.querySelector(".win .notice")?.textContent.includes("Close LoRa on the watch")'));
-    await call('POST', '/api/_dev/app', { name: '' });
+    check('LoRa Hub open on the watch: the desktop says so', await waitFor('document.querySelector(".win .notice")?.textContent.includes("Close LoRa Hub on the watch")'));
+    await closeOnWatch();
     await js(`$t('.win .notice .btn', 'Try again').click();`);
     check('and works again once it is closed', await waitFor('document.querySelector(".lora .composer input")'));
     await call('PATCH', '/api/lora/config', { sf: 12, listen: false });

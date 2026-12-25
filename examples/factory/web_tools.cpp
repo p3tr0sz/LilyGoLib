@@ -10,6 +10,7 @@
 #include "apps/monitor/web/memory_routes.h"
 #include "ui_define.h"
 #include "core/app/app_past_names.h"
+#include "lifecycle/open_app_lease.h"
 #include "shell/app_catalog.h"
 #include <lvgl.h>
 #include <string.h>
@@ -202,15 +203,42 @@ const char *tools_holder(const char *const *ids)
     return NULL;
 }
 
-bool tools_busy(web_req_t *r, const char *const *ids)
+/* `app` is the name the watch shows. */
+static void answer_close_the_app(web_req_t *r, const std::string &app)
 {
-    if (!tools_holder(ids)) return false;
-    const std::string app = tools_current_app();      /* the name the watch shows */
     std::string extra = "\"app\":";
     web_json_str(extra, app.c_str());
     char msg[96];
     snprintf(msg, sizeof(msg), "Close %s on the watch to use it here", app.c_str());
     web_resp_error(r, 503, "busy", msg, extra.c_str());
+}
+
+bool tools_busy(web_req_t *r, const char *const *ids)
+{
+    if (!tools_holder(ids)) return false;
+    answer_close_the_app(r, tools_current_app());
+    return true;
+}
+
+bool tools_part_is_free(const OneOwnerPart &part, tools_part_refusal_t *refusal)
+{
+    if (!part.is_held_by_app()) return true;
+    refusal->app = open_app_lease_app();
+    return false;
+}
+
+bool tools_part_take(PartHold &hold, tools_part_refusal_t *refusal)
+{
+    if (hold.take(&refusal->error)) return true;
+    tools_part_is_free(hold.part(), refusal);       /* names the app, if it is one */
+    return false;
+}
+
+bool tools_part_busy(web_req_t *r, const tools_part_refusal_t &refusal)
+{
+    if (!refusal.app.empty()) answer_close_the_app(r, refusal.app);
+    else if (refusal.error.message[0]) web_resp_error(r, 503, "busy", refusal.error.message);
+    else return false;
     return true;
 }
 

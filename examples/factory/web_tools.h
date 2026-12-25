@@ -23,6 +23,8 @@
 
 #if FACTORY_WEB
 
+#include "lifecycle/part_hold.h"
+
 #include <string>
 #include <vector>
 
@@ -111,6 +113,19 @@ const char *tools_current_app(void);
 const char *tools_holder(const char *const *ids);
 /* If one of these apps holds the tool, answer 503 busy naming it and return true. */
 bool tools_busy(web_req_t *r, const char *const *ids);
+
+/* Why the desktop cannot use a part of the watch that one owner at a time uses (lifecycle/watch_parts.h). */
+typedef struct {
+    std::string app;                    /* the app that has it, or "" when it is not an app */
+    resource_error_t error;             /* the reason in words; both are empty when nothing was refused */
+} tools_part_refusal_t;
+
+/* UI thread. Takes the part for the desktop; false: `refusal` says why not. */
+bool tools_part_take(PartHold &hold, tools_part_refusal_t *refusal);
+/* UI thread. false while an app has the part. Takes nothing. */
+bool tools_part_is_free(const OneOwnerPart &part, tools_part_refusal_t *refusal);
+/* If the part was refused, answer 503 busy, naming the app as tools_busy() does, and return true. */
+bool tools_part_busy(web_req_t *r, const tools_part_refusal_t &refusal);
 
 /* Runs fn on the UI thread (web_ui_call) and returns true once it has run. A tool's state lives on
  * the UI thread — that is where its tick/second run — so an HTTP route (which runs on the server

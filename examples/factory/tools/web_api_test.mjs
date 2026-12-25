@@ -455,8 +455,8 @@ if (caps.includes('lora')) {
   const pk = r.json?.packets || [];
   check('GET /api/lora/log', r.status === 200 && pk.some((p) => p.dir === 'tx' && Buffer.from(p.data_b64, 'base64').toString() === 'hello lora' && p.rssi === null), pk.slice(-4));
   check('lora log: oldest first', pk.every((p, i) => !i || p.n > pk[i - 1].n), pk.map((p) => p.n));
-  await busyCheck('lora', 'LoRa', 'POST', '/api/lora/send', { text: 'x' });
-  await busyCheck('lora', 'LoRa Hub', 'POST', '/api/lora/send', { text: 'x' });   // LoRa's name on the watch
+  await busyCheck('lora', 'Walkie', 'POST', '/api/lora/send', { text: 'x' });
+  await busyCheck('lora', 'Walkie Talkie', 'POST', '/api/lora/send', { text: 'x' });   // Walkie's name on the watch
   if (cfg) await call('PATCH', '/api/lora/config', { sf: cfg.sf, bw: cfg.bw, listen: cfg.listen });
 }
 
@@ -1279,7 +1279,8 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   console.log('app lifecycle');
   r = await call('GET', '/api/_dev/resources');
   check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0 &&
-    r.json.holders && typeof r.json.holders === 'object' && Object.values(r.json.holders).every((n) => n === 0), r.json);
+    r.json.holders && typeof r.json.holders === 'object' &&
+    Object.entries(r.json.holders).every(([part, n]) => n === 0 || part === 'LoRa radio'), r.json);   // the desktop keeps that one after its first request
   const wifiGate = r.json?.gates?.['Wi-Fi'];
   check('Wi-Fi gate runs, wanted by the Wi-Fi switch and the web desktop, hushed by nothing',
     wifiGate?.running === true && wifiGate.wanted === 2 && wifiGate.required === 0 && wifiGate.hushes === 0 &&

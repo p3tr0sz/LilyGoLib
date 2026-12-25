@@ -198,7 +198,7 @@ Without a fix `lat`, `lon`, `alt` and `speed_kmh` are `null`. `time` is the GNSS
 | `POST /api/lora/send` | paired | `{text}` or `{data_b64}`, 1–255 bytes → `{ok, len}`. Queued and sent in order (up to 8 wait while one is on air; more: `409`); back to receiving afterwards when `listen` is on |
 | `GET /api/lora/log` | paired | `{packets: [{n, dir, ts, rssi, snr, len, data_b64}]}`: the last 50 packets sent (`dir: "tx"`, `rssi` and `snr` `null`) and received (`"rx"`), oldest first |
 
-Every route answers `503 busy` while the watch's LoRa, Walkie, Sub-G or LoRaWAN app is open. A received packet is published as `lora.rx`.
+Every route except the log answers `503 busy` while the watch's LoRa Hub, Sub-G, LoRaWAN or Walkie Talkie app is open. When one of the first three opens, the desktop leaves the radio before the app starts; after it has closed, the next request or `listen: true` takes it again. A received packet is published as `lora.rx`.
 
 ### NFC (`nfc`)
 

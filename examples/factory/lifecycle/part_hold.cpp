@@ -5,7 +5,8 @@
 #include "part_hold.h"
 
 PartHold::PartHold(OneOwnerPart &part, const char *owner, void (*let_go)(void))
-    : claim_{ &part.owner, owner, let_go },
+    : part_(part),
+      claim_{ &part.owner, owner, let_go },
       resource_{ part.counted.name, owner_claim_acquire, owner_claim_release, &claim_ }
 {
 }

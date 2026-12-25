@@ -25,8 +25,10 @@ public:
     void give_back();
 
     bool is_held() const { return is_held_; }
+    const OneOwnerPart &part() const { return part_; }
 
 private:
+    const OneOwnerPart &part_;
     owner_claim_t claim_;
     app_resource_t resource_;
     bool is_held_ = false;
