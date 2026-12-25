@@ -23,6 +23,7 @@ public:
 
     lv_obj_t *area() override { return tile; }
     bool take_resources(const AppDescription &) override { return true; }
+    void say_refused(const AppDescription &, const char *) override { refusals++; }
     void before_build(const AppDescription &) override;
     void show_app() override {}
     void give_back_resources() override {}

@@ -28,40 +28,44 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
   screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
-- `unit/monitor`: the Monitor screens for it, watch and desktop. Written (6e412c9), read by the coordinator without a
-  finding, in review. Its watch build comes after the review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
-  the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
-  `shared_widgets.h` to what `ui_kit/` does not have.
+- `unit/monitor`: the Monitor screens for it, watch and desktop. Written (6e412c9), reviewed: nothing serious, eight minor
+  findings, which its author fixes. Then it takes in `feat/app-platform`, where `memory_page.cpp` gets a named exception
+  because it listens for the deletion of its page (until the Monitor is rewritten) and its `shared_widgets.h` keeps only
+  what `ui_kit/` does not have. The coordinator checks the fixes; watch build, then merge. The missing test cases and the
+  other findings are in the author's list, the reviewer's probes in `/private/tmp/review-monitor.lacS/probe/`.
 - `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
   its three minor findings fixed and checked by the coordinator. All checks after the merge passed: host,
   API and UI tests, 92 of 92 screenshots equal, watch build (4,456,005 bytes of flash, 114,592 of RAM). Only
   `hold_rows_test.mjs` failed one of its checks once ("Power off: ready for a hold after a swipe: the screen changed") and
   then passed three times, twice of them on an equally busy Mac: cause unknown, look into it if it happens again. The reviewer's probes are in `review-tests/web-log/`.
-- `unit/contract`: **merged** (dc8885b, up to 3d8035f), all checks with watch and pager are running, results in
-  `main/checks/contract/`. Its last serious finding, closing an app while PSRAM is used up, is not solved in it on
+- `unit/contract`: **merged** (dc8885b, up to 3d8035f). Checks after the merge, in `main/checks/contract/`: host and LVGL
+  tests, API and UI tests on simulator and mock pass, watch and pager builds done. Two tests were corrected: the API
+  test expected ids in the log, and the UI test sent Presence its frames before sensing had started (4 failures once, on a
+  very busy Mac). Five screenshots differ, all by decision: BLE Scanner, Sensor, and the title of WiFi Sniffer. They are the
+  new "before" pictures, the old ones are in `baseline/screens-before-contract/`. Its last serious finding, closing an app while PSRAM is used up, is not solved in it on
   purpose: LVGL needs memory for that in many places, and one refused request restarts the watch. **Decided:** the shell
   holds 64 KB of PSRAM while an app is open and frees it as the first step of closing (LVGL allocates with `ps_malloc` on
   the watch). The worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. Built in `unit/app-memory`.
-  The review of the
-  keyboard fix (36a2c53) is finished: sound for closing; a small follow-up is being written for two older gaps that no
-  screen reaches today (a card that escapes its page, a key tapped after its field is gone) and three small points. Tests of the
+  The follow-ups of its last review (ef65e25, 6279b47: a card that escapes its page, a key tapped after its field is gone,
+  small points) are read by the coordinator and come in with `unit/qr-code`. Tests of the
   reviewers are in `review-tests/contract/`.
-- `unit/app-memory`: declared buffers and declared need, allocated after the resources are taken, freed after the page is
+- `unit/app-memory`: **merged** (5e45170, up to 3485e8a): declared buffers and declared need, allocated after the resources are taken, freed after the page is
   deleted; 64 KB kept back for closing; and an app opens only with 64 KB of room for its page. All seven findings of the
-  review of 426c89d are fixed (b616303), read by the coordinator. The same reviewer checks what is new since then, while
-  `feat/app-platform` is merged into it. Then watch and pager builds, once. Tests in `review-tests/app-memory/`.
+  review of 426c89d are fixed (b616303), and `feat/app-platform` is merged into it (3485e8a): host tests, 82 LVGL tests on both
+  versions, API 572 on the simulator and 430 on the mock pass. The same reviewer checked what is new since 426c89d:
+  nothing serious; a small commit with two corrections follows with the next pair. Tests in `review-tests/app-memory/`.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
-  Started from 426c89d of `unit/app-memory`. The users are listed and the
-  design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
+  Written (2e67e7e): 520 + 31 host tests, API 590 and 426, UI 202 pass; no race in its code under the thread sanitizer. In
+  review (threads), while `unit/app-memory` is merged into it. The design: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **ready**, two reviews, read by the coordinator. `feat/app-platform` with the contract is merged into it,
-  its tests are running on that; it is merged when the checks of `unit/contract` are through. Not run yet: mock tests,
-  pager build, screenshots of the other apps; they come with the checks after the merge.
+- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. The
+  checks run once for it and `unit/app-memory` together, with watch and pager, results in `main/checks/qr-code+app-memory/`.
 - `unit/test-tools`: all five parts are committed: the host tests compile only what changed (main script 123 s before,
   45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
   `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
   untested logic. It merges `feat/app-platform` once QR Code is in, then the coordinator reads it.
+- `unit/ble-scanner`: the second pilot, started from the merge of the first and `unit/app-memory`.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
   worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
@@ -76,7 +80,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 Next, in this order:
 
-1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
+1. The checks of `unit/qr-code` with `unit/app-memory`. Next pair: `unit/monitor` and `unit/test-tools` or `unit/owners`.
 2. Finish, review and merge `unit/monitor`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
@@ -122,7 +126,11 @@ Next, in this order:
   results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
   the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
   5-minute check, and removes the check when no agent is running.
-- After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
+- Merges are checked in pairs, to save time (the user, 2026-12-25): two units that are ready are merged one after the other,
+  with the structure check and the LVGL tests in between, then all checks run once for both. No build for the watch before a
+  merge; there is always one after it. If a check fails, find out first which of the two it was.
+- Runs that compile many tests take turns: `lockf -k ~/Development/app-platform-build/checks.lock <command>`.
+- After each pair of merges: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
   The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
 - No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card
   goes to "Open checks", not to "Done".
@@ -137,13 +145,14 @@ Next, in this order:
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
-| 1 | Monitor screens for memory | In review, `unit/monitor` |
+| 1 | Monitor screens for memory | Reviewed, findings being fixed, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
-| 2 | Registry, shell, adapter, ids | Merged, checks running |
-| 2 | Declared buffers and need | In review, `unit/app-memory` |
-| 2 | One owner per shared part | In progress, `unit/owners` |
+| 2 | Registry, shell, adapter, ids | Done |
+| 2 | Declared buffers and need | Merged, checks running |
+| 2 | One owner per shared part | In review, `unit/owners` |
 | 2 | Exclusive mode | Open |
-| 3 | QR Code | Ready to merge, `unit/qr-code` |
+| 3 | QR Code | Merged, checks running |
+| 3 | BLE Scanner | In progress, `unit/ble-scanner` |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -156,6 +165,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 | C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
 | Press-and-hold fix, 41cc272 | 4,439,881 | 113,808 | not built | not built |
 | Memory tracking, cb05865 | 4,455,525 | 114,600 | not built | not built |
+| Web log, 13ffdb4 | 4,456,005 | 114,592 | not built | not built |
+| App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
 
 ## Contract changes
 
@@ -172,7 +183,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 - Apps take their colour from the category in their description. Renamed apps fell back to the grey of "Tools", because
   the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
   Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
-  screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
+  screenshots of BLE Scanner and Sensor are replaced.
 - Every board shows the same app names, the ones the watch has. On boards without the watch UI 12 names change, for
   example BLE Scan to BLE Scanner, LoRa to LoRa Hub and IMU to Sensor. Old names must still lead to the app. Decided by
   the user on 2026-12-25.
@@ -180,8 +191,8 @@ Bytes, as PlatformIO reports them at the end of a build.
   recognisable from it (list in `shell/app_grid_label.cpp` of `unit/contract`). Shown to the user on 2026-12-25, no objection.
 - The title of an app's main page is its name in the app list, without exceptions, on the watch too: Microphone becomes
   Mic, NFC Reader becomes NFC, Wi-Fi Sniffer becomes WiFi Sniffer. Other boards: QRCode, SD Manager, IR Remote and
-  Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. Replace the "before" screenshots
-  of the changed pages when `unit/contract` is merged.
+  Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. The "before" screenshots
+  of WiFi Sniffer are replaced.
 
 ## Open checks
 

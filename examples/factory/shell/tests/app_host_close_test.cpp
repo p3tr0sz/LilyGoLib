@@ -5,6 +5,8 @@
 #include "scripted_app.h"
 #include "tools/host_test.h"
 
+#include <algorithm>
+
 namespace {
 
 const char *const WRONG_THREAD = "close refused: not on the UI thread";
@@ -17,7 +19,7 @@ TEST(close_row_open_closes_once_the_running_code_has_returned)
     watch.host.open(watch.app);
     trace().clear();
     watch.host.close();                     /* from a callback of the app: LVGL called it */
-    EXPECT_TRUE(trace().empty());
+    EXPECT_TRUE(trace() == Trace{ "freed reserve" });
     watch.stage.run_jobs();
     EXPECT_TRUE(trace() == CLOSED);
 }
@@ -89,7 +91,7 @@ TEST(close_row_refused_without_memory_is_logged_and_works_later)
     watch.stage.has_no_memory = true;
     watch.host.close();
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == Trace{ "close refused: no memory for it" });
+    EXPECT_TRUE(trace() == (Trace{ "freed reserve", "took reserve", "close refused: no memory for it" }));
     trace().clear();
     watch.stage.has_no_memory = false;
     watch.host.close();
@@ -127,7 +129,7 @@ TEST(close_rule_1_each_step_once_and_in_order_whichever_way_it_closes)
         watch.host.open(watch.app);
         trace().clear();
         close();
-        if (trace().front() == "back") trace().erase(trace().begin());
+        trace().erase(std::remove(trace().begin(), trace().end(), "back"), trace().end());
         EXPECT_TRUE(trace() == CLOSED);
     }
 }
@@ -142,9 +144,9 @@ TEST(close_rule_1_each_step_once_when_build_fails)
     };
     watch.host.open(watch.app);
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "build",
-                                   "page released", "destroyed", "page gone", "area cleared", "resources back",
-                                   "launcher", "stopped Sample" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "before sample", "page Sample", "build",
+                                   "freed reserve", "page released", "destroyed", "page gone", "area cleared",
+                                   "resources back", "launcher", "stopped Sample" }));
 }
 
 TEST(close_rule_1_each_step_once_when_handle_back_fails)
@@ -158,7 +160,7 @@ TEST(close_rule_1_each_step_once_when_handle_back_fails)
     trace().clear();
     press_back();
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "back", "page released", "destroyed", "page gone", "area cleared",
+    EXPECT_TRUE(trace() == (Trace{ "back", "freed reserve", "page released", "destroyed", "page gone", "area cleared",
                                    "resources back", "launcher", "stopped Sample" }));
 }
 
@@ -232,7 +234,7 @@ TEST(closer_app_closes_itself_from_its_own_button_asking_twice)
     trace().clear();
     s_closer->close();
     s_closer->close();
-    EXPECT_TRUE(trace().empty());
+    EXPECT_TRUE(trace() == Trace{ "freed reserve" });
     watch.stage.run_jobs();
     EXPECT_TRUE(trace() == CLOSED);
 }
@@ -242,10 +244,11 @@ TEST(closer_app_closes_itself_from_build)
     Watch watch;
     s_script.on_build = [] { s_closer->close(); };
     EXPECT_TRUE(watch.host.open(watch.app));
-    EXPECT_TRUE(trace() == OPENED);
-    trace().clear();
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "took reserve", "before sample", "page Sample", "build",
+                                   "freed reserve", "shown" }));
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == CLOSED);
+    EXPECT_EQ(times_traced("shown"), 1u);
+    expect_each_step_once();
 }
 
 TEST(host_opens_the_same_app_again_at_once)

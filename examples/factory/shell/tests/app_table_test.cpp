@@ -6,6 +6,7 @@
  * simulator does not have. */
 #include "app_table.h"
 #include "core/app/app_past_names.h"
+#include "core/app/memory_declaration.h"
 #include "shell/app_catalog.h"
 #include "shell/tests/lvgl_stub/lvgl.h"
 #include "tools/host_test.h"
@@ -222,5 +223,16 @@ TEST(app_table_has_what_an_app_holds_while_it_is_open)
         fail(row, "its resources are not those of the table",
              "change `holds` in the row. Without them the radio is off, or taken away, while the app uses it");
     });
+}
+
+/* Such an app would be on the list and refuse to open. Also of the apps that are left out of this build. */
+TEST(app_list_declares_memory_without_a_mistake)
+{
+    for (size_t i = 0; i < APP_LIST_SIZE; i++) {
+        const char *const mistake = memory_declaration_mistake(*APP_LIST[i]);
+        if (!mistake) continue;
+        host_test_fail(__FILE__, __LINE__, ("app '" + std::string(APP_LIST[i]->id) + "': " + mistake +
+                                            " (core/app/memory_declaration.cpp)").c_str());
+    }
 }
 #endif

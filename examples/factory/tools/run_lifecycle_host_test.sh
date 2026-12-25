@@ -32,7 +32,8 @@ echo "  ok   headers_of_core_and_services_fit_together"
 # The apps themselves need LVGL, so the entries of those not rewritten yet are empty here.
 OLD_APPS="$OUT.old_apps.cpp"
 "$ROOT/tools/old_app_stubs.sh" > "$OLD_APPS"
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" )
+BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" \
+          "$ROOT"/apps/*/domain/*.cpp "$ROOT/apps/qr-code/qr_code_app.cpp" )
 TESTS+=( "$ROOT"/shell/tests/*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \

@@ -1,7 +1,7 @@
 // The memory part of web_api_test.mjs: failed allocations, what an app leaves behind, the low-memory notice, and
 // the soak run. The simulator's memory is set through /api/_dev/memory; opening apps needs /api/_dev/launch,
 // which the mock does not have.
-const DEFAULT_RAM = { free: 40960, largest: 20480 };
+export const DEFAULT_RAM = { free: 40960, largest: 20480 };
 const SETTLE_MS = 300;
 const LEAKED = 'Stopwatch';          // loses 1 KB in testLeak(), so that is its worst change from then on
 
@@ -58,7 +58,7 @@ async function testReport(call, check) {
 async function testBadHooks(set, check) {
   const bad = [{}, { free: 1000 }, { largest: 1000 }, { free: 1000, largest: 2000 }, { free: -1, largest: 0 },
     { free: 'x', largest: 1 }, { fail: {} }, { fail: { size: 10 } }, { fail: { size: -1, caps: 0 } }, { fail: 7 },
-    { settle_ms: 'soon' }, { settle_ms: 1e12 }];
+    { settle_ms: 'soon' }, { settle_ms: 1e12 }, { psram: -1 }, { psram: 'x' }];
   const answers = [];
   for (const body of bad) answers.push((await set(body)).status);
   check('memory hook: missing or bad fields 400', answers.every((status) => status === 400), answers);
@@ -89,10 +89,10 @@ async function testLeak(watch) {
   check('memory: the app that lost most comes first', (await memory()).apps[0]?.app === LEAKED);
 }
 
-const messageOpen = async ({ call }) => (await call('GET', '/api/_dev/resources')).json?.message_open === true;
+export const messageOpen = async ({ call }) => (await call('GET', '/api/_dev/resources')).json?.message_open === true;
 
 // A tap anywhere closes it.
-async function closeMessage(watch) {
+export async function closeMessage(watch) {
   for (let attempt = 0; attempt < 5 && (await messageOpen(watch)); attempt++) {
     await watch.call('POST', '/api/input', { type: 'tap', x: 205, y: 250 });
     await watch.until(() => messageOpen(watch), (open) => !open, 1500);

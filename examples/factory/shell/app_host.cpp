@@ -8,14 +8,6 @@
 
 namespace {
 
-/* Declared buffers come with the resource rules; until then an app gets none. */
-class NoMemory final : public AppMemory {
-public:
-    void *buffer(size_t) const override { return nullptr; }
-};
-
-const NoMemory NO_MEMORY;
-
 /* The page's back callback carries no user data; only one app is open at a time. */
 AppHost *s_page_owner = nullptr;
 
@@ -48,7 +40,7 @@ bool AppHost::open(const AppDescription &app)
     if (is_wrong_thread("open")) return false;
     lv_obj_t *area = stage_.area();
     if (!area || app_ || in_app_) return false;
-    if (!stage_.take_resources(app)) return false;
+    if (!stage_.take_resources(app) || !take_memory(app)) return false;
 
     app_ = &app;
     stage_.before_build(app);
@@ -60,6 +52,16 @@ bool AppHost::open(const AppDescription &app)
         stage_.show_app();
     }
     return true;
+}
+
+/* After the resources: Wi-Fi that pauses for Bluetooth leaves room that counts. */
+bool AppHost::take_memory(const AppDescription &app)
+{
+    MemoryRefusal refusal;
+    if (memory_.take(app, refusal)) return true;
+    stage_.say_refused(app, refusal.text);
+    stage_.give_back_resources();
+    return false;
 }
 
 /* nullptr: the app makes its own. */
@@ -77,7 +79,7 @@ lv_obj_t *AppHost::make_page(lv_obj_t *area)
 void AppHost::build(lv_obj_t *area)
 {
     page_ = make_page(area);
-    instance_ = app_->create({ NO_MEMORY, *this });
+    instance_ = app_->create({ memory_.buffers(), *this });
     if (!instance_.screen) throw std::bad_alloc();
     if (instance_.buttons) log_unheard_buttons();
     instance_.screen->build(page_ ? page_ : area);
@@ -86,15 +88,18 @@ void AppHost::build(lv_obj_t *area)
 void AppHost::log_unheard_buttons()
 {
     char reason[64];
-    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->id);
+    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->name);
     stage_.log_refused("handle_button", reason);
 }
 
 void AppHost::close()
 {
     if (is_wrong_thread("close") || !app_ || is_close_asked_) return;
+    memory_.free_reserve();         /* closing begins: to run something soon already takes memory of LVGL */
     is_close_asked_ = stage_.run_soon(close_job, this);
-    if (!is_close_asked_) stage_.log_refused("close", "no memory for it");
+    if (is_close_asked_) return;
+    memory_.keep_reserve();
+    stage_.log_refused("close", "no memory for it");
 }
 
 /* The app may be gone by now, and another one open: that one was not asked to close. */
@@ -158,6 +163,7 @@ void AppHost::screen_on()
  * check_architecture.py does not let an app listen to. */
 void AppHost::destroy_app()
 {
+    memory_.free_reserve();     /* first of all: letting go of the page already takes memory of LVGL */
     if (page_) call_app([this] { ui_release_app_page(page_); });
     app_ = nullptr;             /* whatever asks for a close looks at it first */
     close_when_returned_ = false;
@@ -170,8 +176,10 @@ void AppHost::destroy_app()
     if (page_) ui_destroy_app_page(std::exchange(page_, nullptr));
 }
 
+/* The buffers only now that the page is gone: a canvas on it may still have pointed into one. */
 void AppHost::return_to_launcher()
 {
+    memory_.give_back();
     stage_.give_back_resources();
     stage_.show_launcher();
 }

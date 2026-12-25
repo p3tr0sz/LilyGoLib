@@ -37,6 +37,7 @@ public:
 
     lv_obj_t *area() override;
     bool take_resources(const AppDescription &app) override;
+    void say_refused(const AppDescription &app, const char *reason) override;
     void before_build(const AppDescription &app) override;
     void show_app() override { trace().push_back("shown"); }
     void give_back_resources() override { trace().push_back("resources back"); }
@@ -46,6 +47,8 @@ public:
 
     bool is_locked = false;
     bool refuses = false;
+    std::function<void()> on_resources = [] {};         /* what taking them changes */
+    std::function<void()> on_lvgl_memory = [] {};       /* a request or a message, which take some on the watch */
     bool is_other_thread = false;
     bool has_no_memory = false;
 

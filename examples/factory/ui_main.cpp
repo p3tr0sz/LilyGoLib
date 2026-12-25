@@ -710,9 +710,14 @@ public:
         ram_watch_app_opened(app.name);     /* the Memory page shows it */
         resource_error_t error;
         if (open_app_lease_take(app.name, app.resources, &error)) return true;
-        ram_watch_app_refused(error.message);
-        ui_resource_notice_show(app.name, error.message);
+        say_refused(app, error.message);
         return false;
+    }
+
+    void say_refused(const AppDescription &app, const char *reason) override
+    {
+        ram_watch_app_refused(reason);
+        ui_resource_notice_show(app.name, reason);
     }
 
     void before_build(const AppDescription &app) override
@@ -764,7 +769,7 @@ public:
 };
 
 static WatchStage watch_stage;
-static AppHost app_host(watch_stage);
+static AppHost app_host(watch_stage, app_heap());
 
 AppHost &ui_app_host()
 {
