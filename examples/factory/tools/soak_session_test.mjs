@@ -1,0 +1,81 @@
+// Unit tests of soak_session.mjs: starting, rejoining, following and judging a run. Run by run_checks.sh.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { fakeClock } from './fake_clock.mjs';
+import { follow, startOrRejoin, verdict } from './soak_session.mjs';
+
+const plan = { apps: ['Timer', 'NFC'], times: 2, open_ms: 0 };
+const status = (code) => Object.assign(new Error(`status ${code}`), { status: code });
+
+// `going`: the plan of a run that is going on already.
+function fakeWatch({ going, states = [] } = {}) {
+  const started = [];
+  return {
+    started,
+    async post(path, body) { if (going) throw status(409); started.push(body); },
+    async get() { return going ? { state: 'holding', times: going.times, plan: going.apps } : states.shift(); },
+  };
+}
+
+test('a run is started with the plan', async () => {
+  const watch = fakeWatch(), said = [];
+  await startOrRejoin(watch, plan, (line) => said.push(line));
+  assert.deepEqual(watch.started, [plan]);
+  assert.deepEqual(said, ['2 apps, 2 times each']);
+});
+
+test('a run going on for the same apps is rejoined, in whatever order, and its rounds are told', async () => {
+  const said = [];
+  await startOrRejoin(fakeWatch({ going: { apps: ['NFC', 'Timer'], times: 20 } }), plan, (line) => said.push(line));
+  assert.deepEqual(said, ['rejoined the run going on: 2 apps, 20 times each']);
+});
+
+for (const apps of [['Timer'], ['Timer', 'NFC', 'Mic'], ['Timer', 'Mic']]) {
+  test(`a run going on for ${apps.join(' and ')} is not taken for this one`, async () => {
+    await assert.rejects(startOrRejoin(fakeWatch({ going: { apps, times: 2 } }), plan), /other apps is going on .*--stop/);
+  });
+}
+
+test('any other refusal is passed on', async () => {
+  const watch = { post: async () => { throw status(404); } };
+  await assert.rejects(startOrRejoin(watch, plan), { status: 404 });
+});
+
+test('a run is followed to its end, one line per app', async () => {
+  const at = (state, app, done) => ({ state, app, apps_done: done, apps: 2 });
+  const states = [at('waiting', 'Timer', 0), at('holding', 'Timer', 0), at('closing', 'NFC', 1), at('done', 'NFC', 2)];
+  const said = [];
+  const end = await follow(fakeWatch({ states }), { say: (line) => said.push(line), clock: fakeClock() });
+  assert.equal(end.state, 'done');
+  assert.deepEqual(said, ['  1/2  Timer', '  2/2  NFC']);
+});
+
+test('a run that ends stuck, stopped or with a restart ends the following', async () => {
+  for (const state of ['stuck', 'stopped', 'idle']) {
+    const end = await follow(fakeWatch({ states: [{ state, app: '', apps_done: 0, apps: 0 }] }), { say() {}, clock: fakeClock() });
+    assert.equal(end.state, state);
+  }
+});
+
+const row = (app, worst_free, counted = 2) => ({ app, worst_free, counted });
+
+test('a finished run in which nothing was left behind is good', () => {
+  assert.deepEqual(verdict({ state: 'done' }, [row('Timer', -1024), row('NFC', 0)], plan.apps, 1024), { lines: [], good: true });
+});
+
+test('an app over the threshold is not good', () => {
+  const { lines, good } = verdict({ state: 'done' }, [row('Timer', -1025), row('NFC', 0)], plan.apps, 1024);
+  assert.deepEqual([lines, good], [['OVER 1024 bytes: Timer left 1025'], false]);
+});
+
+test('an app that was never counted is told but is no failure', () => {
+  const { lines, good } = verdict({ state: 'done' }, [row('Timer', -9999, 0)], plan.apps, 1024);
+  assert.deepEqual([lines, good], [['never counted (refused, or interrupted): Timer, NFC'], true]);
+});
+
+test('a run that did not finish is not good and says why', () => {
+  const rows = [row('Timer', 0), row('NFC', 0)];
+  assert.deepEqual(verdict({ state: 'stuck', app: 'NFC' }, rows, plan.apps, 1024),
+    { lines: ['the run did not finish: stuck at NFC'], good: false });
+  assert.deepEqual(verdict({ state: 'idle', app: '' }, rows, plan.apps, 1024).lines, ['the run did not finish: the watch restarted']);
+});
