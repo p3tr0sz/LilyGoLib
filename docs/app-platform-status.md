@@ -39,7 +39,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   is short lets LVGL ask for memory, and on the watch one refused request restarts it. A first fix (081d8f5) tried to
   avoid every request; its review found further ways in and new faults. **Decided instead:** `release_page.cpp` goes back
   to its behaviour of 5398a57, and the shell holds a block of PSRAM while an app is open and frees it as the first step of
-  closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch). The block is built in
+  closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch).
+  Its size is 64 KB: with the watch's sizes the worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. The block is built in
   `unit/app-memory`, which has the heap interface for it. So this unit is merged with that gap named, and the gap closes
   with the next merge. The way back is committed (75b98e0). Left here: the keyboard's promise, two minor points, then all checks and the merge.
   Tests of the reviewers are in `review-tests/contract/`.
@@ -226,6 +227,9 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
+  refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
+  this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
 - **`lv_obj_is_valid()` is not safe on the watch.** In LVGL 9.6 it is another name for `lv_obj_is_in_widget_tree()`, which
   reads the widget it is asked about; 9.5, in the simulator, only compares pointers. Asked about a deleted widget it reads
   freed memory and can answer "valid", so the code goes on with a widget that is gone. Read in both sources, and seen by
