@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+// Rows that need press-and-hold (Power: "Power off" and "Restart") act only while a finger holds
+// them: not after a back swipe of any length that started on them, nor during a slow one, but still
+// after a real hold. The simulator cannot power off or restart, so the action is seen by its last
+// screen ("Restarting...").
+//
+//   node tools/hold_rows_test.mjs <simulator binary> <port> [<folder for pictures>]
+import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
+
+const [program, port, pictures = null] = process.argv.slice(2);
+const SIM = { program, port, pictures };
+
+const ROWS = [{ name: 'Power off', y: 110 }, { name: 'Restart', y: 310 }];
+const SWIPE_START_X = 33;
+const TOO_SHORT = [8, 20, 45, 77];                     // a back swipe needs 80 px
+const LONG_ENOUGH = [90, 200, 420];
+const HOLD_IS_OVER_MS = 1500;                          // 0.8 s after the press, with room
+const HINT_IS_GONE_MS = 2200;
+const MIDDLE_OF_SWIPE_MS = 200;
+
+const checks = new Checks();
+const swipeOver = (watch, row, length) => watch.swipe(SWIPE_START_X, row.y, SWIPE_START_X + length, row.y);
+
+async function openPower(watch) {
+  await watch.launch('Power');
+  await sleep(1500);
+  return watch.picture('Power');
+}
+
+// Returns the screen the action ends with.
+const realHold = (row) => withFreshWatch(SIM, async (watch) => {
+  const before = await openPower(watch);
+  await watch.tap(200, row.y);
+  await sleep(500);
+  checks.check(`${row.name}: a tap shows the hint`, !looksLike(await watch.picture(`${row.name} tap`), before),
+    'nothing changed');
+  await sleep(HINT_IS_GONE_MS);
+  checks.check(`${row.name}: a tap does nothing else`, looksLike(await watch.picture(`${row.name} after tap`), before),
+    'the screen changed');
+
+  await swipeOver(watch, row, 45);
+  await sleep(HOLD_IS_OVER_MS);
+  checks.check(`${row.name}: ready for a hold after a swipe`, looksLike(await watch.picture(`${row.name} ready`), before),
+    'the screen changed');
+  await watch.hold(200, row.y);
+  await sleep(HOLD_IS_OVER_MS);
+  const acted = await watch.picture(`${row.name} held`);
+  checks.check(`${row.name}: a real hold acts`, !looksLike(acted, before), 'the screen is as before');
+  return acted;
+});
+
+const backSwipe = (row, length, acted, { slow }) => withFreshWatch(SIM, async (watch) => {
+  const name = `${row.name}: a ${slow ? 'slow ' : ''}swipe of ${length} px`;
+  const before = await openPower(watch);
+  await swipeOver(watch, row, length);
+  if (slow) {
+    await sleep(MIDDLE_OF_SWIPE_MS);
+    await watch.stopTheFinger();
+  }
+  await sleep(HOLD_IS_OVER_MS);
+  checks.check(`${name} does not act`, !looksLike(await watch.picture(name), acted), 'it acted, and nobody held the row');
+  if (TOO_SHORT.includes(length)) {
+    await sleep(HINT_IS_GONE_MS);                       // up to 10 px it is a tap
+    checks.check(`${name} leaves the page as it was`, looksLike(await watch.picture(`${name} later`), before),
+      'the screen changed');
+  } else {
+    checks.check(`${name} goes back`, (await watch.openApp()) !== 'Power', 'Power is still open');
+  }
+});
+
+const actedScreens = [];
+for (const row of ROWS) {
+  const acted = await realHold(row);
+  actedScreens.push(acted);
+  for (const length of [...TOO_SHORT, ...LONG_ENOUGH]) await backSwipe(row, length, acted, { slow: false });
+  for (const length of [77, 200]) await backSwipe(row, length, acted, { slow: true });
+}
+checks.check('the two rows act differently', !looksLike(...actedScreens), 'the same last screen');
+checks.exit();

@@ -65,6 +65,12 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 
+### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_press.*`, `ui_kit/press_end.*`)
+- **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
+  full hold, every way a press can end, overlapping presses, the overflow of the clock.
+- **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
+  several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
+
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config
   file and log under ASan/UBSan: a saved value keeps its meaning across firmware updates (0 Fast,
