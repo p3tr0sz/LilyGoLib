@@ -1,6 +1,7 @@
 /* LVGL reports to a widget when it loses the focus, the finger or a scroll. Deleting a page causes such
  * reports, so everything that could is ended here first. After this a widget of the page only hears
  * LV_EVENT_DELETE: ui_kit/tests/lvgl and shell/tests/lvgl check that with both versions of LVGL in use. */
+#include "lifted_widget.h"
 #include "page.h"
 
 #include <lvgl.h>
@@ -16,14 +17,20 @@ static void empty_group(lv_group_t *group)
     lv_group_set_editing(group, false);
 }
 
+/* On the page, or lifted from it. */
 static lv_obj_t *widget_in_a_group(lv_obj_t *page)
 {
     lv_obj_t *found = nullptr;
-    lv_obj_tree_walk(page, [](lv_obj_t *widget, void *result) {
+    const lv_obj_tree_walk_cb_t find = [](lv_obj_t *widget, void *result) {
         if (!lv_obj_get_group(widget)) return LV_OBJ_TREE_WALK_NEXT;
         *static_cast<lv_obj_t **>(result) = widget;
         return LV_OBJ_TREE_WALK_END;
-    }, &found);
+    };
+    lv_obj_tree_walk(page, find, &found);
+    for (uint32_t i = 0; !found && i < lv_obj_get_child_count(lv_layer_top()); i++) {
+        lv_obj_t *widget = lv_obj_get_child(lv_layer_top(), i);
+        if (ui_is_lifted(widget)) lv_obj_tree_walk(widget, find, &found);
+    }
     return found;
 }
 

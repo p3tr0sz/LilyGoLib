@@ -99,7 +99,7 @@ inline const std::vector<Row> TABLE = {
       "img_clock", "ui_clock_tools_main",
       "Stopwatch, timer and alarm in one place." },
     { "qr-code", "QR Code", Category::Tools, EVERY, NOTHING, Holds::None, { "QRCode", "QR Code" },
-      "img_qrcode", "ui_qrcode_main",
+      "img_qrcode", nullptr,
       "Generate a QR code from text you enter." },
     { "sd-card", "SD Card", Category::Tools, EVERY, { Part::SdStorage }, Holds::None, { "SD Info", "SD Card" },
       "img_sdcard", "ui_sdcard_main",

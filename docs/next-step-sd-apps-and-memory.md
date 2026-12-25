@@ -246,7 +246,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries
