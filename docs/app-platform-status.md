@@ -32,7 +32,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 - `unit/contract`: the second review is finished. Two serious findings, fixed (39878c3, 7b11e2f): events still reached an
   app after it was destroyed, and an app that fills the screen got no back swipe and left its widgets behind. Being
   added: `ui_kit` headers for cards, buttons, colours and keyboard, a layer for LVGL tests of apps, and five minor points.
-  Then a third full review, because two findings were serious. Tests of both reviewers are in `review-tests/contract/`.
+  Then a third review, of the fixes only (decided by the user on 2026-12-25, to save time). Tests of both reviewers are in `review-tests/contract/`.
 - `unit/qr-code`: a second session, "App platform: QR Code rewrite (pilot 1)", from `unit/contract`. Written (8312956),
   its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
   coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
