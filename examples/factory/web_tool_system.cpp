@@ -9,6 +9,7 @@
 #include "lifecycle/boot_marks.h"
 #include "core/memory/memory_probe.h"
 #include "psram_static.h"
+#include "services/notifications/notifications.h"
 #include "web_log_sd.h"
 #include <string.h>
 #include <stdlib.h>
@@ -17,7 +18,6 @@
 #include <vector>
 
 #define LOG_LINES       200
-#define NOTIFY_KEEP     20
 
 /* ---------------------------------------------------------------- logs */
 
@@ -160,26 +160,48 @@ const web_tool_t web_tool_monitor = { MONITOR_CAPS, monitor_handle, NULL, monito
 
 /* ---------------------------------------------------------------- notifications */
 
-struct notification_t { std::string id, title, body, level; long long ts; };
-static std::mutex s_note_mx;
-static std::deque<notification_t> s_notes;      /* newest first */
-static uint32_t s_note_seq = 0;
+namespace {
 
-static std::string note_json(const notification_t &n)
+class WebDesktop final : public NotificationDesktop {
+public:
+    std::string to_json(const Notification &n) override
+    {
+        std::string j = "{\"id\":";
+        web_json_str(j, n.id.c_str());
+        j += ",\"title\":";
+        web_json_str(j, n.title.c_str());
+        j += ",\"body\":";
+        web_json_str(j, n.body.c_str());
+        j += ",\"level\":";
+        web_json_str(j, n.level.c_str());
+        return j + ",\"ts\":" + tools_int(n.ts) + "}";
+    }
+    void publish(const Notification &n, const std::string &json) override
+    {
+        web_plat_log("[web] notification: %s", n.title.c_str());
+        web_events_publish("notify", json.c_str());
+    }
+};
+
+}  // namespace
+
+static WebDesktop s_desktop;
+static Notifications s_notifications(s_desktop);
+
+/* UI thread. */
+static void show_note(const Notification &n)
 {
-    std::string j = "{\"id\":";
-    web_json_str(j, n.id.c_str());
-    j += ",\"title\":";
-    web_json_str(j, n.title.c_str());
-    j += ",\"body\":";
-    web_json_str(j, n.body.c_str());
-    j += ",\"level\":";
-    web_json_str(j, n.level.c_str());
-    return j + ",\"ts\":" + tools_int(n.ts) + "}";
+    const int level = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
+    web_hw_notify(n.title.c_str(), n.body.c_str(), level, n.vibrate);
+}
+
+static void show_note_on_ui_thread(const Notification &n)
+{
+    web_ui_call([&] { show_note(n); });
 }
 
 /* Check a POST /api/notify body into n. Answers 400 and returns false when it is wrong. */
-static bool parse_note(web_req_t *r, const std::string &body, notification_t &n, bool &vibrate)
+static bool parse_note(web_req_t *r, const std::string &body, Notification &n)
 {
     if (!web_json_get_str(body, "title", n.title) || n.title.empty() || n.title.size() > 64) {
         web_resp_error(r, 400, "bad_request", "title: 1-64 bytes");
@@ -199,8 +221,7 @@ static bool parse_note(web_req_t *r, const std::string &body, notification_t &n,
         web_resp_error(r, 400, "bad_request", "id: 1-32 bytes");
         return false;
     }
-    vibrate = true;
-    if (web_json_has(body, "vibrate") && !web_json_get_bool(body, "vibrate", &vibrate)) {
+    if (web_json_has(body, "vibrate") && !web_json_get_bool(body, "vibrate", &n.vibrate)) {
         web_resp_error(r, 400, "bad_request", "vibrate");
         return false;
     }
@@ -211,67 +232,30 @@ void web_notify_raise(const std::string &title, const std::string &body, const s
                       bool vibrate, bool on_ui_thread)
 {
     if (title.empty()) return;
-    notification_t n;
+    Notification n;
     n.title = title.size() > 64 ? title.substr(0, 64) : title;
     n.body = body.size() > 512 ? body.substr(0, 512) : body;
     n.level = (level == "warn" || level == "alert") ? level : "info";
     n.ts = tools_epoch();
-    std::string json;                   /* made first: out of memory here means nothing was shown or kept */
-    {
-        std::lock_guard<std::mutex> lk(s_note_mx);
-        n.id = "n" + tools_int(++s_note_seq);
-        json = note_json(n);
-        s_notes.push_front(n);
-        while (s_notes.size() > NOTIFY_KEEP) s_notes.pop_back();
-    }
-    int lv = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
-    if (on_ui_thread) web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate);
-    else web_ui_call([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), lv, vibrate); });
-    try {
-        web_plat_log("[web] notification: %s", n.title.c_str());
-        web_events_publish("notify", json.c_str());
-    } catch (const std::bad_alloc &) {
-        /* The person has seen it: the caller must not take this for a notification that failed. */
-    }
+    n.vibrate = vibrate;
+    s_notifications.raise(n, on_ui_thread ? show_note : show_note_on_ui_thread);
 }
 
 static void post_notify(web_req_t *r)
 {
     std::string body;
-    notification_t n;
-    bool vibrate;
-    if (!tools_read_json(r, body, 4096) || !parse_note(r, body, n, vibrate)) return;
+    Notification n;
+    if (!tools_read_json(r, body, 4096) || !parse_note(r, body, n)) return;
     n.ts = tools_epoch();
-    {
-        std::lock_guard<std::mutex> lk(s_note_mx);
-        if (n.id.empty()) n.id = "n" + tools_int(++s_note_seq);
-        for (auto it = s_notes.begin(); it != s_notes.end(); ++it) {
-            if (it->id == n.id) {
-                s_notes.erase(it);          /* the same id replaces */
-                break;
-            }
-        }
-        s_notes.push_front(n);
-        while (s_notes.size() > NOTIFY_KEEP) s_notes.pop_back();
-    }
-    int level = n.level == "alert" ? 2 : n.level == "warn" ? 1 : 0;
-    web_ui_call([&] { web_hw_notify(n.title.c_str(), n.body.c_str(), level, vibrate); });
-    web_plat_log("[web] notification: %s", n.title.c_str());
-    web_events_publish("notify", note_json(n).c_str());
+    const std::string id = s_notifications.raise(n, show_note_on_ui_thread);
     std::string extra = "\"id\":";
-    web_json_str(extra, n.id.c_str());
+    web_json_str(extra, id.c_str());
     web_resp_ok(r, extra.c_str());
 }
 
 static void get_notify(web_req_t *r)
 {
-    std::string j = "{\"items\":[";
-    std::lock_guard<std::mutex> lk(s_note_mx);
-    for (size_t i = 0; i < s_notes.size(); i++) {
-        if (i) j += ",";
-        j += note_json(s_notes[i]);
-    }
-    web_resp_json(r, 200, j + "]}");
+    web_resp_json(r, 200, "{\"items\":" + s_notifications.list_json() + "}");
 }
 
 static bool notify_handle(web_req_t *r)
