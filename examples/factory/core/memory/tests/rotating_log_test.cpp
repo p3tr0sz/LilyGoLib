@@ -119,6 +119,20 @@ TEST(log_begins_a_new_line_after_one_that_was_cut_off)
     EXPECT_TRUE(contents_of(current) == "012345\nnext\n");
 }
 
+TEST(log_begins_a_new_file_without_an_empty_line_when_the_full_one_was_cut_off)
+{
+    TemporaryFolder folder;
+    const std::string current = folder.file("fail.log");
+    RotatingLog log(current.substr(0, current.size() - 4), 10);
+    {
+        const FileSizeLimit full_disk(6);
+        EXPECT_FALSE(log.append("12345678"));
+    }
+    EXPECT_TRUE(log.append("next"));
+    EXPECT_TRUE(contents_of(current) == "next\n");
+    EXPECT_TRUE(contents_of(folder.file("fail-previous.log")) == "123456");
+}
+
 TEST(log_works_again_when_the_card_is_back)
 {
     TemporaryFolder folder;
