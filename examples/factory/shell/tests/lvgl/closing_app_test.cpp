@@ -5,6 +5,7 @@
  *        destroyed, whatever was going on when it was closed.
  */
 #include "nosy_app.h"
+#include "ui_kit/while_held.h"
 
 #include <new>
 
@@ -161,6 +162,31 @@ TEST(closing_with_a_finger_on_the_open_list_of_a_dropdown)
     open.close();
     EXPECT_TRUE(s_heard.while_alive(LV_EVENT_INDEV_RESET) > 0);
 }
+
+/* What an app does when a hold ends is code of the app. */
+static int s_holds_ended_alive, s_holds_ended_after;
+static const WhileHeld COUNTED_HOLD = {
+    [] {},
+    [] { (s_heard.is_alive ? s_holds_ended_alive : s_holds_ended_after)++; },
+};
+
+static void close_while_held(ScriptedInput &input)
+{
+    s_holds_ended_alive = s_holds_ended_after = 0;
+    NosyScript script;
+    script.on_build = [] { while_held(s_app->button, COUNTED_HOLD); };
+    OpenApp open(script);
+    lv_group_focus_obj(s_app->button);
+    open.stage.screen.press(input, 60, 60);
+    EXPECT_EQ(s_holds_ended_alive, 0);
+    open.close();
+    open.stage.screen.lift(input);
+    EXPECT_EQ(s_holds_ended_alive, 1);
+    EXPECT_EQ(s_holds_ended_after, 0);
+}
+
+TEST(closing_ends_what_lasts_while_a_finger_holds_a_button) { close_while_held(ScriptedScreen::get().finger); }
+TEST(closing_ends_what_lasts_while_an_encoder_holds_a_button) { close_while_held(ScriptedScreen::get().encoder); }
 
 /* The shell's message has its own group, which is the default one until the message is closed. */
 TEST(closing_while_a_message_has_the_focus)
