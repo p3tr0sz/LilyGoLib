@@ -536,9 +536,14 @@ bool web_hw_mic_open(void)
     return true;
 }
 
+/* Waits until they are all there, as the watch's driver does: an app that wants the microphone waits for that. */
 int web_hw_mic_read(int16_t *buf, size_t samples)
 {
     uint32_t due = (lv_tick_get() - s_sim_mic_t0) * 16;
+    if (due < s_sim_mic_sent + samples) {
+        std::this_thread::sleep_for(std::chrono::milliseconds((s_sim_mic_sent + samples - due + 15) / 16));
+        due = (lv_tick_get() - s_sim_mic_t0) * 16;
+    }
     if (due <= s_sim_mic_sent) return 0;
     size_t n = due - s_sim_mic_sent;
     if (n > samples) n = samples;
@@ -583,6 +588,7 @@ bool web_hw_audio_play(const char *root, const char *fs_path, const char *host)
 
 void web_hw_audio_stop(void)
 {
+    hw_set_play_stop_async();           /* a file that only waits in the queue must not start after this */
     hw_set_play_stop();
     s_play_started = 0;
 }

@@ -222,7 +222,16 @@ A tag read while scanning is published as `nfc.tag`. `503 busy` while the watch'
 | `GET /api/audio` | paired | `{playing, path, volume}`, `volume` 0–100 |
 | `PATCH /api/audio` | paired | `{volume}` → as `GET` |
 
-The finished recording publishes `files.changed`. `503 busy` while the watch's Recorder, Player, Net Radio or Walkie app is open.
+The finished recording publishes `files.changed`. The microphone and the speaker have one owner at a time:
+
+| Open on the watch | Start a recording | Play |
+|---|---|---|
+| Recorder, Walkie Talkie, FM Radio | `503 busy` | `503 busy` |
+| Player, Net Radio | `503 busy` | `503 busy` |
+| Mic, Music Eyes | `503 busy` | yes |
+| I2S Test, NES | yes | `503 busy` |
+
+The other way round, Recorder and Walkie Talkie end a running recording when they open; it is saved, and `recorder` says so. Mic, Music Eyes and FM Radio do not open while one runs: the watch says "Microphone is in use by the web desktop." Every app that uses the speaker stops the music (`audio` with `playing: false`).
 
 ### Scanners (`wifi.scan`, `ble.scan`)
 

@@ -291,6 +291,14 @@ bool tools_read_json(web_req_t *r, std::string &body, size_t max)
     return true;
 }
 
+bool tools_resolve(web_req_t *r, const std::string &path, std::string &host, std::string *root)
+{
+    const int status = web_fs_resolve(path.c_str(), host, root);
+    if (status == 503) web_resp_error(r, 503, "sd_missing", "SD card not mounted");
+    else if (status) web_resp_error(r, 400, "bad_request", "bad path");
+    return status == 0;
+}
+
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 std::string tools_b64_encode(const uint8_t *d, size_t n)

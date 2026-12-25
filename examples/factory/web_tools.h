@@ -9,7 +9,8 @@
  *    web_tool_sensors.cpp  IMU, GNSS
  *    web_tool_lora.cpp     LoRa
  *    web_tool_nfc.cpp      NFC
- *    web_tool_audio.cpp    recorder, player
+ *    web_tool_recorder.cpp recorder
+ *    web_tool_audio.cpp    player
  *    web_tool_scan.cpp     Wi-Fi and BLE scans
  *    web_tools_hw.cpp      web_hw_*(): the watch's hardware, or fakes in the simulator
  *
@@ -104,6 +105,8 @@ std::string tools_num(double v, int decimals);  /* "null" for NaN */
 bool tools_is(const web_req_t *r, const char *method, const char *path);
 /* Read a JSON object body ("{}" when empty); answers 400 and returns false otherwise. */
 bool tools_read_json(web_req_t *r, std::string &body, size_t max = 2048);
+/* API path -> host path (web_fs_resolve); answers 400 or 503 and returns false when it cannot be used. */
+bool tools_resolve(web_req_t *r, const std::string &path, std::string &host, std::string *root = NULL);
 std::string tools_b64_encode(const uint8_t *data, size_t len);
 bool tools_b64_decode(const std::string &in, std::string &out);
 

@@ -10,6 +10,7 @@
 
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
+import { testParts } from './web_api_test_parts.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -356,6 +357,7 @@ const busyCheck = async (name, app, method, path, body) => {
   check(`${name}: 503 busy while ${app} is open on the watch`, b.status === 503 && b.json?.error === 'busy' && b.json.app === app, b.json);
 };
 const b64 = (s) => Buffer.from(s).toString('base64');
+const download = async (path) => Buffer.from(await (await fetch(`${BASE}/api/files/content?path=${q(path)}`, { headers: { cookie } })).arrayBuffer());
 
 if (caps.includes('monitor')) {
   console.log('monitor');
@@ -489,8 +491,8 @@ if (caps.includes('recorder')) {
   check('recorder: path must be .wav', r.status === 400, r.status);
   r = await call('POST', '/api/recorder/stop', {});
   check('recorder: stop when idle 409', r.status === 409, r.status);
-  await busyCheck('recorder', 'Recorder', 'POST', '/api/recorder/start', { path: RP });
-  await busyCheck('recorder', 'Walkie Talkie', 'POST', '/api/recorder/start', { path: RP });   // Walkie's name on the watch
+  await busyCheck('recorder', 'Player', 'POST', '/api/recorder/start', { path: RP });
+  await busyCheck('recorder', 'Net Radio', 'POST', '/api/recorder/start', { path: RP });
   r = await call('POST', '/api/recorder/start', { path: RP, max_s: 5 });
   check('POST /api/recorder/start', r.status === 200 && r.json?.path === RP, r.json);
   r = await call('POST', '/api/recorder/start', { path: RP });
@@ -501,7 +503,7 @@ if (caps.includes('recorder')) {
   check('recorder events', !!(await waitMsg((m) => m.t === 'recorder' && m.d.state === 'recording')), msgs.filter((m) => m.t === 'recorder').length);
   r = await call('POST', '/api/recorder/stop', {});
   check('POST /api/recorder/stop', r.status === 200 && r.json?.duration_ms >= 1000 && r.json.size > 44, r.json);
-  const wav = Buffer.from(await (await fetch(`${BASE}/api/files/content?path=${q(RP)}`, { headers: { cookie } })).arrayBuffer());
+  const wav = await download(RP);
   const pcm = wav.length - 44;
   check('recording is a 16 kHz mono WAV of that length', wav.toString('ascii', 0, 4) === 'RIFF' && wav.toString('ascii', 8, 12) === 'WAVE' &&
     wav.readUInt32LE(24) === 16000 && wav.readUInt16LE(22) === 1 && wav.readUInt32LE(40) === pcm && Math.abs(pcm / 32 - (r.json?.duration_ms || 0)) < 300,
@@ -1445,6 +1447,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('sample app opened and closed 20 times leaves nothing behind',
     rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
   await testAppMemory({ call, check, waitFor });
+  await testParts({ call, check, waitFor, closeApp, download, folder: `${T}-parts` });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
