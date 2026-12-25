@@ -14,7 +14,6 @@
 
 #include <Wire.h>       /* without the driver library the app is left out (services/board/left_out.h) */
 #include <Adafruit_INA219.h>
-#define INA219_APP_HAS_DRIVER 1
 
 #define INA219_I2C_ADDR             0x40
 #define INA219_SAMPLE_MS            350
@@ -70,9 +69,7 @@ static uint8_t selected_shunt_idx = 0;
 static bool filter_ready = false;
 static bool ina219_ready = false;
 
-#if INA219_APP_HAS_DRIVER
 static Adafruit_INA219 ina219(INA219_I2C_ADDR);
-#endif
 
 static int32_t clamp_i32(int32_t value, int32_t min_v, int32_t max_v)
 {
@@ -189,11 +186,9 @@ static void stop_sampling(void)
         lv_timer_del(sample_timer);
         sample_timer = NULL;
     }
-#if INA219_APP_HAS_DRIVER
     if (ina219_ready) {
         ina219.powerSave(true);
     }
-#endif
     ina219_ready = false;
 }
 
@@ -229,14 +224,9 @@ static void show_sensor_unavailable_msgbox(void)
     sensor_msgbox = create_msgbox(
                         lv_scr_act(),
                         ui_app_title(),
-#if INA219_APP_HAS_DRIVER
                         "INA219 is not built into this board.\n"
                         "Connect and power an external INA219 module on the I2C pins to use this test.\n"
                         "No module was found at address 0x40. Check SDA/SCL, VCC/GND, and wiring.",
-#else
-                        "INA219 is not built into this board; an external INA219 module is required.\n"
-                        "INA219 support is not enabled in this firmware.",
-#endif
                         btns,
                         sensor_msgbox_cb,
                         NULL);
@@ -244,7 +234,6 @@ static void show_sensor_unavailable_msgbox(void)
 
 static bool probe_sensor(void)
 {
-#if INA219_APP_HAS_DRIVER
     Wire.beginTransmission(INA219_I2C_ADDR);
     if (Wire.endTransmission() != 0) {
         ina219_ready = false;
@@ -260,16 +249,11 @@ static bool probe_sensor(void)
     ina219.powerSave(false);
     ina219_ready = true;
     return true;
-#else
-    ina219_ready = false;
-    return false;
-#endif
 }
 
 static bool read_sample(ina219_sample_t *sample)
 {
     if (!sample || !ina219_ready) return false;
-#if INA219_APP_HAS_DRIVER
     sample->bus_v = ina219.getBusVoltage_V();
     bool bus_ok = ina219.success();
     sample->shunt_mv = ina219.getShuntVoltage_mV();
@@ -285,9 +269,6 @@ static bool read_sample(ina219_sample_t *sample)
            isfinite(sample->shunt_mv) &&
            isfinite(sample->current_ma) &&
            isfinite(sample->power_mw);
-#else
-    return false;
-#endif
 }
 
 static void update_trend(float voltage_v, float current_ma)
