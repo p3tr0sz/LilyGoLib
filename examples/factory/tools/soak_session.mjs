@@ -33,6 +33,13 @@ export async function follow(watch, { say = console.log, clock = realClock } = {
   }
 }
 
+// The run started last, whoever started it; followed to its end if it is going on.
+export async function lastRun(watch, how) {
+  const soak = await follow(watch, how);
+  if (soak.state === 'idle') throw new Error('no run to show: none was started since the watch started');
+  return soak;
+}
+
 // What the run showed, in lines to print, and whether it is good. An app that was never counted is told, but is no
 // failure: it may not fit, or its close was not the last thing going on.
 export function verdict({ state, app, plan = [], results = [] }, threshold) {

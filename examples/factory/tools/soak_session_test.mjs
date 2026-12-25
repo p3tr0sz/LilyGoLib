@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fakeClock } from './fake_clock.mjs';
-import { follow, startOrRejoin, verdict } from './soak_session.mjs';
+import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
 
 const plan = { apps: ['Timer', 'NFC'], times: 2, open_ms: 0 };
 const status = (code) => Object.assign(new Error(`status ${code}`), { status: code });
@@ -56,6 +56,20 @@ test('a run that ends stuck, stopped or with a restart ends the following', asyn
     const end = await follow(fakeWatch({ states: [{ state, app: '', apps_done: 0, apps: 0 }] }), { say() {}, clock: fakeClock() });
     assert.equal(end.state, state);
   }
+});
+
+test('the last run is shown whether it has ended or not, and none is started', async () => {
+  const done = { state: 'done', app: 'NFC', apps_done: 2, apps: 2 };
+  for (const states of [[done], [{ state: 'holding', app: 'NFC', apps_done: 1, apps: 2 }, done]]) {
+    const watch = fakeWatch({ states });
+    assert.equal(await lastRun(watch, { say() {}, clock: fakeClock() }), done);
+    assert.deepEqual(watch.started, []);
+  }
+});
+
+test('without a run there is nothing to show', async () => {
+  const watch = fakeWatch({ states: [{ state: 'idle', app: '', apps_done: 0, apps: 0 }] });
+  await assert.rejects(lastRun(watch, { say() {}, clock: fakeClock() }), /no run to show/);
 });
 
 const row = (app, worst_free, counted = 2) => ({ app, worst_free, counted });
