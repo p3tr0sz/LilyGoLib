@@ -189,13 +189,20 @@ close does nothing until an app is opened again.
    is the same app.
 4. **UI thread only:** the state is a plain variable. Other tasks post to the UI job queue. An atomic flag would not
    help, because LVGL may not be used from another thread anyway.
-5. **What the app does:** cleanup is in destructors, which do not throw. Stopping its own parts (task, radio, file,
-   timer) is idempotent too: stopping what never started or has already stopped does nothing. A late result after
-   closing is dropped.
+5. **What every app must do to close properly.** This is part of the app contract, and an app that breaks it is not
+   merged:
+   - Its destructor gives back everything it took: tasks, timers, files, radios, callbacks, memory. Nothing of the app
+     runs or is called afterwards, and a late result is dropped.
+   - The destructor does not throw, and waits for its own tasks only with a time limit.
+   - Stopping its own parts is idempotent: stopping what never started or has already stopped does nothing.
+   - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.
+   - Its own tasks may ask to close through the UI job queue, but never wait for it: closing waits for them.
 6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
    other rules, idempotence included, hold for them too.
 
-Each row and each rule has a unit test. Rule 5 is tested in every app.
+Each row and each rule has a unit test. For rule 5 every rewritten app has its own tests, one per state above, and is
+opened and closed 20 times in the simulator: afterwards its tasks, timers and resources are gone, and free memory is
+back to where it settled after the first rounds.
 
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
@@ -314,7 +321,7 @@ application with fakes, without the rest of the firmware: **if an app cannot be 
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; unit tests cover the listed corner cases; `twatch_ultra` and
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra` and
   `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
