@@ -36,14 +36,18 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   its three minor findings fixed and checked by the coordinator. The checks after the merge are running, results in
   `main/checks/web-log/`. The reviewer's probes are in `review-tests/web-log/`.
 - `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
-  is short lets LVGL ask for memory, and on the watch one refused request restarts it. Being fixed, with five minor
-  points. That fix is committed (081d8f5) and in a short review; a gap in it, a card that the keyboard has lifted to the
-  top layer, is being closed in a small commit that the same reviewer covers. Then all checks and the merge. Tests of the reviewers are in
-  `review-tests/contract/`.
+  is short lets LVGL ask for memory, and on the watch one refused request restarts it. A first fix (081d8f5) tried to
+  avoid every request; its review found further ways in and new faults. **Decided instead:** `release_page.cpp` goes back
+  to its behaviour of 5398a57, and the shell holds a block of PSRAM while an app is open and frees it as the first step of
+  closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch). The block is built in
+  `unit/app-memory`, which has the heap interface for it. So this unit is merged with that gap named, and the gap closes
+  with the next merge. Left here: the way back, the keyboard's promise, two minor points, then all checks and the merge.
+  Tests of the reviewers are in `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
   deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding, its
-  independent review is running. Its watch and pager builds wait for the fix in `unit/contract`, which it then merges.
+  independent review is running. Now it gets the reserve for closing, see above, and merges `unit/contract`;
+  the reserve gets a review of its own. Watch and pager are built once after that.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Started from 426c89d of `unit/app-memory`. The users are listed and the
   design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
