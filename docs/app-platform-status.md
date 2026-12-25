@@ -23,7 +23,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 ## Now
 
-- `unit/memory`: written, reviewed twice, all findings fixed. Third review going on.
+- `unit/memory`: written, reviewed three times. The third found one serious, rare fault (failures that vanish from the
+  report when an app is opened with no memory left) and nine minor ones; being fixed. Then a fourth review.
 - `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
   review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
 - `unit/hold`: a fix for the hold bug, see "Known problems". Reviewed, nothing serious; the minor findings are being fixed,
@@ -174,6 +175,10 @@ With a real card: none yet.
 - Press-and-hold rows, older than `unit/hold`: without memory for its state the row loses its protection, so a plain tap
   acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
   an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
+- A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
+  shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
+  the pager; read in the code only. For small units of their own.
+- The desktop test "Nearby peer appears in separate list" fails now and then.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
   internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
