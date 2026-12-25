@@ -32,7 +32,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   then its review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
   the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
   `shared_widgets.h` to what `ui_kit/` does not have.
-- `unit/web-log`: the last 200 lines of the web log, in one block of PSRAM (a3e788e). Written, being reviewed.
+- `unit/web-log`: the last 200 lines of the web log, in one block of PSRAM (a3e788e). Reviewed: nothing serious, three minor
+  findings being fixed, then merge. The reviewer's probes are in `review-tests/web-log/`.
 - `unit/contract`: all findings of the second review are fixed, 5398a57 is the last fix. The third review, of the fixes
   only (decided by the user on 2026-12-25, to save time), and the final checks are running. Tests of the reviewers are in
   `review-tests/contract/`.
@@ -43,8 +44,12 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
   coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
   plan's "QRCode is `domain/` and `ui/`" is corrected at the merge. BLE Scan waits for it and for declared resources.
-- `unit/wifi`: Wi-Fi that does not get back on the network. Written (ac3c90c), checks and both builds passed, being
-  reviewed. Not on the watch yet; what to try there is under "Open checks".
+- `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
+  worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
+  tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
+  for the changed access point rule; then a second review, because one finding was serious. For that reviewer: a running
+  join gets up to 30 s before the access point opens, so it can take about 50 s; the same network chosen again during its
+  own join can still be cut off by a late event; each reason is logged once per outage.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -56,7 +61,8 @@ Next, in this order:
 1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
 2. Finish, review and merge `unit/monitor` and `unit/web-log`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
-4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
+4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
+   over 100 files one after another, each time); `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
 5. `unit/app-memory`, then exclusive mode and one owner per shared part.
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
