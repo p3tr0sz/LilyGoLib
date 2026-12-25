@@ -1,26 +1,40 @@
 #!/usr/bin/env bash
-# Build and run the host tests: the building blocks in lifecycle/, core/, the shell with the real app list,
-# and the parts of the apps that need no LVGL. Run from anywhere.
+# Build and run the host tests: the building blocks in lifecycle/, core/, the shell with the real app list, and
+# the parts of services/ and apps/ that need neither a watch nor LVGL. Run from anywhere.
 #
 # Every .cpp directly in lifecycle/ is a pure block (no ESP-IDF, Arduino or LVGL) and is built here;
 # platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not. Their tests are
-# tools/lifecycle_test_*.cpp with a fake platform half (tools/lifecycle_test_platform.cpp). Tests of the
-# other folders are next to the code: core/*/tests/, shell/tests/, apps/*/tests/. All of it is compiled
-# with the address and undefined-behaviour sanitizers.
+# tools/lifecycle_test_*.cpp with a fake platform half (tools/lifecycle_test_platform.cpp). Newer code keeps its
+# tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
+# Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
+# All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
+# FailureRing, LineRing and Notifications, also runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
+# A folder of its own: another checkout may run its tests at the same time.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
+OUT="$BUILD/test"
 
-BLOCKS=( "$ROOT"/lifecycle/*.cpp )
-TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp )
+BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
+         "$ROOT"/apps/*/application/*.cpp )
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
+        "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
+
+# The shell and the services include headers of several parts at once: two of them must not define the same name.
+for header in "$ROOT"/core/*/*.h "$ROOT"/services/*/*.h; do
+    echo "#include \"${header#"$ROOT"/}\""
+done > "$BUILD/all_headers.cpp"
+"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -I"$ROOT" -fsyntax-only "$BUILD/all_headers.cpp"
+echo "  ok   headers_of_core_and_services_fit_together"
 
 # The apps themselves need LVGL, so the entries of those not rewritten yet are empty here.
 OLD_APPS="$OUT.old_apps.cpp"
 "$ROOT/tools/old_app_stubs.sh" > "$OLD_APPS"
-BLOCKS+=( "$ROOT"/core/*/*.cpp "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" \
-          "$ROOT"/apps/*/application/*.cpp "$ROOT"/apps/*/domain/*.cpp "$ROOT/apps/qr-code/qr_code_app.cpp" )
-TESTS+=( "$ROOT"/core/*/tests/*.cpp "$ROOT"/shell/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
+BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" \
+          "$ROOT"/apps/*/domain/*.cpp "$ROOT/apps/qr-code/qr_code_app.cpp" )
+TESTS+=( "$ROOT"/shell/tests/*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
@@ -34,4 +48,14 @@ if "$OUT" --deliberate-failure > /dev/null; then
 fi
 echo "  ok   harness_reports_failure"
 
-exec "$OUT"
+"$OUT"
+
+"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
+    "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
+    "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
+    "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
+    "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
+    "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
+    -o "$OUT.threads"
+echo "FailureRing, LineRing and Notifications under the thread sanitizer:"
+"$OUT.threads"

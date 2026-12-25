@@ -12,6 +12,12 @@
  */
 #pragma once
 
+class AppRamObserver;   /* core/memory/app_ram_observer.h */
+
+/* Who else hears of every open, refusal and close, after its log line; nullptr for no one. It must
+ * outlive the watch, or be taken away again. */
+void ram_watch_set_observer(AppRamObserver *observer);
+
 void ram_watch_app_opened(const char *app);
 
 /* The app could not take its resources and did not open. Does nothing unless one was opened. */

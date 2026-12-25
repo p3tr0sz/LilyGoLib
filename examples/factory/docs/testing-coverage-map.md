@@ -51,7 +51,9 @@ full runs. See the `web-testing-gotchas` memory.
 ### App resource lifecycle ([app-lifecycle-plan.md](app-lifecycle-plan.md))
 - **Host (pure blocks, seconds):** `tools/run_lifecycle_host_test.sh` builds every `lifecycle/*.cpp`
   with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
-  (an 8-thread race on a shared counter), refusal switch, RAM log.
+  (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
+  `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
+  firmware build.
 - **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
   `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
   `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
@@ -64,6 +66,26 @@ full runs. See the `web-testing-gotchas` memory.
   visible/driven SDL window (a real desktop). See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
+
+### Memory tracking and notifications (`core/memory/`, `services/memory/`, `services/notifications/`, `apps/monitor/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of failed allocations and the notification list, both
+  also under the thread sanitizer; whose a failure is when apps open, close or are refused; what each app leaves behind;
+  history times across sleep and the 49-day wrap of the clock; the log file (full, cut off, card gone); the low-memory
+  notice, told once and repeated until it was shown; JSON of the report; the soak run and its own results.
+  `core/memory/tests/allocation_control.h` refuses every `new` and measures the peak, so the tests also show that nothing
+  allocates without asking for room first and that each piece of work stays within what it asked for.
+- **Scripts (seconds, `node --test`, in `run_checks.sh`):** `tools/soak_test.mjs` on a watch that is away, answers in part,
+  is busy or restarts; the memory part of the API test on a watch that does something wrong.
+- **Simulator (`web_api_test_memory.mjs`, part of `web_api_test.mjs`):** `POST /api/_dev/memory` sets the free RAM and
+  makes an allocation fail; a leak of 1 KB in the ledger, the notice waiting for another message, a short soak run. The
+  mock has only the report.
+- **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
+  system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
+
+### The log (`core/log/`, `GET /api/logs`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
+  cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
+- **Only the watch:** that its block is in PSRAM, and the internal RAM an open and closed app no longer takes.
 
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
@@ -80,6 +102,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
+
+### The order of the app list (`core/app/app_order*`, `app_arranging.*`, `ui_app_list.cpp`)
+- **Host (seconds):** `core/app/tests/`, in `run_checks.sh`: reading and writing the file, files of older firmware,
+  damaged ones, apps that are not there, and saving without memory.
+- **Simulator:** `tools/app_order_restart_test.mjs <simulator binary> <port>` starts the simulator again and again on
+  one card: the order stays, also from a file of older firmware, and arranging the apps of a category by finger saves
+  it. Run it after a change in these files. About a minute; it starts the simulator itself.
 
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config

@@ -67,3 +67,14 @@ Ids app_order_after_arranging(const Ids &saved, const AppDescription *const *kno
     }
     return order;
 }
+
+bool save_arranged_apps(AppOrderStore &order, const AppDescription *const *known, size_t known_count,
+                        const AppDescription *const *rows, size_t row_count) noexcept
+{
+    try {
+        const std::vector<const AppDescription *> arranged(rows, rows + row_count);
+        return order.save(app_order_after_arranging(order.ids(), known, known_count, arranged));
+    } catch (...) {
+        return false;
+    }
+}

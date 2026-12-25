@@ -22,6 +22,8 @@
 
 #include "hal_interface.h"
 #include "lifecycle/boot_marks.h"
+#include "memory_wiring.h"
+#include "services/memory/memory.h"
 #include "lifecycle/resources/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
@@ -106,12 +108,17 @@ void hal_loop(void)
         lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
         lastTick = current;
         lv_timer_handler(); // Update the UI-
+        memory_tracking::poll(current);
     }
 }
 
 
 extern "C" int main(void)
 {
+    memory_tracking_connect();
+#if FACTORY_WEB
+    web_log_begin();
+#endif
     lv_init();
 
     hal_setup();

@@ -49,16 +49,16 @@ it stays in the firmware or the desktop package as listed here, and looks the sa
 
 | Current apps | Now | Land in |
 |---|---|---|
-| **System:** Settings, WiFi, Power, Monitor, File Manager, SD Info, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
-| **Radio and hardware:** NFC, NFC Card, LoRa, LoRaWAN, Sub-G, NRF24, Walkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scan, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
+| **System:** Settings, WiFi, Power, Monitor, Files, SD Card, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
+| **Radio and hardware:** NFC, NFC Card, LoRa Hub, LoRaWAN, Sub-G, NRF24, Walkie Talkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scanner, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
 | **Security tools:** WiFi Sniffer, Airspace, Sentinel, Presence, FIDO2 Key, Evil Portal, Deauth Flood, Beacon Spam | Firmware | Firmware, for good |
-| **Could move:** QRCode and DisplayTest first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
+| **Could move:** QR Code and Display Test first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
 | **Desktop apps:** all 29, from Files to Settings | `/sd/web/apps/`, part of the desktop package | Same place, built in, full access. Most control the watch directly, which the sandbox blocks |
 | **Automation rules** | `/sd/automation/` | Same place. New ones may also come as packages |
 | **New web apps** | Edit in `shell.js` and a new desktop package | `/sd/apps/<id>/` |
 | **New watch-screen apps** | Firmware | Firmware until step 6, then `/sd/apps/<id>/` |
 
-Names are those in `register_app()`; some exist only on other boards, and the list is not exhaustive.
+Names are those in the app descriptions; some apps exist only on other boards, and the list is not exhaustive.
 
 ## The UI stays the same
 
@@ -98,10 +98,9 @@ Three parts, each with one job:
 
 ### Description: the app says who it is
 
-Today this is spread out. The app declares `resources`, but name and icon are in the `register_app()` call, and
-category, description and watch name are three tables in `ui_main.cpp`, matched by display name. The saved app
-order is keyed by a hash of the name, so renaming an app loses its place. Past 48 apps, `register_app()`
-drops the app without a message.
+Each app says this in one place: `apps/<id>/`, or `shell/old_apps/` as long as it is not rewritten. Before that, it
+was spread over a `register_app()` call and three tables in `ui_main.cpp`, matched by display name, and a renamed app
+lost its place in the saved order.
 
 ```cpp
 struct AppContext {                              // what the shell gives the app when it opens
@@ -128,7 +127,7 @@ The headers in `core/app/` are the reference. `create()` takes a context, becaus
 without static variables. `icon` is untyped and `lv_obj_t` only declared by name, because `core/` does not know LVGL.
 `frame` exists for the adapter and for apps that fill the whole screen.
 
-- Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
+- Each app defines its own, next to its code. The registry only lists them.
 - The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
 - For an installed package, the manifest is read into the same description. The launcher sees one list and does
   not care where an app came from. Resources are data, so they can be checked without running the app.
@@ -185,7 +184,9 @@ close does nothing until an app is opened again.
 
 1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its resources
    given back and the launcher shown, in this order and exactly once, whichever way it closes: back, a button of the
-   app, the shell, or a failed start.
+   app, the shell, or a failed start. **Still open:** LVGL needs a little memory of its own to let go of a page and
+   to delete it, so closing an app while no PSRAM is left at all restarts the watch. The memory tracking of the apps
+   closes this: the shell keeps a small reserve and frees it when closing starts.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -213,8 +214,8 @@ back to where it settled after the first rounds.
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
 
-Tests: every app has a unique id, name, category and icon; an old order file keeps its order; back closes a
-sub-page before the app; the adapter for old apps gives the same screenshots as before.
+Tests: every app has a unique id and name, a category and its icon, which several apps may share; an old order file
+keeps its order; back closes a sub-page before the app; the adapter for old apps gives the same screenshots as before.
 
 ## Must-have: structure and code rules
 
@@ -244,7 +245,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries

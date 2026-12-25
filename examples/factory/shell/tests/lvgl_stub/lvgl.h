@@ -3,7 +3,7 @@
 
 typedef struct _lv_obj_t lv_obj_t;
 typedef struct {
-    int unused;
+    const char *name;
 } lv_image_dsc_t;
 
-#define LV_IMG_DECLARE(name) static const lv_image_dsc_t name = { 0 }
+#define LV_IMG_DECLARE(name) static const lv_image_dsc_t name = { #name }

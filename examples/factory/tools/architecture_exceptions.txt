@@ -167,7 +167,6 @@ forbidden-include lifecycle/platform/audio_worker.h freertos/FreeRTOS.h
 forbidden-include lifecycle/platform/audio_worker.h freertos/queue.h
 forbidden-include lifecycle/platform/audio_worker.h freertos/task.h
 forbidden-include lifecycle/platform/audio_worker_esp.cpp freertos/semphr.h
-forbidden-include lifecycle/platform/lifecycle_platform_esp.cpp esp_heap_caps.h
 forbidden-include lifecycle/platform/lifecycle_platform_esp.cpp esp_log.h
 forbidden-include lifecycle/resources/wifi_resource_esp.cpp WiFi.h
 forbidden-include main.cpp SDL2/SDL.h
