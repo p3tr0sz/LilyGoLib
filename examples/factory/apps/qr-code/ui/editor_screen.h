@@ -8,7 +8,6 @@
 #include "apps/qr-code/domain/qr_template.h"
 #include "code_card.h"
 #include "core/app/app_instance.h"
-#include "listener.h"
 
 class EditorScreen final : public AppScreen {
 public:
@@ -41,7 +40,4 @@ private:
     CodeCard card_;
     lv_obj_t *field_ = nullptr;
     std::unique_ptr<lv_obj_t, ObjectDeleter> touch_keyboard_;   /* on the screen, not on the page */
-    Listener picked_;
-    Listener update_;
-    Listener field_events_;     /* these three last, so they end before what they use */
 };

@@ -1,7 +1,7 @@
 #include "picker_screen.h"
 
 #include "screens.h"
-#include "shared_widgets.h"
+#include "ui_kit/cards.h"
 #include "ui_kit/made.h"
 
 static constexpr int32_t CODE_SIZE = 240;
@@ -23,7 +23,7 @@ void PickerScreen::build(lv_obj_t *root)
     lv_obj_t *card = ui_made(ui_create_card(root, nullptr));
     lv_obj_t *row = ui_made(ui_create_card_picker(card, LV_SYMBOL_LIST, "Show",
                                                   watch_.has_gnss() ? ROWS : ROWS_WITHOUT_GNSS, 0, nullptr));
-    picked_.start(lv_obj_get_child(row, -1), { LV_EVENT_VALUE_CHANGED }, picked_cb, this);
+    lv_obj_add_event_cb(lv_obj_get_child(row, -1), picked_cb, LV_EVENT_VALUE_CHANGED, this);
     show(QrTemplate::Device);
 }
 

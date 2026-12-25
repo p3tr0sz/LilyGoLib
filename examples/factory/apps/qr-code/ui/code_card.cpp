@@ -1,6 +1,6 @@
 #include "code_card.h"
 
-#include "shared_widgets.h"
+#include "ui_kit/cards.h"
 #include "ui_kit/made.h"
 
 #include <string.h>

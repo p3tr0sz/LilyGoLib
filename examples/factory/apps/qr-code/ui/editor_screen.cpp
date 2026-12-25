@@ -1,8 +1,10 @@
 #include "editor_screen.h"
 
 #include "screens.h"
-#include "shared_widgets.h"
+#include "ui_kit/cards.h"
+#include "ui_kit/keyboard.h"
 #include "ui_kit/made.h"
+#include "ui_kit/theme.h"
 
 static constexpr int32_t SMALL_SCREEN = 240;
 static constexpr uint32_t ERROR_COLOR = 0xFF4444;
@@ -41,7 +43,7 @@ void EditorScreen::build_code_card(lv_obj_t *root)
     lv_obj_add_flag(code, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(code, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_set_style_outline_width(code, 2, LV_STATE_FOCUSED);
-    lv_obj_set_style_outline_color(code, lv_color_hex(ui_active_accent), LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_color(code, UI_COLOR_ACCENT, LV_STATE_FOCUSED);
     lv_obj_set_style_outline_opa(code, LV_OPA_80, LV_STATE_FOCUSED);
     lv_obj_set_style_outline_pad(code, 4, LV_STATE_FOCUSED);
     lv_obj_add_event_cb(code, scroll_to_focused_cb, LV_EVENT_FOCUSED, nullptr);
@@ -56,14 +58,16 @@ void EditorScreen::build_content_card(lv_obj_t *root)
                                                     "Device\nWiFi\nGNSS\nCustom", 0, nullptr));
     lv_obj_t *templates = lv_obj_get_child(row, -1);
     lv_obj_set_width(templates, 128);
-    picked_.start(templates, { LV_EVENT_VALUE_CHANGED }, picked_cb, this);
+    lv_obj_add_event_cb(templates, picked_cb, LV_EVENT_VALUE_CHANGED, this);
 
     field_ = build_field(card);
-    field_events_.start(field_, { LV_EVENT_READY, LV_EVENT_DEFOCUSED, LV_EVENT_CLICKED, LV_EVENT_FOCUSED }, field_cb, this);
+    for (const lv_event_code_t code : { LV_EVENT_READY, LV_EVENT_DEFOCUSED, LV_EVENT_CLICKED, LV_EVENT_FOCUSED }) {
+        lv_obj_add_event_cb(field_, field_cb, code, this);
+    }
     ui_made(ui_create_card_item(card, LV_SYMBOL_EDIT, "Text", field_));
 
     row = ui_made(ui_create_card_button(card, LV_SYMBOL_REFRESH, "Generate", "Update", nullptr));
-    update_.start(lv_obj_get_child(row, -1), { LV_EVENT_CLICKED }, update_cb, this);
+    lv_obj_add_event_cb(lv_obj_get_child(row, -1), update_cb, LV_EVENT_CLICKED, this);
 }
 
 lv_obj_t *EditorScreen::build_field(lv_obj_t *card)
@@ -76,8 +80,8 @@ lv_obj_t *EditorScreen::build_field(lv_obj_t *card)
     lv_obj_set_scrollbar_mode(field, LV_SCROLLBAR_MODE_OFF);
     lv_obj_set_style_bg_color(field, lv_color_hex(0x111111), 0);
     lv_obj_set_style_bg_opa(field, LV_OPA_COVER, 0);
-    lv_obj_set_style_text_color(field, lv_color_white(), 0);
-    lv_obj_set_style_border_color(field, lv_color_hex(0x333333), 0);
+    lv_obj_set_style_text_color(field, UI_COLOR_TEXT_PRIMARY, 0);
+    lv_obj_set_style_border_color(field, UI_COLOR_DIVIDER, 0);
     lv_obj_set_style_border_width(field, 1, 0);
     lv_obj_set_style_radius(field, 6, 0);
     return field;
@@ -86,7 +90,7 @@ lv_obj_t *EditorScreen::build_field(lv_obj_t *card)
 void EditorScreen::build_touch_keyboard()
 {
     touch_keyboard_.reset(ui_made(lv_keyboard_create(lv_screen_active())));
-    lv_obj_set_style_bg_color(touch_keyboard_.get(), lv_color_hex(ui_active_card_bg), 0);
+    lv_obj_set_style_bg_color(touch_keyboard_.get(), UI_COLOR_CARD_BG, 0);
     lv_obj_set_style_bg_opa(touch_keyboard_.get(), LV_OPA_COVER, 0);
     lv_obj_add_flag(touch_keyboard_.get(), LV_OBJ_FLAG_HIDDEN);
 }
@@ -122,7 +126,7 @@ void EditorScreen::show_field()
     if (!text[0]) {
         card_.set_status("Content is empty.", lv_color_hex(ERROR_COLOR));
     } else if (card_.show_code(text)) {
-        card_.set_status("QR updated.", lv_color_hex(ui_active_accent));
+        card_.set_status("QR updated.", UI_COLOR_ACCENT);
     } else {
         card_.set_status("QR data is too long.", lv_color_hex(ERROR_COLOR));
     }

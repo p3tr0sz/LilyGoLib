@@ -7,7 +7,6 @@
 #include "apps/qr-code/domain/qr_template.h"
 #include "code_card.h"
 #include "core/app/app_instance.h"
-#include "listener.h"
 
 class PickerScreen final : public AppScreen {
 public:
@@ -21,5 +20,4 @@ private:
 
     const WatchInfo &watch_;
     CodeCard card_;
-    Listener picked_;
 };
