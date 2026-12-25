@@ -135,9 +135,7 @@ static void close_by_key(lv_event_code_t key)
 {
     TypingApp open;
     lv_obj_add_event_cb(s_keyboard, [](lv_event_t *) { s_app->closer.close(); }, key, nullptr);
-    lv_obj_send_event(s_keyboard, key, nullptr);
-    open.stage.screen.run(20);
-    open.expect_closed();
+    open.close_by([key] { lv_obj_send_event(s_keyboard, key, nullptr); });
 }
 
 TEST(closing_from_the_ready_key_of_the_keyboard) { close_by_key(LV_EVENT_READY); }
@@ -146,7 +144,8 @@ TEST(closing_from_the_cancel_key_of_the_keyboard) { close_by_key(LV_EVENT_CANCEL
 TEST(closing_after_a_build_that_failed_with_the_keyboard_showing)
 {
     LvglStage stage;
-    AppHost host{ stage };
+    FakeHeap heap;
+    AppHost host{ stage, heap };
     AppDescription app = fixture_app("greedy");
     app.create = create_nosy;
     const uint32_t others = lv_obj_get_child_count(lv_layer_top());

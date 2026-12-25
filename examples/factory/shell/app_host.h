@@ -4,8 +4,8 @@
  *
  * Closing follows "Closing an app: specification" in docs/next-step-sd-apps-and-memory.md: focus and
  * touch are taken off the page, the instance is destroyed, then the page it was built on, then its
- * resources are given back, then the launcher shows, each once per opening. With no app open, closing
- * does nothing. Calls from another thread than the UI's are refused and logged.
+ * buffers are freed and its resources given back, then the launcher shows, each once per opening. With no
+ * app open, closing does nothing. Calls from another thread than the UI's are refused and logged.
  *
  * An app is never destroyed while its own code runs. Back comes from the page's back button or
  * from the end of its slide, and both belong to the shell. close() may come from a button or timer
@@ -15,17 +15,18 @@
 
 #include "app_stage.h"
 #include "core/app/app_closer.h"
+#include "core/app/open_app_memory.h"
 
 typedef struct _lv_event_t lv_event_t;
 
 class AppHost final : public AppCloser {
 public:
-    explicit AppHost(AppStage &stage) : stage_(stage) {}
+    AppHost(AppStage &stage, AppHeap &heap) : stage_(stage), memory_(heap) {}
     AppHost(const AppHost &) = delete;
     AppHost &operator=(const AppHost &) = delete;
 
-    /* false: nothing changed on screen (locked, another app is open, or its resources were refused).
-     * true also when the app threw while opening and the launcher is back. */
+    /* false: nothing changed on screen (locked, another app is open, or its resources or memory were
+     * refused). true also when the app threw while opening and the launcher is back. */
     bool open(const AppDescription &app);
 
     /* Closes the open app soon; the app itself asks through this, as its AppCloser. */
@@ -49,6 +50,7 @@ private:
     static void page_back_cb(lv_event_t *event);
     static void close_job(void *host);
     bool is_wrong_thread(const char *call);
+    bool take_memory(const AppDescription &app);
     lv_obj_t *make_page(lv_obj_t *area);
     void build(lv_obj_t *area);
     void log_unheard_buttons();
@@ -59,6 +61,7 @@ private:
     void return_to_launcher();
 
     AppStage &stage_;
+    OpenAppMemory memory_;              /* above the app, which may use its buffers in its destructor */
     const AppDescription *app_ = nullptr;
     AppInstance instance_;
     lv_obj_t *page_ = nullptr;          /* made and deleted here; an old app has none */

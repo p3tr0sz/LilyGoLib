@@ -183,11 +183,13 @@ close does nothing until an app is opened again.
 | No app open, also after a successful close | Does nothing: nothing destroyed, no resource given back, launcher not redrawn |
 | Request not accepted (no memory for it, or not on the UI thread) | The app stays open and unchanged, a line is logged, and a later request works |
 
-1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its resources
-   given back and the launcher shown, in this order and exactly once, whichever way it closes: back, a button of the
-   app, the shell, or a failed start. **Still open:** LVGL needs a little memory of its own to let go of a page and
-   to delete it, so closing an app while no PSRAM is left at all restarts the watch. The memory tracking of the apps
-   closes this: the shell keeps a small reserve and frees it when closing starts.
+1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its declared
+   buffers freed, its resources given back and the launcher shown, in this order and exactly once, whichever way it
+   closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
+   may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
+   watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
+   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
+   declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -424,11 +426,26 @@ the contract:
 
 Then the resource rules:
 
-1. **Declared buffers.** An app lists its working buffers with size and memory type (internal or PSRAM). The
-   launcher allocates them before the app's setup and frees them after its exit. If one does not fit, the app
-   does not open and says why. An app's large buffers no longer sit in static memory while it is closed.
-2. **Declared need.** An app states the free and largest internal block it needs. The launcher checks before
-   opening, through the same refusal message as today's resource errors.
+1. **Declared buffers** (built: `core/app/app_buffers.h`). An app lists its working buffers with a short name, size
+   and memory type, at most 8. The shell allocates them before `create()`, all or none, filled with zeros, and frees
+   them after the page is gone. `Internal` can be used for DMA; `Large` is PSRAM and never falls back to internal
+   RAM. If one does not fit, the app does not open and says which: "Not enough memory for the picture (150 KB
+   needed)." An app's large buffers no longer sit in static memory while it is closed. Old apps keep theirs until
+   they are rewritten; the list is in step 3.
+2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
+   needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
+   up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
+   allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
+   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. A refusal at any point gives everything back and
+   uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
+   list has it with the app's name, size and kind; an unmet need or a page without room only counts as a refusal. A
+   mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run time such an
+   app does not open.
+   **Room for the page:** LVGL restarts the watch when it gets no memory for a widget. So the shell asks once, for
+   every app, old ones too, whether PSRAM still has 64 KB in one piece. Ordinary pages take 5 to 60 KB until they are
+   open (measured in the simulator, 2026-12-25). It is a question and no promise: another task may take the memory
+   right after it. An app that needs far more for its widgets, or needs it later, asks for itself: Music Eyes takes
+   140 KB after it has opened, the Monitor's memory page up to 192 KB.
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
@@ -469,6 +486,73 @@ For each app: list today's behaviour, capture screenshots, write domain tests, m
 move the web routes, delete the old file, run the soak test on the watch for that group.
 
 Done when only the other boards' apps use the adapter and the exceptions list holds nothing but their files.
+
+### Buffers the old apps hold today
+
+What each rewrite turns into declared buffers. Files are in `examples/factory/`; sizes in bytes, from the watch
+firmware's object files and the sources on 2026-12-25. Small ones (under about 250 bytes) are left out. "Fallback"
+means that internal RAM is used when PSRAM is full, which a declared buffer never does.
+
+**In static internal RAM, also while the app is closed:**
+
+| App | Where | Bytes |
+|---|---|---|
+| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch`, `:1031` `s_hid_req`; `fido2_crypto.cpp:20` `s_entropy` | 6,892 + 6,892 + 2,048 + 640 |
+| Presence | `web_tool_presence.cpp:492` `s_csi_queue`, `:107` `s_csi_history` | 1,152 + 960 |
+| BadUSB | `ui_bad_usb.cpp:44` `scripts`, `:46` `dropdown_options` | 2,304 + 768 |
+| WiFi Sniffer | `web_tool_sniffer.cpp:59` `s_aps`, `:68` `s_hs` | 1,536 + 888 |
+| Mic, Music Eyes | `hal_microphone_waveform.cpp:15` `s_pcm_buffer` (shared) | 2,048 |
+| NRF24 (pager only) | `ui_nrf24.cpp:62` `nrf24_names` | 1,536 |
+| Microphone in the desktop | `web_tools_hw.cpp:507` `raw` | 1,280 |
+| Deauth Flood | `ui_nucleo_tools.cpp:781` `deauth_options` | 1,024 |
+| Mic | `ui_microphone.cpp:31` `wave_history` | 768 |
+| Automation | `web_tool_automation.cpp:242` `s_ring`; runs without the app too | 768 |
+| LoRa Hub | `ui_lora_hub.cpp:169` `profiles`, `:208` `recv_buf` | 528 + 256 |
+| WiFi Analyzer | `ui_wifi_analyzer.cpp:62` `curve_points` | 640 |
+| Heart rate (MAX30102) | `ui_max30102.cpp:57`, `:58` raw histories | 320 + 320 |
+| I2C Scanner | `ui_i2c_scanner.cpp:29` `scan_buf` | 512 |
+| NFC Card | `ui_nfc_emulation.cpp:65` `replay_url`, `:66` `replay_text` | 256 + 256 |
+| Evil Portal | `web_tool_evilportal.cpp:253` `s_verify_capture` | 488 |
+| Keyboard | `ui_keyboard.cpp:35` `history_lines` | 392 |
+| Clock Tools | `ui_clock_tools.cpp:71` `timezone_options` | 384 |
+
+**In PSRAM, taken at the start and never freed** (`psram_static.h`):
+
+| App | Where | Bytes |
+|---|---|---|
+| WiFi Sniffer | `web_tool_sniffer.cpp:78` `s_queue` | 18,240 |
+| Presence | `web_tool_presence.cpp:54` peers, `:58` history; `ui_nucleo_tools.cpp:330` a copy for the screen | 3,584 + 5,600 + 9,224 |
+| Beacon Spam | `web_tool_beaconspam.cpp:45` `s_campaign`, `:62` `s_custom_ssids` | 5,632 + 2,112 |
+| Evil Portal | `web_tool_evilportal.cpp:220` `s_karma_probes` | 7,168 |
+| Sentinel | `web_tool_sentinel.cpp:43` `s_devices`; `ui_nucleo_tools.cpp:270` a copy for the screen | 3,264 + 3,288 |
+| NFC | `ui_nfc.cpp:202` `captured_result` | 4,712 |
+| Airspace | `web_tool_airspace.cpp:41` `s_air_buf` | 4,608 |
+| Mic | `ui_microphone.cpp:29` `wave_points` | 3,072 |
+| GNSS | `ui_gnss.cpp:88` `gnss_param` | about 1,740 |
+| NFC Card | `ui_nfc_emulation.cpp:75` `capture_names` | 1,536 |
+| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,632 |
+
+**Taken while the app is open:**
+
+| App | Where | Bytes and kind |
+|---|---|---|
+| Recorder | `ui_recorder.cpp:268` `s_wav_buf` | about 160,000, PSRAM |
+| Player, Net Radio | `hal_interface.cpp:1376` network buffer, `:1402` local files | 8 to 128 KB and 2 to 16 KB, by what fits; PSRAM first |
+| Thermal | `ui_thermal.cpp:118` to `:123` picture, frame and calibration | 38,400 + 3,072 + about 3,300 and the calibration table, PSRAM, fallback |
+| SI4735 Radio | `ui_si4735_radio_wf.cpp:49` waterfall | 30,400, PSRAM, fallback |
+| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; PSRAM, fallback |
+| Terminal, Scripts | `ui_terminal.cpp:25`, `ui_script.cpp:29` log text | grows to 8,192 each, stays after closing |
+| Track Log | `ui_track_logger.cpp:96`, `:97` points | 7,200 + 1,440, PSRAM, fallback |
+| Files | `ui_sd_manager.cpp:89` list, `:817` text viewer | 3,584 + 4,096, PSRAM, fallback |
+| SD Card | `ui_sdcard.cpp:352` speed test | 4,096, `malloc` |
+| I2S test | `ui_i2s_test.cpp:220` | 2,048, PSRAM, fallback |
+| Walkie Talkie | `ui_walkie.cpp:1208` sound queues | 1,280, internal |
+| Wardrive | `web_tool_wardrive.cpp:47` `s_obs` | grows to 512 entries |
+| IR | recorded signals in the player, recorder and universal remote | by length |
+
+Task stacks are internal RAM too, but the system takes them, so they count in `min_largest_internal` and not as
+buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie
+Talkie 2 × 4,096.
 
 ## Step 4: packages, starting with browser apps
 

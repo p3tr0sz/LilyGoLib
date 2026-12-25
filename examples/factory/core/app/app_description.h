@@ -40,8 +40,10 @@ struct AppDescription {
     AppFrame frame = AppFrame::TitledPage;
     bool (*is_available)() = nullptr;           /* is it in this build, with its hardware? nullptr: always */
     const app_resource_t *const *resources = nullptr;   /* radios and services, NULL-terminated */
-    const AppBuffer *buffers = nullptr;
+    const AppBuffer *buffers = nullptr;         /* what is wrong with them: memory_declaration.h */
     size_t buffer_count = 0;
-    size_t min_free_internal = 0;               /* internal RAM that must be free to open, bytes */
-    size_t min_largest_internal = 0;            /* and in one piece */
+    /* Internal RAM that must be free to open, in bytes, and in one piece; 0: not checked. Looked at after the
+     * resources are taken and before the buffers: what Bluetooth takes is not part of it, the buffers are. */
+    size_t min_free_internal = 0;
+    size_t min_largest_internal = 0;
 };

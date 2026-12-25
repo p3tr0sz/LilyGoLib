@@ -113,7 +113,7 @@ TEST(close_rule_2_request_from_the_destructor_does_nothing)
     trace().clear();
     press_back();
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "back", "page released", "destroyed", "page gone", "resources back", "launcher" }));
+    EXPECT_TRUE(trace() == (Trace{ "back", "freed reserve", "page released", "destroyed", "page gone", "resources back", "launcher" }));
     s_script = Script();
     EXPECT_TRUE(watch.host.open(watch.app));
     EXPECT_EQ(times_traced("shown"), 1u);

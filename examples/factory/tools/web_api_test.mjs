@@ -8,6 +8,7 @@
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
 
+import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 
 const args = process.argv.slice(2);
@@ -1446,15 +1447,21 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('...and leaves nothing behind', s?.work === 'closed' && s.timers <= timersBefore && (await lifecycle())?.app === '', { s, timersBefore });
   await sleep(500);
 
+  const freeRam = async () => (await call('GET', '/api/memory')).json?.free;
+  const freeBefore = await freeRam();
   let rounds = 0;
   for (; rounds < 20; rounds++) {
     await sample('open');
     await sample('work');
     await sample('close');
-    if (!(await settled(timersBefore)).ok) break;
+    const { ok, j } = await settled(timersBefore);
+    if (!ok || j.blocks !== 0) break;
   }
   s = await lifecycle();
-  check('sample app opened and closed 20 times leaves nothing behind', rounds === 20 && s?.app === '' && s.held?.length === 0, { rounds, s });
+  const freeAfter = await freeRam();
+  check('sample app opened and closed 20 times leaves nothing behind',
+    rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
+  await testAppMemory({ call, check, waitFor });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
