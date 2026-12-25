@@ -26,29 +26,29 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 - `unit/hold`: merged (41cc272), all checks after the merge passed: host tests, API and UI tests on the simulator and the
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
-- `unit/memory`: the fourth review, of the fixes only, found nothing serious. Its minor findings are being fixed; then
-  the coordinator checks them and merges, without another review. The reviewers' tests are in `review-tests/memory/`.
-- `unit/contract`: the second review is running. Two serious findings so far, being fixed: events still reach an app
-  after it is destroyed (proven: focused text field), and an app that fills the screen gets no back swipe and leaves its
-  widgets behind. Because they are serious, a third full review follows. Added with the fixes: `ui_kit` headers for cards,
-  buttons, colours and keyboard, which the QR Code rewrite had to declare itself.
+- `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
+  screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
+- `unit/monitor`: the Monitor screens for it, watch and desktop, being written.
+- `unit/contract`: the second review is finished. Two serious findings, fixed (39878c3, 7b11e2f): events still reached an
+  app after it was destroyed, and an app that fills the screen got no back swipe and left its widgets behind. Being
+  added: `ui_kit` headers for cards, buttons, colours and keyboard, a layer for LVGL tests of apps, and five minor points.
+  Then a third full review, because two findings were serious. Tests of both reviewers are in `review-tests/contract/`.
 - `unit/qr-code`: a second session, "App platform: QR Code rewrite (pilot 1)", from `unit/contract`. Written (8312956),
   its review and tests are running. It takes over the fixes of `unit/contract` and is merged after it, by the
   coordinator. It has an `infrastructure/` folder for device, Wi-Fi and position data: right by the boundary rules, the
   plan's "QRCode is `domain/` and `ui/`" is corrected at the merge. BLE Scan waits for it and for declared resources.
 - `unit/wifi`: Wi-Fi that does not get back on the network. Written (ac3c90c), checks and both builds passed, being
   reviewed. Not on the watch yet; what to try there is under "Open checks".
-- `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
-  `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge. Both also had an
-  enum named `MemoryKind`; the one in `core/memory` is being renamed.
+- Merging `unit/contract` next: expect conflicts with the memory tracking in `docs/web-api.md`, `testing-coverage-map.md`,
+  `run_checks.sh`, `run_lifecycle_host_test.sh`, `web_tools.*` and `web_tool_lifecycle_dev.cpp`.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
 - `~/Development/app-platform-build/merge_checks.sh <name> [env...]` runs all checks of the merged branch, results in
   `main/checks/<name>/`. The screenshot run ends with "STUCK Mic": the known fault of Mic, which is last on purpose.
 
 Next, in this order:
 
-1. Finish the reviews and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
-2. A unit for the Monitor screens: memory graph, failures, table per app. A small unit that moves the last 200 lines of
+1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
+2. Finish `unit/monitor`: memory graph, failures, table per app. A small unit that moves the last 200 lines of
    the web log out of internal RAM.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
@@ -104,8 +104,8 @@ Next, in this order:
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
-| 1 | Memory tracking | In progress, `unit/memory` |
-| 1 | Monitor screens for memory | Open |
+| 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
+| 1 | Monitor screens for memory | In progress, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
 | 2 | Declared buffers, need, exclusive mode | Open |
@@ -121,6 +121,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Start, e352bcd | 4,442,193 | 113,808 | 3,072,193 | 95,356 |
 | C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
 | Press-and-hold fix, 41cc272 | 4,439,881 | 113,808 | not built | not built |
+| Memory tracking, cb05865 | 4,455,525 | 114,600 | not built | not built |
 
 ## Contract changes
 
@@ -174,6 +175,10 @@ On the watch:
   "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
+
+- Memory tracking: memory really used up; a burst of failures and the change of files on the FAT flash (the old file is
+  deleted before the rename; the Mac cannot show a fault there); the 12 KB of room it asks for (calculated, not
+  measured); the history after light sleep; a soak run while Wi-Fi is down.
 
 With a real card: none yet.
 
