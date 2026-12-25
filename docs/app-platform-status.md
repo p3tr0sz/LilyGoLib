@@ -212,8 +212,13 @@ With a real card: none yet.
   C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
   a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
 
+- `unit/contract`: a bare widget whose style gives it a layer only once it is no longer pressed makes LVGL ask for memory
+  once while the page lets go. Only the reviewer's own test does that, no app; LVGL offers no way to prevent it.
+
 ## Known problems found on the way
 
+- With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
+  `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
