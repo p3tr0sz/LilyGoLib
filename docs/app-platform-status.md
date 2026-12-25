@@ -21,17 +21,20 @@ coordinates at a time: the old one stops when the new one starts.
 
 ## Now
 
-- `unit/memory` and `unit/contract` are being written by one agent each, not reviewed, nothing committed on either
-  branch yet. Both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`, `lifecycle/ram_watch.*` and
-  `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
+- `unit/memory`: written, reviewed twice, the findings of the second review are being fixed. Then a third review.
+- `unit/contract`: written, first review going on. Then its findings are fixed, tests for uncaught faults included.
+- `unit/hold`: a fix for the hold bug, see "Known problems". Being written.
+- `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
+  `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
 - `feat/app-platform` was last built in full before the contract headers were added. The API and UI test suites have
   not been run on it yet.
 
 Next, in this order:
 
-1. Review and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
-2. A unit for the Monitor screens: memory graph, failures, table per app, low-memory notice.
+1. Finish the reviews and merge `unit/memory`, `unit/contract` and `unit/hold`, one at a time, with all checks after each.
+2. A unit for the Monitor screens: memory graph, failures, table per app. A small unit that moves the last 200 lines of
+   the web log out of internal RAM.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
@@ -107,6 +110,9 @@ Bytes, as PlatformIO reports them at the end of a build.
   the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
   Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
   screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
+- Every board shows the same app names, the ones the watch has. On boards without the watch UI 12 names change, for
+  example BLE Scan to BLE Scanner, LoRa to LoRa Hub and IMU to Sensor. Old names must still lead to the app. Decided by
+  the user on 2026-12-25.
 
 ## Open checks
 
@@ -116,6 +122,9 @@ On the watch:
 - Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
+- Wi-Fi dropped four times between 18:04 and 18:22 on 2026-12-25 during that run, and rejoined only minutes after the
+  restart. Cause unknown; compare with the old firmware.
+- That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
 
@@ -129,6 +138,13 @@ None yet.
 
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
+- Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
+  Seen in the simulator from before the work, so `dev` has it too. LVGL reports the cancelled touch
+  (`LV_EVENT_INDEV_RESET`), but the hold code does not listen for it. Very likely the cause of the restart at 18:24.
+- First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
+  no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
+  internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
+  keeps about 16 KB for some seconds after it is closed.
 
 ## How to build and check
 
