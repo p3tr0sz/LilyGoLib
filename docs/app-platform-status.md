@@ -45,6 +45,10 @@ Questions for the user in the morning:
 
 - May the work folders of merged units and the reviewers' temporary folders be deleted?
 - May the watch be flashed, to go through "Open checks"?
+- BLE Scanner keeps its options until the next restart, as today. Should they survive a restart too? The code is prepared
+  for it (`application/scan_options_store.h`).
+- BLE Scanner, left as it is today, change any of it? Accented names count as unnamed; only 24 of 48 devices are shown,
+  without a hint; "Seen: n adv" counts scans, not advertisements; a desktop scan that fails looks like "0 found".
 
 ## Now
 
@@ -89,7 +93,10 @@ Questions for the user in the morning:
   45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
   `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
   untested logic. It merges `feat/app-platform` once QR Code is in, then the coordinator reads it.
-- `unit/ble-scanner`: the second pilot, started from the merge of the first and `unit/app-memory`.
+- `unit/ble-scanner`: the second pilot, started from the merge of the first and `unit/app-memory`. The design is approved: a
+  service `services/bluetooth_scan/` owns NimBLE's one scanner for the app, the desktop and Sentinel, because today they take
+  it from each other, which leaves the app on "Scanning..." and could crash (read, not seen); `services/kept_until_restart/`
+  keeps small options of apps without statics. For the contract review: a web route needs an object that outlives the app.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
   worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
