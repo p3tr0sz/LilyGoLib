@@ -111,7 +111,7 @@ void MemoryTracker::settle_failures()
     for (uint32_t i = 0; i < FailureRing::kSlots && take_failure(); i++) {}
 }
 
-/* false: there was none. */
+/* It is either written down or counted as dropped. false: there was none. */
 bool MemoryTracker::take_failure()
 {
     MemoryFailure failure = {};
@@ -119,26 +119,36 @@ bool MemoryTracker::take_failure()
     snprintf(failure.app, sizeof(failure.app), "%s", open_app_);
     failure.ram = probe_();
     ledger_.failed(failure.app);
-    /* No memory to write down that there is no memory? The per-app count has it. */
-    if (!memory_has_room_for(MemoryKind::kAny, kRoomToWriteDown)) return true;
-    try {
-        keep(failure);
-    } catch (const std::bad_alloc &) {
-        /* Another task was faster. */
-    }
+    if (!keep(failure)) not_kept_++;
     return true;
 }
 
-void MemoryTracker::keep(const MemoryFailure &failure)
+/* false: there is no memory for it. */
+bool MemoryTracker::keep(const MemoryFailure &failure)
 {
-    const std::string line = failure_line(failure);
-    listener_.allocation_failed(line.c_str());
-    if (log_ && file_lines_left_ > 0) {
-        file_lines_left_--;
-        log_->append(line);
+    if (!memory_has_room_for(MemoryKind::kAny, kRoomToWriteDown)) return false;
+    try {
+        if (recent_.size() >= kRecentFailures) recent_.erase(recent_.begin());
+        recent_.push_back(failure);
+    } catch (const std::bad_alloc &) {
+        return false;              /* another task was faster */
     }
-    if (recent_.size() >= kRecentFailures) recent_.erase(recent_.begin());
-    recent_.push_back(failure);
+    write_down(failure);
+    return true;
+}
+
+void MemoryTracker::write_down(const MemoryFailure &failure)
+{
+    try {
+        const std::string line = failure_line(failure);
+        listener_.allocation_failed(line.c_str());
+        if (log_ && file_lines_left_ > 0) {
+            file_lines_left_--;
+            log_->append(line);
+        }
+    } catch (const std::bad_alloc &) {
+        /* Another task was faster. snapshot() has the failure. */
+    }
 }
 
 MemorySnapshot MemoryTracker::snapshot() const
@@ -147,7 +157,7 @@ MemorySnapshot MemoryTracker::snapshot() const
     out.uptime_s = uptime_.seconds();
     out.now = probe_();
     out.failures = recent_;
-    out.dropped = ring_.dropped();
+    out.dropped = ring_.dropped() + not_kept_;
     out.apps = ledger_.rows();
     out.history.reserve(history_.size());
     for (size_t i = 0; i < history_.size(); i++) out.history.push_back(history_.at(i));

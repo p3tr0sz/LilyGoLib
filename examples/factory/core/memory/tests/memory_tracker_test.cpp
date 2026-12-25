@@ -233,11 +233,28 @@ TEST(tracker_without_memory_writes_the_failure_down_once_there_is_some)
     EXPECT_STREQ(memory.failures[0].app, "NFC");
 }
 
-TEST(tracker_without_memory_still_counts_the_failure_of_an_app_that_closes)
+TEST(tracker_counts_failures_it_has_no_memory_to_write_down_as_dropped)
+{
+    Watch watch;
+    for (size_t i = 0; i < 5; i++) watch.fail(4096);     /* with no app open, so in no app's count either */
+    {
+        const NoMemory none;
+        watch.run_for(3000);
+        EXPECT_EQ(watch.tracker.failures().dropped(), 0u);       /* they wait, until the open app changes */
+        watch.tracker.app_opened("NFC", probe());
+        EXPECT_FALSE(none.would_restart());
+    }
+    watch.run_for(3000);
+    const MemorySnapshot memory = watch.tracker.snapshot();
+    EXPECT_TRUE(memory.failures.empty() && memory.apps.empty());
+    EXPECT_EQ(memory.dropped, 5u);
+}
+
+TEST(tracker_without_memory_still_counts_the_failures_of_an_app_that_closes)
 {
     Watch watch;
     watch.tracker.app_opened("NFC", probe());
-    watch.fail(4096);
+    for (size_t i = 0; i < 20; i++) watch.fail(4096);    /* 4 of them too fast for the ring */
     {
         const NoMemory none;
         watch.tracker.app_closed();
@@ -245,8 +262,9 @@ TEST(tracker_without_memory_still_counts_the_failure_of_an_app_that_closes)
     }
     watch.run_for(1100);
     const MemorySnapshot memory = watch.tracker.snapshot();
-    EXPECT_EQ(memory.apps[0].failures, 1u);
+    EXPECT_EQ(memory.apps[0].failures, 16u);
     EXPECT_TRUE(memory.failures.empty());
+    EXPECT_EQ(memory.dropped, 20u);
 }
 
 TEST(tracker_opens_and_closes_an_app_it_has_no_memory_for)
