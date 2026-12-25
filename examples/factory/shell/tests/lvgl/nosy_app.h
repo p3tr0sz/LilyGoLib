@@ -6,9 +6,11 @@
 #pragma once
 
 #include "core/app/tests/app_fixture.h"
+#include "core/app/tests/fake_heap.h"
 #include "lvgl_stage.h"
 #include "shell/app_host.h"
 #include "tools/host_test.h"
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
 
 #include <functional>
 #include <memory>
@@ -121,6 +123,32 @@ inline AppInstance create_nosy(const AppContext &context)
     return instance;
 }
 
+/* LVGL gets no memory until the shell frees the reserve, and then no more than that. */
+class ClosingWithoutMemory {
+public:
+    explicit ClosingWithoutMemory(FakeHeap &heap) : heap_(heap)
+    {
+        heap_.on_event = [this](const std::string &event) {
+            if (event == "freed " + std::to_string(ClosingReserve::BYTES) + " large") shortage_.allow(ClosingReserve::BYTES);
+        };
+    }
+    ~ClosingWithoutMemory() { heap_.on_event = [](const std::string &) {}; }
+
+    /* A quarter: a later LVGL, or a look with more that changes, is noticed long before it is too little. */
+    void expect_enough() const
+    {
+        EXPECT_EQ(shortage_.refused(), 0);
+        EXPECT_TRUE(shortage_.most_held() > 0);
+        EXPECT_TRUE(shortage_.most_held() < ClosingReserve::BYTES / 4);
+    }
+
+    size_t most_held() const { return shortage_.most_held(); }
+
+private:
+    FakeHeap &heap_;
+    LvglShortage shortage_;
+};
+
 /* An open app that is closed by the test, which then checks what every close has to leave behind. */
 class OpenApp {
 public:
@@ -139,8 +167,19 @@ public:
     /* As the app asks for it. */
     void close()
     {
-        s_app->closer.close();
-        stage.screen.run(20);
+        close_by([] { s_app->closer.close(); });
+    }
+
+    /* Whatever is going on, and with LVGL's memory used up: it has the reserve, and that is far more than it takes. */
+    void close_by(const std::function<void()> &way)
+    {
+        {
+            ClosingWithoutMemory shortage(heap);
+            way();
+            stage.screen.run(20);
+            shortage.expect_enough();
+            lvgl_held = shortage.most_held();
+        }
         expect_closed();
     }
 
@@ -161,6 +200,8 @@ public:
     }
 
     LvglStage stage;
-    AppHost host{ stage };
+    FakeHeap heap;
+    AppHost host{ stage, heap };
     AppDescription description = fixture_app("nosy");
+    size_t lvgl_held = 0;       /* the most at once, of what LVGL took anew to close it */
 };

@@ -61,6 +61,8 @@ with_lvgl() {       # [<LVGL folder>...]
     SOURCES=()
     add_existing "$ROOT"/ui_kit/*.cpp
     add_fakes "$ROOT"/ui_kit/tests/lvgl/*.cpp
+    LIBRARY=( "${SOURCES[@]}" )
+    SOURCES=()
     add_app "$APP"
     for lvgl in "$@"; do run_on_lvgl "$lvgl"; done
 }

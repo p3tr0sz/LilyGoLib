@@ -2,6 +2,7 @@
 #include "shell/old_app_adapter.h"
 
 #include "core/app/tests/app_fixture.h"
+#include "core/app/tests/fake_heap.h"
 #include "fake_stage.h"
 #include "shell/app_host.h"
 #include "tools/host_test.h"
@@ -54,7 +55,8 @@ struct OldWatch {
     ~OldWatch() { s_host = nullptr; }
 
     FakeStage stage;
-    AppHost host{ stage };
+    FakeHeap heap;
+    AppHost host{ stage, heap };
 };
 
 }   // namespace

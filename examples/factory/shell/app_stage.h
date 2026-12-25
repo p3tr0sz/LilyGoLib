@@ -19,6 +19,9 @@ public:
     virtual lv_obj_t *area() = 0;
 
     virtual bool take_resources(const AppDescription &app) = 0;     /* false: the person was told why */
+    /* There is too little memory for the app. Tells the person, and counts it as refused, not as closed: what
+     * is given back after this belongs to an app that never opened. */
+    virtual void say_refused(const AppDescription &app, const char *reason) = 0;
     virtual void before_build(const AppDescription &app) = 0;
     virtual void show_app() = 0;
 

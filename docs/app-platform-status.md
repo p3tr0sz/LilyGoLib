@@ -22,6 +22,34 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
 
+## Night plan, 2026-12-25 to 26
+
+The user is asleep and asked for the work to go on by itself, with agents that write and review, and without anything that
+needs a permission. So: no pushing, no flashing, no resetting, no deleting of folders, no `rm -rf` in any form. A decision
+that belongs to the user is not taken: today's behaviour stays, and the question goes to the list below. The same session
+goes on until the user is back, also past a finished milestone: a new one could stop at its first permission question.
+
+1. Checks of `unit/qr-code` with `unit/app-memory`.
+2. `unit/monitor`, the pointer check of `unit/contract` (f3936b9) and the last small commit of `unit/app-memory`: merge, check
+   once. That finishes M1.
+3. `unit/owners` after its review, with `unit/test-tools`: merge, check once.
+4. `lifecycle/` moves below `core/`, a commit of its own, while no other unit changes it.
+5. Exclusive mode: design, code, review (extra high). That finishes M2.
+6. `unit/ble-scanner` beside this: design read by the coordinator, code, review, merge. Then the contract review.
+7. Only after that the small apps, at most three agents at a time.
+8. When the Mac has room: the rest of `unit/wifi` with its second review, then the reserve for exceptions.
+
+New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
+
+Questions for the user in the morning:
+
+- May the work folders of merged units and the reviewers' temporary folders be deleted?
+- May the watch be flashed, to go through "Open checks"?
+- BLE Scanner keeps its options until the next restart, as today. Should they survive a restart too? The code is prepared
+  for it (`application/scan_options_store.h`).
+- BLE Scanner, left as it is today, change any of it? Accented names count as unnamed; only 24 of 48 devices are shown,
+  without a hint; "Seen: n adv" counts scans, not advertisements; a desktop scan that fails looks like "0 found".
+
 ## Now
 
 - `unit/hold`: merged (41cc272), all checks after the merge passed: host tests, API and UI tests on the simulator and the
@@ -49,23 +77,26 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   The follow-ups of its last review (ef65e25, 6279b47: a card that escapes its page, a key tapped after its field is gone,
   small points) are read by the coordinator and come in with `unit/qr-code`. Tests of the
   reviewers are in `review-tests/contract/`.
-- `unit/app-memory`: declared buffers and declared need, allocated after the resources are taken, freed after the page is
+- `unit/app-memory`: **merged** (5e45170, up to 3485e8a): declared buffers and declared need, allocated after the resources are taken, freed after the page is
   deleted; 64 KB kept back for closing; and an app opens only with 64 KB of room for its page. All seven findings of the
   review of 426c89d are fixed (b616303), and `feat/app-platform` is merged into it (3485e8a): host tests, 82 LVGL tests on both
   versions, API 572 on the simulator and 430 on the mock pass. The same reviewer checked what is new since 426c89d:
-  nothing serious, two small points are being fixed. Next to merge. Tests in `review-tests/app-memory/`.
+  nothing serious; a small commit with two corrections follows with the next pair. Tests in `review-tests/app-memory/`.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Written (2e67e7e): 520 + 31 host tests, API 590 and 426, UI 202 pass; no race in its code under the thread sanitizer. In
   review (threads), while `unit/app-memory` is merged into it. The design: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. Before the
-  merge 102 LVGL tests passed on both versions. The checks after the merge are running, results in `main/checks/qr-code/`;
-  the pager build comes with the next merge.
+- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. The
+  checks run once for it and `unit/app-memory` together, with watch and pager, results in `main/checks/qr-code+app-memory/`.
 - `unit/test-tools`: all five parts are committed: the host tests compile only what changed (main script 123 s before,
   45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
   `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
   untested logic. It merges `feat/app-platform` once QR Code is in, then the coordinator reads it.
+- `unit/ble-scanner`: the second pilot, started from the merge of the first and `unit/app-memory`. The design is approved: a
+  service `services/bluetooth_scan/` owns NimBLE's one scanner for the app, the desktop and Sentinel, because today they take
+  it from each other, which leaves the app on "Scanning..." and could crash (read, not seen); `services/kept_until_restart/`
+  keeps small options of apps without statics. For the contract review: a web route needs an object that outlives the app.
 - `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
   worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
   tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
@@ -80,7 +111,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 Next, in this order:
 
-1. All checks of `unit/qr-code` after its merge.
+1. The checks of `unit/qr-code` with `unit/app-memory`. Next pair: `unit/monitor` and `unit/test-tools` or `unit/owners`.
 2. Finish, review and merge `unit/monitor`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
@@ -126,7 +157,11 @@ Next, in this order:
   results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
   the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
   5-minute check, and removes the check when no agent is running.
-- After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
+- Merges are checked in pairs, to save time (the user, 2026-12-25): two units that are ready are merged one after the other,
+  with the structure check and the LVGL tests in between, then all checks run once for both. No build for the watch before a
+  merge; there is always one after it. If a check fails, find out first which of the two it was.
+- Runs that compile many tests take turns: `lockf -k ~/Development/app-platform-build/checks.lock <command>`.
+- After each pair of merges: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
   The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
 - No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card
   goes to "Open checks", not to "Done".
@@ -144,10 +179,11 @@ Next, in this order:
 | 1 | Monitor screens for memory | Reviewed, findings being fixed, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
-| 2 | Declared buffers and need | Reviewed, next to merge, `unit/app-memory` |
+| 2 | Declared buffers and need | Merged, checks running |
 | 2 | One owner per shared part | In review, `unit/owners` |
 | 2 | Exclusive mode | Open |
 | 3 | QR Code | Merged, checks running |
+| 3 | BLE Scanner | In progress, `unit/ble-scanner` |
 | 3 | The other apps | Open |
 
 ## Sizes
