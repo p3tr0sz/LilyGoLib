@@ -10,7 +10,6 @@ LV_IMG_DECLARE(img_configuration);
 LV_IMG_DECLARE(img_monitoring);
 LV_IMG_DECLARE(img_power);
 LV_IMG_DECLARE(img_tools);
-LV_IMG_DECLARE(img_qrcode);
 
 extern const AppDescription settings_app,
     monitor_app,
@@ -19,8 +18,7 @@ extern const AppDescription settings_app,
     scripts_app,
     automation_app,
     authenticator_app,
-    help_app,
-    qr_code_app;
+    help_app;
 
 extern app_t ui_sys_main;
 static constexpr OldAppCode settings_code = built_in<ui_sys_main>();
@@ -97,14 +95,3 @@ constexpr AppDescription help_app = old_app(
     "help", "Help",
     "What each app does — this screen.",
     AppCategory::Tools, &img_tools, help_code);
-
-#if defined(EXCLUDE_QRCODE)
-static constexpr OldAppCode qr_code_code = LEFT_OUT;
-#else
-extern app_t ui_qrcode_main;
-static constexpr OldAppCode qr_code_code = built_in<ui_qrcode_main>();
-#endif
-constexpr AppDescription qr_code_app = old_app(
-    "qr-code", "QR Code",
-    "Generate a QR code from text you enter.",
-    AppCategory::Tools, &img_qrcode, qr_code_code);

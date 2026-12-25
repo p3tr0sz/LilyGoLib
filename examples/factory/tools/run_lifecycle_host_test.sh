@@ -19,7 +19,7 @@ TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
 OLD_APPS="$OUT.old_apps.cpp"
 "$ROOT/tools/old_app_stubs.sh" > "$OLD_APPS"
 BLOCKS+=( "$ROOT"/core/*/*.cpp "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" \
-          "$ROOT"/apps/*/application/*.cpp )
+          "$ROOT"/apps/*/application/*.cpp "$ROOT"/apps/*/domain/*.cpp "$ROOT/apps/qr-code/qr_code_app.cpp" )
 TESTS+=( "$ROOT"/core/*/tests/*.cpp "$ROOT"/shell/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
