@@ -37,12 +37,12 @@ bool at_rest();
 AppRamRow app_row(const char *app);
 
 #ifndef ARDUINO
-/* The simulator's memory is made up; these set it for a test. The buffers of an app are taken off `ram` when it
- * opens, and come back when it closes. */
+/* The simulator's memory is made up; these set it for a test. What the shell holds for an open app is taken off it
+ * and comes back when the app closes. */
 void sim_set_ram(internal_ram_t ram);
-/* Of PSRAM only this figure is made up. It holds for the buffers of apps and for memory_has_room_for(). */
-void sim_set_largest_psram(size_t bytes);
-/* How many buffers apps hold right now. */
+/* Free PSRAM, all in one piece. LVGL and malloc() take nothing off it. */
+void sim_set_psram(size_t bytes);
+/* How many blocks the shell holds for the open app: its buffers, and the reserve for closing. */
 int sim_app_blocks();
 void sim_set_settle_ms(uint32_t settle_ms);
 /* Any thread, as on the watch. */

@@ -29,12 +29,18 @@ struct alignas(std::max_align_t) Header {
 
 bool take_figures(size_t bytes, MemoryKind kind)
 {
-    return kind == MemoryKind::Internal ? sim_ram_take(bytes) : sim_psram_has_room(bytes);
+    return kind == MemoryKind::Internal ? sim_ram_take(bytes) : sim_psram_take(bytes);
+}
+
+void give_figures_back(size_t bytes, MemoryKind kind)
+{
+    kind == MemoryKind::Internal ? sim_ram_give_back(bytes) : sim_psram_give_back(bytes);
 }
 
 class SimHeap final : public AppHeap {
 public:
     internal_ram_t internal_ram() override { return internal_ram_now(); }
+    bool has_large(size_t bytes) override { return sim_psram_has_room(bytes); }
 
     void *take(size_t bytes, MemoryKind kind) override
     {
@@ -52,7 +58,7 @@ public:
     void give_back(void *block) override
     {
         Header *const header = static_cast<Header *>(block) - 1;
-        if (header->kind == MemoryKind::Internal) sim_ram_give_back(header->bytes);
+        give_figures_back(header->bytes, header->kind);
         s_blocks--;
         free(header);
     }

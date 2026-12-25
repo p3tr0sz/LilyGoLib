@@ -8,7 +8,7 @@
 # tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, Notifications and RecallablePart, also runs under the thread sanitizer.
+# FailureRing, LineRing, Notifications and RecallablePart, also runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -52,10 +52,12 @@ echo "  ok   harness_reports_failure"
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
     "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
+    "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
+    "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
     "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
     "$ROOT"/lifecycle/{recallable_part,part_hold,watch_parts,one_owner_part,owner_claim,resource_counter}.cpp \
     "$ROOT"/lifecycle/{refusal_switch,resource_chain,app_lease,app_resource}.cpp \
     "$ROOT/tools/lifecycle_test_recallable_part.cpp" \
     -o "$OUT.threads"
-echo "FailureRing, Notifications and RecallablePart under the thread sanitizer:"
+echo "FailureRing, LineRing, Notifications and RecallablePart under the thread sanitizer:"
 "$OUT.threads"

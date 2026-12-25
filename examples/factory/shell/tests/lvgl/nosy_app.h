@@ -10,6 +10,7 @@
 #include "lvgl_stage.h"
 #include "shell/app_host.h"
 #include "tools/host_test.h"
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
 
 #include <functional>
 #include <memory>
@@ -33,6 +34,7 @@ inline Heard s_heard;
 
 struct NosyScript {
     std::function<void()> on_build = [] {};
+    std::function<void()> on_end = [] {};               /* the app begins to go */
     std::function<void(lv_event_code_t)> on_field_event = [](lv_event_code_t) {};
 };
 inline NosyScript s_script;
@@ -49,6 +51,7 @@ public:
     }
     ~NosyApp() override
     {
+        s_script.on_end();
         lv_label_set_text(label, "closing");        /* a destructor may still use its widgets */
         s_heard.is_alive = false;
         s_heard.destroyed++;
@@ -77,8 +80,19 @@ public:
         listen(field, field_event_cb);
     }
 
+    void open_a_dropdown()
+    {
+        lv_obj_t *dropdown = lv_dropdown_create(root);
+        dropdown_list = lv_dropdown_get_list(dropdown);
+        listen(dropdown_list, any_event_cb);
+        lv_dropdown_open(dropdown);
+    }
+
+    void listen_to(lv_obj_t *widget) { listen(widget, any_event_cb); }
+
     AppCloser &closer;
     lv_obj_t *root = nullptr, *label = nullptr, *button = nullptr, *field = nullptr, *tall = nullptr;
+    lv_obj_t *dropdown_list = nullptr;
 
 private:
     /* Everything check_architecture.py does not refuse, on the way up to the page too. */
@@ -109,6 +123,32 @@ inline AppInstance create_nosy(const AppContext &context)
     return instance;
 }
 
+/* LVGL gets no memory until the shell frees the reserve, and then no more than that. */
+class ClosingWithoutMemory {
+public:
+    explicit ClosingWithoutMemory(FakeHeap &heap) : heap_(heap)
+    {
+        heap_.on_event = [this](const std::string &event) {
+            if (event == "freed " + std::to_string(ClosingReserve::BYTES) + " large") shortage_.allow(ClosingReserve::BYTES);
+        };
+    }
+    ~ClosingWithoutMemory() { heap_.on_event = [](const std::string &) {}; }
+
+    /* A quarter: a later LVGL, or a look with more that changes, is noticed long before it is too little. */
+    void expect_enough() const
+    {
+        EXPECT_EQ(shortage_.refused(), 0);
+        EXPECT_TRUE(shortage_.most_held() > 0);
+        EXPECT_TRUE(shortage_.most_held() < ClosingReserve::BYTES / 4);
+    }
+
+    size_t most_held() const { return shortage_.most_held(); }
+
+private:
+    FakeHeap &heap_;
+    LvglShortage shortage_;
+};
+
 /* An open app that is closed by the test, which then checks what every close has to leave behind. */
 class OpenApp {
 public:
@@ -127,8 +167,19 @@ public:
     /* As the app asks for it. */
     void close()
     {
-        s_app->closer.close();
-        stage.screen.run(20);
+        close_by([] { s_app->closer.close(); });
+    }
+
+    /* Whatever is going on, and with LVGL's memory used up: it has the reserve, and that is far more than it takes. */
+    void close_by(const std::function<void()> &way)
+    {
+        {
+            ClosingWithoutMemory shortage(heap);
+            way();
+            stage.screen.run(20);
+            shortage.expect_enough();
+            lvgl_held = shortage.most_held();
+        }
         expect_closed();
     }
 
@@ -152,4 +203,5 @@ public:
     FakeHeap heap;
     AppHost host{ stage, heap };
     AppDescription description = fixture_app("nosy");
+    size_t lvgl_held = 0;       /* the most at once, of what LVGL took anew to close it */
 };

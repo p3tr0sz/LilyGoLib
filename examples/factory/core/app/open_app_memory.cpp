@@ -21,12 +21,17 @@ bool OpenAppMemory::take(const AppDescription &app, MemoryRefusal &refusal)
         snprintf(refusal.text, sizeof(refusal.text), "This app has a fault: %s.", mistake);
         return false;
     }
-    if (!has_needed(app, refusal)) return false;
-    const AppBuffer *missing = buffers_.allocate(app.buffers, app.buffer_count);
-    if (!missing) return true;
-    snprintf(refusal.text, sizeof(refusal.text), "Not enough memory for the %s (%u KB needed).", missing->name,
-             needed_kb(missing->bytes));
+    if (has_needed(app, refusal) && take_reserve(refusal) && take_buffers(app, refusal) && has_room_for_page(refusal)) {
+        return true;
+    }
+    give_back();
     return false;
+}
+
+void OpenAppMemory::give_back()
+{
+    free_reserve();
+    buffers_.free_all();
 }
 
 bool OpenAppMemory::has_needed(const AppDescription &app, MemoryRefusal &refusal)
@@ -44,4 +49,31 @@ bool OpenAppMemory::has_needed(const AppDescription &app, MemoryRefusal &refusal
         return false;
     }
     return true;
+}
+
+/* Before the buffers, so that they cannot take the last of it. */
+bool OpenAppMemory::take_reserve(MemoryRefusal &refusal)
+{
+    if (reserve_.take()) return true;
+    snprintf(refusal.text, sizeof(refusal.text), "Not enough memory to open it safely (%u KB needed).",
+             needed_kb(ClosingReserve::BYTES));
+    return false;
+}
+
+bool OpenAppMemory::take_buffers(const AppDescription &app, MemoryRefusal &refusal)
+{
+    const AppBuffer *missing = buffers_.allocate(app.buffers, app.buffer_count);
+    if (!missing) return true;
+    snprintf(refusal.text, sizeof(refusal.text), "Not enough memory for the %s (%u KB needed).", missing->name,
+             needed_kb(missing->bytes));
+    return false;
+}
+
+/* Last, because the page has to do with what the buffers leave. */
+bool OpenAppMemory::has_room_for_page(MemoryRefusal &refusal)
+{
+    if (heap_.has_large(ROOM_FOR_PAGE)) return true;
+    snprintf(refusal.text, sizeof(refusal.text), "Not enough memory for its screen (%u KB needed).",
+             needed_kb(ROOM_FOR_PAGE));
+    return false;
 }

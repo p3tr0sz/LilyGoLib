@@ -18,6 +18,10 @@
 extern "C" {
 #endif
 
+/* First of all, once the serial port works: takes the memory for the log (GET /api/logs), which misses the lines
+ * before. Without that memory everything works but the log, and serial says so. */
+void web_log_begin(void);
+
 /* Before setupGui(): creates the input device the browser drives. Pages hook swipe-back on
  * the pointer devices that exist when they are built, so it must exist before the first page. */
 void web_server_init(void);

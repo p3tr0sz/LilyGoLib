@@ -186,7 +186,10 @@ close does nothing until an app is opened again.
 1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its declared
    buffers freed, its resources given back and the launcher shown, in this order and exactly once, whichever way it
    closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
-   may draw from one.
+   may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
+   watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
+   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
+   declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -429,13 +432,20 @@ Then the resource rules:
    needed)." An app's large buffers no longer sit in static memory while it is closed. Old apps keep theirs until
    they are rewritten; the list is in step 3.
 2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
-   needs; 0 is not checked. The order is: resources taken, need checked, buffers allocated, app created. The need is
-   checked after the resources, because they decide what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some.
-   So Recorder refused for its memory has already ended a recording of the web desktop, which is saved; accepted on
-   2026-12-25. A refusal gives the resources back and uses the same notice as a resource error. A refused buffer is a real
-   failed allocation, so the Monitor lists it with the app's name, size and kind; an unmet need only counts as a
-   refusal. A mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run
-   time such an app does not open.
+   needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
+   up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
+   allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
+   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. So Recorder refused for its memory has already
+   ended a recording of the web desktop, which is saved; accepted on 2026-12-25. A refusal at any point gives
+   everything back and uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
+   list has it with the app's name, size and kind; an unmet need or a page without room only counts as a refusal. A
+   mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run time such an
+   app does not open.
+   **Room for the page:** LVGL restarts the watch when it gets no memory for a widget. So the shell asks once, for
+   every app, old ones too, whether PSRAM still has 64 KB in one piece. Ordinary pages take 5 to 60 KB until they are
+   open (measured in the simulator, 2026-12-25). It is a question and no promise: another task may take the memory
+   right after it. An app that needs far more for its widgets, or needs it later, asks for itself: Music Eyes takes
+   140 KB after it has opened, the Monitor's memory page up to 192 KB.
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
@@ -516,7 +526,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 
 | App | Where | Bytes |
 |---|---|---|
-| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch` | 6,892 + 6,892 |
+| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch`, `:1031` `s_hid_req`; `fido2_crypto.cpp:20` `s_entropy` | 6,892 + 6,892 + 2,048 + 640 |
 | Presence | `web_tool_presence.cpp:492` `s_csi_queue`, `:107` `s_csi_history` | 1,152 + 960 |
 | BadUSB | `ui_bad_usb.cpp:44` `scripts`, `:46` `dropdown_options` | 2,304 + 768 |
 | WiFi Sniffer | `web_tool_sniffer.cpp:59` `s_aps`, `:68` `s_hs` | 1,536 + 888 |
@@ -549,7 +559,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Mic | `ui_microphone.cpp:29` `wave_points` | 3,072 |
 | GNSS | `ui_gnss.cpp:88` `gnss_param` | about 1,740 |
 | NFC Card | `ui_nfc_emulation.cpp:75` `capture_names` | 1,536 |
-| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,344 |
+| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,632 |
 
 **Taken while the app is open:**
 
@@ -559,7 +569,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Player, Net Radio | `hal_interface.cpp:1376` network buffer, `:1402` local files | 8 to 128 KB and 2 to 16 KB, by what fits; PSRAM first |
 | Thermal | `ui_thermal.cpp:118` to `:123` picture, frame and calibration | 38,400 + 3,072 + about 3,300 and the calibration table, PSRAM, fallback |
 | SI4735 Radio | `ui_si4735_radio_wf.cpp:49` waterfall | 30,400, PSRAM, fallback |
-| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; internal for speed |
+| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; PSRAM, fallback |
 | Terminal, Scripts | `ui_terminal.cpp:25`, `ui_script.cpp:29` log text | grows to 8,192 each, stays after closing |
 | Track Log | `ui_track_logger.cpp:96`, `:97` points | 7,200 + 1,440, PSRAM, fallback |
 | Files | `ui_sd_manager.cpp:89` list, `:817` text viewer | 3,584 + 4,096, PSRAM, fallback |
@@ -570,7 +580,8 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | IR | recorded signals in the player, recorder and universal remote | by length |
 
 Task stacks are internal RAM too, but the system takes them, so they count in `min_largest_internal` and not as
-buffers: LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie Talkie 2 × 4,096.
+buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie
+Talkie 2 × 4,096.
 
 ## Step 4: packages, starting with browser apps
 

@@ -29,6 +29,8 @@ public:
         return ram;
     }
 
+    bool has_large(size_t bytes) override { return bytes <= largest_large; }
+
     void *take(size_t bytes, MemoryKind kind) override
     {
         const std::string what = std::to_string(bytes) + (kind == MemoryKind::Internal ? " internal" : " large");
@@ -54,6 +56,7 @@ public:
     internal_ram_t ram = { 100 * 1024, 100 * 1024 };    /* what it says; what it gives is below */
     size_t internal_blocks = SIZE_MAX;                  /* so many more fit */
     size_t large_blocks = SIZE_MAX;
+    size_t largest_large = SIZE_MAX;                    /* what it says; blocks are given all the same */
     int looks = 0;                                      /* how often somebody asked how much there is */
     std::function<void(const std::string &)> on_event = [](const std::string &) {};
 

@@ -88,15 +88,18 @@ void AppHost::build(lv_obj_t *area)
 void AppHost::log_unheard_buttons()
 {
     char reason[64];
-    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->id);
+    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->name);
     stage_.log_refused("handle_button", reason);
 }
 
 void AppHost::close()
 {
     if (is_wrong_thread("close") || !app_ || is_close_asked_) return;
+    memory_.free_reserve();         /* closing begins: to run something soon already takes memory of LVGL */
     is_close_asked_ = stage_.run_soon(close_job, this);
-    if (!is_close_asked_) stage_.log_refused("close", "no memory for it");
+    if (is_close_asked_) return;
+    memory_.keep_reserve();
+    stage_.log_refused("close", "no memory for it");
 }
 
 /* The app may be gone by now, and another one open: that one was not asked to close. */
@@ -160,6 +163,7 @@ void AppHost::screen_on()
  * check_architecture.py does not let an app listen to. */
 void AppHost::destroy_app()
 {
+    memory_.free_reserve();     /* first of all: letting go of the page already takes memory of LVGL */
     if (page_) call_app([this] { ui_release_app_page(page_); });
     app_ = nullptr;             /* whatever asks for a close looks at it first */
     close_when_returned_ = false;

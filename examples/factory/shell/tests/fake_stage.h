@@ -48,6 +48,7 @@ public:
     bool is_locked = false;
     bool refuses = false;
     std::function<void()> on_resources = [] {};         /* what taking them changes */
+    std::function<void()> on_lvgl_memory = [] {};       /* a request or a message, which take some on the watch */
     bool is_other_thread = false;
     bool has_no_memory = false;
 

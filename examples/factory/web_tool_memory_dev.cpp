@@ -4,7 +4,7 @@
  *            internal RAM of its own to run out of.
  *
  *            POST /api/_dev/memory {free, largest}        what internal RAM reads from now on, in bytes
- *                                  {psram}                the largest piece of PSRAM from now on, in bytes
+ *                                  {psram}                the free PSRAM from now on, in bytes, all in one piece
  *                                  {fail: {size, caps}}   an allocation fails, on a task called "sim-task"
  *                                  {settle_ms}            how long after a close its change is taken
  */
@@ -34,9 +34,9 @@ static bool set_ram(const std::string &body)
 
 static bool set_psram(const std::string &body)
 {
-    uint32_t largest = 0;
-    if (!read_count(body, "psram", largest)) return false;
-    memory_tracking::sim_set_largest_psram(largest);
+    uint32_t free_bytes = 0;
+    if (!read_count(body, "psram", free_bytes)) return false;
+    memory_tracking::sim_set_psram(free_bytes);
     return true;
 }
 

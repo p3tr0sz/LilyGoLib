@@ -15,7 +15,7 @@
 struct SampleMemory {
     static constexpr size_t READINGS = 4 * 1024;
     static constexpr int32_t PICTURE_SIDE = 128;
-    static constexpr size_t PICTURE_BYTES = PICTURE_SIDE * PICTURE_SIDE * sizeof(uint16_t);
+    static constexpr size_t PICTURE_BYTES = PICTURE_SIDE * PICTURE_SIDE * sizeof(lv_color32_t);
 
     uint8_t *readings;
     uint8_t *filter;
