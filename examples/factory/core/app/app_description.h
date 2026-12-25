@@ -32,7 +32,7 @@ struct AppDescription {
     AppInstance (*create)(const AppContext &context);   /* called only when the app opens */
 
     AppFrame frame = AppFrame::TitledPage;
-    bool (*is_available)() = nullptr;           /* does this watch have the hardware? nullptr: always */
+    bool (*is_available)() = nullptr;           /* is it in this build, with its hardware? nullptr: always */
     const app_resource_t *const *resources = nullptr;   /* radios and services, NULL-terminated */
     const AppBuffer *buffers = nullptr;
     size_t buffer_count = 0;

@@ -19,8 +19,8 @@ static bool is_complete(const AppDescription &app)
 
 AppRegistry::AddResult AppRegistry::add(const AppDescription &app)
 {
-    if (!is_complete(app)) return AddResult::Incomplete;
     if (app.is_available && !app.is_available()) return AddResult::NotAvailable;
+    if (!is_complete(app)) return AddResult::Incomplete;
     if (find(app.id)) return AddResult::DuplicateId;
     if (count_ == CAPACITY) return AddResult::Full;
     apps_[count_++] = &app;

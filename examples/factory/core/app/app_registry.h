@@ -16,7 +16,7 @@ public:
 
     enum class AddResult {
         Added,
-        NotAvailable,       /* its hardware is missing: normal */
+        NotAvailable,       /* its hardware is missing, or it is left out of this build: normal */
         Incomplete,         /* no id, name, icon or create(), or an id that is not [a-z0-9-] */
         DuplicateId,
         Full,
