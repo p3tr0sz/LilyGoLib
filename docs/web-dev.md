@@ -95,8 +95,11 @@ node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost
 
 ## Host tests
 
-`tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. The `run_*_host_test.sh` it
-calls build their programs with `tools/build_host_program.py`: file by file, four at once (`HOST_TEST_JOBS=<n>` changes
+`tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. It finds `*_test.py`,
+`run_*_test.sh` and `*_test.mjs` in `tools/` by itself. A test that needs more has a comment line
+`Not in run_checks.sh: <what it needs>.` and is only listed at the end.
+
+The `run_*_host_test.sh` build their programs with `tools/build_host_program.py`: file by file, four at once (`HOST_TEST_JOBS=<n>` changes
 that), and only what changed. A file is compiled again when its contents, a header it uses, a flag or the compiler
 changed; dates do not matter. The objects are in `build/host_tests/` of the worktree, which git ignores and which can
 be deleted at any time. A second run in the same worktree waits until the first has built.

@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Tests of run_checks.sh: it finds each kind of test by itself, and one that fails makes it fail."""
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "run_checks.sh"
+SAYS = {".py": 'print("{0}")\n', ".sh": '#!/bin/sh\necho "{0}"\n', ".mjs": 'console.log("{0}");\n'}
+FAILS = {".py": "raise SystemExit(1)\n", ".sh": "#!/bin/sh\nexit 1\n", ".mjs": "process.exit(1);\n"}
+NODE_TEST = "import {{ test }} from 'node:test';\ntest('{}', () => {{ {} }});\n"
+KINDS = ("a_test.py", "run_a_test.sh", "a_test.mjs")
+
+
+class RunChecks(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="with space ")
+        self.addCleanup(temporary.cleanup)
+        self.tools = Path(temporary.name)
+        shutil.copy(SCRIPT, self.tools)
+        self.write("check_architecture.py", 'import sys\nprint("structure", *sys.argv[1:])\n')
+        for name in KINDS:
+            self.write(name, SAYS[Path(name).suffix].format(f"ran {name}"))
+
+    def write(self, name, text):
+        path = self.tools / name
+        path.write_text(text)
+        path.chmod(0o755)
+
+    def run_checks(self, *arguments):
+        run = subprocess.run([self.tools / "run_checks.sh", *arguments], capture_output=True, text=True)
+        return run.returncode, run.stdout + run.stderr
+
+    def test_every_kind_is_found(self):
+        self.write("b_test.mjs", NODE_TEST.format("ran b_test.mjs", ""))
+        status, said = self.run_checks("some-ref")
+        self.assertEqual(status, 0, said)
+        for text in (*(f"ran {name}" for name in KINDS), "ran b_test.mjs", "structure --against some-ref"):
+            self.assertIn(text, said)
+
+    def test_each_kind_can_fail(self):
+        for name in KINDS:
+            suffix = Path(name).suffix
+            self.write(name, FAILS[suffix])
+            self.assertNotEqual(self.run_checks()[0], 0, name)
+            self.write(name, SAYS[suffix].format("fine again"))
+        self.assertEqual(self.run_checks()[0], 0)
+        self.write("b_test.mjs", NODE_TEST.format("wrong", "throw new Error('wrong');"))
+        self.assertNotEqual(self.run_checks()[0], 0)
+
+    def test_the_structure_check_can_fail(self):
+        self.write("check_architecture.py", FAILS[".py"])
+        self.assertNotEqual(self.run_checks()[0], 0)
+
+    def test_one_that_needs_more_is_listed_and_not_run(self):
+        for name, comment in zip(KINDS, ("#", "#", "//")):
+            suffix = Path(name).suffix
+            self.write(f"{name[:-len(suffix)].replace('a_test', 'far_test')}{suffix}",
+                       FAILS[suffix] + f"{comment} Not in run_checks.sh: needs a watch: a real one.\n")
+        status, said = self.run_checks()
+        self.assertEqual(status, 0, said)
+        self.assertEqual(said.split("not run here:\n")[1].splitlines(),
+                         [f"  {name} needs a watch: a real one."
+                          for name in ("far_test.py", "run_far_test.sh", "far_test.mjs")])
+
+    def test_words_about_the_line_do_not_count(self):
+        self.write("a_test.py", FAILS[".py"] + 'line = "# Not in run_checks.sh: needs a watch."\n')
+        self.assertNotEqual(self.run_checks()[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

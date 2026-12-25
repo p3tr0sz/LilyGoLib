@@ -10,6 +10,8 @@ import host_type_clash
 
 COUNTER = "struct Counter {{ int count = 0; int next() {{ return count += {}; }} }};\n"
 USED = "int {}() {{ static Counter counter; return counter.next(); }}\n"
+ONE = COUNTER.format(1) + USED.format("one")
+TWO = COUNTER.format(2) + USED.format("two")
 
 
 @unittest.skipUnless(host_type_clash.DUMP, "no llvm-dwarfdump")
@@ -31,11 +33,11 @@ class TypeClash(unittest.TestCase):
         return [line.replace(f"{self.folder}/", "").strip() for line in host_type_clash.clashes(types)]
 
     def test_the_same_name_in_two_files(self):
-        self.assertEqual(self.clashes(COUNTER.format(1) + USED.format("one"), "\n" + COUNTER.format(2) + USED.format("two")),
+        self.assertEqual(self.clashes(ONE, "\n" + TWO),
                          ["Counter: one.cpp:1, two.cpp:2"])
 
     def test_a_struct_and_a_class(self):
-        self.assertEqual(self.clashes(COUNTER.format(1) + USED.format("one"),
+        self.assertEqual(self.clashes(ONE,
                                       "class Counter { public: int next() { return 1; } };\n" + USED.format("two")),
                          ["Counter: one.cpp:1, two.cpp:1"])
 
@@ -45,24 +47,23 @@ class TypeClash(unittest.TestCase):
                          ["Kind: one.cpp:1, two.cpp:1", "Part: one.cpp:1, two.cpp:1"])
 
     def test_the_same_namespace_and_the_same_outer_type(self):
-        self.assertEqual(self.clashes("namespace fake { struct Card { struct File { int a; }; File file; }; Card one; }",
-                                      "namespace fake { struct Card { struct File { char a; }; File file; }; Card two; }"),
+        card = "namespace fake {{ struct Card {{ struct File {{ {} a; }}; File file; }}; Card {}; }}"
+        self.assertEqual(self.clashes(card.format("int", "one"), card.format("char", "two")),
                          ["fake::Card: one.cpp:1, two.cpp:1", "fake::Card::File: one.cpp:1, two.cpp:1"])
 
     def test_other_namespaces(self):
-        self.assertEqual(self.clashes("namespace a {" + COUNTER.format(1) + USED.format("one") + "}",
-                                      "namespace b {" + COUNTER.format(2) + USED.format("two") + "}"), [])
+        self.assertEqual(self.clashes("namespace a {" + ONE + "}", "namespace b {" + TWO + "}"), [])
 
     def test_an_unnamed_namespace(self):
         hidden = "namespace {{ namespace inner {{ {} }} using namespace inner; }}\n{}"
         self.assertEqual(self.clashes(hidden.format(COUNTER.format(1), USED.format("one")),
                                       hidden.format(COUNTER.format(2), USED.format("two"))), [])
-        self.assertEqual(self.clashes(hidden.format(COUNTER.format(1), USED.format("one")),
-                                      COUNTER.format(2) + USED.format("two")), [])
+        self.assertEqual(self.clashes(hidden.format(COUNTER.format(1), USED.format("one")), TWO), [])
 
     def test_types_in_functions(self):
-        inside = "static int f() {{ {} auto more = [] {{ {} return Counter{{}}.next(); }}; return more(); }}\nint {} = f();"
-        self.assertEqual(self.clashes(inside.format("", COUNTER.format(1), "one"), inside.format("", COUNTER.format(2), "two")), [])
+        function = "int {}() {{ auto inside = [] {{ {} return Counter().next(); }}; return inside(); }}"
+        self.assertEqual(self.clashes(function.format("one", COUNTER.format(1)),
+                                      function.format("two", COUNTER.format(2))), [])
 
     def test_a_shared_header_by_different_paths(self):
         (self.folder / "sub").mkdir()
@@ -72,7 +73,7 @@ class TypeClash(unittest.TestCase):
                                       '#include "sub/../counter.h"\nstd::vector<Box<Counter>> two;'), [])
 
     def test_a_type_that_is_only_announced(self):
-        self.assertEqual(self.clashes(COUNTER.format(1) + USED.format("one"),
+        self.assertEqual(self.clashes(ONE,
                                       "struct Counter;\nCounter *two;"), [])
 
 

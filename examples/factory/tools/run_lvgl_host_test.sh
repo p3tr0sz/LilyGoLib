@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Tests that need LVGL's own events: of ui_kit/ and the shell's app host (tests/lvgl/ in each) and of the
 # screens of the apps (apps/<id>/tests/lvgl/). Touch, encoder and keyboard are scripted, and so is the clock.
-# They need no simulator, but LVGL's sources, which are not in this repository: so run_checks.sh does not run
-# these tests. The first run in a worktree compiles all of LVGL.
+# They need no simulator. The first run in a worktree compiles all of LVGL.
+# Not in run_checks.sh: needs LVGL's sources, which are not in this repository.
 #
 #   tools/run_lvgl_host_test.sh <LVGL folder> [<LVGL folder of another version>...]
 #

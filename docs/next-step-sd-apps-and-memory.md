@@ -306,7 +306,8 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
   fakes, so a test never sleeps and gives the same result each time.
 - A bug fix starts with a test that fails without the fix.
 - `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
-  editing a list. The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+  editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
+  The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
 - What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
   an open check on the watch.
 

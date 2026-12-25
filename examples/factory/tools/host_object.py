@@ -16,7 +16,7 @@ import host_type_clash
 
 ASKED_FOR = re.compile(rb'__has_include\s*\(\s*[<"]([^>"]+)[>"]')
 ESCAPED = re.compile(r"\\([ #\\])")
-READ_BY_COMPILERS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "LIBRARY_PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
+READ_BY_COMPILERS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
 
 
 def digest(*parts):
@@ -92,7 +92,8 @@ class Compiler:
         plan = subprocess.run([*self.command, "-###", "-c", os.devnull, "-o", "none.o"], cwd=folder,
                               capture_output=True, text=True)
         surroundings = [os.environ.get(name) for name in READ_BY_COMPILERS]
-        self.identity = digest(RECORDED_BY, found, state.st_size, state.st_mtime_ns, self.command, plan.stderr, surroundings)
+        self.identity = digest(RECORDED_BY, found, state.st_size, state.st_mtime_ns, self.command, plan.stderr,
+                               surroundings)
 
 
 class HostObject:

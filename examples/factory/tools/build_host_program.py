@@ -8,7 +8,8 @@
 
 Objects are kept in build/host_tests/ of the worktree, which git ignores (HOST_TEST_BUILD: another folder);
 host_object.py says when one is used again. The program is linked anew each time, from the sources named here and
-nothing else, unless two of them have a type of the same name (host_type_clash.py). HOST_TEST_JOBS: how many files at once, 4 unless set, as others work on the same computer.
+nothing else, unless two of them have a type of the same name (host_type_clash.py). HOST_TEST_JOBS: how many files at
+once, 4 unless set, as others work on the same computer.
 """
 import argparse
 import fcntl

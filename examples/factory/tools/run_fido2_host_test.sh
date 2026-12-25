@@ -4,6 +4,7 @@
 # The core is platform-independent; on the host the crypto layer binds to
 # OpenSSL (FACTORY_FIDO_HOST_CRYPTO) and the test verifies assertions with an
 # independent OpenSSL code path. Run from anywhere.
+# Not in run_checks.sh: needs OpenSSL, which macOS does not have (brew install openssl@3).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

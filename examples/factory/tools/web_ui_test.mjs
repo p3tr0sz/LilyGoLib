@@ -6,6 +6,7 @@
 // Usage: node web_ui_test.mjs [--url http://localhost:5620] [--png-dir <dir>]
 // Needs Node 22+ and Google Chrome, and a server with the /api/_dev hooks (mock or simulator).
 // It creates and removes /sd/ui-test on the server.
+// Not in run_checks.sh: needs the mock watch or a simulator, and Google Chrome.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';

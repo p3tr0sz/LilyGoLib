@@ -3,18 +3,34 @@
 # every merge.
 #
 #   tools/run_checks.sh [ref]   ref: also refuse structure exceptions that ref does not have
+#
+# Tests are found by their names in tools/: *_test.py, run_*_test.sh and *_test.mjs. One that needs something not
+# every computer has, such as a simulator, says so in a comment line of its own, "Not in run_checks.sh: <what it
+# needs>.", and is only listed at the end. A test without that line runs here, so forgetting it is noticed.
 set -euo pipefail
 
 TOOLS="$(cd "$(dirname "$0")" && pwd)"
-python3 "$TOOLS/check_architecture_test.py"
+NOT_RUN=()
+
+runs_here() {               # <test>; one that does not is noted for the list at the end
+    local needs
+    needs="$(sed -nE 's%^(#|//) Not in run_checks\.sh: %%p' "$1")"
+    [ -z "$needs" ] || { NOT_RUN+=( "  $(basename "$1") $needs" ); return 1; }
+}
+
+for TEST in "$TOOLS"/*_test.py; do
+    if runs_here "$TEST"; then python3 "$TEST"; fi
+done
 python3 "$TOOLS/check_architecture.py" ${1:+--against "$1"}
-python3 "$TOOLS/app_titles_test.py"
-python3 "$TOOLS/build_host_program_test.py"
-python3 "$TOOLS/host_type_clash_test.py"
-"$TOOLS/run_lifecycle_host_test.sh"
-"$TOOLS/run_app_table_host_test.sh"
-"$TOOLS/run_ui_kit_host_test.sh"
-"$TOOLS/run_display_speed_host_test.sh"
-node --test --test-reporter=spec "$TOOLS/patient_request_test.mjs" "$TOOLS/watch_client_test.mjs" \
-    "$TOOLS/soak_session_test.mjs" "$TOOLS/web_api_test_memory_test.mjs"
-node "$TOOLS/fresh_watch_test.mjs"
+for TEST in "$TOOLS"/run_*_test.sh; do
+    if runs_here "$TEST"; then "$TEST"; fi
+done
+
+NODE_TESTS=()               # those that use node's own test runner run in it together
+for TEST in "$TOOLS"/*_test.mjs; do
+    runs_here "$TEST" || continue
+    if grep -q "from 'node:test'" "$TEST"; then NODE_TESTS+=( "$TEST" ); else node "$TEST"; fi
+done
+if [ ${#NODE_TESTS[@]} -gt 0 ]; then node --test --test-reporter=spec "${NODE_TESTS[@]}"; fi
+
+if [ ${#NOT_RUN[@]} -gt 0 ]; then printf '%s\n' "not run here:" "${NOT_RUN[@]}"; fi

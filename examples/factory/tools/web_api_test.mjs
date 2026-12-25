@@ -7,6 +7,7 @@
 //   node web_api_test.mjs --url http://192.168.1.50 --pin 123456     (watch: PIN from its screen)
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
+// Not in run_checks.sh: needs the mock watch, a simulator or a watch.
 
 import { testMemory } from './web_api_test_memory.mjs';
 
