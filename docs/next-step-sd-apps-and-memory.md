@@ -49,16 +49,16 @@ it stays in the firmware or the desktop package as listed here, and looks the sa
 
 | Current apps | Now | Land in |
 |---|---|---|
-| **System:** Settings, WiFi, Power, Monitor, File Manager, SD Info, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
-| **Radio and hardware:** NFC, NFC Card, LoRa, LoRaWAN, Sub-G, NRF24, Walkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scan, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
+| **System:** Settings, WiFi, Power, Monitor, Files, SD Card, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
+| **Radio and hardware:** NFC, NFC Card, LoRa Hub, LoRaWAN, Sub-G, NRF24, Walkie Talkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scanner, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
 | **Security tools:** WiFi Sniffer, Airspace, Sentinel, Presence, FIDO2 Key, Evil Portal, Deauth Flood, Beacon Spam | Firmware | Firmware, for good |
-| **Could move:** QRCode and DisplayTest first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
+| **Could move:** QR Code and Display Test first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
 | **Desktop apps:** all 29, from Files to Settings | `/sd/web/apps/`, part of the desktop package | Same place, built in, full access. Most control the watch directly, which the sandbox blocks |
 | **Automation rules** | `/sd/automation/` | Same place. New ones may also come as packages |
 | **New web apps** | Edit in `shell.js` and a new desktop package | `/sd/apps/<id>/` |
 | **New watch-screen apps** | Firmware | Firmware until step 6, then `/sd/apps/<id>/` |
 
-Names are those in `register_app()`; some exist only on other boards, and the list is not exhaustive.
+Names are those in the app descriptions; some apps exist only on other boards, and the list is not exhaustive.
 
 ## The UI stays the same
 
@@ -98,10 +98,9 @@ Three parts, each with one job:
 
 ### Description: the app says who it is
 
-Today this is spread out. The app declares `resources`, but name and icon are in the `register_app()` call, and
-category, description and watch name are three tables in `ui_main.cpp`, matched by display name. The saved app
-order is keyed by a hash of the name, so renaming an app loses its place. Past 48 apps, `register_app()`
-drops the app without a message.
+Each app says this in one place: `apps/<id>/`, or `shell/old_apps/` as long as it is not rewritten. Before that, it
+was spread over a `register_app()` call and three tables in `ui_main.cpp`, matched by display name, and a renamed app
+lost its place in the saved order.
 
 ```cpp
 struct AppContext {                              // what the shell gives the app when it opens
@@ -128,7 +127,7 @@ The headers in `core/app/` are the reference. `create()` takes a context, becaus
 without static variables. `icon` is untyped and `lv_obj_t` only declared by name, because `core/` does not know LVGL.
 `frame` exists for the adapter and for apps that fill the whole screen.
 
-- Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
+- Each app defines its own, next to its code. The registry only lists them.
 - The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
 - For an installed package, the manifest is read into the same description. The launcher sees one list and does
   not care where an app came from. Resources are data, so they can be checked without running the app.

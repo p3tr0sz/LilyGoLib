@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { decodePng, encodePng } from './png_rgb.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const APPS = ['Accel', 'Airspace', 'Alarm', 'Authenticator', 'Automation', 'BLE HID', 'BLE Scanner', 'Beacon Spam',
+const APPS = ['Airspace', 'Alarm', 'Authenticator', 'Automation', 'BLE HID', 'BLE Scanner', 'Beacon Spam',
   'Compass', 'Deauth Flood', 'Display Test', 'Evil Portal', 'FIDO2 Key', 'Files', 'GNSS', 'Help', 'I2C Scanner',
   'INA219', 'IR Player', 'IR Recorder', 'IR Send', 'Keyboard', 'LoRa Hub', 'LoRaWAN', 'Monitor', 'Music Eyes',
   'NFC', 'NFC Card', 'NRF24', 'Net Radio', 'Player', 'Power', 'Presence', 'QR Code', 'Recorder', 'SD Card', 'Scripts',
