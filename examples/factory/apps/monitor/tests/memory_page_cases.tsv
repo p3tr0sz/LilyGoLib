@@ -1,0 +1,97 @@
+# What the memory page says and shows, for the watch (memory_page_cases_test.cpp) and the desktop
+# (tools/monitor_memory_test.mjs) alike. One case a line, fields separated by tabs: the name of the function, what goes
+# in, what comes out.
+
+# text <key> <wording>
+text	free	free
+text	largest	in one piece
+text	bluetooth	Bluetooth needs 20 KB in one piece
+text	graphHelp	The fast memory inside the chip, shared by Wi-Fi, Bluetooth and apps. Empty parts: the watch slept or was off.
+text	noHistory	Nothing recorded yet.
+text	failures	Requests without memory
+text	failuresHelp	A part of the watch asked for memory and got none. It often tries another way then, so this is not always a fault.
+text	noFailures	None since the watch started.
+text	apps	Apps, after closing
+text	appsHelp	Free memory shortly after the app closed, compared with before it opened. The worst time counts; minus means less came back.
+text	noApps	No app opened since the watch started.
+text	busy	The watch is short of memory just now. Trying again.
+
+# amount <bytes> <text>
+amount	0	0 B
+amount	1	1 B
+amount	1023	1023 B
+amount	1024	1 KB
+amount	1126	1 KB
+amount	1127	1.1 KB
+amount	1536	1.5 KB
+amount	10239	9.9 KB
+amount	10240	10 KB
+amount	58879	57 KB
+amount	1048575	1023 KB
+amount	1048576	1 MB
+amount	2516582	2.3 MB
+amount	2516583	2.4 MB
+amount	4294967295	4095 MB
+
+# change <bytes> <text>
+change	0	0 B
+change	1	+1 B
+change	-1	-1 B
+change	-312	-312 B
+change	2048	+2 KB
+change	-1536	-1.5 KB
+change	2147483647	+2047 MB
+change	-2147483648	-2048 MB
+
+# age <seconds> <text>
+age	0	just now
+age	59	just now
+age	60	1 min ago
+age	3599	59 min ago
+age	3600	1 h ago
+age	86399	23 h ago
+age	86400	1 day ago
+age	172799	1 day ago
+age	172800	2 days ago
+age	4294967295	49710 days ago
+
+# failure_age <uptime_s> <uptime_ms of the failure> <seconds>: that clock starts again after 4294967.296 s
+failure_age	100	40000	60
+failure_age	100	100000	0
+failure_age	100	100999	0
+failure_age	100	160000	0
+failure_age	4294967	4294967000	0
+failure_age	4294968	4294967000	1
+failure_age	4294970	700	2
+failure_age	4294970	4294960000	10
+failure_age	4300000	4294967295	5032
+failure_age	8589940	0	5
+
+# not_recorded <count> <text>
+not_recorded	0	
+not_recorded	1	1 more was not recorded.
+not_recorded	2	2 more were not recorded.
+
+# order <app:counted:worst_free:worst_largest>... <names, best last>
+order		
+order	Even:1:0:0|Leaks:1:-2048:0|Gains:1:512:0	Leaks|Even|Gains
+order	B:2:-10:-20|A:2:-10:-900	A|B
+order	Timer:1:-10:-20|Alarm:1:-10:-20|Clock:1:-10:-20	Alarm|Clock|Timer
+order	Never:0:0:0|Gains:1:2048:1024|Leaks:1:-1:0	Leaks|Gains|Never
+order	Z:0:0:0|Y:0:0:0	Y|Z
+order	Most:1:2147483647:0|Least:1:-2147483648:0	Least|Most
+
+# graph <uptime_s> <at_s:free_kb:largest_kb>... <hours> <top in KB> <lowest free:largest, or - for none> <the 120 columns as
+# stretches: how many, then free:largest in KB, or - for a gap>
+graph	0		1	32	-	120x-
+graph	5	0:55:43	1	64	55:43	119x-|1x55:43
+graph	3570	0:55:43	1	64	55:43	2x55:43|118x-
+graph	90	0:0:0|60:0:0	1	32	0:0	116x-|4x0:0
+graph	180	0:40:20|60:40:20|120:40:20|180:40:20	1	64	40:20	113x-|7x40:20
+graph	180	0:40:20|60:30:8|120:40:20|180:40:20	1	64	30:8	113x-|2x40:20|2x30:8|3x40:20
+graph	600	0:90:70|60:90:70|480:60:50|540:60:50|600:60:50	1	96	60:50	99x-|4x90:70|12x-|5x60:50
+graph	300	0:90:70|120:80:70|241:80:60	1	96	80:60	109x-|4x90:70|2x80:70|2x-|3x80:60
+graph	3600	0:9:9	3	32	9:9	79x-|1x9:9|40x-
+graph	100000	0:200:200|99960:50:40	24	64	50:40	119x-|1x50:40
+graph	5	0:300:200	1	384	300:200	119x-|1x300:200
+graph	5	0:600:200	1	768	600:200	119x-|1x600:200
