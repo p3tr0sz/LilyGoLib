@@ -4,7 +4,10 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/app_table_host_test"
+# A folder of its own: another checkout may run its tests at the same time.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/app_table_host_test.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
+OUT="$BUILD/test"
 
 "$ROOT/tools/old_app_stubs.sh" > "$OUT.old_apps.cpp"
 SOURCES=( "$ROOT"/core/app/*.cpp "$ROOT/shell/app_catalog.cpp" "$ROOT/shell/old_app_adapter.cpp" \
