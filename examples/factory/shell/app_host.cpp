@@ -8,14 +8,6 @@
 
 namespace {
 
-/* Declared buffers come with the resource rules; until then an app gets none. */
-class NoMemory final : public AppMemory {
-public:
-    void *buffer(size_t) const override { return nullptr; }
-};
-
-const NoMemory NO_MEMORY;
-
 /* The page's back callback carries no user data; only one app is open at a time. */
 AppHost *s_page_owner = nullptr;
 
@@ -48,7 +40,7 @@ bool AppHost::open(const AppDescription &app)
     if (is_wrong_thread("open")) return false;
     lv_obj_t *area = stage_.area();
     if (!area || app_ || in_app_) return false;
-    if (!stage_.take_resources(app)) return false;
+    if (!stage_.take_resources(app) || !take_memory(app)) return false;
 
     app_ = &app;
     stage_.before_build(app);
@@ -60,6 +52,16 @@ bool AppHost::open(const AppDescription &app)
         stage_.show_app();
     }
     return true;
+}
+
+/* After the resources: Wi-Fi that pauses for Bluetooth leaves room that counts. */
+bool AppHost::take_memory(const AppDescription &app)
+{
+    MemoryRefusal refusal;
+    if (memory_.take(app, refusal)) return true;
+    stage_.say_refused(app, refusal.text);
+    stage_.give_back_resources();
+    return false;
 }
 
 /* nullptr: the app makes its own. */
@@ -77,7 +79,7 @@ lv_obj_t *AppHost::make_page(lv_obj_t *area)
 void AppHost::build(lv_obj_t *area)
 {
     page_ = make_page(area);
-    instance_ = app_->create({ NO_MEMORY, *this });
+    instance_ = app_->create({ memory_.buffers(), *this });
     if (!instance_.screen) throw std::bad_alloc();
     if (instance_.buttons) log_unheard_buttons();
     instance_.screen->build(page_ ? page_ : area);
@@ -170,8 +172,10 @@ void AppHost::destroy_app()
     if (page_) ui_destroy_app_page(std::exchange(page_, nullptr));
 }
 
+/* The buffers only now that the page is gone: a canvas on it may still have pointed into one. */
 void AppHost::return_to_launcher()
 {
+    memory_.give_back();
     stage_.give_back_resources();
     stage_.show_launcher();
 }

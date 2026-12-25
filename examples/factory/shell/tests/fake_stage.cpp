@@ -74,7 +74,13 @@ lv_obj_t *FakeStage::area()
 bool FakeStage::take_resources(const AppDescription &app)
 {
     trace().push_back(std::string(refuses ? "refused " : "resources for ") + app.id);
+    on_resources();
     return !refuses;
+}
+
+void FakeStage::say_refused(const AppDescription &app, const char *reason)
+{
+    trace().push_back(std::string("refused ") + app.name + ": " + reason);
 }
 
 void FakeStage::before_build(const AppDescription &app)

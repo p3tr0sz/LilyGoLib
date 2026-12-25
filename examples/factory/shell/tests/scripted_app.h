@@ -5,6 +5,7 @@
 #pragma once
 
 #include "core/app/tests/app_fixture.h"
+#include "core/app/tests/fake_heap.h"
 #include "fake_stage.h"
 #include "shell/app_host.h"
 #include "tools/host_test.h"
@@ -21,7 +22,9 @@ struct Script {
     std::function<void()> on_destroy = [] {};
 };
 inline Script s_script;
-inline AppCloser *s_closer = nullptr;       /* what the open app got in its context */
+/* What the open app got in its context. */
+inline AppCloser *s_closer = nullptr;
+inline const AppMemory *s_memory = nullptr;
 
 class ScriptedApp final : public AppScreen, public BackHandler, public ThemeListener, public PowerListener {
 public:
@@ -55,6 +58,7 @@ private:
 inline AppInstance create_with_every_ability(const AppContext &context)
 {
     s_closer = &context.closer;
+    s_memory = &context.memory;
     auto app = std::make_unique<ScriptedApp>();
     AppInstance instance;
     instance.back = app.get();
@@ -109,11 +113,16 @@ inline void expect_each_step_once()
 }
 
 struct Watch {
-    Watch() { s_script = Script(); }
+    Watch()
+    {
+        s_script = Script();
+        heap.on_event = [](const std::string &event) { trace().push_back(event); };
+    }
     ~Watch() { s_script = Script(); }
 
     FakeStage stage;
-    AppHost host{ stage };
+    FakeHeap heap;
+    AppHost host{ stage, heap };
     const AppDescription app = app_with(create_with_every_ability);
 };
 

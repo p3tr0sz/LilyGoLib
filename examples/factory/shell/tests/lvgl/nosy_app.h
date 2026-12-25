@@ -6,6 +6,7 @@
 #pragma once
 
 #include "core/app/tests/app_fixture.h"
+#include "core/app/tests/fake_heap.h"
 #include "lvgl_stage.h"
 #include "shell/app_host.h"
 #include "tools/host_test.h"
@@ -148,6 +149,7 @@ public:
     }
 
     LvglStage stage;
-    AppHost host{ stage };
+    FakeHeap heap;
+    AppHost host{ stage, heap };
     AppDescription description = fixture_app("nosy");
 };
