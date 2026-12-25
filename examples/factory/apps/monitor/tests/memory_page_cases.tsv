@@ -14,7 +14,7 @@ text	noFailures	None since the watch started.
 text	apps	Apps, after closing
 text	appsHelp	Free memory shortly after the app closed, compared with before it opened. The worst time counts; minus means less came back.
 text	noApps	No app opened since the watch started.
-text	busy	The watch is short of memory just now. Trying again.
+text	busy	The watch is busy or short of memory. Trying again.
 
 # amount <bytes> <text>
 amount	0	0 B

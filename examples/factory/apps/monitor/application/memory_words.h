@@ -29,7 +29,7 @@ constexpr const char *kApps = "Apps, after closing";
 constexpr const char *kAppsHelp = "Free memory shortly after the app closed, compared with before it opened. The "
                                   "worst time counts; minus means less came back.";
 constexpr const char *kNoApps = "No app opened since the watch started.";
-constexpr const char *kBusy = "The watch is short of memory just now. Trying again.";
+constexpr const char *kBusy = "The watch is busy or short of memory. Trying again.";
 
 /* 312 B, 1.5 KB, 57 KB, 2.3 MB: never more than there is. */
 std::string amount(uint32_t bytes);

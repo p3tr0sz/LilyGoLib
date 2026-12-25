@@ -13,7 +13,7 @@ export const TEXT = {
   apps: 'Apps, after closing',
   appsHelp: 'Free memory shortly after the app closed, compared with before it opened. The worst time counts; minus means less came back.',
   noApps: 'No app opened since the watch started.',
-  busy: 'The watch is short of memory just now. Trying again.',
+  busy: 'The watch is busy or short of memory. Trying again.',
 };
 export const BLUETOOTH_KB = 20;
 

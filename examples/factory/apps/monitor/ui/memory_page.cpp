@@ -32,6 +32,14 @@ lv_obj_t *paragraph(lv_obj_t *card, const char *text)
     return label;
 }
 
+/* For what a person looks for first, not an explanation. */
+lv_obj_t *statement(lv_obj_t *card)
+{
+    lv_obj_t *label = paragraph(card, "");
+    lv_obj_set_style_text_color(label, look::text(), 0);
+    return label;
+}
+
 /* Hidden while there is nothing to say. */
 void say(lv_obj_t *label, const char *text)
 {
@@ -93,9 +101,11 @@ private:
     lv_obj_t *largest_ = nullptr;
     MemoryGraphView graph_;
     lv_obj_t *lowest_ = nullptr;
+    lv_obj_t *no_failures_ = nullptr;
     lv_obj_t *about_failures_ = nullptr;
     lv_obj_t *not_recorded_ = nullptr;
     RowList failures_;
+    lv_obj_t *no_apps_ = nullptr;
     lv_obj_t *about_apps_ = nullptr;
     RowList apps_;
     std::unique_ptr<lv_timer_t, TimerDeleter> timer_;
@@ -105,10 +115,12 @@ void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
 {
     build_graph_card(content);
     lv_obj_t *card = made(ui_create_card(content, memory_words::kFailures));
+    no_failures_ = statement(card);
     about_failures_ = paragraph(card, "");
-    not_recorded_ = paragraph(card, "");
+    not_recorded_ = statement(card);
     failures_.start(card);
     card = made(ui_create_card(content, memory_words::kApps));
+    no_apps_ = statement(card);
     about_apps_ = paragraph(card, "");
     apps_.start(card);
     show(data);
@@ -120,8 +132,7 @@ void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
 void MemoryPage::build_graph_card(lv_obj_t *content)
 {
     lv_obj_t *card = made(ui_create_card(content, nullptr));
-    busy_ = paragraph(card, "");
-    lv_obj_set_style_text_color(busy_, look::text(), 0);
+    busy_ = statement(card);
     lv_obj_t *numbers = box(card, LV_PCT(100), LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_bottom(numbers, 12, 0);
     free_ = headline(numbers, memory_words::kFree, look::text(), 3);
@@ -160,8 +171,9 @@ void MemoryPage::show(const MemoryPageData &data)
 
 void MemoryPage::show_failures(const MemoryPageData &data)
 {
-    say(about_failures_, data.failures.empty() && data.dropped == 0 ? memory_words::kNoFailures
-                                                                    : memory_words::kFailuresHelp);
+    const bool none = data.failures.empty() && data.dropped == 0;
+    say(no_failures_, none ? memory_words::kNoFailures : "");
+    say(about_failures_, none ? "" : memory_words::kFailuresHelp);
     say(not_recorded_, memory_words::not_recorded(data.dropped).c_str());
     for (size_t i = 0; i < data.failures.size(); i++) {
         failures_.show(i, { memory_words::failure_title(data.failures[i]),
@@ -172,7 +184,8 @@ void MemoryPage::show_failures(const MemoryPageData &data)
 
 void MemoryPage::show_apps(const MemoryPageData &data)
 {
-    say(about_apps_, data.apps.empty() ? memory_words::kNoApps : memory_words::kAppsHelp);
+    say(no_apps_, data.apps.empty() ? memory_words::kNoApps : "");
+    say(about_apps_, data.apps.empty() ? "" : memory_words::kAppsHelp);
     for (size_t i = 0; i < data.apps.size(); i++) {
         const AppRamRow &app = data.apps[i];
         apps_.show(i, { app.app, memory_words::app_detail(app), memory_words::app_change(app) });
