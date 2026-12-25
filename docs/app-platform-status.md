@@ -85,6 +85,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 ## Contract changes
 
 - `create()` takes an `AppContext`, so declared buffers reach the app without static variables.
+- `AppContext` also has an `AppCloser`, the only way for an app to ask to be closed, for example from its own button.
 - `AppFrame` says whether the shell draws the title bar and page, or the app fills the screen.
 - `icon` is an untyped LVGL image source, because `core/` does not know LVGL.
 - The registry asks `is_available()` before it checks that a description is complete, so an app left out of the build keeps its line in `app_list.cpp` and needs no `create()`.
