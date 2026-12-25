@@ -1291,12 +1291,13 @@ void ui_show_wifi_process_bar();
  * @brief Pop up a message box on the UI.
  *
  * This function displays a message box on the user interface with a given title
- * and message text.
+ * and message text. Nothing is shown while an earlier message is open: see ui_msg_is_open().
  *
  * @param title_txt A pointer to the title text of the message box.
  * @param msg_txt A pointer to the message text to be displayed.
  */
 void ui_msg_pop_up(const char *title_txt, const char *msg_txt);
+bool ui_msg_is_open(void);
 
 /* ── Crash recovery ──
  * A crash can't safely be continued, so the watch restarts and comes back on the

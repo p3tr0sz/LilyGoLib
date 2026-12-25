@@ -5,13 +5,20 @@
 #include "ram_watch.h"
 
 #include "lifecycle_log.h"
-#include "memory_probe.h"
+#include "../core/memory/app_ram_observer.h"
+#include "../core/memory/memory_probe.h"
 
 #include <stdio.h>
 
 static bool s_open = false;
 static char s_app[32];
 static internal_ram_t s_at_open;
+static AppRamObserver *s_observer = nullptr;
+
+void ram_watch_set_observer(AppRamObserver *observer)
+{
+    s_observer = observer;
+}
 
 void ram_watch_app_opened(const char *app)
 {
@@ -23,6 +30,7 @@ void ram_watch_app_opened(const char *app)
     snprintf(line, sizeof(line), "open '%s': free_internal=%u largest_internal=%u", s_app,
              (unsigned)s_at_open.free, (unsigned)s_at_open.largest);
     lifecycle_log(line);
+    if (s_observer) s_observer->app_opened(s_app, s_at_open);
 }
 
 void ram_watch_app_refused(const char *reason)
@@ -33,6 +41,7 @@ void ram_watch_app_refused(const char *reason)
     char line[128];
     snprintf(line, sizeof(line), "refused '%s': %s", s_app, reason ? reason : "");
     lifecycle_log(line);
+    if (s_observer) s_observer->app_refused();
 }
 
 void ram_watch_app_closed(void)
@@ -46,4 +55,5 @@ void ram_watch_app_closed(void)
     snprintf(line, sizeof(line), "close '%s': free_internal=%u (%+ld since open) largest_internal=%u",
              s_app, (unsigned)now.free, change, (unsigned)now.largest);
     lifecycle_log(line);
+    if (s_observer) s_observer->app_closed();
 }

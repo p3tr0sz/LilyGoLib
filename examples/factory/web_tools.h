@@ -61,7 +61,7 @@ bool script_read_file(const std::string &name, std::string &src);      /* read o
  * (web_tool_system.cpp), for the automation rule engine's notify action. on_ui_thread must be true
  * when called from a UI-thread context (a tool's tick/second) so the buzz runs inline; false from a
  * server-thread handler, where it is marshalled through web_ui_run (calling web_ui_run from the UI
- * thread would deadlock). */
+ * thread would deadlock). If it throws std::bad_alloc, nothing was shown or kept. */
 void web_notify_raise(const std::string &title, const std::string &body, const std::string &level,
                       bool vibrate, bool on_ui_thread);
 
@@ -84,6 +84,12 @@ int  wardrive_export(std::string &path_out, int *skipped);
 /* Simulator-only app-lifecycle test hooks: /api/_dev/resources, /api/_dev/launch
  * (web_tool_lifecycle_dev.cpp). */
 bool web_lifecycle_dev_handle(web_req_t *r);
+/* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
+bool web_memory_dev_handle(web_req_t *r);
+#endif
+#if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
+/* Simulator and measuring builds: /api/_dev/soak (web_tool_soak_dev.cpp). */
+bool web_soak_dev_handle(web_req_t *r);
 #endif
 
 /* ---------------------------------------------------------------- shared helpers (web_tools.cpp) */

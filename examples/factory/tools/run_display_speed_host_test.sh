@@ -6,11 +6,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="${TMPDIR:-/tmp}/display_speed_host_test"
+# A folder of its own: another checkout may run its tests at the same time.
+BUILD="$(mktemp -d "${TMPDIR:-/tmp}/display_speed_host_test.XXXXXX")"
+trap 'rm -rf "$BUILD"' EXIT
+OUT="$BUILD/test"
 
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DDISPLAY_SPEED_HOST_TEST -I"$ROOT" \
     "$ROOT/display_speed.cpp" "$ROOT/tools/display_speed_host_test.cpp" -o "$OUT"
 
-exec "$OUT"
+"$OUT"

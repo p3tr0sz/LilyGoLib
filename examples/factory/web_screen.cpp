@@ -217,8 +217,8 @@ static void queue_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
     s_steps.push_back({ x2, y2, false, 60 });
 }
 
-#if defined(LILYGO_DISP_PERF)
-/* Measuring builds only: the swipe POST /api/input queues, for a serial command.
+#if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
+/* Test and measuring builds only: the swipe POST /api/input queues, for a serial command and the soak run.
  * The Bluetooth apps pause Wi-Fi, so the web API cannot swipe back out of them. */
 void web_screen_perf_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
 {
