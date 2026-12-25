@@ -11,6 +11,8 @@
 // The run goes on by itself on the watch: Bluetooth apps take Wi-Fi down, so no answer for a while is normal.
 // Each round waits 15 s for memory to settle; all apps 20 times takes hours. Ctrl-C leaves it running;
 // start it again with --stop to end it. Exit code 1: an app is over the threshold, or the run got stuck.
+import { isBusy, isBusyOrAway, patiently, realClock } from './patient_request.mjs';
+
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const BASE = option('--url', 'http://localhost:8080').replace(/\/$/, '');
@@ -18,7 +20,6 @@ const TIMES = Number(option('--times', 20));
 const OPEN_MS = Number(option('--open-ms', 2000));
 const THRESHOLD = Number(option('--threshold', 1024));
 const names = (text) => text.split(',').map((name) => name.trim()).filter(Boolean);
-const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const POLL_MS = 3000;
 const LOST_AFTER_MS = 10 * 60 * 1000;
 let cookie = '';
@@ -27,34 +28,28 @@ async function call(method, path, body) {
   const response = await fetch(BASE + path, { method, signal: AbortSignal.timeout(8000),
     headers: { cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
   const json = await response.json().catch(() => null);
-  if (!response.ok) throw Object.assign(new Error(`${method} ${path}: ${response.status} ${json?.message ?? ''}`), { answered: true });
+  if (!response.ok) throw Object.assign(new Error(`${method} ${path}: ${response.status} ${json?.message ?? ''}`), { status: response.status });
   return { json, headers: response.headers };
 }
 
 async function pair() {
   const pin = args.includes('--dev-pin') ? (await call('GET', '/api/_dev/pin')).json.pin : option('--pin');
   if (!pin) throw new Error('pass --pin <pin from the watch> or --dev-pin (simulator)');
-  cookie = (await call('POST', '/api/auth/pair', { pin })).headers.get('set-cookie').split(';')[0];
+  cookie = (await post('/api/auth/pair', { pin })).headers.get('set-cookie').split(';')[0];
 }
 
-// The network may be away for as long as a Bluetooth app is open; an answer that says no is final.
-async function patiently(method, path) {
-  const until = Date.now() + LOST_AFTER_MS;
-  for (;;) {
-    try { return (await call(method, path)).json; } catch (error) {
-      if (error.answered || Date.now() > until) throw error;
-      await pause(POLL_MS);
-    }
-  }
-}
+const waiting = (mayPass) => ({ mayPass, everyMs: POLL_MS, limitMs: LOST_AFTER_MS });
+const read = async (path) => (await patiently(() => call('GET', path), waiting(isBusyOrAway))).json;
+// Not sent again when no answer came: the watch may have done it.
+const post = (path, body) => patiently(() => call('POST', path, body), waiting(isBusy));
 
 async function run(apps) {
-  await call('POST', '/api/_dev/soak', { apps, times: TIMES, open_ms: OPEN_MS });
+  await post('/api/_dev/soak', { apps, times: TIMES, open_ms: OPEN_MS });
   console.log(`${apps.length} apps, ${TIMES} times each`);
   let shown = '';
   for (;;) {
-    await pause(POLL_MS);
-    const soak = await patiently('GET', '/api/_dev/soak');
+    await realClock.pause(POLL_MS);
+    const soak = await read('/api/_dev/soak');
     if (soak.app !== shown) console.log(`  ${soak.apps_done + 1}/${soak.apps}  ${shown = soak.app}`);
     if (['done', 'stuck', 'stopped', 'idle'].includes(soak.state)) return soak;
   }
@@ -78,15 +73,16 @@ function verdict(soak, rows, apps) {
   return over.length || soak.state !== 'done' ? 1 : 0;
 }
 
+await read('/api/caps');
 await pair();
 if (args.includes('--stop')) {
-  await call('POST', '/api/_dev/soak', { stop: true });
+  await post('/api/_dev/soak', { stop: true });
 } else {
-  const { known } = await patiently('GET', '/api/_dev/soak');
+  const { known } = await read('/api/_dev/soak');
   const skipped = names(option('--skip', ''));
   const apps = (args.includes('--apps') ? names(option('--apps')) : known).filter((name) => !skipped.includes(name));
   const soak = await run(apps);
-  const rows = (await patiently('GET', '/api/memory')).apps.filter((a) => apps.includes(a.app));
+  const rows = (await read('/api/memory')).apps.filter((a) => apps.includes(a.app));
   show(rows);
   process.exitCode = verdict(soak, rows, apps);
 }
