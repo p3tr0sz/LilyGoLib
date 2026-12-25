@@ -80,6 +80,20 @@ TEST(an_order_that_there_was_no_memory_to_read_is_read_again)
     EXPECT_TRUE(after > 10);
 }
 
+/* The file has the new order then, and the person still sees the old one. */
+TEST(arranging_writes_the_old_order_again_when_memory_ran_out_after_the_new_one_was_written)
+{
+    FakeCard card;
+    AppOrderStore store(card);
+    EXPECT_TRUE(store.save(OLD));
+    card.has_no_memory_after_writing = true;
+    EXPECT_FALSE(arrange(store));
+    card.has_no_memory_after_writing = false;
+    EXPECT_TRUE(store.ids() == OLD);
+    EXPECT_TRUE(store.save(OLD));
+    EXPECT_TRUE(saved_on(card) == OLD);
+}
+
 TEST(arranging_says_when_the_file_could_not_be_written)
 {
     FakeCard card;

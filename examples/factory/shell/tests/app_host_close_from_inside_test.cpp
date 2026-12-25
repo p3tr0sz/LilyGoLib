@@ -50,6 +50,21 @@ TEST(close_rule_2_asked_at_once_by_a_back_that_was_handled_closes_the_app)
     EXPECT_TRUE(watch.host.current_app() == nullptr);
 }
 
+TEST(close_rule_2_asked_twice_at_once_by_a_back_that_was_handled_closes_once)
+{
+    Watch watch;
+    s_script.on_back = [&] {
+        watch.host.close_old_app();
+        watch.host.close_old_app();
+        EXPECT_EQ(times_traced("destroyed"), 0u);
+        return true;
+    };
+    watch.host.open(watch.app);
+    trace().clear();
+    press_back();
+    expect_each_step_once();
+}
+
 TEST(close_rule_2_asked_by_news_during_build_waits_for_build)
 {
     Watch watch;
