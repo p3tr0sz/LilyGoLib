@@ -8,6 +8,7 @@ struct _lv_obj_t {
 static lv_obj_t s_area;
 static lv_obj_t s_page;
 static lv_event_cb_t s_back = nullptr;
+std::function<void()> s_while_releasing;
 
 Trace &trace()
 {
@@ -34,9 +35,22 @@ lv_obj_t *ui_create_app_page(lv_obj_t *, const char *title, lv_event_cb_t back_c
     return &s_page;
 }
 
-void ui_destroy_app_page(lv_obj_t *)
+lv_obj_t *ui_create_bare_page(lv_obj_t *, lv_event_cb_t back_cb)
 {
-    trace().push_back("page gone");
+    trace().push_back("bare page");
+    s_back = back_cb;
+    return &s_page;
+}
+
+void ui_release_app_page(lv_obj_t *page)
+{
+    trace().push_back(page == &s_page ? "page released" : "something else released");
+    s_while_releasing();
+}
+
+void ui_destroy_app_page(lv_obj_t *page)
+{
+    trace().push_back(page == &s_page ? "page gone" : "something else gone");
 }
 
 bool FakeStage::run_soon(void (*job)(void *), void *user_data)

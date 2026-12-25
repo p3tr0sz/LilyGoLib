@@ -98,7 +98,7 @@ inline AppDescription app_with(AppInstance (*create)(const AppContext &), const 
 }
 
 inline const Trace OPENED = { "resources for sample", "before sample", "page Sample", "build", "shown" };
-inline const Trace CLOSED = { "destroyed", "page gone", "resources back", "launcher" };
+inline const Trace CLOSED = { "page released", "destroyed", "page gone", "resources back", "launcher" };
 
 struct Watch {
     Watch() { s_script = Script(); }

@@ -1359,7 +1359,8 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     return sample();
   };
   const opened = 'resource taken, build';
-  const closedTrace = `${opened}, callback done, callback done, destroyed, page gone, resource back`;    // its button is tapped twice
+  const closed = 'destroyed, page gone, resource back';
+  const closedTrace = `${opened}, callback done, callback done, ${closed}`;    // its button is tapped twice
   let trace = await sample('open');
   check('sample app: resources, then build', trace === opened, trace);
   await sample('page');
@@ -1397,6 +1398,26 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     const after = await settled(timersBefore);
     check(`sample app closes properly ${state}`, before?.work === work && after.ok, { before, after: after.j, timersBefore });
   }
+  // The page lets go of the focus while the app is still there: its callback gets a pointer to the app.
+  await sample('open');
+  await sample('field');
+  await sample('close');
+  trace = await waitFor(sample, (t) => t?.endsWith('resource back'));
+  check('sample app closed while its text field has the focus hears of it before it is destroyed',
+    trace === `${opened}, callback done, callback done, field left, ${closed}`, trace);
+
+  // The whole screen without a title bar: the shell makes that page too, so back works as on any other.
+  trace = await sample('open_whole_screen');
+  check('sample app opens on the whole screen', trace === opened, trace);
+  trace = await swipeBack();
+  check('back handled inside keeps a whole-screen app open', trace === `${opened}, back handled`, trace);
+  await sample('page');
+  trace = await swipeBack();
+  check('back closes the sub-page of a whole-screen app, not the app', trace === `${opened}, back handled`, trace);
+  trace = await swipeBack();
+  check('the next back closes the whole-screen app', trace === `${opened}, back handled, back, ${closed}`, trace);
+  s = await sampleState();
+  check('...and leaves no widget or timer behind', s?.on_tile === 0 && s.timers <= timersBefore, { s, timersBefore });
   trace = await sample('open_without_memory');
   check('sample app without memory for its widgets is closed like any other', trace === `${opened}, destroyed, page gone, resource back`, trace);
   s = await sampleState();

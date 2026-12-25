@@ -42,7 +42,7 @@ static app_t s_empty = { nullptr, nullptr, nullptr };
 template <app_t &App> static AppDescription old_description()
 {
     AppDescription app = fixture_app("old", "Old");
-    app.frame = AppFrame::WholeScreen;
+    app.frame = AppFrame::OldApp;
     app.create = create_old_app<App>;
     return app;
 }

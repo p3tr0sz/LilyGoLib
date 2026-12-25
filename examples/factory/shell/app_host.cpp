@@ -16,7 +16,7 @@ public:
 
 const NoMemory NO_MEMORY;
 
-/* The page's back callback carries no user data; only one titled page is open at a time. */
+/* The page's back callback carries no user data; only one app is open at a time. */
 AppHost *s_page_owner = nullptr;
 
 }   // namespace
@@ -62,18 +62,25 @@ bool AppHost::open(const AppDescription &app)
     return true;
 }
 
+/* nullptr: the app makes its own. */
+lv_obj_t *AppHost::make_page(lv_obj_t *area)
+{
+    s_page_owner = this;
+    switch (app_->frame) {
+    case AppFrame::TitledPage:  return ui_create_app_page(area, app_->name, page_back_cb);
+    case AppFrame::WholeScreen: return ui_create_bare_page(area, page_back_cb);
+    case AppFrame::OldApp:      return nullptr;
+    }
+    return nullptr;
+}
+
 void AppHost::build(lv_obj_t *area)
 {
-    lv_obj_t *root = area;
-    if (app_->frame == AppFrame::TitledPage) {
-        s_page_owner = this;
-        page_ = ui_create_app_page(area, app_->name, page_back_cb);
-        root = page_;
-    }
+    page_ = make_page(area);
     instance_ = app_->create({ NO_MEMORY, *this });
     if (!instance_.screen) throw std::bad_alloc();
     if (instance_.buttons) log_unheard_buttons();
-    instance_.screen->build(root);
+    instance_.screen->build(page_ ? page_ : area);
 }
 
 void AppHost::log_unheard_buttons()
@@ -145,10 +152,14 @@ void AppHost::screen_on()
     if (!is_wrong_thread("screen_on") && instance_.power) tell_app([&] { instance_.power->screen_on(); });
 }
 
-/* Everything that asks for a close looks at app_ first, so from here on a request does nothing. */
+/* The app's callbacks get pointers into the app. LVGL calls them when a widget loses the focus or the finger,
+ * and that happens first, while the app is there to hear it: as in every call into the app, a close asked
+ * now changes nothing. Deleting the page then only tells its widgets that they are deleted, which
+ * check_architecture.py does not let an app listen to. */
 void AppHost::destroy_app()
 {
-    app_ = nullptr;
+    if (page_) call_app([this] { ui_release_app_page(page_); });
+    app_ = nullptr;             /* whatever asks for a close looks at it first */
     close_when_returned_ = false;
     is_close_asked_ = false;
     std::unique_ptr<AppScreen> screen = std::move(instance_.screen);

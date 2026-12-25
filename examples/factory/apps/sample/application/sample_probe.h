@@ -9,6 +9,7 @@
 class SampleControls {
 public:
     virtual void push_page() = 0;
+    virtual void enter_field() = 0;
     virtual void start_work() = 0;
     virtual void start_failing_work() = 0;
     virtual void tap_close() = 0;

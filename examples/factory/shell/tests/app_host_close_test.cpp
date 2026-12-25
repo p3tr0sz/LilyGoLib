@@ -9,7 +9,7 @@ namespace {
 
 void expect_each_step_once()
 {
-    for (const char *step : { "destroyed", "page gone", "resources back", "launcher" }) {
+    for (const char *step : { "page released", "destroyed", "page gone", "resources back", "launcher" }) {
         EXPECT_EQ(times_traced(step), 1u);
     }
 }
@@ -149,8 +149,9 @@ TEST(close_rule_1_each_step_once_when_build_fails)
     };
     watch.host.open(watch.app);
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "build", "destroyed",
-                                   "page gone", "area cleared", "resources back", "launcher", "stopped Sample" }));
+    EXPECT_TRUE(trace() == (Trace{ "resources for sample", "before sample", "page Sample", "build",
+                                   "page released", "destroyed", "page gone", "area cleared", "resources back",
+                                   "launcher", "stopped Sample" }));
 }
 
 TEST(close_rule_1_each_step_once_when_handle_back_fails)
@@ -164,8 +165,8 @@ TEST(close_rule_1_each_step_once_when_handle_back_fails)
     trace().clear();
     press_back();
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "back", "destroyed", "page gone", "area cleared", "resources back", "launcher",
-                                   "stopped Sample" }));
+    EXPECT_TRUE(trace() == (Trace{ "back", "page released", "destroyed", "page gone", "area cleared",
+                                   "resources back", "launcher", "stopped Sample" }));
 }
 
 TEST(close_rule_2_never_while_build_back_or_news_runs)
@@ -247,10 +248,45 @@ TEST(close_rule_2_request_from_the_destructor_does_nothing)
     trace().clear();
     press_back();
     watch.stage.run_jobs();
-    EXPECT_TRUE(trace() == (Trace{ "back", "destroyed", "page gone", "resources back", "launcher" }));
+    EXPECT_TRUE(trace() == (Trace{ "back", "page released", "destroyed", "page gone", "resources back", "launcher" }));
     s_script = Script();
     EXPECT_TRUE(watch.host.open(watch.app));
     EXPECT_EQ(times_traced("shown"), 1u);
+}
+
+/* Letting go of the page calls back into the app, for example when its text field loses the focus. */
+TEST(close_rule_2_request_while_the_page_is_released_does_nothing)
+{
+    Watch watch;
+    bool opened = true;
+    s_while_releasing = [&] {
+        EXPECT_EQ(times_traced("destroyed"), 0u);
+        s_closer->close();
+        watch.host.close_old_app();
+        press_back();
+        opened = watch.host.open(watch.app);
+    };
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.host.close();
+    watch.stage.run_jobs();
+    EXPECT_FALSE(opened);
+    EXPECT_TRUE(trace() == CLOSED);
+    s_while_releasing = [] {};
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.stage.run_jobs();                 /* what was asked then belonged to the app that is gone */
+    EXPECT_TRUE(trace().empty());
+}
+
+TEST(close_rule_1_each_step_once_when_the_app_throws_while_the_page_is_released)
+{
+    Watch watch;
+    s_while_releasing = [] { throw std::bad_alloc(); };
+    watch.host.open(watch.app);
+    trace().clear();
+    watch.host.close_old_app();
+    EXPECT_TRUE(trace() == CLOSED);
 }
 
 TEST(close_rule_3_left_over_request_leaves_the_next_opening_alone)

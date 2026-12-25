@@ -17,19 +17,23 @@ SampleScreen::~SampleScreen()
 void SampleScreen::build(lv_obj_t *root)
 {
     page_ = root;
-    /* The page outlives this object, so its callback gets the probe, not `this`. */
-    lv_obj_add_event_cb(root, page_gone_cb, LV_EVENT_DELETE, &probe_);
+    lv_obj_set_flex_flow(root, LV_FLEX_FLOW_COLUMN);
     probe_.building(*this);
     status_ = ui_made(lv_label_create(root));
     lv_label_set_text(status_, work_state());
     close_button_ = ui_made(lv_button_create(root));
     lv_obj_add_event_cb(close_button_, close_cb, LV_EVENT_CLICKED, this);
+    field_ = ui_made(lv_textarea_create(root));
+    lv_textarea_set_one_line(field_, true);
+    lv_obj_add_event_cb(field_, field_left_cb, LV_EVENT_DEFOCUSED, this);
     refresh_.reset(ui_made(lv_timer_create(refresh_cb, REFRESH_MS, this)));
 }
 
-void SampleScreen::page_gone_cb(lv_event_t *event)
+/* Also when the app is closed while the field has the focus: the shell takes it away before it destroys the
+ * app, so `this` is still there. */
+void SampleScreen::field_left_cb(lv_event_t *event)
 {
-    static_cast<SampleProbe *>(lv_event_get_user_data(event))->note("page gone");
+    static_cast<SampleScreen *>(lv_event_get_user_data(event))->probe_.note("field left");
 }
 
 bool SampleScreen::handle_back()
@@ -57,6 +61,11 @@ void SampleScreen::refresh_cb(lv_timer_t *timer)
 void SampleScreen::push_page()
 {
     ui_push_page(page_, "Sample page");
+}
+
+void SampleScreen::enter_field()
+{
+    lv_group_focus_obj(field_);
 }
 
 void SampleScreen::start_work()

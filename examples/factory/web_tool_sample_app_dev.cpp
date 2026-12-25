@@ -50,6 +50,8 @@ public:
     {
         controls_ = &controls;
         note("build");
+        /* An app may not listen for this itself: it is gone by then. */
+        lv_obj_add_event_cb(lv_obj_get_child(tile(), -1), page_gone_cb, LV_EVENT_DELETE, this);
         if (is_without_memory_) memory_.take();
     }
 
@@ -72,7 +74,15 @@ public:
     SampleControls *controls() const { return controls_; }
     const std::vector<std::string> &trace() const { return trace_; }
 
+    /* What the shell shows apps on; empty when none is open. */
+    static lv_obj_t *tile() { return lv_obj_get_child(main_screen, 1); }
+
 private:
+    static void page_gone_cb(lv_event_t *event)
+    {
+        static_cast<Probe *>(lv_event_get_user_data(event))->note("page gone");
+    }
+
     std::vector<std::string> trace_;
     SampleControls *controls_ = nullptr;        /* nullptr when the app is closed */
     LvglMemory memory_;
@@ -95,11 +105,32 @@ static void release_sample(const app_resource_t *)
 static const app_resource_t s_resource = { "Sample", acquire_sample, release_sample, NULL };
 static const app_resource_t *const s_resources[] = { &s_resource, NULL };
 
-static const AppDescription &description()
+static AppDescription sample_on(AppFrame frame)
 {
-    static const AppDescription sample = sample_app(
+    AppDescription sample = sample_app(
         [](const AppContext &context) { return create_sample(context, s_probe); }, s_resources);
+    sample.frame = frame;
     return sample;
+}
+
+struct Opening {
+    const char *action;
+    const AppDescription app;
+    bool is_without_memory;
+};
+
+/* The descriptions stay where they are, because the shell uses the one of the open app. */
+static const Opening *find_opening(const std::string &action)
+{
+    static const Opening openings[] = {
+        { "open", sample_on(AppFrame::TitledPage), false },
+        { "open_whole_screen", sample_on(AppFrame::WholeScreen), false },
+        { "open_without_memory", sample_on(AppFrame::TitledPage), true },
+    };
+    for (const Opening &known : openings) {
+        if (action == known.action) return &known;
+    }
+    return nullptr;
 }
 
 static const char *work_state()
@@ -117,7 +148,7 @@ static int count_timers()
 }
 
 /* As a tap would: a wake ignores taps for a moment, so it waits until that has passed. */
-static void open_sample(bool is_without_memory)
+static void open_sample(const Opening &opening)
 {
 #if FACTORY_WATCH_UI
     web_ui_run([] { watch_shell_wake(); });
@@ -127,12 +158,12 @@ static void open_sample(bool is_without_memory)
         if (is_guarded) std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
 #endif
-    web_ui_run([is_without_memory] {
-        s_probe.start(is_without_memory);
+    web_ui_run([&opening] {
+        s_probe.start(opening.is_without_memory);
 #if FACTORY_WATCH_UI
-        watch_shell_launch(description(), WATCH_VIEW_FACE);
+        watch_shell_launch(opening.app, WATCH_VIEW_FACE);
 #else
-        ui_launch_app(description());
+        ui_launch_app(opening.app);
 #endif
     });
 }
@@ -141,14 +172,19 @@ static void answer_trace(web_req_t *r)
 {
     std::vector<std::string> trace;
     std::string work;
-    int timers = 0;
-    if (!tools_on_ui(r, [&] { trace = s_probe.trace(); work = work_state(); timers = count_timers(); })) return;
+    int timers = 0, on_tile = 0;
+    if (!tools_on_ui(r, [&] {
+        trace = s_probe.trace();
+        work = work_state();
+        timers = count_timers();
+        on_tile = (int)lv_obj_get_child_count(Probe::tile());
+    })) return;
     std::string json = "{\"trace\":[";
     for (size_t i = 0; i < trace.size(); i++) {
         if (i) json += ',';
         web_json_str(json, trace[i].c_str());
     }
-    json += "],\"timers\":" + tools_int(timers) + ",\"work\":";
+    json += "],\"timers\":" + tools_int(timers) + ",\"on_tile\":" + tools_int(on_tile) + ",\"work\":";
     web_json_str(json, work.c_str());
     web_resp_json(r, 200, json + "}");
 }
@@ -165,6 +201,7 @@ static const struct {
     void (*run)(SampleControls &controls);
 } s_actions[] = {
     { "page", [](SampleControls &controls) { controls.push_page(); } },
+    { "field", [](SampleControls &controls) { controls.enter_field(); } },
     { "work", [](SampleControls &controls) { controls.start_work(); } },
     { "fail", [](SampleControls &controls) { controls.start_failing_work(); } },
     { "close", tap_close_twice },
@@ -188,10 +225,11 @@ bool web_sample_app_dev_handle(web_req_t *r)
     std::string body, action;
     if (!tools_read_json(r, body, 256)) return true;
     web_json_get_str(body, "action", action);
-    if (action == "open" || action == "open_without_memory") {
-        open_sample(action == "open_without_memory");
+    if (const Opening *opening = find_opening(action)) {
+        open_sample(*opening);
     } else if (!run_action(action)) {
-        web_resp_error(r, 400, "bad_request", "action: open, open_without_memory, page, work, fail or close");
+        web_resp_error(r, 400, "bad_request",
+                       "action: open, open_whole_screen, open_without_memory, page, field, work, fail or close");
         return true;
     }
     answer_trace(r);

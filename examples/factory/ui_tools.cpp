@@ -1189,9 +1189,6 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_set_style_border_width(back_btn, 1, 0);
     lv_obj_set_style_border_color(back_btn, UI_COLOR_DIVIDER, 0);
     lv_obj_align(back_btn, LV_ALIGN_LEFT_MID, 0, 0);
-#if FACTORY_HAS_TOUCH_INPUT
-    lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
-#endif
 
     lv_obj_t *back_label = lv_label_create(back_btn);
     lv_label_set_text(back_label, LV_SYMBOL_LEFT);
@@ -1270,19 +1267,23 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
 
     /* Store root page reference in content's user_data for proper cleanup */
     lv_obj_set_user_data(content, page);
-    if (back_cb) {
-        ui_enable_edge_swipe_back(page, back_btn);
-    }
     if (hw_get_nav_auto_hide_enabled()) {
         ui_app_page_enable_nav_auto_hide(content, 3000);
     }
-#if defined(ARDUINO_T_LORA_PAGER)
-    if (back_cb) {
-        ui_app_page_enable_keyboard_navigation(page, back_btn);
-    }
-#endif
+    ui_enable_page_back(page, back_btn);
 
     return content;
+}
+
+void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn)
+{
+#if FACTORY_HAS_TOUCH_INPUT
+    lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
+#endif
+    ui_enable_edge_swipe_back(page, back_btn);
+#if defined(ARDUINO_T_LORA_PAGER)
+    ui_app_page_enable_keyboard_navigation(page, back_btn);
+#endif
 }
 
 const char *ui_app_title(void)

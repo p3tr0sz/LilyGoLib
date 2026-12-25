@@ -116,7 +116,7 @@ struct AppDescription {
     AppCategory category;                        // from a fixed list; the shell picks colour and order
     const void *icon;                            // an LVGL image source
     AppInstance (*create)(const AppContext &);   // called only when the app opens
-    AppFrame frame;                              // TitledPage: the shell draws title bar and page
+    AppFrame frame;                              // TitledPage: with a title bar; WholeScreen: without
     bool (*is_available)();                      // does this watch have the hardware?
     const app_resource_t *const *resources;      // radios and services, as today
     const AppBuffer *buffers;                    // working memory, given before opening
@@ -163,8 +163,9 @@ The build has no run-time type information, so the shell cannot ask an object wh
 `AppInstance`. `create()` in the description returns this struct.
 
 - **The shell owns gestures.** It recognises the back swipe, moves the page and calls `handle_back()`. `true`
-  means handled inside, for example a closed sub-page. Otherwise the shell closes the app. An app never detects
-  the swipe or calls `menu_show()`.
+  means handled inside, for example a mode that was left. Otherwise the shell closes the app. This is the same on a
+  titled page and on the whole screen, and for the back key or encoder of a board without touch. An app never
+  detects the swipe or calls `menu_show()`.
 - Sliders, text fields and lists keep their own drags, by the rules already in `ui_navigation.cpp`.
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
@@ -182,10 +183,11 @@ close does nothing until an app is opened again.
 | No app open, also after a successful close | Does nothing: nothing destroyed, no resource given back, launcher not redrawn |
 | Request not accepted (no memory for it, or not on the UI thread) | The app stays open and unchanged, a line is logged, and a later request works |
 
-1. **Once per opening:** the app is destroyed, its page removed, its resources given back and the launcher shown, in
-   this order and exactly once, whichever way it closes: back, a button of the app, the shell, or a failed start.
+1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its resources
+   given back and the launcher shown, in this order and exactly once, whichever way it closes: back, a button of the
+   app, the shell, or a failed start.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
-   A request from the app's destructor does nothing.
+   A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
    is the same app.
 4. **UI thread only:** the state is a plain variable. Other tasks post to the UI job queue. An atomic flag would not
@@ -194,6 +196,9 @@ close does nothing until an app is opened again.
    merged:
    - Its destructor gives back everything it took: tasks, timers, files, radios, callbacks, memory. Nothing of the app
      runs or is called afterwards, and a late result is dropped.
+   - It does not listen for `LV_EVENT_DELETE` or `LV_EVENT_ALL`: its page is deleted after it is destroyed, so such a
+     callback would use a destroyed app. The structure check refuses both.
+   - Its LVGL callbacks do not throw. LVGL is C: on the watch nothing can catch it there, and the firmware ends.
    - The destructor does not throw, and waits for its own tasks only with a time limit.
    - Stopping its own parts is idempotent: stopping what never started or has already stopped does nothing.
    - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.

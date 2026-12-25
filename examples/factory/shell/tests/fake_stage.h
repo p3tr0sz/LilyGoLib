@@ -17,10 +17,15 @@ typedef std::vector<std::string> Trace;
 Trace &trace();
 size_t times_traced(const char *entry);
 void press_back();              /* on the page made last, as LVGL would, even if it is gone */
+extern std::function<void()> s_while_releasing;     /* the app's callbacks that LVGL calls then */
 
 class FakeStage final : public AppStage {
 public:
-    FakeStage() { trace().clear(); }
+    FakeStage()
+    {
+        trace().clear();
+        s_while_releasing = [] {};
+    }
 
     bool is_ui_thread() override { return !is_other_thread; }
     void log_refused(const char *call, const char *reason) override
