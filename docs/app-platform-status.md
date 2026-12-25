@@ -47,6 +47,13 @@ Next, in this order:
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
+- **Review until nothing is found.** This holds for every unit, and for every session:
+  1. A reviewer that did not write the unit reports its findings.
+  2. An agent fixes all of them, minor ones too, each bug with a test that fails without the fix.
+  3. A new reviewer checks the fixes and then the whole unit again.
+  4. Repeat 2 and 3 until a review reports no findings. Only then is the unit merged.
+  A finding is never dropped silently. If it is wrong or cannot be fixed in the unit, the reason is written below under
+  "Review findings not fixed" and the user is told; the next reviewer gets that list.
 - Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
   cases, the reviewer looks for missing ones, and a unit without them is not merged.
 - New agents run with raised thinking effort, set explicitly when they are started: high for implementers, extra high
@@ -113,6 +120,10 @@ On the watch:
   desktop on.
 
 With a real card: none yet.
+
+## Review findings not fixed
+
+None yet.
 
 ## Known problems found on the way
 
