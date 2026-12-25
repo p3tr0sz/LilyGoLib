@@ -45,6 +45,19 @@ TEST(sample_work_stops_while_busy)
     EXPECT_TRUE(work.stop());
 }
 
+TEST(sample_work_that_waits_is_woken_by_stop)
+{
+    std::atomic<bool> is_waiting(false);
+    BackgroundWork work(PLENTY);
+    work.start([&](StopSign &stop) {
+        is_waiting = true;
+        return until_stopped(stop);
+    });
+    while (!is_waiting) std::this_thread::yield();
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));     /* for the last step into the wait */
+    EXPECT_TRUE(work.stop());
+}
+
 TEST(sample_work_refuses_a_second_start_while_busy)
 {
     BackgroundWork work(PLENTY);
