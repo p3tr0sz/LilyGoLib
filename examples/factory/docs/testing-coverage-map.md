@@ -70,6 +70,8 @@ full runs. See the `web-testing-gotchas` memory.
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
+  `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps".
+- **Only the watch:** the Walkie's push-to-talk button; the simulator has no Walkie.
 
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config

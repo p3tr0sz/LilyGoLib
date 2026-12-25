@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Arranging the app list: a row lifted by its handle is always put down again, also when the finger
+// makes a back swipe that is too short; dragging it still moves it.
+//
+//   node tools/app_list_drag_test.mjs <simulator binary> <port> [<folder for pictures>]
+import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
+
+const [program, port, pictures = null] = process.argv.slice(2);
+const SETTLED_MS = 1500;
+const HANDLE_X = 390;
+const ROWS_Y = [146, 242, 338];                        // Stopwatch, Timer and Alarm, with the list at its top
+const PAST_IT = 30;                                    // a row moves once it passes the middle of the next
+const checks = new Checks();
+
+// The list, its category Clock, "Arrange apps". Returns the picture once each
+// row was lifted and put down: that scrolls the list to its top and changes the row's shade.
+async function arrangeClockApps(watch) {
+  const settled = async (touch) => { await touch; await sleep(SETTLED_MS); };
+  for (let i = 0; i < 5; i++) await settled(watch.swipe(250, 380, 250, 30));
+  await settled(watch.tap(250, 150));
+  await settled(watch.swipe(250, 380, 250, 30));
+  const without = await watch.picture('category');
+  await settled(watch.tap(250, 340));
+  const handles = await watch.picture('handles');
+  checks.check('the handles are shown', !looksLike(handles, without), 'nothing changed');
+  await settled(watch.swipe(250, 150, 250, 380));
+  for (const y of ROWS_Y) await settled(watch.tap(HANDLE_X, y));
+  return watch.picture('before');
+}
+
+await withFreshWatch({ program, port, pictures }, async (watch) => {
+  const before = await arrangeClockApps(watch);
+  const drag = async (name, y, x2, y2) => {
+    await watch.swipe(HANDLE_X, y, x2, y2);
+    await sleep(SETTLED_MS);
+    return watch.picture(name);
+  };
+
+  const swiped = await drag('swiped', ROWS_Y[0], HANDLE_X + 65, ROWS_Y[0]);
+  checks.check('a short back swipe from the handle puts the row down', looksLike(swiped, before), 'the screen changed');
+
+  const moved = await drag('moved', ROWS_Y[0], HANDLE_X, ROWS_Y[1] + PAST_IT);
+  checks.check('dragging the handle moves the row', !looksLike(moved, before), 'nothing changed');
+  const back = await drag('moved back', ROWS_Y[1], HANDLE_X, ROWS_Y[0] - PAST_IT);
+  checks.check('dragging it back restores the order', looksLike(back, before), 'the screen is not as before');
+});
+checks.exit();
