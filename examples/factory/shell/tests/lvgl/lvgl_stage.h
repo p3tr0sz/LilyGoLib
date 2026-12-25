@@ -1,0 +1,43 @@
+/**
+ * @file  lvgl_stage.h
+ * @brief A stage with real LVGL: a tile on the scripted screen, on which AppHost opens and closes apps.
+ *
+ * What the pages need from ui_tools.cpp is here too, without what needs hardware.
+ */
+#pragma once
+
+#include "shell/app_stage.h"
+#include "ui_kit/tests/lvgl/scripted_screen.h"
+
+/* What the back swipe and the back key click, on the page made last. */
+extern lv_obj_t *s_back_button;
+
+class LvglStage final : public AppStage {
+public:
+    LvglStage();
+    ~LvglStage();
+
+    bool is_ui_thread() override { return true; }
+    void log_refused(const char *, const char *) override { refusals++; }
+    bool run_soon(void (*job)(void *), void *user_data) override;
+
+    lv_obj_t *area() override { return tile; }
+    bool take_resources(const AppDescription &) override { return true; }
+    void say_refused(const AppDescription &, const char *) override { refusals++; }
+    void before_build(const AppDescription &) override;
+    void show_app() override {}
+    void give_back_resources() override {}
+    void show_launcher() override;
+    void clear_area() override { lv_obj_clean(tile); }
+    void say_app_stopped(const AppDescription &) override { stopped++; }
+
+
+    ScriptedScreen &screen;
+    lv_obj_t *tile;
+    lv_group_t *launcher_group;
+    lv_obj_t *launcher_icon;            /* below the tile, focused whenever no app is open */
+    bool has_touch = true;              /* false: an encoder is all there is to go back with */
+    int icon_taps = 0;
+    int refusals = 0;
+    int stopped = 0;
+};

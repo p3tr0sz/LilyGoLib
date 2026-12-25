@@ -363,7 +363,7 @@ static void back_event_handler(lv_event_t *e)
 /* ── Enter ── */
 void ui_ir_player_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "IR Player", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* Ensure SD card is mounted */
     if (!hw_is_sd_insert()) {

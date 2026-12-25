@@ -704,7 +704,7 @@ static void create_keyboard_monitor_ui()
 void ui_keyboard_enter(lv_obj_t *parent)
 {
     reset_monitor_state();
-    page_container = ui_create_app_page(parent, "Keyboard", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     create_keyboard_monitor_ui();
 
     if (!hw_has_keyboard()) {

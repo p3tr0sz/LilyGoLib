@@ -22,7 +22,7 @@
 struct AppRamRow {
     char app[32];
     uint32_t opens;
-    uint32_t refusals;             /* its resources did not fit or were busy */
+    uint32_t refusals;             /* its resources were busy, or its memory did not fit */
     uint32_t failures;             /* allocations that failed while it was open */
     uint32_t counted;              /* closes whose change counts; without any, the changes below are 0 */
     int32_t last_free, worst_free;           /* bytes; negative is RAM that did not come back */

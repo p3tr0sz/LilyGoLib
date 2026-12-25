@@ -20,7 +20,7 @@ void ram_watch_set_observer(AppRamObserver *observer);
 
 void ram_watch_app_opened(const char *app);
 
-/* The app could not take its resources and did not open. Does nothing unless one was opened. */
+/* The app did not get its resources or its memory and did not open. Does nothing unless one was opened. */
 void ram_watch_app_refused(const char *reason);
 
 /* Does nothing unless an app was opened. */

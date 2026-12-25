@@ -240,7 +240,7 @@ static void back_event_handler(lv_event_t *e)
 /* ── Enter ── */
 void ui_ir_recorder_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "IR Recorder", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* Switch to receive mode */
     hw_ir_function_select(false);

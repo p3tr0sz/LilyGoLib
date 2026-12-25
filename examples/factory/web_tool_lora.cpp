@@ -22,7 +22,7 @@
 #define MAX_PAYLOAD     255
 #define TX_QUEUE        8       /* packets waiting while one is on air (SF12 takes seconds) */
 
-static const char *const APPS[] = { "LoRa", "Walkie", "Sub-G", "LoRaWAN", NULL };
+static const char *const APPS[] = { "lora-hub", "walkie-talkie", "sub-ghz", "lorawan", NULL };
 static const float BANDWIDTHS[] = { 7.8f, 10.4f, 15.6f, 20.8f, 31.25f, 41.7f, 62.5f, 125, 250, 500 };
 
 /* UI thread */

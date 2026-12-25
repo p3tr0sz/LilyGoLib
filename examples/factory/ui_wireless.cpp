@@ -7,7 +7,7 @@
  * 
  */
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* wifi_app_resources, the saved Wi-Fi switch */
+#include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
 #include "web_provision.h"
 
 #include <algorithm>
@@ -514,7 +514,7 @@ static void connect_selected_cb(lv_event_t *e)
 
     const wifi_scan_params_t &ap = scan_results[selected_index];
     if (ap.ssid[0] == '\0') {
-        ui_msg_pop_up("WiFi", "Hidden SSID cannot be joined from scan list.");
+        ui_msg_pop_up(ui_app_title(), "Hidden SSID cannot be joined from scan list.");
         return;
     }
 
@@ -524,7 +524,7 @@ static void connect_selected_cb(lv_event_t *e)
         pwd = connect_password_ta ? lv_textarea_get_text(connect_password_ta) : "";
         snprintf(wifi_password, sizeof(wifi_password), "%s", pwd ? pwd : "");
         if (strlen(wifi_password) < 8) {
-            ui_msg_pop_up("WiFi", "Password must be at least 8 characters.");
+            ui_msg_pop_up(ui_app_title(), "Password must be at least 8 characters.");
             return;
         }
         pwd = wifi_password;
@@ -1252,7 +1252,7 @@ static void prov_start_cb(lv_event_t *e)
 
 void ui_wireless_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "WiFi", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "Connection");
     /* The saved switch, not the link: a station that is between networks is still switched on. */
@@ -1337,5 +1337,4 @@ app_t ui_wireless_main = {
     .setup_func_cb = ui_wireless_enter,
     .exit_func_cb = ui_wireless_exit,
     .user_data = nullptr,
-    .resources = wifi_app_resources,
 };

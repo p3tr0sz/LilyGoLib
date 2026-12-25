@@ -12,6 +12,8 @@
 #include <lvgl_private.h>
 #endif
 #include "ui_define.h"
+#include "ui_watch_shell.h"
+#include "shell/app_host.h"
 
 ui_styles_t ui_styles;
 
@@ -288,6 +290,8 @@ void ui_theme_apply(void)
 
     /* Update page indicator dots (uses direct inline colors) */
     update_page_indicator();
+
+    ui_app_host().theme_changed();
 
     lv_refr_now(NULL);
 }

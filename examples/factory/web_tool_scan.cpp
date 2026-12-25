@@ -11,7 +11,7 @@
 #include <algorithm>
 #include <mutex>
 
-static const char *const BLE_APPS[] = { "BLE Scan", "BLE HID", NULL };
+static const char *const BLE_APPS[] = { "ble-scan", "ble-hid", NULL };
 
 /* One scanner's state; T is the hardware's result type. */
 template <typename T>

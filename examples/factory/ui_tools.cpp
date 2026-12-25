@@ -7,6 +7,8 @@
  *
  */
 #include "ui_define.h"
+#include "ui_watch_shell.h"
+#include "shell/app_host.h"
 
 LV_FONT_DECLARE(font_alibaba_12);
 LV_FONT_DECLARE(font_alibaba_24);
@@ -530,67 +532,6 @@ bool ui_soft_keyboard_should_open(void)
 #else
     return false;
 #endif
-}
-
-void ui_soft_keyboard_restore(ui_soft_keyboard_lift_t *lift)
-{
-    if (!lift || !lift->lifted_obj) return;
-
-    lv_obj_t *obj = lift->lifted_obj;
-    lv_obj_t *parent = lift->original_parent;
-    if (lv_obj_is_valid(obj) && parent && lv_obj_is_valid(parent) && lv_obj_get_parent(obj) != parent) {
-        lv_obj_set_parent(obj, parent);
-        if (lift->original_index >= 0) {
-            lv_obj_move_to_index(obj, lift->original_index);
-        }
-        lv_obj_set_width(obj, LV_PCT(100));
-        lv_obj_update_layout(parent);
-    }
-    lift->lifted_obj = NULL;
-    lift->original_parent = NULL;
-    lift->original_index = -1;
-}
-
-void ui_soft_keyboard_show(lv_obj_t *keyboard, lv_obj_t *textarea,
-                           lv_obj_t *lift_obj, ui_soft_keyboard_lift_t *lift)
-{
-    if (!ui_soft_keyboard_should_open() || !keyboard || !textarea) return;
-
-    if (lv_obj_get_parent(keyboard) != lv_layer_top()) {
-        lv_obj_set_parent(keyboard, lv_layer_top());
-    }
-    lv_keyboard_set_textarea(keyboard, textarea);
-    lv_obj_set_size(keyboard, LV_PCT(100), LV_PCT(45));
-    lv_obj_align(keyboard, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_remove_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_update_layout(keyboard);
-
-    if (lift && lift_obj) {
-        if (lift->lifted_obj && lift->lifted_obj != lift_obj) {
-            ui_soft_keyboard_restore(lift);
-        }
-        if (!lift->lifted_obj) {
-            lift->lifted_obj = lift_obj;
-            lift->original_parent = lv_obj_get_parent(lift_obj);
-            lift->original_index = lv_obj_get_index(lift_obj);
-        }
-        if (lv_obj_get_parent(lift_obj) != lv_layer_top()) {
-            lv_obj_set_parent(lift_obj, lv_layer_top());
-        }
-        lv_obj_set_width(lift_obj, LV_PCT(100));
-        lv_obj_align(lift_obj, LV_ALIGN_BOTTOM_MID, 0, -lv_obj_get_height(keyboard));
-        lv_obj_move_foreground(lift_obj);
-    }
-    lv_obj_move_foreground(keyboard);
-}
-
-void ui_soft_keyboard_hide(lv_obj_t *keyboard, ui_soft_keyboard_lift_t *lift)
-{
-    if (keyboard && lv_obj_is_valid(keyboard)) {
-        lv_keyboard_set_textarea(keyboard, NULL);
-        lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
-    }
-    ui_soft_keyboard_restore(lift);
 }
 
 static void ui_dropdown_encoder_guard_event_cb(lv_event_t *e)
@@ -1187,9 +1128,6 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_set_style_border_width(back_btn, 1, 0);
     lv_obj_set_style_border_color(back_btn, UI_COLOR_DIVIDER, 0);
     lv_obj_align(back_btn, LV_ALIGN_LEFT_MID, 0, 0);
-#if FACTORY_HAS_TOUCH_INPUT
-    lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
-#endif
 
     lv_obj_t *back_label = lv_label_create(back_btn);
     lv_label_set_text(back_label, LV_SYMBOL_LEFT);
@@ -1268,19 +1206,34 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
 
     /* Store root page reference in content's user_data for proper cleanup */
     lv_obj_set_user_data(content, page);
-    if (back_cb) {
-        ui_enable_edge_swipe_back(page, back_btn);
-    }
     if (hw_get_nav_auto_hide_enabled()) {
         ui_app_page_enable_nav_auto_hide(content, 3000);
     }
-#if defined(ARDUINO_T_LORA_PAGER)
-    if (back_cb) {
-        ui_app_page_enable_keyboard_navigation(page, back_btn);
-    }
-#endif
+    ui_enable_page_back(page, back_btn);
 
     return content;
+}
+
+void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn)
+{
+#if FACTORY_HAS_TOUCH_INPUT
+    lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
+#endif
+    ui_enable_edge_swipe_back(page, back_btn);
+#if defined(ARDUINO_T_LORA_PAGER)
+    ui_app_page_enable_keyboard_navigation(page, back_btn);
+#endif
+}
+
+const char *ui_app_title(void)
+{
+    const AppDescription *app = ui_app_host().current_app();
+    return app ? app->name : "";
+}
+
+lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb)
+{
+    return ui_create_app_page(parent, ui_app_title(), back_cb);
 }
 
 void ui_destroy_app_page(lv_obj_t *content)
@@ -1496,6 +1449,7 @@ void ui_apply_style(uint8_t idx)
     ui_app_list_restyle();
     watch_face_rebuild();
 #endif
+    ui_app_host().theme_changed();
 }
 
 /* Per-category accent. Hues chosen to stay distinct and legible on the dark

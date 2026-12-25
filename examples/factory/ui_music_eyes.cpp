@@ -718,7 +718,7 @@ void ui_music_eyes_enter(lv_obj_t *parent)
     clear_references();
     set_low_power_mode_flag(false);
 
-    page_container = ui_create_app_page(parent, "Music Eyes", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_style_pad_all(page_container, 0, 0);
     lv_obj_set_style_pad_row(page_container, 0, 0);
     lv_obj_remove_flag(page_container, LV_OBJ_FLAG_SCROLLABLE);

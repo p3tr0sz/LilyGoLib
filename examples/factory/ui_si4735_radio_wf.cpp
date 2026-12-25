@@ -257,7 +257,7 @@ static lv_obj_t *make_btn(lv_obj_t *parent, const char *txt, lv_color_t bg, lv_e
 /* ── Enter (auto-start) ── */
 void ui_si4735_radio_wf_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Radio+WF", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* Init waterfall */
     if (!wf_alloc_pixels()) {

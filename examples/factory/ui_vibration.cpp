@@ -58,7 +58,7 @@ static void back_event_cb(lv_event_t *e)
 void ui_vibration_enter(lv_obj_t *parent)
 {
     const uint8_t effect = hw_get_haptic_effect();
-    page_container = ui_create_app_page(parent, "Vibration", back_event_cb);
+    page_container = ui_create_main_page(parent, back_event_cb);
 
 #if FACTORY_WATCH_UI
     /* One job: pick how a tap feels. The chip name, "Online" and the library

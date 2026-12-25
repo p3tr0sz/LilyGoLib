@@ -28,9 +28,3 @@ uint32_t app_groups_list(const char *const *categories, uint32_t apps,
 /* The apps of one category, as indexes into `categories`, in list order. Returns how many. */
 uint32_t app_group_members(const char *const *categories, uint32_t apps, const char *category,
                            uint32_t *out, uint32_t max);
-
-/* The person reordered one category: `ids` holds every app's id in list order, `group_ids` the
- * category's ids in their new order. The category's apps keep the places the category had in the
- * whole list and take the new order among themselves; every other app stays where it was. */
-void app_group_reorder(uint32_t *ids, const char *const *categories, uint32_t apps,
-                       const char *category, const uint32_t *group_ids, uint32_t group_count);

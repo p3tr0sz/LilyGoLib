@@ -47,13 +47,13 @@ struct Heard final : MemoryListener {
     }
 };
 
-struct Watch {
+struct TrackerBench {
     Heard heard;
     MemoryTracker tracker{probe, heard, { 1000, 20000, 4000, kRoomToTell }};
     uint32_t now_ms = 0;
 
-    Watch() { s_ram = { 50000, 30000 }; }
-    ~Watch() { s_at_look = nullptr; }
+    TrackerBench() { s_ram = { 50000, 30000 }; }
+    ~TrackerBench() { s_at_look = nullptr; }
     void run_for(uint32_t ms)
     {
         for (const uint32_t end = now_ms + ms; now_ms < end; now_ms += 50) tracker.poll(now_ms);

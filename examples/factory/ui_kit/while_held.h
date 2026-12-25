@@ -8,9 +8,10 @@
 
 struct WhileHeld {
     void (*started)();
-    void (*ended)();        /* Also without a start before it, and more than once per press */
+    void (*ended)();        /* Once after every start */
 };
 
-/* ended runs however the press ends: the finger is lifted, the control loses the touch, LVGL drops it (a back
- * swipe that started on the control), or the control is deleted. what must outlive the control. */
+/* ended runs however the press ends: the finger is lifted, the control loses the touch or the focus, LVGL drops
+ * it (a back swipe that started on the control), or the control is deleted. When an app closes, that is before
+ * the app is gone. what must outlive the control. */
 void while_held(lv_obj_t *obj, const WhileHeld &what);

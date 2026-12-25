@@ -469,7 +469,7 @@ static void campaign_fail_current(const char *reason)
 
 /* ---------------------------------------------------------------- API */
 
-static const char *const APPS[] = { "Deauth Flood", NULL };
+static const char *const APPS[] = { "deauth-flood", NULL };
 
 /* UI thread. */
 static std::string status_text(void)

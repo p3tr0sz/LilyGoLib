@@ -2360,7 +2360,7 @@ static lv_obj_t *create_led_preview_row(lv_obj_t *parent, const char *name, lv_o
 
 void ui_ws2812_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "LED Strip", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     set_low_power_mode_flag(false);
 
     if (hw_has_lora_hardware()) {

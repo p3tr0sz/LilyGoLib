@@ -8,39 +8,17 @@
  */
 #pragma once
 
-/* ── App registry (filled by register_app() in ui_main.cpp) ── */
-typedef struct {
-    const char *name;
-    const lv_img_dsc_t *icon;
-    app_t *app_func;
-    const char *category;   /* Filter chip in the app list: "WiFi", "NFC", … (never NULL) */
-} ui_app_entry_t;
+#include "core/app/app_order.h"
+#include "shell/app_catalog.h"
 
-/* The category a registered app name belongs to; "Tools" when it has no
- * explicit one. Keyed on the name passed to register_app() (before the
- * watch_name remap). Defined in ui_main.cpp (app_categories[]). */
-const char *ui_app_category_for(const char *name);
+class AppHost;
+/* The one open app (shell/app_host.h). */
+AppHost &ui_app_host();
 
-/* A one-line "what this does" for a registered app name, or NULL when none is
- * known. Shown under the name in the app list and as the body in the Help app.
- * Keyed on the name passed to register_app(). Defined in ui_main.cpp
- * (app_help[]). The web desktop's "?" button has its own copy in
- * /sd/web/help.txt, which describes the web windows rather than these screens. */
-const char *ui_app_help_for(const char *name);
-
-/* The name an app was registered under (register_app) for the name the registry shows: the watch
- * renames a few ("BLE Scan" shows as "BLE Scanner", watch_app_names in ui_main.cpp). Any other
- * name comes back unchanged. */
-const char *ui_app_register_name(const char *name);
-
-uint32_t ui_app_registry_count(void);
-const ui_app_entry_t *ui_app_registry_get(uint32_t index);
-const ui_app_entry_t *ui_app_registry_find(const char *name);
-
-/* Take the app's resources (app_t.resources), build it on the app tile and switch to it.
+/* Take the app's resources, build it on the app tile and switch to it.
  * false: it was not opened and nothing changed on screen (its resources were refused, or the
  * screen is off); true otherwise — also when setup failed and the launcher went back. */
-bool ui_launch_app(app_t *app);
+bool ui_launch_app(const AppDescription &app);
 
 #if FACTORY_WATCH_UI
 
@@ -54,7 +32,7 @@ typedef enum {
 
 /* Shell (ui_watch_shell.cpp) */
 void watch_shell_setup(lv_obj_t *home_tile);
-void watch_shell_launch(app_t *app, watch_view_t return_view);
+void watch_shell_launch(const AppDescription &app, watch_view_t return_view);
 void watch_shell_on_app_exit(void);
 void watch_shell_poll(void);
 void watch_shell_show_face(bool anim);
@@ -80,11 +58,9 @@ void watch_face_rebuild(void);   /* After the slot settings change */
 watch_slot_setting_t watch_face_slot_resolved(uint8_t index);
 
 /* Face editor and lock screen pages (ui_watch_face_edit.cpp) */
-uint32_t watch_app_name_hash(const char *name);
-const ui_app_entry_t *watch_app_find_by_hash(uint32_t hash);
 /* Apps in the app list's order (the person's saved order, then the rest);
  * returns how many it wrote to out. */
-uint32_t watch_app_list_order(const ui_app_entry_t **out, uint32_t max);
+size_t watch_app_list_order(const AppDescription **out, size_t max);
 /* The category order ("All" first), shared with the face-corner picker so
  * its sections match the app list. Writes the entry count to *count. */
 const char *const *watch_app_category_order(uint32_t *count);

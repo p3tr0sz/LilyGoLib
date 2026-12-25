@@ -194,8 +194,8 @@ static void settings_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     hw_feedback();
-    const ui_app_entry_t *entry = ui_app_registry_find("Settings");
-    if (entry) watch_shell_launch(entry->app_func, WATCH_VIEW_FACE);
+    const AppDescription *settings = app_catalog().find("settings");
+    if (settings) watch_shell_launch(*settings, WATCH_VIEW_FACE);
 }
 
 /* ── Build ── */

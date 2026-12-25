@@ -97,7 +97,7 @@ static void back_event_handler(lv_event_t *event)
 
 void ui_trackball_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Trackball", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *preview_card = ui_create_card(page_container, "Movement");
     lv_obj_remove_flag(preview_card, LV_OBJ_FLAG_SCROLLABLE);

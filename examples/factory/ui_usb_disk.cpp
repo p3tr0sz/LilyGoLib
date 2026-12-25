@@ -356,7 +356,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_usb_disk_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "USB Disk", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     ensure_sd_ready();
     lilygo_usb_msc_select_backend(LILYGO_USB_MSC_BACKEND_SD);

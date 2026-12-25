@@ -507,7 +507,7 @@ static void create_track_canvas(lv_obj_t *card)
 
 void ui_track_logger_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Track Log", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "Status");
     labels.status = lv_label_create(card);

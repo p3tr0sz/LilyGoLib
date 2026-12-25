@@ -510,7 +510,7 @@ static void show_sensor_unavailable_msgbox(void)
     static const char *btns[] = {"OK", ""};
     sensor_unavailable_msgbox = create_msgbox(
                                     lv_scr_act(),
-                                    "Sensor",
+                                    ui_app_title(),
                                     "Magnetometer not detected.",
                                     btns,
                                     sensor_unavailable_msgbox_cb,
@@ -527,7 +527,7 @@ void ui_compass_enter(lv_obj_t *parent)
     hw_mag_enable(true);
     reset_compass_filter();
 
-    page_container = ui_create_app_page(parent, "Compass", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     create_calibration_status_widgets((lv_obj_t *)lv_obj_get_user_data(page_container));
 
     bool small = is_screen_small();

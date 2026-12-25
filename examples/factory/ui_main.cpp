@@ -11,53 +11,16 @@
 #include "ui_watch_shell.h"
 #include "lifecycle/open_app_lease.h"
 #include "lifecycle/ram_watch.h"
+#include "lifecycle/lifecycle_log.h"
 #include "lifecycle/platform/ui_resource_notice.h"
-#if defined(ARDUINO)
-#include "esp_arduino_version.h"
-#endif
+#include "apps/app_list.h"
+#include "shell/app_catalog.h"
+#include "shell/app_grid_label.h"
+#include "shell/app_host.h"
+#include <thread>
 #include <math.h>
 
-LV_IMG_DECLARE(img_microphone);
-LV_IMG_DECLARE(img_ir_remote);
-LV_IMG_DECLARE(img_music);
-LV_IMG_DECLARE(img_wifi);
-LV_IMG_DECLARE(img_configuration);
-LV_IMG_DECLARE(img_scan);
-LV_IMG_DECLARE(img_sdcard);
-LV_IMG_DECLARE(img_mic);
-LV_IMG_DECLARE(img_radio);
-LV_IMG_DECLARE(img_gps);
-LV_IMG_DECLARE(img_power);
-LV_IMG_DECLARE(img_monitoring);
-LV_IMG_DECLARE(img_keyboard);
-LV_IMG_DECLARE(img_gyroscope);
-LV_IMG_DECLARE(img_bluetooth);
-LV_IMG_DECLARE(img_test);
-LV_IMG_DECLARE(img_si4735);
-LV_IMG_DECLARE(img_track);
-LV_IMG_DECLARE(img_compass);
-LV_IMG_DECLARE(img_nfc);
 LV_IMG_DECLARE(img_batter_low);
-LV_IMG_DECLARE(img_walkie);
-LV_IMG_DECLARE(img_ir_recv);
-LV_IMG_DECLARE(img_led);
-LV_IMG_DECLARE(img_face);
-
-LV_IMG_DECLARE(img_temperature);
-LV_IMG_DECLARE(img_file_manager);
-LV_IMG_DECLARE(img_game);
-LV_IMG_DECLARE(img_lorawan);
-LV_IMG_DECLARE(img_gps_track);
-
-LV_IMG_DECLARE(img_qrcode);
-LV_IMG_DECLARE(img_tools);
-LV_IMG_DECLARE(img_wireless);
-LV_IMG_DECLARE(img_energy);
-LV_IMG_DECLARE(img_clock);
-LV_IMG_DECLARE(img_watch_stopwatch);
-LV_IMG_DECLARE(img_watch_timer);
-LV_IMG_DECLARE(img_network_radio);
-LV_IMG_DECLARE(img_usb);
 
 LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_60);
@@ -65,7 +28,6 @@ LV_FONT_DECLARE(font_alibaba_100);
 
 #define DEVICE_CAN_SLEEP                (LV_OBJ_FLAG_USER_1)
 #define SCREEN_TIMEOUT 10000
-#define GRID_MAX_APPS  48
 
 #if defined(USING_TOUCHPAD) || defined(USING_INPUT_DEV_TOUCHPAD) || defined(HAS_TOUCHSCREEN)
 #define LOCKSCREEN_HAS_TOUCH_UNLOCK 1
@@ -87,12 +49,6 @@ static lv_obj_t *clock_page;
 static lv_timer_t *disp_timer = NULL;
 static lv_timer_t *dev_timer = NULL;
 static uint32_t disp_time_ms = 0;
-
-/* ── App registry for grid layout ── */
-typedef ui_app_entry_t app_entry_t;
-
-static app_entry_t app_registry[GRID_MAX_APPS];
-static uint32_t app_count = 0;
 
 /* Grid layout computed values */
 static uint32_t grid_cols = 3;
@@ -642,27 +598,6 @@ static void show_tile(uint32_t row, lv_dir_t from)
     if (changes) ui_screen_wipe_start(from);
 }
 
-void menu_show()
-{
-    /* Every app's way out, after its own cleanup: the scan has stopped, now Bluetooth goes. */
-    open_app_lease_return();
-    ram_watch_app_closed();     /* what the app and its resources gave back */
-    hw_crash_note_app(NULL);
-    set_default_group(menu_g);
-#if FACTORY_WATCH_UI
-    watch_shell_on_app_exit();
-#endif
-    // lv_obj_t *menu_tile = lv_obj_get_child(main_screen, 0);
-    // if (menu_tile) {
-    //     lv_tileview_set_tile(main_screen, menu_tile, LV_ANIM_ON);
-    // }
-    show_tile(0, LV_DIR_LEFT);   /* back is a rightward swipe: the launcher comes in from the left */
-    lv_timer_resume(disp_timer);
-    if (status_bar_timer) lv_timer_resume(status_bar_timer);
-    lv_disp_trig_activity(NULL);
-    hw_feedback();
-}
-
 void menu_hidden()
 {
     // lv_obj_t *app_tile = lv_obj_get_child(main_screen, 1);
@@ -720,15 +655,6 @@ void update_page_indicator(void)
     }
 }
 
-static const char *app_name_of(app_t *app)
-{
-    for (uint32_t i = 0; i < ui_app_registry_count(); i++) {
-        const ui_app_entry_t *entry = ui_app_registry_get(i);
-        if (entry->app_func == app) return entry->name;
-    }
-    return "";
-}
-
 /* An app that stopped: say so on a full-screen message over the face
  * (watch-ux-guidelines.md 7.2). `restarted` when the watch had to restart. */
 static void show_app_stopped(const char *name, bool restarted)
@@ -743,62 +669,127 @@ static void show_app_stopped(const char *name, bool restarted)
                   "Back on the watch face.");
 }
 
-/* What the app holds while it is open (app_t.resources), taken before anything changes on
- * screen. Refused: the app does not open. menu_show() gives it back. */
-static bool take_app_resources(app_t *app, const char *name)
+/* The task that runs LVGL, noted in setupGui(). */
+#ifdef ARDUINO
+static TaskHandle_t ui_task = NULL;
+#else
+static std::thread::id ui_task;
+#endif
+
+/* What the watch does around an app, in the order AppHost asks for it (shell/app_host.h). */
+class WatchStage final : public AppStage {
+public:
+    bool is_ui_thread() override
+    {
+#ifdef ARDUINO
+        return xTaskGetCurrentTaskHandle() == ui_task;
+#else
+        return std::this_thread::get_id() == ui_task;
+#endif
+    }
+
+    void log_refused(const char *call, const char *reason) override
+    {
+        char line[96];
+        snprintf(line, sizeof(line), "app host: %s refused, %s", call, reason);
+        lifecycle_log(line);
+    }
+
+    bool run_soon(void (*job)(void *), void *user_data) override
+    {
+        return lv_async_call(job, user_data) == LV_RESULT_OK;
+    }
+
+    lv_obj_t *area() override
+    {
+        return lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN) ? nullptr : lv_obj_get_child(main_screen, 1);
+    }
+
+    bool take_resources(const AppDescription &app) override
+    {
+        ram_watch_app_opened(app.name);     /* the Memory page shows it */
+        resource_error_t error;
+        if (open_app_lease_take(app.name, app.resources, &error)) return true;
+        say_refused(app, error.message);
+        return false;
+    }
+
+    void say_refused(const AppDescription &app, const char *reason) override
+    {
+        ram_watch_app_refused(reason);
+        ui_resource_notice_show(app.name, reason);
+    }
+
+    void before_build(const AppDescription &app) override
+    {
+        set_default_group(app_g);
+        hw_feedback();
+        /* Remembered across a crash restart, so the face can say which app it was. */
+        hw_crash_note_app(app.id);
+        /* Vivid/Expressive: the app wears its category accent while it's open. */
+        ui_app_accent_push(app_category_name(app.category));
+    }
+
+    void show_app() override { menu_hidden(); }
+
+    void give_back_resources() override
+    {
+        open_app_lease_return();
+        ram_watch_app_closed();     /* what the app and its resources gave back */
+        hw_crash_note_app(NULL);
+    }
+
+    void show_launcher() override
+    {
+        set_default_group(menu_g);
+#if FACTORY_WATCH_UI
+        watch_shell_on_app_exit();
+#endif
+        show_tile(0, LV_DIR_LEFT);  /* back is a rightward swipe: the launcher comes in from the left */
+        lv_timer_resume(disp_timer);
+        if (status_bar_timer) lv_timer_resume(status_bar_timer);
+        lv_disp_trig_activity(NULL);
+        hw_feedback();
+    }
+
+    void clear_area() override
+    {
+        lv_obj_clean(lv_obj_get_child(main_screen, 1));
+        hw_crash_note_app(NULL);
+        ui_app_accent_pop();        /* an app that threw while opening still restores the accent */
+    }
+
+    void say_app_stopped(const AppDescription &app) override
+    {
+#if FACTORY_WATCH_UI
+        watch_shell_show_face(false);
+#endif
+        show_app_stopped(app.name, false);
+    }
+};
+
+static WatchStage watch_stage;
+static AppHost app_host(watch_stage, app_heap());
+
+AppHost &ui_app_host()
 {
-    ram_watch_app_opened(name);
-    resource_error_t error;
-    if (open_app_lease_take(name, app ? app->resources : NULL, &error)) return true;
-    ram_watch_app_refused(error.message);
-    ui_resource_notice_show(name, error.message);
-    return false;
+    return app_host;
 }
 
-bool ui_launch_app(app_t *app)
+void menu_show()
 {
-    if (lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN)) return false;
-    const char *name = app_name_of(app);
-    if (!take_app_resources(app, name)) return false;
+    app_host.close_old_app();
+}
 
-    set_default_group(app_g);
-    hw_feedback();
-    if (app && app->setup_func_cb) {
-        lv_obj_t *parent = lv_obj_get_child(main_screen, 1);
-        /* Remembered across a crash restart, so the face can say which app it was. */
-        hw_crash_note_app(name);
-        /* Vivid/Expressive: the app wears its category accent while it's open. */
-        ui_app_accent_push(ui_app_category_for(name));
-        try {
-            (*app->setup_func_cb)(parent);
-        } catch (...) {
-            /* A C++ exception while the app opened (out of memory in a std::vector,
-             * for example): drop what it built and go back, without a restart. */
-            /* The back handler won't run on this path, so release any hardware or
-             * standalone timer the app grabbed before throwing. Run the exit handler
-             * first, while the half-built page is still valid: the handlers NULL-guard
-             * their widgets, so a partial page is fine, and none of them destroy the
-             * page (lv_obj_clean does that next). */
-            if (app->exit_func_cb) (*app->exit_func_cb)(parent);
-            lv_obj_clean(parent);
-            hw_crash_note_app(NULL);
-            ui_app_accent_pop();   /* an app that threw while opening still restores the accent */
-            menu_show();
-#if FACTORY_WATCH_UI
-            watch_shell_show_face(false);
-#endif
-            show_app_stopped(name, false);
-            return true;   /* not opened, but the launcher has taken the screen back */
-        }
-    }
-    menu_hidden();
-    return true;
+bool ui_launch_app(const AppDescription &app)
+{
+    return app_host.open(app);
 }
 
 /* ── Grid icon button callbacks ── */
 static void grid_icon_click_cb(lv_event_t *e)
 {
-    ui_launch_app((app_t *)lv_event_get_user_data(e));
+    ui_launch_app(*(const AppDescription *)lv_event_get_user_data(e));
 }
 
 static void grid_icon_focus_cb(lv_event_t *e)
@@ -811,40 +802,18 @@ static bool grid_is_240_square(uint32_t w, uint32_t h)
     return w <= 240 && h <= 240;
 }
 
-static const char *grid_short_app_name(const char *name)
+static int32_t grid_text_width(const char *text)
 {
-    if (!grid_compact_240 || !name) return name;
-
-    if (strcmp(name, "Recorder") == 0) return "Record";
-    if (strcmp(name, "DisplayTest") == 0) return "Display";
-    if (strcmp(name, "I2C Scan") == 0) return "I2C";
-    if (strcmp(name, "Clock Tools") == 0) return "Clock";
-    if (strcmp(name, "SD Info") == 0) return "SD";
-    if (strcmp(name, "File Manager") == 0) return "Files";
-    if (strcmp(name, "USB Disk") == 0) return "USB";
-    if (strcmp(name, "Settings") == 0) return "Set";
-    if (strcmp(name, "WiFi Analyzer") == 0) return "Analyzer";
-    if (strcmp(name, "WiFi Tools") == 0) return "Tools";
-    if (strcmp(name, "Keyboard") == 0) return "Keys";
-    if (strcmp(name, "Net Radio") == 0) return "NetRadio";
-    if (strcmp(name, "Music Eyes") == 0) return "Eyes";
-    if (strcmp(name, "I2S Test") == 0) return "I2S";
-    if (strcmp(name, "NFC Card") == 0) return "Card";
-    if (strcmp(name, "BLE Scan") == 0) return "BLE";
-    if (strcmp(name, "BLE HID") == 0) return "HID";
-    if (strcmp(name, "Trackball") == 0) return "Ball";
-    if (strcmp(name, "Track Log") == 0) return "Track";
-    if (strcmp(name, "Sub-G Tools") == 0) return "Sub-G";
-    if (strcmp(name, "LoRaWAN") == 0) return "WAN";
-    if (strcmp(name, "QRCode") == 0) return "QR";
-
-    return name;
+    lv_point_t size;
+    lv_text_get_size(&size, text, &lv_font_montserrat_12, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
 }
 
 /* ── Create a single grid icon with name below ── */
-static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_img_dsc_t *img, app_t *app_fun,
+static lv_obj_t *create_grid_icon(lv_obj_t *parent, const AppDescription &app,
                                   lv_coord_t icon_size, lv_coord_t cell_width)
 {
+    const lv_img_dsc_t *img = (const lv_img_dsc_t *)app.icon;
     const lv_coord_t label_h = 14;
     const lv_coord_t total_h = icon_size + label_h + 2;
     if (cell_width < icon_size) cell_width = icon_size;
@@ -888,7 +857,7 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_i
 
     /* Name label — use the full grid cell; truncate only when the name still does not fit. */
     lv_obj_t *lbl = lv_label_create(cont);
-    lv_label_set_text(lbl, grid_short_app_name(name));
+    lv_label_set_text(lbl, app_grid_label(app, cell_width, grid_text_width));
     lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
@@ -897,8 +866,8 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const char *name, const lv_i
     lv_obj_align(lbl, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     /* Events — on the button so encoder can click */
-    lv_obj_add_event_cb(btn, grid_icon_click_cb, LV_EVENT_CLICKED, app_fun);
-    lv_obj_add_event_cb(btn, grid_icon_focus_cb, LV_EVENT_FOCUSED, (void *)name);
+    lv_obj_add_event_cb(btn, grid_icon_click_cb, LV_EVENT_CLICKED, (void *)&app);
+    lv_obj_add_event_cb(btn, grid_icon_focus_cb, LV_EVENT_FOCUSED, NULL);
 
     return cont;
 }
@@ -921,6 +890,7 @@ static void build_grid_menu(lv_obj_t *parent)
         grid_cols = 4; grid_rows = 4;           /* 502x410: 16 per page (large) */
     }
 
+    const uint32_t app_count = app_catalog().count();
     uint32_t per_page = grid_cols * grid_rows;
     grid_pages = (app_count + per_page - 1) / per_page;
     if (grid_pages == 0) grid_pages = 1;
@@ -1004,8 +974,7 @@ static void build_grid_menu(lv_obj_t *parent)
             for (uint32_t col = 0; col < grid_cols; col++) {
                 uint32_t idx = row_start + col;
                 if (idx < end) {
-                    create_grid_icon(row_obj, app_registry[idx].name, app_registry[idx].icon,
-                                     app_registry[idx].app_func, icon_size, icon_w);
+                    create_grid_icon(row_obj, *app_catalog().at(idx), icon_size, icon_w);
                 } else {
                     /* Invisible placeholder to keep grid aligned */
                     lv_obj_t *spacer = lv_obj_create(row_obj);
@@ -1069,269 +1038,6 @@ static void build_grid_menu(lv_obj_t *parent)
         }
     }
 }
-
-/* ── Register an app into the grid ── */
-#if FACTORY_WATCH_UI
-/* On the watch an app's list name is the title its page shows. Saved face
- * corners and the saved app order still find these apps under their old names
- * (app_renames[] in ui_watch_face_edit.cpp). */
-static const struct {
-    const char *name;
-    const char *watch_name;
-} watch_app_names[] = {
-    { "BLE Scan",     "BLE Scanner" },
-    { "I2C Scan",     "I2C Scanner" },
-    { "SD Info",      "SD Card" },
-    { "File Manager", "Files" },
-    { "QRCode",       "QR Code" },
-    { "DisplayTest",  "Display Test" },
-    { "LoRa",         "LoRa Hub" },
-    { "IMU",          "Sensor" },
-    { "Accel",        "Sensor" },
-    { "IR Record",    "IR Recorder" },
-    { "IR Play",      "IR Player" },
-    { "Walkie",       "Walkie Talkie" },
-};
-#endif
-
-/* ── App categories (the app list's filter chips) ──
- * One category per app, keyed on the name passed to register_app(). Edit this
- * table to re-bucket an app; an app absent here falls into "Tools". The chip
- * order in the list is fixed in ui_app_list.cpp (APP_CATEGORY_ORDER). */
-static const struct {
-    const char *name;
-    const char *category;
-} app_categories[] = {
-    { "WiFi",         "WiFi" },
-    { "WiFi Analyzer","WiFi" },
-    { "WiFi Tools",   "WiFi" },
-    { "BLE Scan",     "Bluetooth" },
-    { "BLE HID",      "Bluetooth" },
-    { "NFC",          "NFC" },
-    { "PN532",        "NFC" },
-    { "NFC Card",     "NFC" },
-    { "BadUSB",       "USB" },
-    { "USB Disk",     "USB" },
-    { "IR Send",      "IR" },
-    { "IR Record",    "IR" },
-    { "IR Play",      "IR" },
-    { "NRF24",        "RF" },
-    { "Sub-G",        "RF" },
-    { "LoRa",         "RF" },
-    { "LoRaWAN",      "RF" },
-    { "Walkie",       "RF" },
-    { "GNSS",         "GNSS" },
-    { "Track Log",    "GNSS" },
-    { "Wardrive",     "GNSS" },
-    { "IMU",          "Sensors" },
-    { "Accel",        "Sensors" },
-    { "Compass",      "Sensors" },
-    { "INA219",       "Sensors" },
-    { "Thermal",      "Sensors" },
-    { "MAX30102",     "Sensors" },
-    { "Player",       "Media" },
-    { "Net Radio",    "Media" },
-    { "Radio",        "Media" },
-    { "I2S Test",     "Media" },
-    { "Music Eyes",   "Media" },
-    { "Recorder",     "Media" },
-    { "Mic",          "Media" },
-    { "Stopwatch",    "Clock" },
-    { "Timer",        "Clock" },
-    { "Alarm",        "Clock" },
-    { "Clock Tools",  "Clock" },
-    { "WiFi Sniffer", "Security" },
-    { "Airspace",     "Security" },
-    { "Sentinel",     "Security" },
-    { "Presence",     "Security" },
-    { "FIDO2 Key",    "Security" },
-    { "Evil Portal",  "Security" },
-    { "Deauth Flood", "Security" },
-    { "Beacon Spam",  "Security" },
-    { "Terminal",     "Tools" },
-    { "Scripts",      "Tools" },
-};
-
-const char *ui_app_category_for(const char *name)
-{
-    for (size_t i = 0; name && i < sizeof(app_categories) / sizeof(app_categories[0]); i++) {
-        if (strcmp(name, app_categories[i].name) == 0) return app_categories[i].category;
-    }
-    return "Tools";
-}
-
-/* ── Per-app blurb (the app list subtitle and the Help app body) ──
- * One short line per app, keyed on the name passed to register_app(). It must
- * read well on a single line (the list truncates it), so keep it to a plain
- * "what this does". An app absent here simply shows no subtitle. The security
- * tools keep the authorized-use framing. The web desktop's "?" button has its
- * own wording in /sd/web/help.txt; that file describes the web windows, which
- * are not one-to-one with these native screens, so the two are separate. */
-static const struct {
-    const char *name;
-    const char *blurb;
-} app_help[] = {
-    /* RF & IR */
-    { "IR Send",       "Send infrared remote codes to control a TV or other IR device." },
-    { "IR Record",     "Capture an infrared remote's button so you can replay it later." },
-    { "IR Play",       "Replay infrared codes you captured earlier." },
-    { "NRF24",         "Scan and transmit on 2.4 GHz with the nRF24L01 radio." },
-    { "Sub-G",         "Capture and replay sub-GHz signals with the CC1101 radio." },
-    { "Radio",         "Tune FM/AM broadcast radio with the Si4735 receiver." },
-    { "LoRa",          "Send and receive LoRa packets and set the radio parameters." },
-    { "LoRaWAN",       "Join a LoRaWAN network and send uplink messages." },
-    { "Walkie",        "Push-to-talk voice between two watches over LoRa." },
-    { "Mi Light Bar",  "Control a Xiaomi monitor light bar over the radio." },
-    /* Bluetooth */
-    { "BLE Scan",      "List nearby Bluetooth Low Energy devices the watch can see." },
-    { "BLE HID",       "Use the watch as a Bluetooth keyboard or mouse for another device." },
-    /* NFC */
-    { "NFC",           "Read NFC tags and save their contents as files." },
-    { "PN532",         "Low-level NFC access through an attached PN532 reader." },
-    { "NFC Card",      "Store scanned NFC cards and present a saved UID in listen mode." },
-    /* Wi-Fi */
-    { "WiFi",          "List nearby Wi-Fi access points the watch can see." },
-    { "WiFi Analyzer", "See how busy each Wi-Fi channel is and who is on air." },
-    { "WiFi Tools",    "Network helpers over Wi-Fi: reach and look up hosts on the local network." },
-    { "Wardrive",      "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV. Passive." },
-    /* Security (authorized testing only) */
-    { "WiFi Sniffer",  "Passively capture 802.11 frames to a PCAP file. Authorized testing only." },
-    { "Airspace",      "Survey the Wi-Fi channels around you: who is on air and how busy each is." },
-    { "Sentinel",      "Watch for nearby Bluetooth devices and flag ones that appear or linger." },
-    { "Presence",      "Detect motion and nearby peers from Wi-Fi CSI; a privacy-respecting room sensor." },
-    { "FIDO2 Key",     "Use the watch as a FIDO2/WebAuthn security key." },
-    { "Evil Portal",   "A captive-portal lab for authorized Wi-Fi testing. Use only on networks you own." },
-    { "Deauth Flood",  "A Wi-Fi deauth test tool for authorized lab use on networks you control." },
-    { "Beacon Spam",   "Broadcast test beacon frames for authorized research on equipment you own." },
-    /* GNSS */
-    { "GNSS",          "The GPS fix: position, altitude, speed and satellites." },
-    { "Track Log",     "Record your GPS track to a file as you move." },
-    /* Sensors */
-    { "IMU",           "Motion sensor: orientation and movement from the accelerometer/gyroscope." },
-    { "Accel",         "Motion sensor: orientation and movement from the accelerometer." },
-    { "Compass",       "Magnetometer heading, with a calibration routine." },
-    { "INA219",        "Read voltage, current and power from the INA219 sensor." },
-    { "Thermal",       "Show a thermal image from an attached thermal camera." },
-    { "MAX30102",      "Heart-rate and SpO2 readings from the MAX30102 sensor." },
-    { "Power",         "Battery charge, voltage and power-management details." },
-    /* Media & audio */
-    { "Player",        "Play audio files stored on the watch." },
-    { "Net Radio",     "Stream internet radio stations over Wi-Fi." },
-    { "Recorder",      "Record audio on the mic to a WAV file, and play it back." },
-    { "Mic",           "Live microphone level and waveform." },
-    { "I2S Test",      "Test the I2S audio output with tone playback." },
-    { "Music Eyes",    "An audio-reactive animated display." },
-    { "NES",           "A built-in game." },
-    { "LED Strip",     "Control an attached WS2812 LED strip: colour and effects." },
-    /* Clock */
-    { "Stopwatch",     "A stopwatch with lap times." },
-    { "Timer",         "A countdown timer with an alert when it ends." },
-    { "Alarm",         "Set alarms that wake the watch at a chosen time." },
-    { "Clock Tools",   "Stopwatch, timer and alarm in one place." },
-    /* USB */
-    { "BadUSB",        "Run a USB keyboard script when plugged into a computer. Authorized testing only." },
-    { "USB Disk",      "Expose the SD card to a computer as a USB drive." },
-    /* Tools & system */
-    { "Terminal",      "A command console for the watch; the same shell as the web Terminal." },
-    { "Scripts",       "Edit and run small sh-like .scr scripts on the watch." },
-    { "Automation",    "Build trigger-condition-action rules that run with nothing connected." },
-    { "Authenticator", "RFC 6238 two-factor codes. Secrets stay on the watch." },
-    { "Monitor",       "Live battery, memory, CPU and uptime, with the log stream." },
-    { "File Manager",  "Browse, copy, move, rename and delete files on the SD card and flash." },
-    { "SD Info",       "SD card status: capacity, free space and mount state." },
-    { "Settings",      "Time, theme, Wi-Fi, brightness and the web-desktop PIN." },
-    { "QRCode",        "Generate a QR code from text you enter." },
-    { "Keyboard",      "An on-screen keyboard for text entry." },
-    { "Vibration",     "Test the vibration-motor patterns." },
-    { "Trackball",     "Test and calibrate the trackball input." },
-    { "I2C Scan",      "Probe the I2C bus and list the device addresses that respond." },
-    { "DisplayTest",   "Test the screen: colour fills, gradients and touch points." },
-    { "Help",          "What each app does — this screen." },
-};
-
-static const char *app_help_lookup(const char *name)
-{
-    for (size_t i = 0; name && i < sizeof(app_help) / sizeof(app_help[0]); i++) {
-        if (strcmp(name, app_help[i].name) == 0) return app_help[i].blurb;
-    }
-    return NULL;
-}
-
-const char *ui_app_register_name(const char *name)
-{
-#if FACTORY_WATCH_UI
-    /* The registry stores the watch display name (register_app remaps it): reverse the remap. */
-    for (size_t i = 0; name && i < sizeof(watch_app_names) / sizeof(watch_app_names[0]); i++) {
-        if (strcmp(name, watch_app_names[i].watch_name) == 0) return watch_app_names[i].name;
-    }
-#endif
-    return name;
-}
-
-const char *ui_app_help_for(const char *name)
-{
-    if (!name) return NULL;
-    const char *blurb = app_help_lookup(name);
-    return blurb ? blurb : app_help_lookup(ui_app_register_name(name));   /* keyed on raw names */
-}
-
-static void register_app(const char *name, const lv_img_dsc_t *img, app_t *app_fun)
-{
-    if (app_count >= GRID_MAX_APPS) return;
-    const char *category = ui_app_category_for(name);
-#if FACTORY_WATCH_UI
-    for (size_t i = 0; i < sizeof(watch_app_names) / sizeof(watch_app_names[0]); i++) {
-        if (strcmp(name, watch_app_names[i].name) == 0) {
-            name = watch_app_names[i].watch_name;
-            break;
-        }
-    }
-#endif
-    app_registry[app_count].name = name;
-    app_registry[app_count].icon = img;
-    app_registry[app_count].app_func = app_fun;
-    app_registry[app_count].category = category;
-    app_count++;
-}
-
-uint32_t ui_app_registry_count(void)
-{
-    return app_count;
-}
-
-const ui_app_entry_t *ui_app_registry_get(uint32_t index)
-{
-    return index < app_count ? &app_registry[index] : NULL;
-}
-
-const ui_app_entry_t *ui_app_registry_find(const char *name)
-{
-    for (uint32_t i = 0; name && i < app_count; i++) {
-        if (strcmp(app_registry[i].name, name) == 0) return &app_registry[i];
-    }
-    return NULL;
-}
-
-static bool device_has_external_i2c()
-{
-#ifdef ARDUINO
-    const LilyGoDeviceCapability &capability = instance.getCapability();
-    return capability.hasExternalI2c;
-#else
-    return true;
-#endif
-}
-
-static bool device_has_sd_storage()
-{
-#ifdef ARDUINO
-    const LilyGoDeviceCapability &capability = instance.getCapability();
-    return capability.hasSd && !(instance.getDeviceProbe() & HW_SD_UNAVAILABLE);
-#else
-    return FACTORY_HAS_SD;
-#endif
-}
-
 
 /* ── Clock page ── */
 
@@ -2116,14 +1822,19 @@ static void boot_anim_timer_cb(lv_timer_t *t)
 /* ============================================================
  *  setupGui  — main entry
  * ============================================================ */
-static char crashed_app[32];
+static char crashed_id[33];
 static bool crash_recovered = false;
 
 void setupGui()
 {
+#ifdef ARDUINO
+    ui_task = xTaskGetCurrentTaskHandle();
+#else
+    ui_task = std::this_thread::get_id();
+#endif
+
     /* After a crash restart: no logo wait, no boot sound, and a message on the face. */
-    crash_recovered = hw_crash_take_report(crashed_app, sizeof(crashed_app));
-    hw_last_crash_set(crash_recovered, crashed_app);   /* keep a copy for /api/monitor (web desktop) */
+    crash_recovered = hw_crash_take_report(crashed_id, sizeof(crashed_id));
 
     /* Load saved theme preset */
     user_setting_params_t settings;
@@ -2237,341 +1948,9 @@ void setupGui()
     lv_obj_set_scrollbar_mode(main_screen, LV_SCROLLBAR_MODE_OFF);
     lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* ── Register all apps ── */
-    extern app_t ui_sys_main;
-    extern app_t ui_radio_main;
-    extern app_t ui_lora_hub_main;
-    extern app_t ui_audio_main;
-    extern app_t ui_music_player_main;
-    extern app_t ui_net_radio_main;
-    extern app_t ui_wireless_main;
-    extern app_t ui_monitor_main;
-    extern app_t ui_power_main;
-    extern app_t ui_info_main;
-#if !defined(EXCLUDE_DRV2605)
-    extern app_t ui_vibration_main;
-#endif
-    extern app_t ui_microphone_main;
-    extern app_t ui_music_eyes_main;
-    extern app_t ui_keyboard_main;
-    extern app_t ui_sensor_main;
-    extern app_t ui_sensor_logger_main;
-    extern app_t ui_msgchat_main;
-    extern app_t ui_ble_hid_main;
-    extern app_t ui_factory_main;
-    extern app_t ui_i2c_scanner_main;
-#if !defined(EXCLUDE_MAX30102)
-    extern app_t ui_max30102_main;
-    extern bool ui_max30102_probe(void);
-#endif
-#if !defined(EXCLUDE_SD_APPS)
-    extern app_t ui_sdcard_main;
-#endif
-#if !defined(EXCLUDE_SD_MANAGER)
-    extern app_t ui_sd_manager_main;
-#endif
-#if !defined(EXCLUDE_USB_DISK)
-    extern app_t ui_usb_disk_main;
-#endif
-#if !defined(EXCLUDE_BAD_USB)
-    extern app_t ui_bad_usb_main;
-#endif
-
-#if !defined(EXCLUDE_CLOCK_TOOLS)
-    extern app_t ui_clock_tools_main;
-#if FACTORY_WATCH_UI
-    extern app_t ui_stopwatch_main, ui_timer_main, ui_alarm_main;
-#endif
-#endif
-#if !defined(EXCLUDE_QRCODE)
-    extern app_t ui_qrcode_main;
-#endif
-#if !defined(EXCLUDE_WIFI_TOOLS)
-    extern app_t ui_wifi_tools_main;
-#endif
-#if defined(ARDUINO_T_LORA_PAGER) && !defined(EXCLUDE_WS2812_STRIP)
-    extern app_t ui_ws2812_main;
-#endif
-
-#if !defined(EXCLUDE_IR_REMOTE)
-    extern app_t ui_ir_remote_main;
-    register_app("IR Send", &img_ir_remote, &ui_ir_remote_main);
-#endif
-
-#if !defined(EXCLUDE_IR_RECORDER)
-    extern app_t ui_ir_recorder_main;
-    if (device_has_sd_storage()) {
-        register_app("IR Record", &img_ir_recv, &ui_ir_recorder_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_IR_PLAYER)
-    extern app_t ui_ir_player_main;
-    if (device_has_sd_storage()) {
-        register_app("IR Play", &img_ir_remote, &ui_ir_player_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_NRF24)
-    extern app_t ui_nrf24_main;
-    register_app("NRF24", &img_radio, &ui_nrf24_main);
-#endif
-
-#if defined(ARDUINO_T_LORA_PAGER) && !defined(EXCLUDE_NRF24)
-    extern app_t ui_xiaomi_lightbar_main;
-    register_app("Mi Light Bar", &img_led, &ui_xiaomi_lightbar_main);
-#endif
-
-#if !defined(EXCLUDE_SI4735_RADIO_WF)
-    extern app_t ui_si4735_radio_wf_main;
-    register_app("Radio", &img_si4735, &ui_si4735_radio_wf_main);
-#endif
-
-#if !defined(EXCLUDE_COMPASS)
-    extern app_t ui_compass_main;
-    register_app("Compass", &img_compass, &ui_compass_main);
-#endif
-
-#if !defined(EXCLUDE_BLE_SCANNER)
-    extern app_t ui_ble_scanner_main;
-    register_app("BLE Scan", &img_bluetooth, &ui_ble_scanner_main);
-#endif
-
-#if !defined(EXCLUDE_BLE_HID)
-    register_app("BLE HID", &img_bluetooth, &ui_ble_hid_main);
-#endif
-
-#if !defined(EXCLUDE_TRACKBALL)
-    extern app_t ui_trackball_main;
-    register_app("Trackball", &img_track, &ui_trackball_main);
-
-    // extern app_t ui_paw_mouse_main;
-#endif
-
-#if !defined(EXCLUDE_NFC)
-    extern app_t ui_nfc_main;
-    register_app("NFC", &img_nfc, &ui_nfc_main);
-#endif
-#if defined(ARDUINO) && defined(ARDUINO_TWATCH_BASE) && !defined(EXCLUDE_PN532)
-    if (hw_get_device_online() & HW_NFC_ONLINE) {
-        extern app_t ui_pn532_main;
-        register_app("PN532", &img_nfc, &ui_pn532_main);
-    }
-#endif
-#if !defined(EXCLUDE_NFC_EMULATION)
-    extern app_t ui_nfc_emulation_main;
-    register_app("NFC Card", &img_nfc, &ui_nfc_emulation_main);
-#endif
-
-#if !defined(EXCLUDE_AUDIO_RECORDER)
-    extern app_t ui_recorder_main;
-    register_app("Recorder", &img_microphone, &ui_recorder_main);
-#endif
-
-    register_app("DisplayTest", &img_test, &ui_factory_main);
-
-    register_app("I2C Scan", &img_scan, &ui_i2c_scanner_main);
-
-#if !defined(EXCLUDE_CLOCK_TOOLS)
-#if FACTORY_WATCH_UI
-    /* The watch has them as three apps; date and time are in Settings. */
-    register_app("Stopwatch", &img_watch_stopwatch, &ui_stopwatch_main);
-    register_app("Timer", &img_watch_timer, &ui_timer_main);
-    register_app("Alarm", &img_clock, &ui_alarm_main);
-#else
-    register_app("Clock Tools", &img_clock, &ui_clock_tools_main);
-#endif
-#endif
-#if !defined(EXCLUDE_QRCODE)
-    register_app("QRCode", &img_qrcode, &ui_qrcode_main);
-#endif
-
-#if !defined(EXCLUDE_SD_APPS)
-    if (device_has_sd_storage()) {
-        register_app("SD Info", &img_sdcard, &ui_sdcard_main);
-
-#if !defined(EXCLUDE_SD_MANAGER)
-        register_app("File Manager", &img_file_manager, &ui_sd_manager_main);
-#endif
-
-#if defined(CONFIG_IDF_TARGET_ESP32S3) && !ARDUINO_USB_MODE && !defined(EXCLUDE_USB_DISK)
-        register_app("USB Disk", &img_sdcard, &ui_usb_disk_main);
-#endif
-#if defined(CONFIG_IDF_TARGET_ESP32S3) && !ARDUINO_USB_MODE && !defined(EXCLUDE_BAD_USB)
-        register_app("BadUSB", &img_usb, &ui_bad_usb_main);
-#endif
-    }
-
-#endif
-
-    register_app("Settings", &img_configuration, &ui_sys_main);
-
-    register_app("WiFi", &img_wifi, &ui_wireless_main);
-
-#ifndef EXCLUDE_WIFI_ANALYZER
-    extern app_t ui_wifi_analyzer_main;
-    register_app("WiFi Analyzer", &img_wireless, &ui_wifi_analyzer_main);
-#endif
-
-#if !defined(EXCLUDE_WIFI_TOOLS)
-    register_app("WiFi Tools", &img_tools, &ui_wifi_tools_main);
-#endif
-
-/* P9 NucleoOS parity tools. FACTORY_WEB (not defined(FACTORY_WEB)): these apps live in
- * ui_nucleo_tools.cpp, which is empty unless FACTORY_WEB is 1, so registering them must use the
- * same condition or the link fails on non-Ultra boards (e.g. the T-LoRa Pager). */
-#if !defined(EXCLUDE_NUCLEO_TOOLS) && FACTORY_WEB
-    extern app_t ui_sniffer_main;
-    extern app_t ui_airspace_main;
-    extern app_t ui_sentinel_main;
-    extern app_t ui_presence_main;
-    extern app_t ui_fido2_main;
-    extern app_t ui_evilportal_main;
-    extern app_t ui_deauthflood_main;
-    extern app_t ui_beaconspam_main;
-    extern app_t ui_terminal_main;
-    extern app_t ui_script_main;
-    extern app_t ui_automation_main;
-    extern app_t ui_totp_main;
-    extern app_t ui_wardrive_main;
-    extern app_t ui_help_main;
-
-    register_app("Terminal", &img_tools, &ui_terminal_main);
-    register_app("Scripts", &img_tools, &ui_script_main);
-    register_app("Automation", &img_tools, &ui_automation_main);
-    register_app("Authenticator", &img_configuration, &ui_totp_main);
-    register_app("Wardrive", &img_wireless, &ui_wardrive_main);
-    register_app("Help", &img_tools, &ui_help_main);
-    register_app("WiFi Sniffer", &img_wireless, &ui_sniffer_main);
-    register_app("Airspace", &img_scan, &ui_airspace_main);
-    register_app("Sentinel", &img_bluetooth, &ui_sentinel_main);
-    register_app("Presence", &img_wireless, &ui_presence_main);
-    register_app("FIDO2 Key", &img_usb, &ui_fido2_main);
-    register_app("Evil Portal", &img_wifi, &ui_evilportal_main);
-    register_app("Deauth Flood", &img_wireless, &ui_deauthflood_main);
-    register_app("Beacon Spam", &img_wireless, &ui_beaconspam_main);
-#endif
-
-#if !defined(EXCLUDE_KEYBOARD)
-    if (hw_has_keyboard()) {
-        register_app("Keyboard", &img_keyboard, &ui_keyboard_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_AUDIO_PLAYER)
-    // register_app("Music", &img_music, &ui_audio_main);
-    register_app("Player", &img_music, &ui_music_player_main);
-    register_app("Net Radio", &img_network_radio, &ui_net_radio_main);
-
-#if !defined(EXCLUDE_I2S_TEST)
-    extern app_t ui_i2s_test_main;
-    register_app("I2S Test", &img_music, &ui_i2s_test_main);
-#endif
-
-#endif
-
-    register_app("Music Eyes", &img_face, &ui_music_eyes_main);
-
-#if !defined(EXCLUDE_NES) && (defined(ARDUINO_T_DECK_V2) || defined(ARDUINO_T_LORA_PAGER))
-    extern app_t ui_nes_main;
-    register_app("NES", &img_game, &ui_nes_main);
-#endif
-
-#if (defined(ARDUINO_T_LORA_PAGER) && !defined(EXCLUDE_WS2812_STRIP)) || !defined(EXCLUDE_LORA)
-    const bool has_lora_hardware = hw_has_lora_hardware();
-#endif
-
-#if defined(ARDUINO_T_LORA_PAGER) && !defined(EXCLUDE_WS2812_STRIP)
-    if (!has_lora_hardware) {
-        register_app("LED Strip", &img_led, &ui_ws2812_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_LORA)
-    if (has_lora_hardware) {
-#if !defined(EXCLUDE_CC1101_TOOL)
-        extern app_t ui_cc1101_tool_main;
-        register_app("Sub-G", &img_radio, &ui_cc1101_tool_main);
-#else
-        register_app("LoRa", &img_radio, &ui_lora_hub_main);
-#endif
-#if !defined(EXCLUDE_LORAWAN)
-        extern app_t ui_lorawan_lr1121_main;
-        register_app("LoRaWAN", &img_lorawan, &ui_lorawan_lr1121_main);
-#endif
-
-        // register_app("Sub-G Tools", &img_radio, &ui_radio_main);
-
-#ifndef EXCLUDE_LORA_SCANNER
-        // extern app_t ui_lora_scanner_main;
-        // register_app("LoRa Scan", &img_radio, &ui_lora_scanner_main);
-#endif
-    }
-
-#if defined(ARDUINO)
-#if !defined(EXCLUDE_WALKIE) && \
-    (ESP_ARDUINO_VERSION < ESP_ARDUINO_VERSION_VAL(4,0,0))
-    extern app_t ui_walkie_main;
-    register_app("Walkie", &img_walkie, &ui_walkie_main);
-#endif
-#endif
-#endif
-
-#if !defined(EXCLUDE_GPS)
-    extern app_t ui_gnss_main;
-    register_app("GNSS", &img_gps, &ui_gnss_main);
-
-#if !defined(EXCLUDE_TRACK_LOGGER)
-    extern app_t ui_track_logger_main;
-    if (device_has_sd_storage()) {
-        register_app("Track Log", &img_gps_track, &ui_track_logger_main);
-    }
-#endif
-
-#endif
-
-    register_app("Monitor", &img_monitoring, &ui_monitor_main);
-
-#if !defined(EXCLUDE_DRV2605)
-    if (hw_get_device_online() & HW_DRV_ONLINE) {
-        register_app("Vibration", &img_tools, &ui_vibration_main);
-    }
-#endif
-
-
-#if !defined(EXCLUDE_INA219)
-    extern app_t ui_ina219_main;
-    if (device_has_external_i2c()) {
-        register_app("INA219", &img_energy, &ui_ina219_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_THERMAL)
-    extern app_t ui_thermal_main;
-    if (device_has_external_i2c()) {
-        register_app("Thermal", &img_temperature, &ui_thermal_main);
-    }
-#endif
-
-#if !defined(EXCLUDE_MAX30102)
-    if (ui_max30102_probe()) {
-        register_app("MAX30102", &img_monitoring, &ui_max30102_main);
-    }
-#endif
-
-    register_app("Power", &img_power, &ui_power_main);
-
-#if !defined(EXCLUDE_MICROPHONE)
-    register_app("Mic", &img_mic, &ui_microphone_main);
-#endif
-
-#if !defined(EXCLUDE_IMU)
-    const char *sensorName = hw_get_sensor_type() == SENSOR_TYPE_IMU ? "IMU" : "Accel";
-    register_app(sensorName, &img_gyroscope, &ui_sensor_main);
-#endif
-#if !defined(EXCLUDE_SENSOR_LOGGER)
-    // register_app("Sensor Log", &img_gyroscope, &ui_sensor_logger_main);
-#endif
+    app_catalog_fill(APP_LIST, APP_LIST_SIZE, lifecycle_log);
+    const char *const crashed_app = app_catalog_name(crashed_id);
+    hw_last_crash_set(crash_recovered, crashed_app);   /* keep a copy for /api/monitor (web desktop) */
 
 #if FACTORY_WATCH_UI
     /* ── Watch face home + app list ── */
@@ -2600,14 +1979,14 @@ void setupGui()
     set_low_power_mode_flag(true);
     lv_display_trigger_activity(NULL);
 #if FACTORY_WATCH_UI && !defined(ARDUINO)
-    /* Simulator only: FACTORY_SIM_APP="WiFi" (an app list name) opens that app at
+    /* Simulator only: FACTORY_SIM_APP="WiFi" (a name or an id) opens that app at
      * start without the touch guide, so screens can be reviewed one by one. */
     const char *sim_app = getenv("FACTORY_SIM_APP");
-    const ui_app_entry_t *sim_entry = sim_app ? ui_app_registry_find(sim_app) : NULL;
+    const AppDescription *sim_entry = app_catalog_find(sim_app);
     if (sim_entry) {
         lv_timer_t *t = lv_timer_create([](lv_timer_t *timer) {
-            watch_shell_launch((app_t *)lv_timer_get_user_data(timer), WATCH_VIEW_LIST);
-        }, 300, (void *)sim_entry->app_func);
+            watch_shell_launch(*(const AppDescription *)lv_timer_get_user_data(timer), WATCH_VIEW_LIST);
+        }, 300, (void *)sim_entry);
         lv_timer_set_repeat_count(t, 1);
         return;
     }
