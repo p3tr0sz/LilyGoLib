@@ -159,12 +159,13 @@ class BuildHostProgram(unittest.TestCase):
         self.assert_builds(["other.cpp"], holds="with extra")
 
     def test_a_header_changed_while_it_is_compiled(self):
-        header = self.folder / "src/value.h"
-        # Changed as soon as the compiler has read it.
-        self.use_compiler(meanwhile=f'c++ "$@"; status=$?; echo "#define VALUE \\"9\\"" > "{header}"; exit $status')
-        self.assertEqual(self.build()[1], 0)
-        self.use_compiler()
-        self.assert_builds(ALL, holds="value 9")
+        header, once = self.folder / "src/value.h", self.folder / "once"
+        # The first time main.cpp is compiled, the header changes as soon as the compiler has read it.
+        self.use_compiler(meanwhile=f"""if [ ! -e "{once}" ] && [ "${{source##*/}}" = main.cpp ]; then
+            c++ "$@"; status=$?; touch "{once}"; echo '#define VALUE "9"' > "{header}"; exit $status; fi""")
+        self.assert_builds(ALL, holds="value 0")
+        self.assert_builds(["main.cpp"], holds="value 9")
+        self.assert_builds([], holds="value 9")
 
     def test_an_error_until_it_is_corrected(self):
         self.write("other.cpp", "int other() { return nothing; }\n")
@@ -176,6 +177,13 @@ class BuildHostProgram(unittest.TestCase):
             self.assertFalse(self.program.exists())
         self.write("other.cpp", FILES["other.cpp"])
         self.assertEqual(self.build()[1], 0)
+
+    def test_an_error_leaves_no_program_of_before(self):
+        self.assert_builds(ALL)
+        self.write("other.cpp", "int other() { return nothing; }\n")
+        self.assertEqual(self.build()[1], 1)
+        self.assertFalse(self.program.exists())
+        self.assertEqual(self.build(sources=[])[1:], (1, "no sources\n"))
 
     def test_a_warning_is_repeated(self):
         self.write("other.cpp", "int other() { int unused; return 0; }\n")

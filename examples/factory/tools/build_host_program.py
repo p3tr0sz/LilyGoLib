@@ -105,7 +105,6 @@ def types_are_unique(objects):
 def link(out, compiler, flags, objects, more):
     files = [str(each.path) for each in objects]
     command = ["ar", "-rcs", out, *files] if out.endswith(".a") else [compiler, *flags, *files, *more, "-o", out]
-    Path(out).unlink(missing_ok=True)                  # a failure leaves no program of an earlier run
     return subprocess.run(command).returncode == 0
 
 
@@ -130,10 +129,13 @@ def build(options, flags, sources, more, folder):
 
 def main():
     options, flags, sources, more = split_arguments(sys.argv[1:])
-    if options.out:
-        options.out = os.path.abspath(options.out)
+    if not sources and not options.stdin_as:
+        raise SystemExit("no sources")
     folder = Path(os.environ.get("HOST_TEST_BUILD") or WORKTREE / "build" / "host_tests").resolve()
     folder.mkdir(parents=True, exist_ok=True)
+    if options.out:
+        options.out = os.path.abspath(options.out)
+        Path(options.out).unlink(missing_ok=True)      # a failure leaves no program of an earlier run
     with lock(folder):
         return 0 if build(options, flags, sources, more, folder) else 1
 
