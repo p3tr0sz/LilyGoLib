@@ -24,7 +24,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 ## Now
 
 - `unit/memory`: written, reviewed twice, the findings of the second review are being fixed. Then a third review.
-- `unit/contract`: written, first review going on. Then its findings are fixed, tests for uncaught faults included.
+- `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
+  review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
 - `unit/hold`: a fix for the hold bug, see "Known problems". Written, first review going on.
 - `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
   `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
