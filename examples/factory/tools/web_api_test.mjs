@@ -384,6 +384,24 @@ if (caps.includes('monitor')) {
   const next = r.json?.next ?? 0;
   r = await call('GET', `/api/logs?after=${next}`);
   check('logs after next: only newer lines', r.status === 200 && r.json.lines.every((l) => l.n > next), r.json);
+  r = await call('GET', `/api/logs?after=${next + 100000}`);       // a browser that knew the watch before it restarted
+  check('logs after a number not reached yet: no lines, and where to go on', r.status === 200 &&
+    r.json?.lines?.length === 0 && r.json.next >= next && r.json.next < next + 100000, r.json);
+}
+
+if (caps.includes('monitor') && caps.includes('term')) {
+  const MARK = 'selftest-logs';
+  for (const i of [1, 2]) await call('POST', '/api/notify', { title: `${MARK}-${i}` });
+  const texts = async () => (await call('GET', '/api/logs')).json.lines.map((l) => l.text);
+  const before = await texts();
+  const shown = ((await call('POST', '/api/term', { cwd: '/', line: 'logs 200' })).json?.output || '').split('\n').slice(0, -1);
+  const after = await texts();
+  check('the Terminal shows the lines of the log, oldest first', shown.length > 1 && shown.length <= 200 &&
+    [before, after].some((lines) => lines.join('\n') === shown.join('\n')), shown.slice(-3));
+  const marks = shown.filter((l) => l.includes(MARK));
+  check('the Terminal shows the newest lines last', marks.length === 2 && marks[0].includes(`${MARK}-1`) && marks[1].includes(`${MARK}-2`), marks);
+  const three = (await call('POST', '/api/term', { cwd: '/', line: 'logs 3' })).json?.output || '';
+  check('logs 3 shows three lines', three.split('\n').length === 4 && three.endsWith('\n'), three);
 }
 
 if (caps.includes('memory')) await testMemory({ call, check, dev: DEV });
@@ -1306,8 +1324,8 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('back closes it', s?.app === '' && s.held?.length === 0, s);
   const lines = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
   check('internal RAM logged at open and close',
-    lines.some((t) => /^open 'timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
-    lines.some((t) => /^close 'timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
+    lines.some((t) => /^open 'Timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
+    lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
     lines.slice(-6));
 
   // An app also opens by its id, and by a name it had in older firmware; what comes back is its name.
@@ -1474,7 +1492,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json?.gates);
   const refusals = ((await call('GET', '/api/logs')).json?.lines || []).map((l) => l.text);
   check('the refusal is logged with its reason',
-    refusals.includes("refused 'ble-scan': Bluetooth refused (simulator test)."), refusals.slice(-4));
+    refusals.includes("refused 'BLE Scanner': Bluetooth refused (simulator test)."), refusals.slice(-4));
   await new Promise((x) => setTimeout(x, 400));
   await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
   await new Promise((x) => setTimeout(x, 600));
@@ -1506,7 +1524,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     check('BLE Scanner refused while the Sniffer runs, and Wi-Fi keeps running',
       r.json?.app === '' && r.json.holders?.Bluetooth === 0 && wifiOf(r.json)?.running === true && wifiOf(r.json).hushes === 0, r.json);
     wifiLog = await logLines();
-    check('the refusal names the tool to stop', wifiLog.includes("refused 'ble-scan': Stop Wi-Fi Sniffer first."), wifiLog.slice(-3));
+    check('the refusal names the tool to stop', wifiLog.includes("refused 'BLE Scanner': Stop Wi-Fi Sniffer first."), wifiLog.slice(-3));
     await new Promise((x) => setTimeout(x, 400));
     await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });   // closes the notice
     await new Promise((x) => setTimeout(x, 600));
@@ -1546,9 +1564,9 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     s = await closeApp();
     check('back gives NFC back', s?.app === '' && s.held?.length === 0 && s.holders?.NFC === 0, s);
     let log = await logText();
-    const opened = log.findLastIndex((t) => t.startsWith("open 'nfc':"));
+    const opened = log.findLastIndex((t) => t.startsWith("open 'NFC':"));
     const off = log.findLastIndex((t) => t === 'NFC stopped and powered off');
-    const closed = log.findLastIndex((t) => t.startsWith("close 'nfc':"));
+    const closed = log.findLastIndex((t) => t.startsWith("close 'NFC':"));
     check('closing NFC stops the front-end and powers it off', opened >= 0 && opened < off && off < closed, log.slice(-4));
     r = await call('POST', '/api/nfc/scan', { seconds: 10 });
     check('web NFC reads once the app has closed', r.status === 200 && r.json?.ok === true, r.json);
@@ -1570,7 +1588,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     r = await call('POST', '/api/_dev/launch', { name: 'NFC' });
     check('a refused NFC app does not open', r.json?.app === '' && r.json.held?.length === 0 && r.json.holders?.NFC === 0, r.json);
     log = await logText();
-    check('the refusal is logged', log.includes("refused 'nfc': NFC refused (simulator test)."), log.slice(-3));
+    check('the refusal is logged', log.includes("refused 'NFC': NFC refused (simulator test)."), log.slice(-3));
     await call('POST', '/api/input', { type: 'tap', x: 251, y: 205 });
     await call('POST', '/api/_dev/refuse', { resource: 'NFC' });
     r = await call('POST', '/api/nfc/scan', { seconds: 10 });

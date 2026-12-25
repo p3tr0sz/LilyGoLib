@@ -116,6 +116,9 @@ void hal_loop(void)
 extern "C" int main(void)
 {
     memory_tracking_connect();
+#if FACTORY_WEB
+    web_log_begin();
+#endif
     lv_init();
 
     hal_setup();

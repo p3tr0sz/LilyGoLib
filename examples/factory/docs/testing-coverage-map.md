@@ -84,6 +84,11 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
 
+### The log (`core/log/`, `GET /api/logs`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
+  cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
+- **Only the watch:** that its block is in PSRAM, and the internal RAM an open and closed app no longer takes.
+
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
@@ -115,6 +120,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).
 
+### QR Code (`apps/qr-code/`)
+- **Host (seconds):** `run_checks.sh` tests the texts and templates (`tests/`). `run_lvgl_host_test.sh` tests both
+  screens (`tests/lvgl/`): the one of the watch and the one with the text field, and closing them.
+- **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
+  the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
+- **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)
@@ -128,7 +140,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).

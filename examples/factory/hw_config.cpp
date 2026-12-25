@@ -51,11 +51,17 @@ static const char *sd_root(void)
 #endif
 }
 
-static bool config_path(const char *root, const char *name, std::string &dir, std::string &path)
+struct ConfigPaths {
+    std::string dir, file;
+    std::string unfinished;         /* what is being written, until it takes the place of the file */
+};
+
+static bool config_paths(const char *root, const char *name, ConfigPaths &paths)
 {
     if (!root || !name || !*name || strchr(name, '/')) return false;
-    dir = std::string(root) + "/" CONFIG_DIR;
-    path = dir + "/" + name;
+    paths.dir = std::string(root) + "/" CONFIG_DIR;
+    paths.file = paths.dir + "/" + name;
+    paths.unfinished = paths.file + ".tmp";
     return true;
 }
 
@@ -79,34 +85,34 @@ static bool read_file(const std::string &path, std::string &out)
 
 /* Write a temporary file, then swap it in. FAT can't rename over an existing file,
  * so the old one is removed first; read_copy() falls back to the .tmp if power is
- * lost between the two steps. */
-static bool write_file(const std::string &dir, const std::string &path, const std::string &data)
+ * lost between the two steps. Throws nothing: it may be called between two writes. */
+static bool write_file(const ConfigPaths &paths, const std::string &data) noexcept
 {
-    mkdir(dir.c_str(), 0775);
-    std::string tmp = path + ".tmp";
-    FILE *f = fopen(tmp.c_str(), "wb");
+    mkdir(paths.dir.c_str(), 0775);
+    const char *tmp = paths.unfinished.c_str();
+    FILE *f = fopen(tmp, "wb");
     if (!f) return false;
     bool ok = fwrite(data.data(), 1, data.size(), f) == data.size();
     ok = fflush(f) == 0 && ok;
     ok = fclose(f) == 0 && ok;
-    if (!ok) { remove(tmp.c_str()); return false; }
-    remove(path.c_str());
-    return rename(tmp.c_str(), path.c_str()) == 0;
+    if (!ok) { remove(tmp); return false; }
+    remove(paths.file.c_str());
+    return rename(tmp, paths.file.c_str()) == 0;
 }
 
 static bool read_copy(const char *root, const char *name, std::string &out)
 {
-    std::string dir, path;
-    if (!config_path(root, name, dir, path)) return false;
-    return read_file(path, out) || read_file(path + ".tmp", out);
+    ConfigPaths paths;
+    if (!config_paths(root, name, paths)) return false;
+    return read_file(paths.file, out) || read_file(paths.unfinished, out);
 }
 
 static bool copy_exists(const char *root, const char *name)
 {
-    std::string dir, path;
+    ConfigPaths paths;
     struct stat st;
-    if (!config_path(root, name, dir, path)) return false;
-    return stat(path.c_str(), &st) == 0 || stat((path + ".tmp").c_str(), &st) == 0;
+    if (!config_paths(root, name, paths)) return false;
+    return stat(paths.file.c_str(), &st) == 0 || stat(paths.unfinished.c_str(), &st) == 0;
 }
 
 bool hw_config_exists(const char *name)
@@ -124,18 +130,21 @@ bool hw_config_read(const char *name, std::string &out)
     if (read_copy(flash_root(), name, out)) return true;
     if (!read_copy(sd_root(), name, out)) return false;
     /* Only the card has it (a new or erased watch): put it back on flash. */
-    std::string dir, path;
-    if (config_path(flash_root(), name, dir, path)) write_file(dir, path, out);
+    ConfigPaths flash;
+    if (config_paths(flash_root(), name, flash)) write_file(flash, out);
     printf("[config] restored %s from the SD card\n", name);
     return true;
 }
 
 bool hw_config_write(const char *name, const std::string &data)
 {
-    std::string dir, path;
-    bool ok = config_path(flash_root(), name, dir, path) && write_file(dir, path, data);
+    /* Everything that needs memory comes before the first write: when there is none, this throws and both
+     * copies are still the old ones. */
+    ConfigPaths flash, card;
+    const bool has_flash = config_paths(flash_root(), name, flash), has_card = config_paths(sd_root(), name, card);
+    const bool ok = has_flash && write_file(flash, data);
     if (!ok) printf("[config] could not write %s to internal flash\n", name);
-    if (config_path(sd_root(), name, dir, path) && !write_file(dir, path, data)) {
+    if (has_card && !write_file(card, data)) {
         printf("[config] could not mirror %s to the SD card\n", name);
     }
     return ok;

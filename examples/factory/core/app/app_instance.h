@@ -23,10 +23,11 @@ typedef struct _lv_obj_t lv_obj_t;
  *     LV_EVENT_INDEV_RESET), and a close it asks for now does nothing.
  *  2. The app is destroyed. Its widgets are still there, so a destructor may write to them.
  *  3. The page is deleted, with every widget on it.
- * In step 3 LVGL calls whoever listens for LV_EVENT_DELETE, and LV_EVENT_ALL includes it. A callback of the
- * app would get a pointer to the destroyed app, so an app registers for neither. The same goes for
- * lv_obj_null_on_delete() and lv_anim_set_deleted_cb(). check_architecture.py refuses all four. An app that
- * binds widgets to an lv_subject_t of its own calls lv_subject_deinit() in its destructor.
+ * In step 3 LVGL calls whoever listens for LV_EVENT_DELETE, and LV_EVENT_ALL includes it, also when it is
+ * written as 0, {} or LV_EVENT_PREPROCESS alone. A callback of the app would get a pointer to the destroyed
+ * app, so an app registers for neither. The same goes for lv_obj_null_on_delete() and
+ * lv_anim_set_deleted_cb(). check_architecture.py refuses all four. An app that binds widgets to an
+ * lv_subject_t of its own calls lv_subject_deinit() in its destructor.
  *
  * A callback that LVGL calls must not throw, on any page: LVGL is C and cannot pass an exception on, so on
  * the watch it ends the firmware. The shell can only catch what build() and the interfaces below throw. */

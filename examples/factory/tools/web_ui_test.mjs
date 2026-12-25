@@ -734,6 +734,8 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('Presence opens with CSI limitations explained', await waitFor('document.querySelector(".presence") && /not a camera, person counter/.test(document.querySelector(".presence").textContent)'));
     if (has('presence.csi')) {
       await js(`$t('.presence .btn', 'Start sensing').click();`);
+      // Frames that arrive before sensing has started are not counted.
+      check('CSI sensing starts with calibration', await waitFor('/CALIBRATING/.test(document.querySelector(".presence")?.textContent || "")'));
       await call('POST', '/api/_dev/presence-csi', { pattern: 'stable', count: 64 });
       check('CSI stable calibration renders clear', await waitFor('/CLEAR/.test(document.querySelector(".presence")?.textContent || "")'));
       await call('POST', '/api/_dev/presence-csi', { pattern: 'motion', count: 64 });

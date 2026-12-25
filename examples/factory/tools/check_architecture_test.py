@@ -101,6 +101,17 @@ class ArchitectureRules(unittest.TestCase):
                          ["lv_anim_set_deleted_cb:", "lv_obj_null_on_delete:"])
         self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_DEFOCUSED, this);"), [])
 
+    def test_app_does_not_listen_to_every_event_without_saying_so(self):
+        for everything in ("LV_EVENT_PREPROCESS", "(lv_event_code_t)0", "lv_event_code_t(0)", "lv_event_code_t{}", "{}",
+                           "static_cast<lv_event_code_t>(0 | LV_EVENT_PREPROCESS)", "(lv_event_code_t)0x0"):
+            code = f"lv_obj_add_event_cb(field, [](lv_event_t *e) {{ show(e, 1); }}, {everything}, this);"
+            with self.subTest(everything):
+                self.assertEqual(len(list(checker.check_app_code("apps/qr/ui/a.cpp", code))), 1)
+        for single in ("LV_EVENT_CLICKED", "(lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS)", "code_"):
+            code = f"lv_obj_add_event_cb(field, [](lv_event_t *e) {{ show(e, 0); }}, {single}, this);"
+            with self.subTest(single):
+                self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
+
     def test_comments_do_not_count(self):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
         self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
@@ -124,6 +135,11 @@ class ArchitectureRules(unittest.TestCase):
                      "services/radio/sim/driver.cpp", "services/radio/hal/driver.cpp", "apps/qr/ui/screen.cpp",
                      "apps/qr/infrastructure/file.cpp", "apps/qr/qr_app.cpp", "shell/app_host.cpp", "ui_radio.cpp"):
             self.assertEqual(needs(name), [], name)
+
+    def test_code_between_two_digit_separators_counts(self):
+        code = "wait(1'000); listen(LV_EVENT_DELETE); wait(0xFF'FF);"
+        self.assertEqual(checker.without_comments_and_strings(code), code)
+        self.assertEqual(checker.without_comments_and_strings("f(u8'a', '\\'', 1'0, 'b');"), "f(u8   ,     , 1'0,    );")
 
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)

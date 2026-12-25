@@ -11,8 +11,12 @@
 void enable_keyboard();
 void disable_keyboard();
 
-/* The keyboard on the screen, an lv_keyboard that the app made. While it shows, the keyboard and `lift_obj`, the
- * card with the field, are above everything and not on the page. So an app hides it in its destructor too. */
+/* The keyboard on the screen, an lv_keyboard that the app made on its page. While it shows, the keyboard and
+ * `lift_obj`, the card with the field, are above everything on LVGL's top layer. Hiding puts the card back, and the
+ * keyboard stays there, hidden. Both go with the parent they were made on, whether the keyboard shows or not, so an
+ * app has nothing to do for them when it closes. But lv_obj_clean(parent) leaves them, as they are not in it while
+ * they are above everything: hide the keyboard first. Deleting the field does not hide the keyboard, its keys only do
+ * nothing then. */
 typedef struct {
     lv_obj_t *lifted_obj;
     lv_obj_t *original_parent;

@@ -128,7 +128,8 @@ without static variables. `icon` is untyped and `lv_obj_t` only declared by name
 `frame` exists for the adapter and for apps that fill the whole screen.
 
 - Each app defines its own, next to its code. The registry only lists them.
-- The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
+- The id is used for the saved order, crash notes and opening by API: what is kept, or typed by a program. The log, the
+  memory ledger and the list of failed allocations carry the name, because people read them as they are.
 - For an installed package, the manifest is read into the same description. The launcher sees one list and does
   not care where an app came from. Resources are data, so they can be checked without running the app.
 - Duplicate ids and a full registry are logged errors.
@@ -184,7 +185,9 @@ close does nothing until an app is opened again.
 
 1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its resources
    given back and the launcher shown, in this order and exactly once, whichever way it closes: back, a button of the
-   app, the shell, or a failed start.
+   app, the shell, or a failed start. **Still open:** LVGL needs a little memory of its own to let go of a page and
+   to delete it, so closing an app while no PSRAM is left at all restarts the watch. The memory tracking of the apps
+   closes this: the shell keeps a small reserve and frees it when closing starts.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -243,7 +246,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries
