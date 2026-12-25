@@ -41,6 +41,7 @@ goes on until the user is back, also past a finished milestone: a new one could 
 
 Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
 commands only: the Read, Edit and Write tools ask for a permission there, and that stops everything (it happened twice).
+The commands are plain ones: zsh forms such as `${(f)...}`, process substitution and `eval` ask for a permission too.
 
 New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
 
