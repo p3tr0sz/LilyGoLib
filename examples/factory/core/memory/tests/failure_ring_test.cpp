@@ -123,6 +123,75 @@ TEST(recording_a_failure_allocates_nothing_even_when_full)
     EXPECT_EQ(allocations.so_far(), 1u);
 }
 
+namespace {
+
+/* Lets a test stop between the halves, where a task can be interrupted by another. */
+struct InterruptibleRing : FailureRing {
+    using FailureRing::begin_read;
+    using FailureRing::begin_write;
+    using FailureRing::entry;
+    using FailureRing::finish_read;
+    using FailureRing::finish_write;
+};
+
+void fill(FailureRing &ring, size_t first, size_t count)
+{
+    for (size_t i = 0; i < count; i++) ring.record(first + i, 0, "malloc", "other", 0);
+}
+
+/* The sizes left in the ring, in order. */
+std::vector<size_t> drain(FailureRing &ring)
+{
+    std::vector<size_t> sizes;
+    AllocationFailure failure;
+    while (ring.take(failure)) sizes.push_back(failure.size);
+    return sizes;
+}
+
+}  // namespace
+
+/* If the others waited for the interrupted writer, this test would never end. */
+TEST(writer_interrupted_half_way_does_not_block_the_others_which_give_up)
+{
+    InterruptibleRing ring;
+    uint32_t interrupted;
+    EXPECT_TRUE(ring.begin_write(interrupted));
+    ring.entry(interrupted) = { 1000, 0, "malloc", "slow", 0 };
+
+    fill(ring, 1, FailureRing::kSlots - 1);              /* the other slots are still theirs */
+    EXPECT_EQ(ring.dropped(), 0u);
+    fill(ring, 500, 3);                                  /* now only its slot is left */
+    EXPECT_EQ(ring.dropped(), 3u);
+    EXPECT_TRUE(drain(ring).empty());                    /* the reader waits: order is kept */
+
+    ring.finish_write(interrupted);
+    const std::vector<size_t> sizes = drain(ring);
+    EXPECT_EQ(sizes.size(), FailureRing::kSlots);
+    EXPECT_EQ(sizes.front(), 1000u);
+    for (size_t i = 1; i < sizes.size(); i++) EXPECT_EQ(sizes[i], i);
+    fill(ring, 7, 1);
+    EXPECT_TRUE(drain(ring) == std::vector<size_t>{ 7 });
+}
+
+TEST(reader_interrupted_half_way_does_not_block_the_writers_and_keeps_its_entry)
+{
+    InterruptibleRing ring;
+    fill(ring, 0, FailureRing::kSlots);
+    uint32_t interrupted;
+    EXPECT_TRUE(ring.begin_read(interrupted));
+    fill(ring, 500, 2);
+    EXPECT_EQ(ring.dropped(), 2u);
+    EXPECT_EQ(ring.entry(interrupted).size, 0u);         /* not written over while it is copied */
+    ring.finish_read(interrupted);
+
+    fill(ring, 100, 1);
+    EXPECT_EQ(ring.dropped(), 2u);
+    const std::vector<size_t> sizes = drain(ring);
+    EXPECT_EQ(sizes.size(), FailureRing::kSlots);
+    EXPECT_EQ(sizes.front(), 1u);
+    EXPECT_EQ(sizes.back(), 100u);
+}
+
 /* Each entry says the same thing three ways, so a half-written or mixed one shows. */
 TEST(writers_on_several_threads_lose_and_mix_nothing)
 {

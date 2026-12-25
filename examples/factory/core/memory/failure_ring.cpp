@@ -26,41 +26,53 @@ bool FailureRing::claim_oldest(uint32_t turn)
     return read_turn_.compare_exchange_strong(turn, turn + 1, std::memory_order_acq_rel);
 }
 
-void FailureRing::record(size_t size, uint32_t caps, const char *function, const char *task, uint32_t uptime_ms)
+bool FailureRing::begin_write(uint32_t &turn)
 {
     /* Bounded: whoever is in the way may be a task this one has interrupted, which cannot go on meanwhile. */
     for (uint32_t attempt = 0; attempt < 2 * kSlots; attempt++) {
-        uint32_t turn = write_turn_.load(std::memory_order_acquire);
-        Slot &slot = slots_[turn % kSlots];
-        const int32_t ahead = (int32_t)(slot.turn.load(std::memory_order_acquire) - turn);
+        turn = write_turn_.load(std::memory_order_acquire);
+        const int32_t ahead = (int32_t)(slots_[turn % kSlots].turn.load(std::memory_order_acquire) - turn);
         if (ahead < 0 && claim_oldest(turn - kSlots)) {     /* full: this slot holds the oldest */
             dropped_.fetch_add(1, std::memory_order_relaxed);
-            slot.turn.store(turn, std::memory_order_release);
+            finish_read(turn - kSlots);
         }
         if (ahead != 0) continue;                           /* or another writer took this turn */
-        if (!write_turn_.compare_exchange_strong(turn, turn + 1, std::memory_order_acq_rel)) continue;
-        slot.failure.size = size;
-        slot.failure.caps = caps;
-        slot.failure.function = function ? function : "";
-        copy_name(slot.failure.task, task);
-        slot.failure.uptime_ms = uptime_ms;
-        slot.turn.store(turn + 1, std::memory_order_release);
+        if (write_turn_.compare_exchange_strong(turn, turn + 1, std::memory_order_acq_rel)) return true;
+    }
+    return false;
+}
+
+void FailureRing::record(size_t size, uint32_t caps, const char *function, const char *task, uint32_t uptime_ms)
+{
+    uint32_t turn;
+    if (!begin_write(turn)) {
+        dropped_.fetch_add(1, std::memory_order_relaxed);
         return;
     }
-    dropped_.fetch_add(1, std::memory_order_relaxed);
+    AllocationFailure &failure = entry(turn);
+    failure.size = size;
+    failure.caps = caps;
+    failure.function = function ? function : "";
+    copy_name(failure.task, task);
+    failure.uptime_ms = uptime_ms;
+    finish_write(turn);
+}
+
+bool FailureRing::begin_read(uint32_t &turn)
+{
+    for (;;) {
+        turn = read_turn_.load(std::memory_order_acquire);
+        if (claim_oldest(turn)) return true;
+        /* Unchanged: nothing (finished) to take. Changed: a writer dropped that one, look at the next. */
+        if (read_turn_.load(std::memory_order_acquire) == turn) return false;
+    }
 }
 
 bool FailureRing::take(AllocationFailure &out)
 {
-    for (;;) {
-        const uint32_t turn = read_turn_.load(std::memory_order_acquire);
-        if (claim_oldest(turn)) {
-            Slot &slot = slots_[turn % kSlots];
-            out = slot.failure;
-            slot.turn.store(turn + kSlots, std::memory_order_release);     /* free for the next round */
-            return true;
-        }
-        /* Unchanged: nothing (finished) to take. Changed: a writer dropped that one, look at the next. */
-        if (read_turn_.load(std::memory_order_acquire) == turn) return false;
-    }
+    uint32_t turn;
+    if (!begin_read(turn)) return false;
+    out = entry(turn);
+    finish_read(turn);
+    return true;
 }

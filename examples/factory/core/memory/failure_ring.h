@@ -42,6 +42,18 @@ public:
     /* Entries lost because all slots were full, since the start. Any task. */
     uint32_t dropped() const { return dropped_.load(std::memory_order_relaxed); }
 
+protected:
+    /* The halves of record() and take(), apart so that a test can stop between them, as an interruption would. */
+
+    /* A slot to fill, for finish_write(). false: none after a few tries. */
+    bool begin_write(uint32_t &turn);
+    AllocationFailure &entry(uint32_t turn) { return slots_[turn % kSlots].failure; }
+    void finish_write(uint32_t turn) { set_turn(turn, turn + 1); }
+
+    /* The oldest entry, to copy before finish_read(). false: there is none. */
+    bool begin_read(uint32_t &turn);
+    void finish_read(uint32_t turn) { set_turn(turn, turn + kSlots); }     /* free for the next round */
+
 private:
     struct Slot {
         std::atomic<uint32_t> turn;
@@ -50,6 +62,10 @@ private:
 
     /* false: not claimed, because it is empty, still being written or already being taken. */
     bool claim_oldest(uint32_t turn);
+    void set_turn(uint32_t slot, uint32_t turn)
+    {
+        slots_[slot % kSlots].turn.store(turn, std::memory_order_release);
+    }
 
     std::array<Slot, kSlots> slots_;
     std::atomic<uint32_t> write_turn_{0};
