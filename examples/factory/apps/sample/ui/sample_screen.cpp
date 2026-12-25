@@ -8,8 +8,10 @@
 static constexpr std::chrono::hours UNTIL_STOPPED(24);
 static constexpr uint32_t REFRESH_MS = 50;
 
+/* Its widgets and its buffers are still there. */
 SampleScreen::~SampleScreen()
 {
+    if (picture_) take_reading();
     probe_.destroyed();
 }
 
@@ -26,7 +28,28 @@ void SampleScreen::build(lv_obj_t *root)
     field_ = ui_made(lv_textarea_create(root));
     lv_textarea_set_one_line(field_, true);
     lv_obj_add_event_cb(field_, field_left_cb, LV_EVENT_DEFOCUSED, this);
+    show_picture();
     refresh_.reset(ui_made(lv_timer_create(refresh_cb, REFRESH_MS, this)));
+}
+
+/* The canvas points into the buffer until the shell deletes the page, which it does before it frees the buffer. */
+void SampleScreen::show_picture()
+{
+    if (memory_.readings[0] || memory_.filter[0]) probe_.note("memory not zeroed");
+    picture_ = ui_made(lv_canvas_create(page_));
+    lv_canvas_set_buffer(picture_, memory_.picture, SampleMemory::PICTURE_SIDE, SampleMemory::PICTURE_SIDE,
+                         LV_COLOR_FORMAT_RGB565);
+    take_reading();
+}
+
+/* Made up; it writes to every buffer, as real work would. */
+void SampleScreen::take_reading()
+{
+    const size_t at = taken_++ % SampleMemory::READINGS;
+    memory_.readings[at] = 1;
+    memory_.filter[at] = memory_.readings[at];
+    lv_canvas_set_px(picture_, (int32_t)(at % SampleMemory::PICTURE_SIDE), (int32_t)(at / SampleMemory::PICTURE_SIDE),
+                     lv_color_white(), LV_OPA_COVER);
 }
 
 /* Also when the app is closed while the field has the focus: the shell takes it away before it destroys the
@@ -54,8 +77,9 @@ void SampleScreen::close_cb(lv_event_t *event)
 /* The thread never touches LVGL: the screen comes and looks. */
 void SampleScreen::refresh_cb(lv_timer_t *timer)
 {
-    const SampleScreen &self = *static_cast<SampleScreen *>(lv_timer_get_user_data(timer));
+    SampleScreen &self = *static_cast<SampleScreen *>(lv_timer_get_user_data(timer));
     lv_label_set_text(self.status_, self.work_state());
+    self.take_reading();
 }
 
 void SampleScreen::push_page()

@@ -8,6 +8,7 @@
 #include "ui_watch_shell.h"
 #include "apps/sample/sample_app.h"
 #include "lifecycle/app_resource.h"
+#include "services/memory/memory.h"
 #include "shell/app_host.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
@@ -42,6 +43,16 @@ private:
     };
     Block *taken_ = nullptr;
 };
+
+/* `what`, or a complaint when the shell should or should not hold the app's buffers at that moment. */
+enum class Buffers { None, Held };
+
+static const char *at_the_right_time(const char *what, Buffers expected)
+{
+    const Buffers now = memory_tracking::sim_app_blocks() > 0 ? Buffers::Held : Buffers::None;
+    if (now == expected) return what;
+    return now == Buffers::Held ? "buffers not freed yet" : "buffers freed too early";
+}
 
 /* Used on the UI thread only, as is everything it keeps. */
 class Probe final : public SampleProbe {
@@ -80,7 +91,7 @@ public:
 private:
     static void page_gone_cb(lv_event_t *event)
     {
-        static_cast<Probe *>(lv_event_get_user_data(event))->note("page gone");
+        static_cast<Probe *>(lv_event_get_user_data(event))->note(at_the_right_time("page gone", Buffers::Held));
     }
 
     std::vector<std::string> trace_;
@@ -93,13 +104,13 @@ static Probe s_probe;
 
 static bool acquire_sample(const app_resource_t *, resource_error_t *)
 {
-    s_probe.note("resource taken");
+    s_probe.note(at_the_right_time("resource taken", Buffers::None));
     return true;
 }
 
 static void release_sample(const app_resource_t *)
 {
-    s_probe.note("resource back");
+    s_probe.note(at_the_right_time("resource back", Buffers::None));
 }
 
 static const app_resource_t s_resource = { "Sample", acquire_sample, release_sample, NULL };
@@ -172,19 +183,21 @@ static void answer_trace(web_req_t *r)
 {
     std::vector<std::string> trace;
     std::string work;
-    int timers = 0, on_tile = 0;
+    int timers = 0, on_tile = 0, buffers = 0;
     if (!tools_on_ui(r, [&] {
         trace = s_probe.trace();
         work = work_state();
         timers = count_timers();
         on_tile = (int)lv_obj_get_child_count(Probe::tile());
+        buffers = memory_tracking::sim_app_blocks();
     })) return;
     std::string json = "{\"trace\":[";
     for (size_t i = 0; i < trace.size(); i++) {
         if (i) json += ',';
         web_json_str(json, trace[i].c_str());
     }
-    json += "],\"timers\":" + tools_int(timers) + ",\"on_tile\":" + tools_int(on_tile) + ",\"work\":";
+    json += "],\"timers\":" + tools_int(timers) + ",\"on_tile\":" + tools_int(on_tile) + ",\"buffers\":" + tools_int(buffers) +
+            ",\"work\":";
     web_json_str(json, work.c_str());
     web_resp_json(r, 200, json + "}");
 }
