@@ -8,6 +8,8 @@
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
 
+import { testMemory } from './web_api_test_memory.mjs';
+
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const BASE = opt('--url', 'http://localhost:5620').replace(/\/$/, '');
@@ -382,6 +384,8 @@ if (caps.includes('monitor')) {
   r = await call('GET', `/api/logs?after=${next}`);
   check('logs after next: only newer lines', r.status === 200 && r.json.lines.every((l) => l.n > next), r.json);
 }
+
+if (caps.includes('memory')) await testMemory({ call, check, dev: DEV });
 
 if (caps.includes('notify')) {
   console.log('notify');

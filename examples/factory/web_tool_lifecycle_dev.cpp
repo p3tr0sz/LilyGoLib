@@ -19,6 +19,7 @@
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
+#include "web_dev_tap.h"
 #include "web_tools.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
@@ -104,17 +105,6 @@ static std::string lifecycle_json(void)
     return j + "}";
 }
 
-static void launch_like_a_tap(const char *name)
-{
-    const ui_app_entry_t *entry = ui_app_registry_find(name);
-    if (!entry) return;
-#if FACTORY_WATCH_UI
-    watch_shell_launch(entry->app_func, WATCH_VIEW_FACE);
-#else
-    ui_launch_app(entry->app_func);
-#endif
-}
-
 static void dev_launch(web_req_t *r)
 {
     std::string body, name;
@@ -126,24 +116,19 @@ static void dev_launch(web_req_t *r)
     auto known = std::make_shared<bool>(false);
     on_ui_thread(known, [name](bool &found) {
         found = ui_app_registry_find(name.c_str()) != NULL;
-#if FACTORY_WATCH_UI
-        if (found) watch_shell_wake();          /* screen on, as the tap would find it */
-#endif
     });
     if (!*known) {
         web_resp_error(r, 404, "not_found", "no app with that name");
         return;
     }
-#if FACTORY_WATCH_UI
-    /* A wake ignores taps for a moment, as on the watch: launch once that has passed. */
+    /* The screen goes on, as the tap would find it, and ignores taps for a moment: launch after that. */
     for (int i = 0; i < 40; i++) {
-        auto guarded = std::make_shared<bool>(true);
-        on_ui_thread(guarded, [](bool &g) { g = watch_shell_input_guard_active(); });
-        if (!*guarded) break;
+        auto ready = std::make_shared<bool>(false);
+        on_ui_thread(ready, [](bool &taps) { taps = web_dev_tap_ready(); });
+        if (*ready) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
-#endif
-    web_ui_run([name] { launch_like_a_tap(name.c_str()); });
+    web_ui_run([name] { web_dev_tap_open(name.c_str()); });
     web_resp_json(r, 200, lifecycle_json());
 }
 

@@ -84,6 +84,12 @@ int  wardrive_export(std::string &path_out, int *skipped);
 /* Simulator-only app-lifecycle test hooks: /api/_dev/resources, /api/_dev/launch
  * (web_tool_lifecycle_dev.cpp). */
 bool web_lifecycle_dev_handle(web_req_t *r);
+/* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
+bool web_memory_dev_handle(web_req_t *r);
+#endif
+#if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
+/* Simulator and measuring builds: /api/_dev/soak (web_tool_soak_dev.cpp). */
+bool web_soak_dev_handle(web_req_t *r);
 #endif
 
 /* ---------------------------------------------------------------- shared helpers (web_tools.cpp) */

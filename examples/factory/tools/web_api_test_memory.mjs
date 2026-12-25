@@ -1,0 +1,124 @@
+// The memory part of web_api_test.mjs: failed allocations, what an app leaves behind, the low-memory notice, and
+// the soak run. The simulator's memory is set through /api/_dev/memory; opening apps needs /api/_dev/launch,
+// which the mock does not have.
+const DEFAULT_RAM = { free: 40960, largest: 20480 };
+const SETTLE_MS = 300;
+
+export async function testMemory({ call, check, dev }) {
+  console.log('memory');
+  const memory = async () => (await call('GET', '/api/memory')).json;
+  const set = (body) => call('POST', '/api/_dev/memory', body);
+  const until = async (read, wanted, ms = 6000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const value = await read();
+      if (wanted(value) || Date.now() > end) return value;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+  };
+  const row = async (app) => (await memory()).apps.find((a) => a.app === app);
+
+  await testReport(call, check);
+  if (!dev) return;
+  await testBadHooks(set, check);
+
+  await set({ fail: { size: 4321, caps: 2052 } });
+  const failed = (m) => m.failures.some((f) => f.size === 4321);
+  const { failures } = await until(memory, failed);
+  const failure = failures.find((f) => f.size === 4321);
+  check('memory: a failed allocation shows size, caps, function, task and time', failure?.caps === 2052 &&
+    failure.function && failure.task === 'sim-task' && Number.isInteger(failure.uptime_ms) && failure.app === '', failure);
+
+  if ((await call('GET', '/api/_dev/resources')).status !== 200) {
+    console.log('  apps and memory: /api/_dev/launch absent (mock) — skipped');
+    return;
+  }
+  const watch = { call, check, memory, set, until, row };
+  await set({ settle_ms: SETTLE_MS });
+  await testLeak(watch);
+  await testLowMemory(watch);
+  await testSoak(watch);
+  await set({ ...DEFAULT_RAM, settle_ms: 15000 });
+}
+
+async function testReport(call, check) {
+  const r = await call('GET', '/api/memory');
+  const m = r.json;
+  check('GET /api/memory', r.status === 200 && Number.isInteger(m?.free) && m.largest <= m.free &&
+    Array.isArray(m.failures) && Number.isInteger(m.dropped) && Array.isArray(m.apps), m);
+  check('memory history: one figure a minute for both, at most a day', m?.history?.every_s === 60 &&
+    m.history.free_kb.length === m.history.largest_kb.length && m.history.free_kb.length <= 1440, m?.history);
+  check('memory: POST is not a route', (await call('POST', '/api/memory', {})).status === 404);
+}
+
+async function testBadHooks(set, check) {
+  const bad = [{}, { free: 1000 }, { largest: 1000 }, { free: 1000, largest: 2000 }, { free: -1, largest: 0 },
+    { free: 'x', largest: 1 }, { fail: {} }, { fail: { size: 10 } }, { fail: { size: -1, caps: 0 } }, { fail: 7 },
+    { settle_ms: 'soon' }, { settle_ms: 1e12 }];
+  const answers = [];
+  for (const body of bad) answers.push((await set(body)).status);
+  check('memory hook: missing or bad fields 400', answers.every((status) => status === 400), answers);
+}
+
+async function closeApp({ call, until }) {
+  const openApp = async () => (await call('GET', '/api/_dev/resources')).json.app;
+  for (let attempt = 0; attempt < 5 && (await openApp()); attempt++) {
+    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
+    await until(openApp, (app) => app === '', 1500);
+  }
+}
+
+async function testLeak(watch) {
+  const { call, check, set, until, row, memory } = watch;
+  const APP = 'Stopwatch';
+  await closeApp(watch);
+  await set({ free: 60000, largest: 40000 });
+  await new Promise((done) => setTimeout(done, 2 * SETTLE_MS));     // at rest: the next open is counted
+  await call('POST', '/api/_dev/launch', { name: APP });
+  await set({ fail: { size: 777, caps: 4 } });
+  const inApp = (await until(memory, (m) => m.failures.some((f) => f.size === 777))).failures.find((f) => f.size === 777);
+  check('memory: a failure in an app carries its name and the RAM left', inApp?.app === APP && inApp.free === 60000, inApp);
+  await set({ free: 60000 - 1024, largest: 40000 });
+  await closeApp(watch);
+  const leak = await until(() => row(APP), (a) => a?.counted > 0);
+  check('memory: a leak of 1 KB shows in the ledger', leak?.counted === 1 && leak.last_free === -1024 &&
+    leak.worst_free === -1024 && leak.last_largest === 0 && leak.failures === 1, leak);
+  check('memory: the app that lost most comes first', (await memory()).apps[0].app === APP);
+}
+
+async function testLowMemory({ call, check, set, until }) {
+  const notices = async () => (await call('GET', '/api/notify')).json.items.filter((n) => n.title === 'Memory is low').length;
+  await set({ free: 60000, largest: 40000 });
+  await new Promise((done) => setTimeout(done, 2500));              // it looks every 2 s
+  const before = await notices();
+  await set({ free: 60000, largest: 12000 });
+  await until(notices, (n) => n > before);
+  await new Promise((done) => setTimeout(done, 4500));
+  const after = await notices();
+  check('memory: low memory is told once', after === before + 1, { before, after });
+  await set({ free: 60000, largest: 40000 });
+}
+
+async function testSoak({ call, check, until, row }) {
+  const soak = async (body) => (await call('POST', '/api/_dev/soak', body)).status;
+  const statuses = [await soak({}), await soak({ apps: [], times: 1, open_ms: 0 }), await soak({ apps: 'Timer', times: 1, open_ms: 0 }),
+    await soak({ apps: ['Timer'], times: 0, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1 }),
+    await soak({ apps: [5], times: 1, open_ms: 0 })];
+  check('soak: missing or bad fields 400', statuses.every((status) => status === 400), statuses);
+  check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0 })) === 404);
+
+  const state = async () => (await call('GET', '/api/_dev/soak')).json;
+  const opens = (await row('Timer'))?.opens ?? 0;
+  check('soak starts', (await soak({ apps: ['Timer', 'Alarm'], times: 2, open_ms: 300 })) === 200);
+  check('soak: a second start is refused', (await soak({ apps: ['Timer'], times: 1, open_ms: 0 })) === 409);
+  const end = await until(state, (s) => s.state === 'done' || s.state === 'stuck', 40000);
+  check('soak opens and closes every app by itself', end.state === 'done' && end.apps_done === 2 && end.not_opened === 0,
+    { ...end, known: undefined });
+  const timer = await row('Timer');
+  check('soak rounds are counted in the ledger', timer.opens === opens + 2 && timer.counted >= 2, timer);
+
+  await soak({ apps: ['Timer'], times: 50, open_ms: 60000 });
+  await until(state, (s) => s.state === 'holding');
+  await soak({ stop: true });
+  check('soak stops halfway and closes the app', (await until(state, (s) => s.state === 'stopped', 15000)).state === 'stopped');
+}
