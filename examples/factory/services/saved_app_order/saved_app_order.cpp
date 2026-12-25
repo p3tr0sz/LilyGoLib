@@ -15,7 +15,11 @@ namespace {
 
 class OrderFile final : public AppOrderStorage {
 public:
-    bool read_file(std::string &text) override { return hw_config_read(ORDER_FILE, text); }
+    FileState read_file(std::string &text) override
+    {
+        if (hw_config_read(ORDER_FILE, text)) return FileState::Read;
+        return hw_config_exists(ORDER_FILE) ? FileState::Unreadable : FileState::Missing;
+    }
     bool write_file(const std::string &text) override { return hw_config_write(ORDER_FILE, text); }
 
     std::vector<uint32_t> read_before_files() override

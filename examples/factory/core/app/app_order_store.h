@@ -12,7 +12,9 @@
 /* Where the order is kept. */
 class AppOrderStorage {
 public:
-    virtual bool read_file(std::string &text) = 0;              /* false: there is no file */
+    enum class FileState { Missing, Unreadable, Read };
+
+    virtual FileState read_file(std::string &text) = 0;         /* text: only when it was Read */
     virtual bool write_file(const std::string &text) = 0;       /* false: the old file is still there */
     virtual std::vector<uint32_t> read_before_files() = 0;      /* hashes of names, from the first firmware */
 
@@ -24,7 +26,8 @@ class AppOrderStore {
 public:
     explicit AppOrderStore(AppOrderStorage &storage) : storage_(storage) {}
 
-    /* Empty when the person never arranged the list, or the file cannot be read. */
+    /* Empty when the person never arranged the list. When the file is damaged or cannot be read: the
+     * order from before there were files, if there is one. That file stays as it is until save(). */
     const std::vector<std::string> &ids();
 
     /* The new order counts at once. false: it could not be written, and saving it again retries. */
@@ -32,6 +35,7 @@ public:
 
 private:
     void load();
+    bool take_file(const std::string &text);
     bool write();
 
     AppOrderStorage &storage_;

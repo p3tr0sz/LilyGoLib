@@ -101,6 +101,19 @@ static bool read_copy(const char *root, const char *name, std::string &out)
     return read_file(path, out) || read_file(path + ".tmp", out);
 }
 
+static bool copy_exists(const char *root, const char *name)
+{
+    std::string dir, path;
+    struct stat st;
+    if (!config_path(root, name, dir, path)) return false;
+    return stat(path.c_str(), &st) == 0 || stat((path + ".tmp").c_str(), &st) == 0;
+}
+
+bool hw_config_exists(const char *name)
+{
+    return copy_exists(flash_root(), name) || copy_exists(sd_root(), name);
+}
+
 const char *hw_config_flash_root(void)
 {
     return flash_root();

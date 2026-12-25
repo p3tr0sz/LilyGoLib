@@ -11,11 +11,13 @@ typedef std::vector<std::string> Ids;
 /* What survives a restart: a new AppOrderStore on the same card is the watch started again. */
 class FakeCard final : public AppOrderStorage {
 public:
-    bool read_file(std::string &text) override
+    FileState read_file(std::string &text) override
     {
         reads++;
+        if (file.empty()) return FileState::Missing;
+        if (is_unreadable) return FileState::Unreadable;
         text = file;
-        return !file.empty();
+        return FileState::Read;
     }
     bool write_file(const std::string &text) override
     {
@@ -29,6 +31,7 @@ public:
     std::string file;
     std::vector<uint32_t> first_firmware;
     bool is_full = false;
+    bool is_unreadable = false;
     int reads = 0;
     int writes = 0;
 };
@@ -102,6 +105,42 @@ TEST(order_store_leaves_a_damaged_file_alone_until_the_person_saves)
     EXPECT_STREQ(card.file.c_str(), damaged.c_str());
     EXPECT_TRUE(store.save({ "nfc", "wifi" }));
     EXPECT_TRUE(AppOrderStore(card).ids() == (Ids{ "nfc", "wifi" }));
+}
+
+TEST(order_store_shows_the_order_from_before_files_but_keeps_a_damaged_file)
+{
+    FakeCard card;
+    card.file = "{\"order\":[\"wifi\",\"nf";
+    const std::string damaged = card.file;
+    card.first_firmware = { app_text_hash("BLE Scan"), app_text_hash("WiFi") };
+    for (int restart = 0; restart < 2; restart++) {
+        EXPECT_TRUE(AppOrderStore(card).ids() == (Ids{ "ble-scan", "wifi" }));
+        EXPECT_STREQ(card.file.c_str(), damaged.c_str());
+    }
+    EXPECT_EQ(card.writes, 0);
+    EXPECT_TRUE(AppOrderStore(card).save({ "wifi", "ble-scan" }));
+    EXPECT_TRUE(AppOrderStore(card).ids() == (Ids{ "wifi", "ble-scan" }));
+}
+
+TEST(order_store_saves_over_a_damaged_file_also_what_it_shows_already)
+{
+    FakeCard card;
+    card.file = "{";
+    card.first_firmware = { app_text_hash("BLE Scan"), app_text_hash("WiFi") };
+    EXPECT_TRUE(AppOrderStore(card).save({ "ble-scan", "wifi" }));
+    EXPECT_STREQ(card.file.c_str(), CONVERTED);
+}
+
+TEST(order_store_writes_nothing_over_a_file_it_cannot_read)
+{
+    FakeCard card;
+    card.file = CONVERTED;
+    card.is_unreadable = true;
+    card.first_firmware = { app_text_hash("WiFi") };
+    EXPECT_TRUE(AppOrderStore(card).ids() == Ids{ "wifi" });
+    EXPECT_EQ(card.writes, 0);
+    card.is_unreadable = false;
+    EXPECT_TRUE(AppOrderStore(card).ids() == (Ids{ "ble-scan", "wifi" }));
 }
 
 TEST(order_store_does_not_write_the_same_order_again)

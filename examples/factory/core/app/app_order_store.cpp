@@ -13,18 +13,22 @@ void AppOrderStore::load()
 {
     is_loaded_ = true;
     std::string text;
-    if (storage_.read_file(text)) {
-        const AppOrderText order = app_order_parse(text);
-        if (order.is_whole) {
-            ids_ = order.ids;
-            is_written_ = !order.has_old_entries;
-            if (!is_written_) write();
-            return;
-        }
-    }
+    const AppOrderStorage::FileState file = storage_.read_file(text);
+    if (file == AppOrderStorage::FileState::Read && take_file(text)) return;
     const std::vector<uint32_t> hashes = storage_.read_before_files();
     ids_ = app_order_from_hashes(hashes.data(), hashes.size());
-    if (!ids_.empty()) write();
+    if (file == AppOrderStorage::FileState::Missing && !ids_.empty()) write();
+}
+
+/* false: the text is damaged. */
+bool AppOrderStore::take_file(const std::string &text)
+{
+    const AppOrderText order = app_order_parse(text);
+    if (!order.is_whole) return false;
+    ids_ = order.ids;
+    is_written_ = !order.has_old_entries;
+    if (!is_written_) write();
+    return true;
 }
 
 bool AppOrderStore::save(const std::vector<std::string> &ids)
