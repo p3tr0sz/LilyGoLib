@@ -27,7 +27,10 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "hal_interface.h"
 #include "lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
+#include "ui_kit/cards.h"
+#include "ui_kit/keyboard.h"
 #include "ui_kit/page.h"
+#include "ui_kit/theme.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
 #include <string>
@@ -62,12 +65,6 @@ static const ui_theme_preset_t ui_theme_presets[] = {
     { 0xFFFFFF, 0xCCCCCC, 0x2A2A2A, 0x555555, "Mono"     },  /* 7: Monochrome */
 };
 #define UI_THEME_PRESET_COUNT (sizeof(ui_theme_presets) / sizeof(ui_theme_presets[0]))
-
-/* ── Active color palette (runtime mutable) ── */
-extern uint32_t ui_active_accent;
-extern uint32_t ui_active_accent_dim;
-extern uint32_t ui_active_card_bg;
-extern uint32_t ui_active_track;
 
 /* ── UI style mode (runtime mutable) ──
  * A second axis on top of the colour-theme presets: it changes HOW the UI is
@@ -105,24 +102,13 @@ static inline bool ui_style_has_depth(void)
  * categories or when category colouring is off. */
 uint32_t ui_category_color(const char *category);
 
-#define UI_COLOR_BG           lv_color_black()
-#define UI_COLOR_CARD_BG      lv_color_hex(ui_active_card_bg)
-#define UI_COLOR_CARD_FOCUS   lv_color_hex(0x2A2A2A)
-#define UI_COLOR_ACCENT       lv_color_hex(ui_active_accent)
-#define UI_COLOR_ACCENT_DIM   lv_color_hex(ui_active_accent_dim)
-#define UI_COLOR_ACCENT_FOCUS_BORDER lv_color_black()
-#define UI_COLOR_ACCENT_FOCUS_OUTLINE lv_color_white()
-#define UI_COLOR_WARNING      lv_color_hex(0xFF6B35)
-#define UI_COLOR_TEXT_PRIMARY  lv_color_white()
+/* The other colours are in ui_kit/theme.h. */
 #if FACTORY_WATCH_UI
 /* At least 5.5 : 1 on every preset's card (0x888888 was 4.0 on Mono). */
 #define UI_COLOR_TEXT_SECONDARY lv_color_hex(0xA0A0A0)
 #else
 #define UI_COLOR_TEXT_SECONDARY lv_color_hex(0x888888)
 #endif
-#define UI_COLOR_DIVIDER      lv_color_hex(0x333333)
-#define UI_COLOR_TRACK        lv_color_hex(ui_active_track)
-#define UI_COLOR_KNOB         lv_color_white()
 
 /* ── Accents ──
  * On the watch, every Montserrat size the app uses points at a font with the
@@ -305,9 +291,6 @@ void enable_input_devices();
 
 void set_low_power_mode_flag(bool enable);
 
-void disable_keyboard();
-void enable_keyboard();
-
 lv_obj_t *create_floating_button(lv_event_cb_t event_cb, void* user_data);
 lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);
@@ -330,45 +313,9 @@ const char *ui_app_title(void);
 lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb);
 void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
 void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
-lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);
-/* A grid of equal cells that stays inside its parent's side margins: a row-wrapping
- * box at the parent's full content width with `gap` between cells. Size each child
- * with ui_grid_cell_size(), so `cols` of them fill a row exactly instead of a
- * hard-coded tile size running past the screen's edges. */
-lv_obj_t *ui_create_grid(lv_obj_t *parent, int32_t gap);
-/* Cell size for `cols` cells per row of `grid`, at most `max_cell` (0: no cap). */
-int32_t ui_grid_cell_size(lv_obj_t *grid, uint8_t cols, int32_t max_cell = 0);
-lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *title, lv_obj_t *widget);
-lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title,
-                                 int32_t min, int32_t max, int32_t val, lv_event_cb_t cb);
 void ui_prepare_slider_for_encoder(lv_obj_t *slider);
 void ui_style_textarea(lv_obj_t *textarea);
 void ui_prepare_textarea_for_encoder(lv_obj_t *textarea);
-typedef struct {
-    lv_obj_t *lifted_obj;
-    lv_obj_t *original_parent;
-    int32_t original_index;
-} ui_soft_keyboard_lift_t;
-bool ui_soft_keyboard_should_open(void);
-void ui_soft_keyboard_show(lv_obj_t *keyboard, lv_obj_t *textarea,
-                           lv_obj_t *lift_obj, ui_soft_keyboard_lift_t *lift);
-void ui_soft_keyboard_hide(lv_obj_t *keyboard, ui_soft_keyboard_lift_t *lift);
-void ui_soft_keyboard_restore(ui_soft_keyboard_lift_t *lift);
-lv_obj_t *ui_create_card_switch(lv_obj_t *card, const char *icon, const char *title,
-                                 bool checked, lv_event_cb_t cb);
-lv_obj_t *ui_create_card_dropdown(lv_obj_t *card, const char *icon, const char *title,
-                                   const char *options, uint8_t sel, lv_event_cb_t cb);
-/* Same arguments as ui_create_card_dropdown(), and the row's last child is still the
- * lv_dropdown that holds the choice and sends LV_EVENT_VALUE_CHANGED. On the watch,
- * tapping the row opens a list page instead of the dropdown popup. */
-lv_obj_t *ui_create_card_picker(lv_obj_t *card, const char *icon, const char *title,
-                                 const char *options, uint8_t sel, lv_event_cb_t cb);
-lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *title,
-                                 const char *btn_text, lv_event_cb_t cb);
-/* Hides or shows a card row together with the divider under it. */
-void ui_card_row_set_hidden(lv_obj_t *row, bool hidden);
-lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *title,
-                               const char *value);
 lv_obj_t *ui_create_status_bar(lv_obj_t *parent);
 void ui_status_bar_update(void);
 
