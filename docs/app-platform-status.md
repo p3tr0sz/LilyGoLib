@@ -41,7 +41,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   to its behaviour of 5398a57, and the shell holds a block of PSRAM while an app is open and frees it as the first step of
   closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch). The block is built in
   `unit/app-memory`, which has the heap interface for it. So this unit is merged with that gap named, and the gap closes
-  with the next merge. Left here: the way back, the keyboard's promise, two minor points, then all checks and the merge.
+  with the next merge. The way back is committed (75b98e0). Left here: the keyboard's promise, two minor points, then all checks and the merge.
   Tests of the reviewers are in `review-tests/contract/`.
 - `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
   already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
@@ -83,7 +83,9 @@ Next, in this order:
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
-7. Merge `unit/wifi`, then try it on the watch, see "Open checks".
+7. Small unit, right after `unit/contract` is merged: a check in `ui_kit/` that only compares pointers takes the place of
+   every `lv_obj_is_valid()`, and the structure check refuses that name.
+8. Merge `unit/wifi`, then try it on the watch, see "Open checks".
 
 ## Rules for the work
 
@@ -224,6 +226,12 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- **`lv_obj_is_valid()` is not safe on the watch.** In LVGL 9.6 it is another name for `lv_obj_is_in_widget_tree()`, which
+  reads the widget it is asked about; 9.5, in the simulator, only compares pointers. Asked about a deleted widget it reads
+  freed memory and can answer "valid", so the code goes on with a widget that is gone. Read in both sources, and seen by
+  the address checker in a test of `unit/contract`. About 40 calls in `ui_tools.cpp`, `ui_navigation.cpp`,
+  `ui_watch_pages.cpp`, `ui_gnss.cpp`, `ui_ws2812.cpp` and `ui_wireless.cpp`; not checked which of them can get a deleted
+  widget. Older than this work.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
