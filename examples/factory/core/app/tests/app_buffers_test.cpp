@@ -139,6 +139,7 @@ TEST(app_buffers_as_many_as_one_app_may_have_and_one_more)
     const std::vector<AppBuffer> many(AppBuffers::MOST + 1, THREE[0]);
     EXPECT_TRUE(desk.buffers.allocate(many.data(), AppBuffers::MOST) == nullptr);
     EXPECT_TRUE(desk.buffers.buffer(AppBuffers::MOST - 1) != nullptr);
+    EXPECT_TRUE(desk.buffers.buffer(AppBuffers::MOST) == nullptr);
     EXPECT_TRUE(desk.buffers.allocate(many.data(), AppBuffers::MOST + 1) == &many[AppBuffers::MOST]);
     EXPECT_EQ(desk.heap.held(), 0u);
 }
