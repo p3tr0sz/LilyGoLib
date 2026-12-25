@@ -109,6 +109,16 @@ void web_hw_task_stacks(std::vector<web_hw_task_t> &out)
         t.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(h);
         out.push_back(t);
     }
+    /* The idle tasks: 1 KB each, fixed by the precompiled core, and interrupts and the clean-up
+     * of deleted tasks land on them. Both are named "IDLE", so they are asked for by core. */
+    for (int core = 0; core < portNUM_PROCESSORS; core++) {
+        TaskHandle_t h = xTaskGetIdleTaskHandleForCPU(core);
+        if (!h) continue;
+        web_hw_task_t t;
+        snprintf(t.name, sizeof(t.name), "IDLE%d", core);
+        t.stack_free = (uint32_t)uxTaskGetStackHighWaterMark(h);
+        out.push_back(t);
+    }
 }
 
 #else   /* simulator: representative headroom so the field is exercised off-device */
