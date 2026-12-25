@@ -28,8 +28,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
   screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
-- `unit/monitor`: the Monitor screens for it, watch and desktop. Written and committed (0c4b6fe), simulator tests running,
-  then its review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
+- `unit/monitor`: the Monitor screens for it, watch and desktop. Written (6e412c9), read by the coordinator without a
+  finding, in review. Its watch build comes after the review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
   the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
   `shared_widgets.h` to what `ui_kit/` does not have.
 - `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
@@ -125,7 +125,7 @@ Next, in this order:
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Merged, checks running |
-| 1 | Monitor screens for memory | In progress, `unit/monitor` |
+| 1 | Monitor screens for memory | In review, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
 | 2 | Declared buffers and need | In review, `unit/app-memory` |
