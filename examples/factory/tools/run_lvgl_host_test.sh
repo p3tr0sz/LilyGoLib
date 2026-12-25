@@ -12,9 +12,10 @@ set -euo pipefail
 
 [ $# -gt 0 ] || { sed -n '2,11p' "$0"; exit 2; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# LVGL's defaults, with what matters here as in src/lv_conf.h; memory from the C library, so the address
-# sanitizer sees a use after free, also one by LVGL itself.
-SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CLIB -DLV_USE_QRCODE=1 )
+# LVGL's defaults, with what matters here as in src/lv_conf.h; memory from ui_kit/tests/lvgl/lvgl_memory.cpp, which
+# counts what it refuses, so LVGL's own check for that is off.
+SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM -DLV_USE_QRCODE=1
+           -DLV_USE_ASSERT_NULL=1 -DLV_USE_ASSERT_MALLOC=0 "-DLV_ASSERT_HANDLER=__builtin_trap();" )
 LVGL_FLAGS=( -O1 -g -w -fno-omit-frame-pointer -fsanitize=address "${SETTINGS[@]}" )
 FLAGS_ID="$(printf '%s ' "${LVGL_FLAGS[@]}" | cksum | cut -d' ' -f1)"       # other flags, another build
 

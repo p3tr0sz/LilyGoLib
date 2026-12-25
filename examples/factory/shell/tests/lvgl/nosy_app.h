@@ -33,6 +33,7 @@ inline Heard s_heard;
 
 struct NosyScript {
     std::function<void()> on_build = [] {};
+    std::function<void()> on_end = [] {};               /* the app begins to go */
     std::function<void(lv_event_code_t)> on_field_event = [](lv_event_code_t) {};
 };
 inline NosyScript s_script;
@@ -49,6 +50,7 @@ public:
     }
     ~NosyApp() override
     {
+        s_script.on_end();
         lv_label_set_text(label, "closing");        /* a destructor may still use its widgets */
         s_heard.is_alive = false;
         s_heard.destroyed++;
@@ -77,8 +79,19 @@ public:
         listen(field, field_event_cb);
     }
 
+    void open_a_dropdown()
+    {
+        lv_obj_t *dropdown = lv_dropdown_create(root);
+        dropdown_list = lv_dropdown_get_list(dropdown);
+        listen(dropdown_list, any_event_cb);
+        lv_dropdown_open(dropdown);
+    }
+
+    void listen_to(lv_obj_t *widget) { listen(widget, any_event_cb); }
+
     AppCloser &closer;
     lv_obj_t *root = nullptr, *label = nullptr, *button = nullptr, *field = nullptr, *tall = nullptr;
+    lv_obj_t *dropdown_list = nullptr;
 
 private:
     /* Everything check_architecture.py does not refuse, on the way up to the page too. */
