@@ -105,6 +105,26 @@ class ArchitectureRules(unittest.TestCase):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
         self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
 
+    def test_logic_needs_a_test_of_its_name(self):
+        def needs(name, test=None, text="TEST(it_works) {}\n"):
+            if test:
+                path = checker.ROOT / test
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            return [finding.split()[3] for finding in checker.check_has_test(name)]
+
+        self.assertEqual(needs("core/app/order.cpp"), ["core/app/tests/order_test.cpp"])
+        self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", "// TEST(later)\n"),
+                         ["core/app/tests/order_test.cpp"])
+        self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp"), [])
+        self.assertEqual(needs("services/radio/radio.cpp"), ["services/radio/tests/radio_test.cpp"])
+        for folder in ("domain", "application"):
+            self.assertEqual(needs(f"apps/qr/{folder}/{folder}.cpp"), [f"apps/qr/tests/{folder}_test.cpp"])
+        for name in ("core/app/order.h", "core/app/tests/fakes.cpp", "services/radio/esp/driver.cpp",
+                     "services/radio/sim/driver.cpp", "services/radio/hal/driver.cpp", "apps/qr/ui/screen.cpp",
+                     "apps/qr/infrastructure/file.cpp", "apps/qr/qr_app.cpp", "shell/app_host.cpp", "ui_radio.cpp"):
+            self.assertEqual(needs(name), [], name)
+
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)
         self.assertEqual(list(checker.check_name("core/app/app_registry.h")), [])

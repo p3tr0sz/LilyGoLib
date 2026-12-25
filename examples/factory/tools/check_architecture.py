@@ -34,6 +34,8 @@ COMMENT_OR_STRING = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.
 NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
 MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
 LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
+NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
+A_TEST = re.compile(r"^TEST\(", re.M)
 # What LVGL still does with a page after its app is destroyed (core/app/app_instance.h, "Closing").
 CALLED_AFTER_THE_END = re.compile(r"\b(LV_EVENT_DELETE|LV_EVENT_ALL|lv_obj_null_on_delete|lv_anim_set_deleted_cb)\b")
 
@@ -107,6 +109,18 @@ def check_app_code(name, code):
                "use a destroyed app; register for the single events the app needs, and clean up in the destructor")
 
 
+def check_has_test(name):
+    """name.cpp needs tests/name_test.cpp with a TEST(): the name is easy to look for, and says what to write."""
+    parts = Path(name).parts
+    in_layer = layer_of(name).kind in ("core", "app_domain", "app_application")
+    in_service = layer_of(name).kind == "services" and not NEEDS_THE_WATCH.intersection(parts)
+    if not (in_layer or in_service) or Path(name).suffix != ".cpp":
+        return
+    test = Path(*parts[:min(2, len(parts) - 1)], "tests", f"{Path(name).stem}_test.cpp")
+    if not (ROOT / test).is_file() or not A_TEST.search((ROOT / test).read_text()):
+        yield f"untested {name} needs {test.as_posix()} with a TEST()"
+
+
 def findings():
     for name, text in source_files():
         yield from check_size(name, text)
@@ -118,6 +132,7 @@ def findings():
             continue
         code = without_comments_and_strings(text)
         yield from check_name(name)
+        yield from check_has_test(name)
         yield from check_functions(name, code)
         if layer.app and layer.kind not in ("app_tests", "app_tests/lvgl"):
             yield from check_app_code(name, code)

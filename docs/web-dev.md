@@ -96,16 +96,16 @@ node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost
 ## Host tests
 
 `tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. It finds `*_test.py`,
-`run_*_test.sh` and `*_test.mjs` in `tools/`, and `apps/*/tests/*_test.mjs`, by itself. A test that needs more has a comment line
-`Not in run_checks.sh: <what it needs>.` and is only listed at the end.
+`run_*_test.sh` and `*_test.mjs` in `tools/`, and `apps/*/tests/*_test.mjs`, by itself. A test that needs more has a
+comment line `Not in run_checks.sh: <what it needs>.` and is only listed at the end.
 
 While working on one app, `tools/run_app_tests.sh <id>` runs only the tests of `apps/<id>/`, also those with LVGL when
 `LilyGoLib-PlatformIO` is beside the repository. It takes seconds.
 
-The `run_*_host_test.sh` build their programs with `tools/build_host_program.py`: file by file, four at once (`HOST_TEST_JOBS=<n>` changes
-that), and only what changed. A file is compiled again when its contents, a header it uses, a flag or the compiler
-changed; dates do not matter. The objects are in `build/host_tests/` of the worktree, which git ignores and which can
-be deleted at any time. A second run in the same worktree waits until the first has built.
+The `run_*_host_test.sh` build their programs with `tools/build_host_program.py`: file by file, four at once
+(`HOST_TEST_JOBS=<n>` changes that), and only what changed. A file is compiled again when its contents, a header it
+uses, a flag or the compiler changed; dates do not matter. The objects are in `build/host_tests/` of the worktree,
+which git ignores and which can be deleted at any time. A second run in the same worktree waits until the first has built.
 
 All tests of a script are one program, so a helper type of a test belongs in an unnamed namespace. Two types of the same
 name would be mixed up by the linker without a word; the build is refused then, with both places.

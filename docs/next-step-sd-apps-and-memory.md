@@ -307,17 +307,18 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
 - A bug fix starts with a test that fails without the fix.
 - `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
   editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
-  The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+  The structure check refuses a `.cpp` in `core/`, `domain/`, `application/` or a service (outside its `esp/`, `sim/` and
+  `hal/`) without a test: `<name>.cpp` needs a `<name>_test.cpp` in the `tests/` folder of its part or app.
 - What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
   an open check on the watch.
 
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
-or a hardware library outside `infrastructure/` and `services/`. Today's violations go into a list that may only get
-shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds one app's domain and
-application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app cannot be tested alone,
-it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
+a hardware library outside `infrastructure/` and `services/`, or logic without a test. Today's violations go into a
+list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
+one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app
+cannot be tested alone, it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
 
 ### Work by subagents
 
