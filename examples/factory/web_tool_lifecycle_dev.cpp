@@ -3,10 +3,11 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch}: the open
- *                                              app, what its lease holds, the holders of each
- *                                              shared resource, the state of each gate (Wi-Fi)
- *                                              and of the user's Wi-Fi switch
+ *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
+ *                                              the open app, what its lease holds, the holders of
+ *                                              each shared resource, the state of each gate (Wi-Fi)
+ *                                              and of the user's Wi-Fi switch, and whether a pop-up
+ *                                              message is on the screen
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
@@ -19,6 +20,7 @@
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
+#include "web_dev_tap.h"
 #include "web_tools.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
@@ -97,22 +99,13 @@ static std::string lifecycle_json(void)
         }
         j += "},\"wifi_switch\":";
         j += wifi_switch_is_on() ? "true" : "false";
+        j += ",\"message_open\":";
+        j += ui_msg_is_open() ? "true" : "false";
     });
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());
     if (read) j += *ui_part;
     return j + "}";
-}
-
-static void launch_like_a_tap(const char *name)
-{
-    const AppDescription *app = app_catalog_find(name);
-    if (!app) return;
-#if FACTORY_WATCH_UI
-    watch_shell_launch(*app, WATCH_VIEW_FACE);
-#else
-    ui_launch_app(*app);
-#endif
 }
 
 static void dev_launch(web_req_t *r)
@@ -126,24 +119,19 @@ static void dev_launch(web_req_t *r)
     auto known = std::make_shared<bool>(false);
     on_ui_thread(known, [name](bool &found) {
         found = app_catalog_find(name.c_str()) != NULL;
-#if FACTORY_WATCH_UI
-        if (found) watch_shell_wake();          /* screen on, as the tap would find it */
-#endif
     });
     if (!*known) {
         web_resp_error(r, 404, "not_found", "no app with that name");
         return;
     }
-#if FACTORY_WATCH_UI
-    /* A wake ignores taps for a moment, as on the watch: launch once that has passed. */
+    /* The screen goes on, as the tap would find it, and ignores taps for a moment: launch after that. */
     for (int i = 0; i < 40; i++) {
-        auto guarded = std::make_shared<bool>(true);
-        on_ui_thread(guarded, [](bool &g) { g = watch_shell_input_guard_active(); });
-        if (!*guarded) break;
+        auto ready = std::make_shared<bool>(false);
+        on_ui_thread(ready, [](bool &taps) { taps = web_dev_tap_ready(); });
+        if (*ready) break;
         std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
-#endif
-    web_ui_run([name] { launch_like_a_tap(name.c_str()); });
+    web_ui_run([name] { web_dev_tap_open(name.c_str()); });
     web_resp_json(r, 200, lifecycle_json());
 }
 

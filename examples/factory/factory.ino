@@ -16,6 +16,8 @@
 #include "psram_static.h"
 #include "display_speed.h"
 #include "lifecycle/boot_marks.h"
+#include "memory_wiring.h"
+#include "services/memory/memory.h"
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
@@ -131,12 +133,16 @@ void setup()
                                           heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
 #endif
     boot_mark("start", millis());        /* what the static initialisers left */
+    memory_tracking_connect();
     setCpuFrequencyMhz(240);
 
     /* Keep internal RAM for the radios: see PSRAM_MALLOC_THRESHOLD. */
     heap_caps_malloc_extmem_enable(PSRAM_MALLOC_THRESHOLD);
 
     Serial.begin(115200);
+#if FACTORY_WEB
+    web_log_begin();
+#endif
 
     xSemaphore = xSemaphoreCreateRecursiveMutex();
     if (xSemaphore == NULL) {
@@ -276,6 +282,7 @@ void loop()
     hw_wifi_poll();
     wifi_station_keep(millis());
     hw_steps_poll();
+    memory_tracking::poll(millis());
     instanceLockGive();
 #if defined(LILYGO_DISP_PERF)
     /* Where a second of loop() goes: board + NFC, LVGL, Wi-Fi + steps polls. */

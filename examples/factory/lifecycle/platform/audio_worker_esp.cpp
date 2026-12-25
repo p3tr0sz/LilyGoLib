@@ -13,7 +13,7 @@
 #include "audio_worker.h"
 
 #include "../lifecycle_log.h"
-#include "../memory_probe.h"
+#include "../../core/memory/memory_probe.h"
 #include "../worker_state.h"
 
 #include <freertos/semphr.h>

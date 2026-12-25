@@ -2,7 +2,7 @@
  * @file  board.cpp
  * @brief The questions of board.h, answered by the old hardware layer until it is split up.
  */
-#include "board.h"
+#include "services/board/board.h"
 
 #include "hal_interface.h"
 #ifdef ARDUINO
