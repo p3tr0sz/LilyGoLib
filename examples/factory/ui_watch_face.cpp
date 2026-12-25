@@ -302,33 +302,36 @@ static void face_slot_update(face_slot_t *slot, const monitor_params_t &params,
         else if (params.battery_percent < 20) symbol = LV_SYMBOL_BATTERY_EMPTY;
         else if (params.battery_percent < 50) symbol = LV_SYMBOL_BATTERY_2;
         else if (params.battery_percent < 80) symbol = LV_SYMBOL_BATTERY_3;
-        lv_label_set_text(slot->icon, symbol);
-        lv_label_set_text_fmt(slot->value, "%d%%", params.battery_percent);
+        ui_label_set_text_if_changed(slot->icon, symbol);
+        ui_label_set_text_fmt_if_changed(slot->value, "%d%%", params.battery_percent);
         break;
     }
     case WATCH_SLOT_WIFI: {
         bool connected = hw_get_wifi_connected();
-        lv_label_set_text(slot->icon, LV_SYMBOL_WIFI);
-        lv_obj_set_style_text_color(slot->icon,
-                                    connected ? UI_COLOR_ACCENT : UI_COLOR_TEXT_SECONDARY, 0);
+        ui_label_set_text_if_changed(slot->icon, LV_SYMBOL_WIFI);
+        /* Compared with the colour the icon has, not with the last state: an
+         * accent change must reach it too (face_slot_recolor() leaves it to us). */
+        ui_obj_set_text_color_if_changed(slot->icon,
+                                         connected ? UI_COLOR_ACCENT : UI_COLOR_TEXT_SECONDARY);
         break;
     }
     case WATCH_SLOT_DATE:
-        lv_label_set_text_fmt(slot->icon, "%d", timeinfo.tm_mday);
-        lv_label_set_text_fmt(slot->value, "%s, %s", face_week[LV_CLAMP(0, timeinfo.tm_wday, 6)],
-                              face_month[LV_CLAMP(0, timeinfo.tm_mon, 11)]);
+        ui_label_set_text_fmt_if_changed(slot->icon, "%d", timeinfo.tm_mday);
+        ui_label_set_text_fmt_if_changed(slot->value, "%s, %s",
+                                         face_week[LV_CLAMP(0, timeinfo.tm_wday, 6)],
+                                         face_month[LV_CLAMP(0, timeinfo.tm_mon, 11)]);
         break;
     case WATCH_SLOT_STEPS:
     case WATCH_SLOT_CALORIES: {
         uint32_t steps = 0;
         if (!hw_get_step_count(steps)) {
-            lv_label_set_text(slot->value, "--");
+            ui_label_set_text_if_changed(slot->value, "--");
         } else if (slot->type == WATCH_SLOT_STEPS) {
             /* Number only — the round chip is narrow and the track icon says "steps". */
-            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32, steps);
+            ui_label_set_text_fmt_if_changed(slot->value, "%" LV_PRIu32, steps);
         } else {
-            lv_label_set_text_fmt(slot->value, "%" LV_PRIu32,
-                                  steps * FACE_KCAL_PER_100_STEPS / 100);
+            ui_label_set_text_fmt_if_changed(slot->value, "%" LV_PRIu32,
+                                             steps * FACE_KCAL_PER_100_STEPS / 100);
         }
         break;
     }
@@ -424,10 +427,11 @@ void watch_face_update(void)
 
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
-    lv_label_set_text_fmt(face_ui.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
-    lv_label_set_text_fmt(face_ui.date, "%s %d %s",
-                          face_week[LV_CLAMP(0, timeinfo.tm_wday, 6)], timeinfo.tm_mday,
-                          face_month[LV_CLAMP(0, timeinfo.tm_mon, 11)]);
+    /* Runs every second: only what changed is set, so an idle face is not redrawn. */
+    ui_label_set_text_fmt_if_changed(face_ui.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    ui_label_set_text_fmt_if_changed(face_ui.date, "%s %d %s",
+                                     face_week[LV_CLAMP(0, timeinfo.tm_wday, 6)], timeinfo.tm_mday,
+                                     face_month[LV_CLAMP(0, timeinfo.tm_mon, 11)]);
 
     bool recolor = face_ui.accent != ui_active_accent;
     face_ui.accent = ui_active_accent;

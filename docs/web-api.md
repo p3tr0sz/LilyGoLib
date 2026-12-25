@@ -106,13 +106,16 @@ Each tool has its capability; the desktop shows an app only when the watch lists
 { "uptime_s": 812, "cpu_mhz": 240, "app": "GNSS",
   "battery": { "percent": 76, "charging": false, "mv": 3968, "ma": -85, "temp_c": 27.5, "vbus_mv": 0 },
   "mem": { "heap_free": 182000, "heap_min": 150000, "heap_total": 320000, "psram_free": 6100000, "psram_total": 8388608,
-           "heap_internal_free": 40960, "heap_internal_largest": 20480 } }
+           "heap_internal_free": 40960, "heap_internal_largest": 20480, "psram_static_fallback": 0 } }
 ```
 
 `app` is the app open on the watch, `""` on the face or the app list. A value the watch cannot measure is `null`.
 `heap_internal_free` and `heap_internal_largest` are the internal RAM left (bytes free, largest free block):
 the only RAM the Bluetooth controller, Wi-Fi and task stacks can use, so it decides whether a Bluetooth app
 can open. The simulator reports a typical watch's figure.
+`psram_static_fallback` is how many bytes of the firmware's large fixed buffers sit in internal RAM because
+PSRAM could not take them when the watch started. It is `0` on a healthy watch; anything else means that
+much internal RAM is lost to buffers that belong in PSRAM.
 
 ### Notifications (`notify`)
 

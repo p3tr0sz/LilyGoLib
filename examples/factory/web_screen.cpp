@@ -206,6 +206,26 @@ static void queue(std::initializer_list<step_t> steps)
     for (const step_t &s : steps) s_steps.push_back(s);
 }
 
+/* Press, move in 10 steps over about 200 ms, release. */
+static void queue_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
+{
+    std::lock_guard<std::mutex> lk(s_in_lock);
+    s_steps.push_back({ x, y, true, 30 });
+    for (int i = 1; i <= 10; i++) {
+        s_steps.push_back({ (int16_t)(x + (x2 - x) * i / 10), (int16_t)(y + (y2 - y) * i / 10), true, 20 });
+    }
+    s_steps.push_back({ x2, y2, false, 60 });
+}
+
+#if defined(LILYGO_DISP_PERF)
+/* Measuring builds only: the swipe POST /api/input queues, for a serial command.
+ * The Bluetooth apps pause Wi-Fi, so the web API cannot swipe back out of them. */
+void web_screen_perf_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
+{
+    queue_swipe(x, y, x2, y2);
+}
+#endif
+
 static void handle_input(web_req_t *r)
 {
     std::string body, type, name;
@@ -243,13 +263,7 @@ static void handle_input(web_req_t *r)
             web_resp_error(r, 400, "bad_request", "x, y, x2, y2 inside the screen");
             return;
         }
-        /* Press, move in 10 steps over about 200 ms, release. */
-        std::lock_guard<std::mutex> lk(s_in_lock);
-        s_steps.push_back({ x, y, true, 30 });
-        for (int i = 1; i <= 10; i++) {
-            s_steps.push_back({ (int16_t)(x + (x2 - x) * i / 10), (int16_t)(y + (y2 - y) * i / 10), true, 20 });
-        }
-        s_steps.push_back({ x2, y2, false, 60 });
+        queue_swipe(x, y, x2, y2);
     } else if (type == "button") {
         if (!web_json_get_str(body, "name", name) || (name != "power_menu" && name != "wake")) {
             web_resp_error(r, 400, "bad_request", "name: power_menu or wake");

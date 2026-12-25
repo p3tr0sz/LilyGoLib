@@ -820,7 +820,9 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
                      esp_err_to_name(sleep_result));
     }
 
-    Wire.begin(SDA, SCL);
+    /* With no frequency Wire comes back at 100 kHz. initSensor() left the bus at
+     * 400 kHz and runs only once, so say it again: a touch read is 4x shorter. */
+    Wire.begin(SDA, SCL, 400000UL);
 
     radio.standby();
 

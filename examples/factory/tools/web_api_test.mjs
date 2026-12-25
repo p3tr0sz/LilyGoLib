@@ -362,6 +362,8 @@ if (caps.includes('monitor')) {
   check('monitor reports internal RAM (free, largest block)',
     Number.isInteger(r.json?.mem?.heap_internal_free) && Number.isInteger(r.json.mem.heap_internal_largest) &&
     r.json.mem.heap_internal_largest <= r.json.mem.heap_internal_free, r.json?.mem);
+  check('monitor reports the PSRAM statics that fell back to internal RAM (none)',
+    r.json?.mem?.psram_static_fallback === 0, r.json?.mem);
   check('monitor reports task stack headroom',
     Array.isArray(r.json?.tasks) && r.json.tasks.length > 0 &&
     r.json.tasks.every(t => typeof t.name === 'string' && t.name.length > 0 && Number.isInteger(t.stack_free) && t.stack_free >= 0),

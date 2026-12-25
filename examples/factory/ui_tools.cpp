@@ -1130,7 +1130,7 @@ static void ui_app_page_clock_update(lv_obj_t *label)
 {
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
-    lv_label_set_text_fmt(label, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    ui_label_set_text_fmt_if_changed(label, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
 }
 
 static void ui_app_page_clock_timer_cb(lv_timer_t *timer)
@@ -1765,6 +1765,7 @@ lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *titl
     /* Divider (USER_2 marks it for ui_card_row_set_hidden()) */
     lv_obj_t *div = lv_obj_create(card);
     lv_obj_add_flag(div, LV_OBJ_FLAG_USER_2);
+    lv_obj_remove_flag(div, LV_OBJ_FLAG_SCROLLABLE);    /* a line: no scrollbar to work out on each repaint */
 #if FACTORY_WATCH_UI
     lv_obj_add_flag(div, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_3));
 #endif

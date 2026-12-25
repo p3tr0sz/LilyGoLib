@@ -14,6 +14,7 @@
 
 #include <esp_heap_caps.h>
 #include <esp_log.h>
+#include <stdio.h>
 
 internal_ram_t internal_ram_now(void)
 {
@@ -31,6 +32,9 @@ void lifecycle_log(const char *line)
      * appeared without raising the log level — Step 16 drops them to info now the device run
      * is done, so they stop masquerading as errors. */
     ESP_LOGI("lifecycle", "%s", line);
+#if defined(LILYGO_DISP_PERF)
+    printf("[LIFE] %s\n", line);     /* measuring builds: on serial at any log level */
+#endif
 #if FACTORY_WEB
     web_log_add(line);
 #endif

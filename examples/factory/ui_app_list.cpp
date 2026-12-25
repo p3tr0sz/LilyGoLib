@@ -657,6 +657,11 @@ lv_obj_t *app_list_create(lv_obj_t *parent)
     lv_obj_set_flex_flow(scroll, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_OFF);   /* see app_list_measure_bar() */
+    /* The theme brightens LVGL's scrollbar while an object scrolls, with an
+     * 80 ms fade, and every step of a fade redraws the whole object. The list
+     * hides that bar and draws its own, so here the fade only cost two or
+     * three full list redraws after each scroll stop. */
+    lv_obj_remove_style(scroll, NULL, (lv_style_selector_t)LV_PART_SCROLLBAR | (lv_style_selector_t)LV_STATE_SCROLLED);
     lv_obj_add_event_cb(scroll, app_list_draw_bar_cb, LV_EVENT_DRAW_POST, NULL);
     lv_obj_add_event_cb(scroll, ui_row_cache_draw_event, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(scroll, app_list_scroll_cb, LV_EVENT_SCROLL, NULL);
@@ -678,7 +683,7 @@ void app_list_update(void)
     if (!list_ui.time) return;
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
-    lv_label_set_text_fmt(list_ui.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    ui_label_set_text_fmt_if_changed(list_ui.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
 }
 
 void app_list_scroll_to_top(void)

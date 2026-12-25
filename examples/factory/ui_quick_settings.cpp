@@ -304,7 +304,7 @@ void quick_settings_update(void)
     if (!qs.root) return;
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
-    lv_label_set_text_fmt(qs.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    ui_label_set_text_fmt_if_changed(qs.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
 
     /* Reflect a connection that landed on its own. */
     if (hw_get_wifi_connected() && !qs.wifi_on) {

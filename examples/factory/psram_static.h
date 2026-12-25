@@ -17,6 +17,11 @@
  *
  * Falls back to the normal heap where there is no PSRAM (or on the simulator).
  * The storage is never freed, as a static would not be.
+ *
+ * These allocations run as static initialisers, before app_main(). The Arduino
+ * core only brings PSRAM up later, in initArduino(), so the helper brings it up
+ * itself on first use; without that every one of these buffers would quietly
+ * land in internal RAM. psram_static_fallback_bytes() says how much did.
  */
 #pragma once
 
@@ -35,13 +40,36 @@
 #include <type_traits>
 #ifdef ARDUINO
 #include <esp_heap_caps.h>
+#include <esp32-hal-psram.h>
 #endif
+
+/* One counter for the whole program (an inline function's static is shared by
+ * every file that includes this header). Zero-initialised, so it is valid
+ * before any constructor has run. */
+inline size_t &psram_static_fallback_counter()
+{
+    static size_t bytes = 0;
+    return bytes;
+}
+
+/* Bytes of "PSRAM" statics that are in internal RAM instead, because PSRAM was
+ * missing or full when they were allocated. 0 on a healthy watch and on the
+ * simulator. Shown as mem.psram_static_fallback in /api/monitor. */
+inline size_t psram_static_fallback_bytes()
+{
+    return psram_static_fallback_counter();
+}
 
 static inline void *psram_static_alloc(size_t bytes)
 {
     void *p = NULL;
 #ifdef ARDUINO
+    /* Idempotent: the first static initialiser to get here starts PSRAM and adds
+     * it to the heap, and the core's own call in initArduino() then returns at
+     * once. It needs no scheduler, and the second core is still parked. */
+    psramInit();
     p = heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!p) psram_static_fallback_counter() += bytes;
 #endif
     if (!p) p = calloc(1, bytes);
     if (!p) abort();    /* as a static that does not fit: no way to go on */

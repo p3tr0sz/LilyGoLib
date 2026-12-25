@@ -1346,9 +1346,11 @@ static void clock_update_datetime(lv_timer_t *t)
 
     uint8_t week_index = timeinfo.tm_wday > 6 ? 6 : timeinfo.tm_wday;
     // if (valid) {
-    lv_label_set_text_fmt(clock_label.hour, "%02d", timeinfo.tm_hour);
-    lv_label_set_text_fmt(clock_label.minute, "%02d", timeinfo.tm_min);
-    lv_label_set_text_fmt(clock_label.date, "%02d-%02d %s", timeinfo.tm_mon + 1, timeinfo.tm_mday, week[week_index]);
+    /* Runs every second while the clock shows: only what changed is set. */
+    ui_label_set_text_fmt_if_changed(clock_label.hour, "%02d", timeinfo.tm_hour);
+    ui_label_set_text_fmt_if_changed(clock_label.minute, "%02d", timeinfo.tm_min);
+    ui_label_set_text_fmt_if_changed(clock_label.date, "%02d-%02d %s", timeinfo.tm_mon + 1, timeinfo.tm_mday,
+                                     week[week_index]);
     // } else {
     //     lv_label_set_text(clock_label.hour, "--");
     //     lv_label_set_text(clock_label.minute, "--");
@@ -1368,17 +1370,20 @@ static void clock_update_datetime(lv_timer_t *t)
         }
     }
     if (clock_label.battery_icon && clock_label.battery_label) {
-        if (params.charging) {
-            lv_label_set_text(clock_label.battery_icon, LV_SYMBOL_CHARGE);
-            lv_obj_set_style_text_color(clock_label.battery_icon, UI_COLOR_ACCENT, 0);
-            lv_obj_align(clock_label.battery_icon, LV_ALIGN_CENTER, 0, clock_label.battery_y);
-            lv_obj_add_flag(clock_label.battery_label, LV_OBJ_FLAG_HIDDEN);
-        } else {
-            lv_label_set_text(clock_label.battery_icon, LV_SYMBOL_BATTERY_FULL);
-            lv_obj_set_style_text_color(clock_label.battery_icon, UI_COLOR_TEXT_SECONDARY, 0);
-            lv_obj_align(clock_label.battery_icon, LV_ALIGN_CENTER, -30, clock_label.battery_y);
-            lv_label_set_text_fmt(clock_label.battery_label, "%d%%", params.battery_percent);
-            lv_obj_remove_flag(clock_label.battery_label, LV_OBJ_FLAG_HIDDEN);
+        /* The icon's place and the percentage's visibility follow its symbol,
+         * so they are only touched when the symbol changes. */
+        const char *symbol = params.charging ? LV_SYMBOL_CHARGE : LV_SYMBOL_BATTERY_FULL;
+        if (strcmp(lv_label_get_text(clock_label.battery_icon), symbol) != 0) {
+            lv_label_set_text(clock_label.battery_icon, symbol);
+            lv_obj_align(clock_label.battery_icon, LV_ALIGN_CENTER, params.charging ? 0 : -30,
+                         clock_label.battery_y);
+            if (params.charging) lv_obj_add_flag(clock_label.battery_label, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_remove_flag(clock_label.battery_label, LV_OBJ_FLAG_HIDDEN);
+        }
+        ui_obj_set_text_color_if_changed(clock_label.battery_icon,
+                                         params.charging ? UI_COLOR_ACCENT : UI_COLOR_TEXT_SECONDARY);
+        if (!params.charging) {
+            ui_label_set_text_fmt_if_changed(clock_label.battery_label, "%d%%", params.battery_percent);
         }
     }
 }

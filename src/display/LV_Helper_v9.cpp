@@ -24,16 +24,28 @@ static lv_color16_t *buf1  = NULL;
 /* Rows of the internal-RAM draw buffer in partial mode; 0 keeps the draw
  * buffer in PSRAM, which is the default. A sketch opts in with
  * lvHelperSetInternalDrawRows() before beginLvglHelper(). Measured on the
- * T-Watch Ultra (410 px wide), scrolling the app list:
- *   PSRAM, 51 rows      88 ms to draw a frame + 26 ms to send it
+ * T-Watch Ultra (410 px wide): time to draw a frame + time to send it.
+ * Scrolling the app list while its rows were live widgets:
+ *   PSRAM, 51 rows      88 ms + 26 ms
  *   internal, 20 rows   88 ms + 13 ms   (16.4 KB)
  *   internal, 41 rows   52 ms + 11 ms   (33.6 KB; built with -O2, worth about 10%)
+ * Later, the app list drawn from row pictures / an ordinary page of buttons:
+ *   internal, 42 rows   22 ms + 10 ms / 37 ms + 11 ms   (34.4 KB)
+ *   internal, 58 rows   18 ms +  9 ms / 31 ms + 11 ms   (47.6 KB)
+ *   internal, 68 rows   17 ms +  9 ms / 29 ms + 11 ms   (55.8 KB)
+ *   internal, 84 rows   16 ms +  9 ms / 27 ms + 10 ms   (68.9 KB)
  * Fewer, taller strips win because LVGL walks the object tree once per strip. */
 static uint16_t internal_draw_rows = 0;
+static uint16_t internal_draw_rows_granted = 0;
 
 void lvHelperSetInternalDrawRows(uint16_t rows)
 {
     internal_draw_rows = rows;
+}
+
+uint16_t lvHelperGetInternalDrawRows(void)
+{
+    return internal_draw_rows_granted;
 }
 
 #if defined(LILYGO_DISP_PERF)
@@ -313,10 +325,16 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
          * SRAM; that starved Wi-Fi ("create wifi task: failed to create task").
          * A sketch may opt in to ONE small internal buffer instead, see
          * lvHelperSetInternalDrawRows(). */
+        size_t internal_limit = 0;      /* an internal buffer must be smaller than this */
         if (!board.needFullRefresh()) {
             size_t full_screen_size = (size_t)board.width() * board.height() * sizeof(lv_color16_t);
             size_t partial_rows = (board.height() + 9) / 10;   /* ~1/10 screen */
             size_t partial_size = (size_t)board.width() * partial_rows * sizeof(lv_color16_t);
+            /* The tenth-of-a-screen size is for the PSRAM buffer. An internal one
+             * may be as tall as the sketch asks, up to the whole screen, unless
+             * an earlier step (screen capture) shrank the buffer: that cap holds
+             * for both. */
+            internal_limit = (lv_buffer_size == full_screen_size) ? full_screen_size + 1 : lv_buffer_size;
             /* Never grow a size an earlier step (e.g. screen capture) shrank. */
             if (lv_buffer_size == full_screen_size || lv_buffer_size > partial_size) {
                 lv_buffer_size = partial_size;
@@ -325,13 +343,23 @@ void beginLvglHelper(LilyGo_Display &board, bool debug)
 
         /* Opted-in boards draw into internal RAM: the buffer is taken once at
          * boot, before the radios start, never freed, and pushColors sends it
-         * without the PSRAM-to-bounce-buffer copy. PSRAM stays the fallback. */
+         * without the PSRAM-to-bounce-buffer copy. If the block is not there,
+         * half the rows are tried before PSRAM, which stays the fallback. Row
+         * counts are made even: the rounder only ever draws even-height strips,
+         * so an odd row would be paid for and never used. */
         if (!board.needFullRefresh() && internal_draw_rows > 0) {
-            size_t internal_size = (size_t)board.width() * internal_draw_rows * sizeof(lv_color16_t);
-            if (internal_size < lv_buffer_size) {
-                buf = (lv_color16_t *)heap_caps_aligned_alloc(4, internal_size,
-                                                              MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
-                if (buf) lv_buffer_size = internal_size;
+            size_t rows = internal_draw_rows & ~(size_t)1;
+            for (int attempt = 0; attempt < 2 && !buf && rows > 0; attempt++) {
+                size_t internal_size = (size_t)board.width() * rows * sizeof(lv_color16_t);
+                if (internal_size < internal_limit) {
+                    buf = (lv_color16_t *)heap_caps_aligned_alloc(4, internal_size,
+                                                                  MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+                    if (buf) {
+                        lv_buffer_size = internal_size;
+                        internal_draw_rows_granted = (uint16_t)rows;
+                    }
+                }
+                rows = (rows / 2) & ~(size_t)1;
             }
         }
         if (!buf) {

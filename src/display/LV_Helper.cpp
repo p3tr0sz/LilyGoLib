@@ -17,6 +17,11 @@ void lvHelperSetInternalDrawRows(uint16_t rows)
     (void)rows;
 }
 
+uint16_t lvHelperGetInternalDrawRows(void)
+{
+    return 0;
+}
+
 
 static lv_disp_drv_t disp_drv;
 static lv_indev_drv_t indev_drv;

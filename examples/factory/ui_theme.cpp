@@ -390,6 +390,15 @@ static void new_theme_apply_cb(lv_theme_t *th, lv_obj_t *obj)
     if (lv_obj_has_flag(obj, LV_OBJ_FLAG_SCROLLABLE)) {
         lv_obj_add_style(obj, &s_scrollbar, LV_PART_SCROLLBAR);
     }
+
+    /* Labels and images are created scrollable like every object, so on every
+     * repaint LVGL works out a scrollbar for each of them, and they have no
+     * style to draw one with. With the mode off that is an early return. It
+     * has to be the mode and not the scrollable flag: this callback runs
+     * before the constructor, which sets the flag again. */
+    if (lv_obj_check_type(obj, &lv_label_class) || lv_obj_check_type(obj, &lv_image_class)) {
+        lv_obj_set_scrollbar_mode(obj, LV_SCROLLBAR_MODE_OFF);
+    }
 }
 
 void theme_init()

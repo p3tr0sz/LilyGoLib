@@ -7,6 +7,7 @@
 #if FACTORY_WEB
 
 #include "lifecycle/memory_probe.h"
+#include "psram_static.h"
 #include "web_log_sd.h"
 #include <string.h>
 #include <stdlib.h>
@@ -102,7 +103,8 @@ static void get_monitor(web_req_t *r)
          ",\"heap_total\":" + tools_int(m.heap_total) + ",\"psram_free\":" + tools_int(d.psram_free) +
          ",\"psram_total\":" + tools_int(m.psram_total) +
          ",\"heap_internal_free\":" + tools_int(ram.free) +
-         ",\"heap_internal_largest\":" + tools_int(ram.largest) + "}";
+         ",\"heap_internal_largest\":" + tools_int(ram.largest) +
+         ",\"psram_static_fallback\":" + tools_int((long long)psram_static_fallback_bytes()) + "}";
     /* Why the watch last restarted, so a crash on the next device run is visible from the web
      * desktop and not only on the face (logs are RAM-only and lost across the reboot). */
     char crash_app[32];

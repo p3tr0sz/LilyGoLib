@@ -122,6 +122,13 @@ void WiFiGotIP(arduino_event_t *event)
 
 void setup()
 {
+#if defined(LILYGO_DISP_PERF)
+    /* What the static initialisers left, before setup() takes anything. */
+    const uint32_t perf_boot_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    const uint32_t perf_boot_largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    const uint32_t perf_boot_psram_used = heap_caps_get_total_size(MALLOC_CAP_SPIRAM) -
+                                          heap_caps_get_free_size(MALLOC_CAP_SPIRAM);
+#endif
     setCpuFrequencyMhz(240);
 
     /* Keep internal RAM for the radios: see PSRAM_MALLOC_THRESHOLD. */
@@ -175,6 +182,9 @@ void setup()
     lvHelperSetInternalDrawRows(display_speed_boot_rows());
 #endif
     beginLvglHelper(instance);
+#if defined(ARDUINO_T_WATCH_S3_ULTRA)
+    display_speed_boot_granted(lvHelperGetInternalDrawRows());
+#endif
 
     hw_init();
 
@@ -209,6 +219,12 @@ void setup()
         extern uint8_t ui_active_style;
         Serial.printf("[PERF] ui_active_style=%u (0=Classic 1=Vivid 2=Deep 3=Expressive)\n",
                       (unsigned)ui_active_style);
+        Serial.printf("[PERF] boot: internal free=%u largest=%u, psram used=%u, psram statics in internal=%u\n",
+                      (unsigned)perf_boot_free, (unsigned)perf_boot_largest, (unsigned)perf_boot_psram_used,
+                      (unsigned)psram_static_fallback_bytes());
+        Serial.printf("[PERF] setup done: internal free=%u largest=%u\n",
+                      (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                      (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
         extern void perf_sampler_begin(void);
         perf_sampler_begin();
     }

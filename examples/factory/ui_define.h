@@ -330,6 +330,12 @@ void ui_row_cache_drop(lv_obj_t *row);          /* live again, picture freed */
 /* A screen change as a wipe: call right after the new screen became current
  * (ui_screen_wipe.cpp). `from`: the side the new screen comes in from. */
 void ui_screen_wipe_start(lv_dir_t from);
+
+/* For text refreshed on a timer (ui_text_update.cpp): LVGL redraws a label or
+ * recolours an object even when the new value is the one it has; these do not. */
+void ui_label_set_text_if_changed(lv_obj_t *label, const char *text);
+void ui_label_set_text_fmt_if_changed(lv_obj_t *label, const char *fmt, ...) LV_FORMAT_ATTRIBUTE(2, 3);
+void ui_obj_set_text_color_if_changed(lv_obj_t *obj, lv_color_t color);
 void ui_theme_apply(void);
 void ui_add_accent_focus_style(lv_obj_t *obj);
 

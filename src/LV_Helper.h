@@ -25,6 +25,12 @@
  */
 void lvHelperSetInternalDrawRows(uint16_t rows);
 
+/**
+ * @brief After beginLvglHelper(): the rows the draw buffer really has in internal
+ *        RAM. Fewer than asked for if that block was not free; 0 if it is in PSRAM.
+ */
+uint16_t lvHelperGetInternalDrawRows(void);
+
 void beginLvglHelper(LilyGo_Display &display, bool debug = false);
 void updateLvglHelper();
 

@@ -4,11 +4,18 @@
  */
 #include "display_speed.h"
 #include "hw_config.h"
+#include "lifecycle/lifecycle_log.h"
+#include <stdio.h>
 
 #define DISPLAY_SPEED_FILE "display.json"
 
-static const uint16_t SPEED_ROWS[DISPLAY_SPEED_COUNT] = { 41, 20, 0 };
+/* Even row counts: the display's rounder only draws even-height strips, so an
+ * odd row would never be used. Fast stops at 68 rows: 84 measured about 5%
+ * faster per frame but takes 13 KB more of the RAM Wi-Fi and Bluetooth start
+ * from (the table is in LV_Helper_v9.cpp). */
+static const uint16_t SPEED_ROWS[DISPLAY_SPEED_COUNT] = { 68, 42, 0 };
 static display_speed_t s_active = DISPLAY_SPEED_FAST;
+static uint16_t s_asked_rows = 0;
 
 display_speed_t display_speed_saved(void)
 {
@@ -35,8 +42,32 @@ display_speed_t display_speed_active(void)
 uint16_t display_speed_boot_rows(void)
 {
     s_active = display_speed_saved();
-    return SPEED_ROWS[s_active];
+    s_asked_rows = SPEED_ROWS[s_active];
+#if defined(LILYGO_DISP_PERF)
+    std::string json;
+    double rows = 0;
+    if (hw_config_read(DISPLAY_SPEED_FILE, json) && cfg_json_num(json, "rows", &rows) && rows > 0) {
+        s_asked_rows = (uint16_t)rows;
+    }
+#endif
+    return s_asked_rows;
 }
+
+void display_speed_boot_granted(uint16_t rows)
+{
+    if (rows >= s_asked_rows) return;
+    char line[96];
+    snprintf(line, sizeof(line), "display: asked for a %u-row draw buffer in internal RAM, got %u%s",
+             (unsigned)s_asked_rows, (unsigned)rows, rows ? "" : " (it is in PSRAM)");
+    lifecycle_log(line);
+}
+
+#if defined(LILYGO_DISP_PERF)
+void display_speed_perf_save_rows(uint16_t rows)
+{
+    hw_config_write(DISPLAY_SPEED_FILE, "{\"speed\":0,\"rows\":" + std::to_string((int)rows) + "}");
+}
+#endif
 
 const char *display_speed_options(void)
 {

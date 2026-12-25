@@ -7,6 +7,11 @@
  * serial port to start a run; when the buffer is full each sample is printed
  * as a "[PROF] <pc> <caller> <caller's caller> ..." line, to be resolved with
  * addr2line against firmware.elf. Not compiled into normal builds.
+ *
+ * Other serial commands: '0'..'2' save that Display speed and restart;
+ * "r<rows><newline>" restarts with a draw buffer of that many rows; 'b' swipes
+ * back out of the open app (the Bluetooth apps pause Wi-Fi, so the web API
+ * cannot reach the watch while one is open).
  */
 #if defined(ARDUINO) && defined(LILYGO_DISP_PERF)
 #include <Arduino.h>
@@ -17,6 +22,11 @@
 #include <esp_debug_helpers.h>
 #include <xtensa/hal.h>
 #include "display_speed.h"
+#include "hal_interface.h"
+
+#if FACTORY_WEB
+void web_screen_perf_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2);    /* web_screen.cpp */
+#endif
 
 #define PERF_SAMPLES    600
 #define PERF_DEPTH      16
@@ -65,12 +75,37 @@ void perf_sampler_poll(void)
 {
     /* A measuring build stays awake: asleep, the watch can't be flashed or reached. */
     lv_display_trigger_activity(NULL);
+    static bool rows_pending = false;   /* after 'r': digits are a draw-buffer row count */
+    static uint32_t rows_value = 0;
     while (Serial.available()) {
         int c = Serial.read();
-        if (c == 'p' && s_pc) {
+        if (rows_pending) {
+            if (c >= '0' && c <= '9') {
+                rows_value = rows_value * 10 + (uint32_t)(c - '0');
+                continue;
+            }
+            rows_pending = false;
+            if (rows_value >= 2 && rows_value <= 502) {
+                /* "r68<newline>": boot with a 68-row draw buffer, to compare strip heights. */
+                display_speed_perf_save_rows((uint16_t)rows_value);
+                Serial.printf("[PERF] draw buffer rows %u, restarting\n", (unsigned)rows_value);
+                delay(200);
+                ESP.restart();
+            }
+            continue;
+        }
+        if (c == 'r') {
+            rows_pending = true;
+            rows_value = 0;
+        } else if (c == 'p' && s_pc) {
             s_dump = false;
             s_count = 0;
             Serial.println("[PROF] start");
+#if FACTORY_WEB
+        } else if (c == 'b') {
+            web_screen_perf_swipe(20, 250, 380, 250);
+            Serial.println("[PERF] back swipe");
+#endif
         } else if (c >= '0' && c < '0' + DISPLAY_SPEED_COUNT) {
             /* '0'..'2': save that Display speed and restart, to compare them. */
             display_speed_save((display_speed_t)(c - '0'));
