@@ -1,23 +1,23 @@
 #if defined(LIFECYCLE_HOST_TEST)
-/* Every app the firmware knows, written down a second time. Saved orders, face corners, the look of the
- * list and what an app may use depend on this, and a slip in it would otherwise pass every test. When one
- * of these tests fails, its message says what to do if the change was meant.
+/* The app list against the table in app_table.h. Saved orders, face corners, the look of the list, which app
+ * opens and what it may use depend on it, and a slip in it would otherwise pass every test.
  *
  * run_app_table_host_test.sh also builds it for two boards with every part, for the apps that the
  * simulator does not have. */
+#include "app_table.h"
 #include "core/app/app_past_names.h"
-#include "fake_board.h"
 #include "shell/app_catalog.h"
+#include "shell/tests/lvgl_stub/lvgl.h"
 #include "tools/host_test.h"
 
 #include <string>
-#include <vector>
 
 extern const AppDescription *const APP_LIST[];
 extern const size_t APP_LIST_SIZE;
 extern const app_resource_t *const wifi_app_resources[];
 extern const app_resource_t *const bluetooth_app_resources[];
 extern const app_resource_t *const nfc_app_resources[];
+extern const char *s_opened_old_app;            /* tools/old_app_stubs.sh */
 
 #ifndef APP_TABLE_BOARD
 #define APP_TABLE_BOARD SIM
@@ -25,103 +25,10 @@ extern const app_resource_t *const nfc_app_resources[];
 
 namespace {
 
-typedef AppCategory Category;
-
-enum Boards { SIM = 1, WATCH = 2, PAGER = 4, EVERY = SIM | WATCH | PAGER };
-enum class Holds { None, WiFi, Bluetooth, Nfc };        /* while it is open */
-
-/* The part without which the app is not listed. The LED strip uses the pins of the LoRa radio, so that
- * app is only there when the radio is not. */
-struct Needs {
-    Part part;
-    bool is_there_without_it = false;
-};
-const Needs NOTHING = { Part::None };
-const Needs WITHOUT_LORA = { Part::LoraRadio, true };
-
-struct Row {
-    const char *id;
-    const char *name;
-    Category category;
-    int boards;                                         /* the builds that have it */
-    Needs needs;
-    Holds holds;
-    std::vector<const char *> past_names;
-};
-
-const std::vector<Row> TABLE = {
-    { "ir-send", "IR Send", Category::IR, WATCH | PAGER, NOTHING, Holds::None, { "IR Send" } },
-    { "ir-recorder", "IR Recorder", Category::IR, WATCH | PAGER, { Part::SdStorage }, Holds::None, { "IR Record", "IR Recorder" } },
-    { "ir-player", "IR Player", Category::IR, WATCH | PAGER, { Part::SdStorage }, Holds::None, { "IR Play", "IR Player" } },
-    { "nrf24", "NRF24", Category::RF, PAGER, NOTHING, Holds::None, { "NRF24" } },
-    { "mi-light-bar", "Mi Light Bar", Category::Tools, PAGER, NOTHING, Holds::None, { "Mi Light Bar" } },
-    { "fm-radio", "Radio", Category::Media, WATCH | PAGER, NOTHING, Holds::None, { "Radio" } },
-    { "compass", "Compass", Category::Sensors, WATCH | PAGER, NOTHING, Holds::None, { "Compass" } },
-    { "ble-scan", "BLE Scanner", Category::Bluetooth, EVERY, NOTHING, Holds::Bluetooth, { "BLE Scan", "BLE Scanner" } },
-    { "ble-hid", "BLE HID", Category::Bluetooth, WATCH | PAGER, NOTHING, Holds::Bluetooth, { "BLE HID" } },
-    { "trackball", "Trackball", Category::Tools, WATCH | PAGER, NOTHING, Holds::None, { "Trackball" } },
-    { "nfc", "NFC", Category::NFC, EVERY, NOTHING, Holds::Nfc, { "NFC" } },
-    { "pn532", "PN532", Category::NFC, WATCH | PAGER, { Part::NfcReader }, Holds::None, { "PN532" } },
-    { "nfc-card", "NFC Card", Category::NFC, EVERY, NOTHING, Holds::Nfc, { "NFC Card" } },
-    { "recorder", "Recorder", Category::Media, EVERY, NOTHING, Holds::None, { "Recorder" } },
-    { "display-test", "Display Test", Category::Tools, EVERY, NOTHING, Holds::None, { "DisplayTest", "Display Test" } },
-    { "i2c-scan", "I2C Scanner", Category::Tools, EVERY, NOTHING, Holds::None, { "I2C Scan", "I2C Scanner" } },
-    { "stopwatch", "Stopwatch", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Stopwatch" } },
-    { "timer", "Timer", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Timer" } },
-    { "alarm", "Alarm", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Alarm", "Clock Tools" } },
-    { "clock-tools", "Clock Tools", Category::Clock, PAGER, NOTHING, Holds::None, {} },
-    { "qr-code", "QR Code", Category::Tools, EVERY, NOTHING, Holds::None, { "QRCode", "QR Code" } },
-    { "sd-card", "SD Card", Category::Tools, EVERY, { Part::SdStorage }, Holds::None, { "SD Info", "SD Card" } },
-    { "files", "Files", Category::Tools, EVERY, { Part::SdStorage }, Holds::None, { "File Manager", "Files" } },
-    { "usb-disk", "USB Disk", Category::USB, WATCH | PAGER, { Part::SdStorage }, Holds::None, { "USB Disk" } },
-    { "bad-usb", "BadUSB", Category::USB, WATCH | PAGER, { Part::SdStorage }, Holds::None, { "BadUSB" } },
-    { "settings", "Settings", Category::Tools, EVERY, NOTHING, Holds::None, { "Setting", "Settings" } },
-    { "wifi", "WiFi", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi" } },
-    { "wifi-analyzer", "WiFi Analyzer", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi Analyzer" } },
-    { "wifi-tools", "WiFi Tools", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi Tools" } },
-    { "terminal", "Terminal", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Terminal" } },
-    { "scripts", "Scripts", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Scripts" } },
-    { "automation", "Automation", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Automation" } },
-    { "authenticator", "Authenticator", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Authenticator" } },
-    { "wardrive", "Wardrive", Category::GNSS, SIM | WATCH, NOTHING, Holds::WiFi, { "Wardrive" } },
-    { "help", "Help", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Help" } },
-    { "wifi-sniffer", "WiFi Sniffer", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "WiFi Sniffer" } },
-    { "airspace", "Airspace", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "Airspace" } },
-    { "sentinel", "Sentinel", Category::Security, SIM | WATCH, NOTHING, Holds::Bluetooth, { "Sentinel" } },
-    { "presence", "Presence", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "Presence" } },
-    { "fido2-key", "FIDO2 Key", Category::Security, SIM | WATCH, NOTHING, Holds::None, { "FIDO2 Key" } },
-    { "evil-portal", "Evil Portal", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "Evil Portal" } },
-    { "deauth-flood", "Deauth Flood", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "Deauth Flood" } },
-    { "beacon-spam", "Beacon Spam", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "Beacon Spam" } },
-    { "keyboard", "Keyboard", Category::Tools, WATCH | PAGER, { Part::Keyboard }, Holds::None, { "Keyboard" } },
-    { "player", "Player", Category::Media, EVERY, NOTHING, Holds::None, { "Player" } },
-    { "net-radio", "Net Radio", Category::Media, EVERY, NOTHING, Holds::WiFi, { "Net Radio" } },
-    { "i2s-test", "I2S Test", Category::Media, WATCH | PAGER, NOTHING, Holds::None, { "I2S Test" } },
-    { "music-eyes", "Music Eyes", Category::Media, EVERY, NOTHING, Holds::None, { "Music Eyes" } },
-    { "nes", "NES", Category::Tools, PAGER, NOTHING, Holds::None, { "NES" } },
-    { "led-strip", "LED Strip", Category::Tools, PAGER, WITHOUT_LORA, Holds::None, { "LED Strip" } },
-    { "sub-ghz", "Sub-G", Category::RF, PAGER, { Part::LoraRadio }, Holds::None, { "Sub-G" } },
-    { "lora-hub", "LoRa Hub", Category::RF, WATCH, { Part::LoraRadio }, Holds::None, { "LoRa", "LoRa Hub" } },
-    { "lorawan", "LoRaWAN", Category::RF, WATCH, { Part::LoraRadio }, Holds::None, { "LoRaWAN" } },
-    { "walkie-talkie", "Walkie Talkie", Category::RF, WATCH | PAGER, NOTHING, Holds::None, { "Walkie", "Walkie Talkie" } },
-    { "gnss", "GNSS", Category::GNSS, EVERY, NOTHING, Holds::None, { "GNSS" } },
-    { "track-log", "Track Log", Category::GNSS, EVERY, { Part::SdStorage }, Holds::None, { "Track Log" } },
-    { "monitor", "Monitor", Category::Tools, EVERY, NOTHING, Holds::None, { "Monitor" } },
-    { "vibration", "Vibration", Category::Tools, EVERY, { Part::VibrationMotor }, Holds::None, { "Vibration" } },
-    { "ina219", "INA219", Category::Sensors, WATCH | PAGER, { Part::ExternalI2c }, Holds::None, { "INA219" } },
-    { "thermal-camera", "Thermal", Category::Sensors, EVERY, { Part::ExternalI2c }, Holds::None, { "Thermal" } },
-    { "max30102", "MAX30102", Category::Sensors, EVERY, { Part::PulseSensor }, Holds::None, { "MAX30102" } },
-    { "power", "Power", Category::Tools, EVERY, NOTHING, Holds::None, { "Power" } },
-    { "microphone", "Mic", Category::Media, EVERY, NOTHING, Holds::None, { "Mic" } },
-    { "motion-sensor", "Sensor", Category::Sensors, EVERY, NOTHING, Holds::None, { "IMU", "Accel", "Sensor" } },
-};
-
-const char *const TABLE_FILE = "shell/tests/app_table_test.cpp";
-
 void fail(const Row &row, const std::string &found, const char *if_meant)
 {
-    host_test_fail(TABLE_FILE, __LINE__,
-                   ("app '" + std::string(row.id) + "': " + found + ".\n         If this is meant: " + if_meant).c_str());
+    host_test_fail(__FILE__, __LINE__, ("app '" + std::string(row.id) + "': " + found +
+                                        ".\n         If this is meant, in shell/tests/app_table.h: " + if_meant).c_str());
 }
 
 const Row *row_of(const char *id)
@@ -157,6 +64,18 @@ bool is_listed_without(const Needs &needs, Part missing)
     return needs.part == Part::None || missing != needs.part;
 }
 
+/* What an old app never asks for. */
+class NoMemory final : public AppMemory {
+public:
+    void *buffer(size_t) const override { return nullptr; }
+};
+class NoCloser final : public AppCloser {
+public:
+    void close() override {}
+};
+const NoMemory NO_MEMORY;
+NoCloser NO_CLOSER;
+
 /* The apps of this build, with their rows; what is wrong with the list itself is another test's. */
 template <typename Check> void for_each_built_in_app(Check check)
 {
@@ -178,7 +97,7 @@ TEST(app_table_has_the_ids_of_the_app_list)
     }
     for (size_t i = 0; i < APP_LIST_SIZE; i++) {
         if (row_of(APP_LIST[i]->id)) continue;
-        fail({ APP_LIST[i]->id, "", Category::Tools, 0, NOTHING, Holds::None, {} }, "it has no row in the table",
+        fail({ APP_LIST[i]->id, "", Category::Tools, 0, NOTHING, Holds::None, {}, "", nullptr, "" }, "it has no row in the table",
              "a new app gets a row here, at the same place as in apps/app_list.cpp");
     }
 }
@@ -211,6 +130,47 @@ TEST(app_table_has_the_names_and_categories)
                  app_category_name(row.category), "change the row. The app moves to another group and gets its colour");
         }
     }
+}
+
+TEST(app_table_has_the_summaries)
+{
+    for (const Row &row : TABLE) {
+        const AppDescription *app = listed(row.id);
+        if (!app || strcmp(app->summary, row.summary) == 0) continue;
+        fail(row, std::string("its summary is '") + app->summary + "', in the table '" + row.summary + "'",
+             "change the row. Help and the app list show it, on every board, so it has to be true for each of them");
+    }
+}
+
+TEST(app_table_has_the_icons)
+{
+    for_each_built_in_app([](const Row &row, const AppDescription &app) {
+        const char *const icon = static_cast<const lv_image_dsc_t *>(app.icon)->name;
+        if (strcmp(icon, row.icon) == 0) return;
+        fail(row, std::string("its icon is ") + icon + ", in the table " + row.icon, "change the row");
+    });
+}
+
+/* An old app gets no page, and one in apps/<id>/ does. */
+TEST(app_table_knows_which_apps_are_not_rewritten_yet)
+{
+    for (const Row &row : TABLE) {
+        const AppDescription *app = listed(row.id);
+        if (!app || (app->frame == AppFrame::OldApp) == (row.old_entry != nullptr)) continue;
+        fail(row, row.old_entry ? "it is not opened as an old app" : "it is opened as an old app",
+             "an app that moves to apps/<id>/ gets nullptr in place of its app_t");
+    }
+}
+
+TEST(app_table_has_what_opens_an_old_app)
+{
+    for_each_built_in_app([](const Row &row, const AppDescription &app) {
+        if (!row.old_entry || app.frame != AppFrame::OldApp) return;
+        s_opened_old_app = "nothing";
+        app.create({ NO_MEMORY, NO_CLOSER }).screen->build(nullptr);
+        if (strcmp(s_opened_old_app, row.old_entry) == 0) return;
+        fail(row, std::string("it opens ") + s_opened_old_app + ", in the table " + row.old_entry, "change the row");
+    });
 }
 
 TEST(app_table_past_names_lead_to_their_app)

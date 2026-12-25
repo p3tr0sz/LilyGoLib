@@ -213,8 +213,8 @@ back to where it settled after the first rounds.
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
 
-Tests: every app has a unique id, name, category and icon; an old order file keeps its order; back closes a
-sub-page before the app; the adapter for old apps gives the same screenshots as before.
+Tests: every app has a unique id and name, a category and its icon, which several apps may share; an old order file
+keeps its order; back closes a sub-page before the app; the adapter for old apps gives the same screenshots as before.
 
 ## Must-have: structure and code rules
 
