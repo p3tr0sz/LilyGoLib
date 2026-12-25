@@ -107,7 +107,7 @@ static void ui_script_enter(lv_obj_t *parent)
     if (script_cwd.empty()) script_cwd = "/sd";
     script_log = "Scripts. Tap a script to run it.\n";
 
-    page_container = ui_create_app_page(parent, "Scripts", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_flex_flow(page_container, LV_FLEX_FLOW_COLUMN);
 
     /* A reload button. */

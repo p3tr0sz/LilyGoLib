@@ -582,7 +582,7 @@ void ui_cc1101_tool_enter(lv_obj_t *parent)
     static const char start_flag = 'b';
     static const char replay_flag = 'r';
 
-    page_container = ui_create_app_page(parent, "Sub-G", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     hw_get_radio_params(radio_params_copy);
     radio_params_copy.cr = radio_params_copy.cr ? radio_params_copy.cr : 38;

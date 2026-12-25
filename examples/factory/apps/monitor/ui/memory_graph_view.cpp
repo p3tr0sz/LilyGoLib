@@ -5,8 +5,8 @@
 #include "memory_graph_view.h"
 
 #include "apps/monitor/application/memory_words.h"
-#include "made.h"
 #include "shared_widgets.h"
+#include "ui_kit/made.h"
 
 static constexpr int32_t kColumnWidth = 3;
 static constexpr int32_t kPlotWidth = (int32_t)MemoryGraph::kColumns * kColumnWidth;
@@ -18,7 +18,7 @@ namespace {
 
 lv_obj_t *plain_box(lv_obj_t *parent, int32_t width, int32_t height)
 {
-    lv_obj_t *box = made(lv_obj_create(parent));
+    lv_obj_t *box = ui_made(lv_obj_create(parent));
     lv_obj_remove_style_all(box);
     lv_obj_set_size(box, width, height);
     lv_obj_remove_flag(box, (lv_obj_flag_t)(LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE));
@@ -27,7 +27,7 @@ lv_obj_t *plain_box(lv_obj_t *parent, int32_t width, int32_t height)
 
 lv_obj_t *axis_label(lv_obj_t *parent, const char *text)
 {
-    lv_obj_t *label = made(lv_label_create(parent));
+    lv_obj_t *label = ui_made(lv_label_create(parent));
     lv_label_set_text(label, text);
     lv_obj_set_style_text_font(label, look::kCaptionFont, 0);
     lv_obj_set_style_text_color(label, look::quiet_text(), 0);

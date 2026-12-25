@@ -525,7 +525,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_bad_usb_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "BadUSB", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lilygo_usb_service_begin();
     scan_scripts();

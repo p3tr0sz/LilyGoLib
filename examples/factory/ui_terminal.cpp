@@ -82,7 +82,7 @@ static void ui_terminal_enter(lv_obj_t *parent)
     if (term_cwd.empty()) term_cwd = "/sd";
     term_log = "T-Watch Ultra terminal. Type \"help\".\n";
 
-    page_container = ui_create_app_page(parent, "Terminal", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
     lv_obj_set_flex_flow(page_container, LV_FLEX_FLOW_COLUMN);
 
     /* Scrollable output log. */

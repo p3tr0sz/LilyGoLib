@@ -39,7 +39,7 @@ static char s_error[128] = "FIDO2 authentication is not implemented in this firm
 #endif
 static int s_credentials = 0;
 
-static const char *const APPS[] = { "FIDO2", "FIDO2 Key", NULL };
+static const char *const APPS[] = { "fido2-key", NULL };
 
 static void set_error(const char *text)
 {

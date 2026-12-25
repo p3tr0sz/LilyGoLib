@@ -731,7 +731,7 @@ static void show_radio_unavailable_msgbox(void)
              LORAWAN_RADIO_NAME);
     radio_unavailable_msgbox = create_msgbox(
                                    lv_scr_act(),
-                                   "LoRaWAN",
+                                   ui_app_title(),
                                    msg,
                                    btns,
                                    radio_unavailable_msgbox_cb,
@@ -1580,7 +1580,7 @@ void ui_lorawan_lr1121_enter(lv_obj_t *parent)
 #ifdef ARDUINO
     join_task_handle = NULL;
 #endif
-    page_container = ui_create_app_page(parent, "LoRaWAN", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     config_defaults(config);
     if (!check_radio_available()) {

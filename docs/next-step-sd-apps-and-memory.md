@@ -49,16 +49,16 @@ it stays in the firmware or the desktop package as listed here, and looks the sa
 
 | Current apps | Now | Land in |
 |---|---|---|
-| **System:** Settings, WiFi, Power, Monitor, File Manager, SD Info, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
-| **Radio and hardware:** NFC, NFC Card, LoRa, LoRaWAN, Sub-G, NRF24, Walkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scan, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
+| **System:** Settings, WiFi, Power, Monitor, Files, SD Card, USB Disk, Help, Stopwatch, Timer, Alarm, Clock Tools, Authenticator, Terminal, Scripts, Automation | Firmware | Firmware, for good |
+| **Radio and hardware:** NFC, NFC Card, LoRa Hub, LoRaWAN, Sub-G, NRF24, Walkie Talkie, GNSS, Track Log, Wardrive, Compass, sensors, BLE Scanner, BLE HID, BadUSB, Keyboard, Vibration, IR, WiFi Analyzer, WiFi Tools, Net Radio | Firmware | Firmware, for good. They declare their resources in step 2 |
 | **Security tools:** WiFi Sniffer, Airspace, Sentinel, Presence, FIDO2 Key, Evil Portal, Deauth Flood, Beacon Spam | Firmware | Firmware, for good |
-| **Could move:** QRCode and DisplayTest first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
+| **Could move:** QR Code and Display Test first; Player, Music Eyes, Recorder, Mic and Thermal once a module may use audio and sensors | Firmware | Firmware now. Optional native packages after step 6 |
 | **Desktop apps:** all 29, from Files to Settings | `/sd/web/apps/`, part of the desktop package | Same place, built in, full access. Most control the watch directly, which the sandbox blocks |
 | **Automation rules** | `/sd/automation/` | Same place. New ones may also come as packages |
 | **New web apps** | Edit in `shell.js` and a new desktop package | `/sd/apps/<id>/` |
 | **New watch-screen apps** | Firmware | Firmware until step 6, then `/sd/apps/<id>/` |
 
-Names are those in `register_app()`; some exist only on other boards, and the list is not exhaustive.
+Names are those in the app descriptions; some apps exist only on other boards, and the list is not exhaustive.
 
 ## The UI stays the same
 
@@ -98,10 +98,9 @@ Three parts, each with one job:
 
 ### Description: the app says who it is
 
-Today this is spread out. The app declares `resources`, but name and icon are in the `register_app()` call, and
-category, description and watch name are three tables in `ui_main.cpp`, matched by display name. The saved app
-order is keyed by a hash of the name, so renaming an app loses its place. Past 48 apps, `register_app()`
-drops the app without a message.
+Each app says this in one place: `apps/<id>/`, or `shell/old_apps/` as long as it is not rewritten. Before that, it
+was spread over a `register_app()` call and three tables in `ui_main.cpp`, matched by display name, and a renamed app
+lost its place in the saved order.
 
 ```cpp
 struct AppContext {                              // what the shell gives the app when it opens
@@ -116,7 +115,7 @@ struct AppDescription {
     AppCategory category;                        // from a fixed list; the shell picks colour and order
     const void *icon;                            // an LVGL image source
     AppInstance (*create)(const AppContext &);   // called only when the app opens
-    AppFrame frame;                              // TitledPage: the shell draws title bar and page
+    AppFrame frame;                              // TitledPage: with a title bar; WholeScreen: without
     bool (*is_available)();                      // does this watch have the hardware?
     const app_resource_t *const *resources;      // radios and services, as today
     const AppBuffer *buffers;                    // working memory, given before opening
@@ -128,8 +127,9 @@ The headers in `core/app/` are the reference. `create()` takes a context, becaus
 without static variables. `icon` is untyped and `lv_obj_t` only declared by name, because `core/` does not know LVGL.
 `frame` exists for the adapter and for apps that fill the whole screen.
 
-- Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
-- The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
+- Each app defines its own, next to its code. The registry only lists them.
+- The id is used for the saved order, crash notes and opening by API: what is kept, or typed by a program. The log, the
+  memory ledger and the list of failed allocations carry the name, because people read them as they are.
 - For an installed package, the manifest is read into the same description. The launcher sees one list and does
   not care where an app came from. Resources are data, so they can be checked without running the app.
 - Duplicate ids and a full registry are logged errors.
@@ -163,8 +163,9 @@ The build has no run-time type information, so the shell cannot ask an object wh
 `AppInstance`. `create()` in the description returns this struct.
 
 - **The shell owns gestures.** It recognises the back swipe, moves the page and calls `handle_back()`. `true`
-  means handled inside, for example a closed sub-page. Otherwise the shell closes the app. An app never detects
-  the swipe or calls `menu_show()`.
+  means handled inside, for example a mode that was left. Otherwise the shell closes the app. This is the same on a
+  titled page and on the whole screen, and for the back key or encoder of a board without touch. An app never
+  detects the swipe or calls `menu_show()`.
 - Sliders, text fields and lists keep their own drags, by the rules already in `ui_navigation.cpp`.
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
@@ -182,10 +183,16 @@ close does nothing until an app is opened again.
 | No app open, also after a successful close | Does nothing: nothing destroyed, no resource given back, launcher not redrawn |
 | Request not accepted (no memory for it, or not on the UI thread) | The app stays open and unchanged, a line is logged, and a later request works |
 
-1. **Once per opening:** the app is destroyed, its page removed, its resources given back and the launcher shown, in
-   this order and exactly once, whichever way it closes: back, a button of the app, the shell, or a failed start.
+1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its declared
+   buffers freed, its resources given back and the launcher shown, in this order and exactly once, whichever way it
+   closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
+   may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
+   watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
+   begins (`core/app/closing_reserve.h`). The limits: another task may take the freed block before LVGL does, and it
+   helps only from the request to close on. An app that uses up all PSRAM while it is open still restarts the watch at
+   the next redraw. The declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
-   A request from the app's destructor does nothing.
+   A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
    is the same app.
 4. **UI thread only:** the state is a plain variable. Other tasks post to the UI job queue. An atomic flag would not
@@ -194,6 +201,9 @@ close does nothing until an app is opened again.
    merged:
    - Its destructor gives back everything it took: tasks, timers, files, radios, callbacks, memory. Nothing of the app
      runs or is called afterwards, and a late result is dropped.
+   - It does not listen for `LV_EVENT_DELETE` or `LV_EVENT_ALL`: its page is deleted after it is destroyed, so such a
+     callback would use a destroyed app. The structure check refuses both.
+   - Its LVGL callbacks do not throw. LVGL is C: on the watch nothing can catch it there, and the firmware ends.
    - The destructor does not throw, and waits for its own tasks only with a time limit.
    - Stopping its own parts is idempotent: stopping what never started or has already stopped does nothing.
    - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.
@@ -208,8 +218,8 @@ back to where it settled after the first rounds.
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
 
-Tests: every app has a unique id, name, category and icon; an old order file keeps its order; back closes a
-sub-page before the app; the adapter for old apps gives the same screenshots as before.
+Tests: every app has a unique id and name, a category and its icon, which several apps may share; an old order file
+keeps its order; back closes a sub-page before the app; the adapter for old apps gives the same screenshots as before.
 
 ## Must-have: structure and code rules
 
@@ -239,7 +249,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries
@@ -416,11 +427,26 @@ the contract:
 
 Then the resource rules:
 
-1. **Declared buffers.** An app lists its working buffers with size and memory type (internal or PSRAM). The
-   launcher allocates them before the app's setup and frees them after its exit. If one does not fit, the app
-   does not open and says why. An app's large buffers no longer sit in static memory while it is closed.
-2. **Declared need.** An app states the free and largest internal block it needs. The launcher checks before
-   opening, through the same refusal message as today's resource errors.
+1. **Declared buffers** (built: `core/app/app_buffers.h`). An app lists its working buffers with a short name, size
+   and memory type, at most 8. The shell allocates them before `create()`, all or none, filled with zeros, and frees
+   them after the page is gone. `Internal` can be used for DMA; `Large` is PSRAM and never falls back to internal
+   RAM. If one does not fit, the app does not open and says which: "Not enough memory for the picture (150 KB
+   needed)." An app's large buffers no longer sit in static memory while it is closed. Old apps keep theirs until
+   they are rewritten; the list is in step 3.
+2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
+   needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
+   up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
+   allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
+   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. A refusal at any point gives everything back and
+   uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
+   list has it with the app's name, size and kind; an unmet need or a page without room only counts as a refusal. A
+   mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run time such an
+   app does not open.
+   **Room for the page:** LVGL restarts the watch when it gets no memory for a widget. So the shell asks once, for
+   every app, old ones too, whether PSRAM still has 64 KB in one piece. Ordinary pages take 5 to 60 KB until they are
+   open (measured in the simulator, 2026-12-25). It is a question and no promise: another task may take the memory
+   right after it. An app that needs far more for its widgets, or needs it later, asks for itself: Music Eyes takes
+   140 KB after it has opened, the Monitor's memory page up to 192 KB.
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
@@ -461,6 +487,73 @@ For each app: list today's behaviour, capture screenshots, write domain tests, m
 move the web routes, delete the old file, run the soak test on the watch for that group.
 
 Done when only the other boards' apps use the adapter and the exceptions list holds nothing but their files.
+
+### Buffers the old apps hold today
+
+What each rewrite turns into declared buffers. Files are in `examples/factory/`; sizes in bytes, from the watch
+firmware's object files and the sources on 2026-12-25. Small ones (under about 250 bytes) are left out. "Fallback"
+means that internal RAM is used when PSRAM is full, which a declared buffer never does.
+
+**In static internal RAM, also while the app is closed:**
+
+| App | Where | Bytes |
+|---|---|---|
+| FIDO2 Key | `fido2_core.cpp:122` `s_state`, `:123` `s_load_scratch`, `:1031` `s_hid_req`; `fido2_crypto.cpp:20` `s_entropy` | 6,892 + 6,892 + 2,048 + 640 |
+| Presence | `web_tool_presence.cpp:492` `s_csi_queue`, `:107` `s_csi_history` | 1,152 + 960 |
+| BadUSB | `ui_bad_usb.cpp:44` `scripts`, `:46` `dropdown_options` | 2,304 + 768 |
+| WiFi Sniffer | `web_tool_sniffer.cpp:59` `s_aps`, `:68` `s_hs` | 1,536 + 888 |
+| Mic, Music Eyes | `hal_microphone_waveform.cpp:15` `s_pcm_buffer` (shared) | 2,048 |
+| NRF24 (pager only) | `ui_nrf24.cpp:62` `nrf24_names` | 1,536 |
+| Microphone in the desktop | `web_tools_hw.cpp:507` `raw` | 1,280 |
+| Deauth Flood | `ui_nucleo_tools.cpp:781` `deauth_options` | 1,024 |
+| Mic | `ui_microphone.cpp:31` `wave_history` | 768 |
+| Automation | `web_tool_automation.cpp:242` `s_ring`; runs without the app too | 768 |
+| LoRa Hub | `ui_lora_hub.cpp:169` `profiles`, `:208` `recv_buf` | 528 + 256 |
+| WiFi Analyzer | `ui_wifi_analyzer.cpp:62` `curve_points` | 640 |
+| Heart rate (MAX30102) | `ui_max30102.cpp:57`, `:58` raw histories | 320 + 320 |
+| I2C Scanner | `ui_i2c_scanner.cpp:29` `scan_buf` | 512 |
+| NFC Card | `ui_nfc_emulation.cpp:65` `replay_url`, `:66` `replay_text` | 256 + 256 |
+| Evil Portal | `web_tool_evilportal.cpp:253` `s_verify_capture` | 488 |
+| Keyboard | `ui_keyboard.cpp:35` `history_lines` | 392 |
+| Clock Tools | `ui_clock_tools.cpp:71` `timezone_options` | 384 |
+
+**In PSRAM, taken at the start and never freed** (`psram_static.h`):
+
+| App | Where | Bytes |
+|---|---|---|
+| WiFi Sniffer | `web_tool_sniffer.cpp:78` `s_queue` | 18,240 |
+| Presence | `web_tool_presence.cpp:54` peers, `:58` history; `ui_nucleo_tools.cpp:330` a copy for the screen | 3,584 + 5,600 + 9,224 |
+| Beacon Spam | `web_tool_beaconspam.cpp:45` `s_campaign`, `:62` `s_custom_ssids` | 5,632 + 2,112 |
+| Evil Portal | `web_tool_evilportal.cpp:220` `s_karma_probes` | 7,168 |
+| Sentinel | `web_tool_sentinel.cpp:43` `s_devices`; `ui_nucleo_tools.cpp:270` a copy for the screen | 3,264 + 3,288 |
+| NFC | `ui_nfc.cpp:202` `captured_result` | 4,712 |
+| Airspace | `web_tool_airspace.cpp:41` `s_air_buf` | 4,608 |
+| Mic | `ui_microphone.cpp:29` `wave_points` | 3,072 |
+| GNSS | `ui_gnss.cpp:88` `gnss_param` | about 1,740 |
+| NFC Card | `ui_nfc_emulation.cpp:75` `capture_names` | 1,536 |
+| Deauth Flood | `web_tool_deauthflood.cpp:53` campaign | 1,632 |
+
+**Taken while the app is open:**
+
+| App | Where | Bytes and kind |
+|---|---|---|
+| Recorder | `ui_recorder.cpp:268` `s_wav_buf` | about 160,000, PSRAM |
+| Player, Net Radio | `hal_interface.cpp:1376` network buffer, `:1402` local files | 8 to 128 KB and 2 to 16 KB, by what fits; PSRAM first |
+| Thermal | `ui_thermal.cpp:118` to `:123` picture, frame and calibration | 38,400 + 3,072 + about 3,300 and the calibration table, PSRAM, fallback |
+| SI4735 Radio | `ui_si4735_radio_wf.cpp:49` waterfall | 30,400, PSRAM, fallback |
+| NES (only with its library) | `ui_nes.cpp:225` ROM list, `:293` two picture strips | 10,496, and by screen width; PSRAM, fallback |
+| Terminal, Scripts | `ui_terminal.cpp:25`, `ui_script.cpp:29` log text | grows to 8,192 each, stays after closing |
+| Track Log | `ui_track_logger.cpp:96`, `:97` points | 7,200 + 1,440, PSRAM, fallback |
+| Files | `ui_sd_manager.cpp:89` list, `:817` text viewer | 3,584 + 4,096, PSRAM, fallback |
+| SD Card | `ui_sdcard.cpp:352` speed test | 4,096, `malloc` |
+| I2S test | `ui_i2s_test.cpp:220` | 2,048, PSRAM, fallback |
+| Walkie Talkie | `ui_walkie.cpp:1208` sound queues | 1,280, internal |
+| Wardrive | `web_tool_wardrive.cpp:47` `s_obs` | grows to 512 entries |
+| IR | recorded signals in the player, recorder and universal remote | by length |
+
+Task stacks are internal RAM too, but the system takes them, so they count in `min_largest_internal` and not as
+buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie
+Talkie 2 × 4,096.
 
 ## Step 4: packages, starting with browser apps
 

@@ -15,7 +15,7 @@
 //               GET  /api/_dev/input                the last /api/input body
 //               POST /api/_dev/theme {preset}        switch the watch's colour preset
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
-//               POST /api/_dev/memory {free, largest | fail:{size, caps} | settle_ms}  see docs/web-api.md
+//               POST /api/_dev/memory {free, largest | psram | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -164,7 +164,11 @@ async function termExec(cwd, line) {
   else if (cmd === 'uptime') add(`${Math.floor(process.uptime())} s`);
   else if (cmd === 'date') add(`${Math.floor(Date.now() / 1000)} (UTC epoch)`);
   else if (cmd === 'ver' || cmd === 'version') add(`${FW}  twatch-ultra`);
-  else if (cmd === 'logs') add('(no log lines yet)');
+  else if (cmd === 'logs') {
+    const n = parseInt(rest, 10);
+    const tail = logs.slice(-(n > 0 && n <= 200 ? n : 20));
+    if (tail.length) tail.forEach((l) => add(l.text)); else add('(no log lines yet)');
+  }
   else if (cmd === 'reboot') add('Rebooting…');
   else if (cmd === 'clear') { /* front-end handles it */ }
   else { add(`${cmd}: command not found (try help)`); status = 127; }
@@ -1346,8 +1350,7 @@ const memory = createMockMemory(uptimeMs, () => watchApp);
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
   audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
   hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
-// The watch shows a few apps under another name (watch_app_names in ui_main.cpp); the lists use
-// the register_app names, so a list matches either (ui_app_register_name in the firmware).
+// A few apps have another name now than in the lists above (core/app/app_past_names.cpp has them all).
 const REGISTER_NAME = { 'BLE Scanner': 'BLE Scan', 'I2C Scanner': 'I2C Scan', 'SD Card': 'SD Info',
   'Files': 'File Manager', 'QR Code': 'QRCode', 'Display Test': 'DisplayTest', 'LoRa Hub': 'LoRa',
   'Sensor': 'IMU', 'IR Recorder': 'IR Record', 'IR Player': 'IR Play', 'Walkie Talkie': 'Walkie' };
@@ -1692,7 +1695,7 @@ async function toolsRoute(req, res, url, path) {
   if (path === '/api/monitor' && m === 'GET') return json(res, 200, monitor());
   if (path === '/api/memory' && m === 'GET') return json(res, 200, memory.report());
   if (DEV && path === '/api/_dev/memory' && m === 'POST') {
-    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, fail or settle_ms');
+    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, psram, fail or settle_ms');
   }
   if (path === '/api/term' && m === 'POST') { const b = await readJSON(req); return json(res, 200, await termExec(typeof b?.cwd === 'string' ? b.cwd : '/sd', typeof b?.line === 'string' ? b.line : '')); }
   if (path === '/api/script/run' && m === 'POST') {

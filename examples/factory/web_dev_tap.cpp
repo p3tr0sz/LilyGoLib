@@ -6,6 +6,7 @@
 
 #if FACTORY_WEB && (!defined(ARDUINO) || defined(LILYGO_DISP_PERF))
 
+#include "shell/app_catalog.h"
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 
@@ -23,12 +24,12 @@ bool web_dev_tap_ready(void)
 
 void web_dev_tap_open(const char *app)
 {
-    const ui_app_entry_t *entry = ui_app_registry_find(app);
+    const AppDescription *entry = app_catalog_find(app);
     if (!entry) return;
 #if FACTORY_WATCH_UI
-    watch_shell_launch(entry->app_func, WATCH_VIEW_FACE);
+    watch_shell_launch(*entry, WATCH_VIEW_FACE);
 #else
-    ui_launch_app(entry->app_func);
+    ui_launch_app(*entry);
 #endif
 }
 

@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_architecture as checker
 
@@ -14,6 +15,9 @@ FILES = {
     "apps/qr/domain/code.h": "",
     "apps/qr/ui/screen.h": "",
     "apps/other/domain/thing.h": "",
+    "apps/other/ui/screen.h": "",
+    "ui_kit/tests/lvgl/scripted_screen.h": "",
+    "shell/app_host.h": "",
     "web_tools.h": "",
     "hal_interface.h": "",
 }
@@ -58,6 +62,15 @@ class ArchitectureRules(unittest.TestCase):
                                       '"../../../hal_interface.h"', '"../../../web_tools.h"'),
                          ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
 
+    def test_only_tests_with_lvgl_operate_the_screens_of_their_app(self):
+        headers = ('"apps/qr/ui/screen.h"', '"ui_kit/card.h"', '"ui_kit/tests/lvgl/scripted_screen.h"')
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", *headers, '"apps/qr/domain/code.h"',
+                                      '"core/app/app_description.h"'), [])
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", '"apps/other/ui/screen.h"',
+                                      '"shell/app_host.h"', '"hal_interface.h"'),
+                         ["apps/other/ui/screen.h", "shell/app_host.h", "hal_interface.h"])
+        self.assertEqual(len(self.refused("apps/qr/tests/code_test.cpp", *headers)), 3)
+
     def test_core_knows_nothing_else(self):
         self.assertEqual(self.refused("core/app/registry.cpp", '"app_description.h"', "<lvgl.h>", "<esp_log.h>",
                                       '"../../services/radio/radio.h"'),
@@ -81,9 +94,46 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(findings("menu_show();"), 1)
         self.assertEqual(findings("auto a = std::make_unique<Thing>(); A(const A &) = delete;"), 0)
 
+    def test_app_is_not_called_after_its_end(self):
+        findings = lambda code: [finding.split()[2] for finding in checker.check_app_code("apps/qr/ui/a.cpp", code)]
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_ALL, this);"), ["LV_EVENT_ALL:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(page, gone_cb, LV_EVENT_DELETE, this);"), ["LV_EVENT_DELETE:"])
+        self.assertEqual(findings("lv_obj_null_on_delete(&field_); lv_anim_set_deleted_cb(&a, gone_cb);"),
+                         ["lv_anim_set_deleted_cb:", "lv_obj_null_on_delete:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_DEFOCUSED, this);"), [])
+
+    def test_app_does_not_listen_to_every_event_without_saying_so(self):
+        for everything in ("LV_EVENT_PREPROCESS", "(lv_event_code_t)0", "lv_event_code_t(0)", "lv_event_code_t{}", "{}",
+                           "static_cast<lv_event_code_t>(0 | LV_EVENT_PREPROCESS)", "(lv_event_code_t)0x0"):
+            code = f"lv_obj_add_event_cb(field, [](lv_event_t *e) {{ show(e, 1); }}, {everything}, this);"
+            with self.subTest(everything):
+                self.assertEqual(len(list(checker.check_app_code("apps/qr/ui/a.cpp", code))), 1)
+        for single in ("LV_EVENT_CLICKED", "(lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS)", "code_"):
+            code = f"lv_obj_add_event_cb(field, [](lv_event_t *e) {{ show(e, 0); }}, {single}, this);"
+            with self.subTest(single):
+                self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
+
     def test_comments_do_not_count(self):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
         self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
+
+    def test_code_between_two_digit_separators_counts(self):
+        code = "wait(1'000); listen(LV_EVENT_DELETE); wait(0xFF'FF);"
+        self.assertEqual(checker.without_comments_and_strings(code), code)
+        self.assertEqual(checker.without_comments_and_strings("f(u8'a', '\\'', 1'0, 'b');"), "f(u8   ,     , 1'0,    );")
+
+    def test_nothing_asks_lvgl_about_a_deleted_widget(self):
+        for word in ("lv_obj_is_valid", "lv_obj_is_in_widget_tree"):
+            for name in ("ui_gnss.cpp", "ui_kit/widget_life.cpp", "ui_kit/tests/lvgl/widget_life_test.cpp"):
+                with self.subTest(word, name=name):
+                    self.assertEqual([finding.split()[:3] for finding in checker.check_lvgl(name, f"if ({word}(row)) return;")],
+                                     [["reads-a-deleted-widget", name, f"{word}:"]])
+        self.assertEqual(list(checker.check_lvgl("ui_gnss.cpp", "if (ui_exists(row) && is_valid(row)) return;")), [])
+
+    def test_old_files_are_not_excused_from_that(self):
+        files = [("ui_gnss.cpp", "/* lv_obj_is_valid() */ bool gone = !lv_obj_is_valid(row);\n"), ("ui_radio.cpp", "// lv_obj_is_valid()\n")]
+        with mock.patch.object(checker, "source_files", return_value=files):
+            self.assertEqual([finding.split()[1] for finding in checker.findings()], ["ui_gnss.cpp"])
 
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)

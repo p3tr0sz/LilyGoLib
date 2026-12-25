@@ -41,7 +41,7 @@
 #define WALKIE_USE_ESPNOW_CLASS \
     (ESP_ARDUINO_VERSION >= ESP_ARDUINO_VERSION_VAL(3,3,0))
 #else
-/* Desktop builds have no ESP-NOW, and ui_main.cpp only registers Walkie on Arduino */
+/* Desktop builds have no ESP-NOW, and services/board/left_out.h leaves the app out there */
 #define WALKIE_EXCLUDE_ARDUINO_CORE4 1
 #define WALKIE_USE_ESPNOW_CLASS 0
 #endif
@@ -1453,7 +1453,7 @@ static void show_error_and_back(lv_obj_t *parent, const char *msg)
 {
     static const char *btns[] = {"OK", ""};
     s_err_mbox = create_msgbox(lv_scr_act(),
-                                "Walkie Error", msg,
+                                ui_app_title(), msg,
                                 btns, err_ok_cb, NULL);
 }
 
@@ -1474,7 +1474,7 @@ void ui_walkie_enter(lv_obj_t *parent)
     }
 
     // --- Build the setup page; the talk session starts on "Start" ---
-    s_page = ui_create_app_page(parent, "Walkie Talkie", back_event_handler);
+    s_page = ui_create_main_page(parent, back_event_handler);
     build_setup_ui(s_page);
 }
 

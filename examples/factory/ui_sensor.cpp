@@ -197,7 +197,7 @@ void ui_sensor_enter(lv_obj_t *parent)
 {
     hw_register_imu_process();
 
-    page_container = ui_create_app_page(parent, "Sensor", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
 #if  defined(USING_BHI260_SENSOR)
     /* ── IMU display ── */

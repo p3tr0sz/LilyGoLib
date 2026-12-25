@@ -2,6 +2,7 @@
 // The memory page of the watch, in the simulator: it says when there is nothing yet and when there is no memory for
 // it, shows itself anew without a touch, shows a full day with 16 failures, and leaves nothing behind however it is
 // closed. macOS only (tools/simulator_faults.mjs, tools/program_blocks.mjs).
+// Not in run_checks.sh: needs a simulator.
 //
 //   node apps/monitor/tests/memory_page_test.mjs <simulator binary> <port> [<folder for pictures>]
 import { Checks, looksLike, sleep, withFreshWatch } from '../../../tools/fresh_watch.mjs';

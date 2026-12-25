@@ -410,7 +410,7 @@ static void monitor_create_overview(lv_obj_t *parent, const power_monitor_snapsh
 void ui_monitor_enter(lv_obj_t *parent)
 {
     monitor_reset_labels();
-    page_container = ui_create_app_page(parent, "Monitor", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     power_monitor_snapshot_t snapshot;
     hw_get_power_monitor_snapshot(snapshot);

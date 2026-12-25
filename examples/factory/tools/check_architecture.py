@@ -30,15 +30,25 @@ MAX_FUNCTION_LINES = 60
 VAGUE_NAMES = {"utils", "util", "helpers", "helper", "common", "manager", "misc"}
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
-COMMENT_OR_STRING = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+# A number comes first, or the separators of two numbers would look like a character between them.
+NUMBER_COMMENT_OR_STRING = re.compile(r"\b(?P<number>\d[\w.]*(?:'\w+)+)|"
+                                      r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
 MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
 LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
+# What LVGL still does with a page after its app is destroyed (core/app/app_instance.h, "Closing").
+CALLED_AFTER_THE_END = re.compile(r"\b(LV_EVENT_DELETE|LV_EVENT_ALL|lv_obj_null_on_delete|lv_anim_set_deleted_cb)\b")
+ADDS_A_CALLBACK = re.compile(r"\blv_obj_add_event_cb\s*\(")
+# What may stand in an event filter and names no event. A filter of only this is LV_EVENT_ALL.
+NAMES_NO_EVENT = re.compile(r"\b(?:static_cast|lv_event_code_t|LV_EVENT_PREPROCESS|0[xX0uU]*)\b|\W")
+
+# With LVGL 9.6 both read the widget they are asked about, also a deleted one.
+READS_A_DELETED_WIDGET = re.compile(r"\b(lv_obj_is_valid|lv_obj_is_in_widget_tree)\b")
 
 
 def without_comments_and_strings(text):
     """The code only, with every line still at its own number."""
-    return COMMENT_OR_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group()), text)
+    return NUMBER_COMMENT_OR_STRING.sub(lambda m: m["number"] or re.sub(r"[^\n]", " ", m.group()), text)
 
 
 def source_files():
@@ -95,11 +105,36 @@ def check_functions(name, code):
             yield f"function-too-long {name} line {line}: {length} lines"
 
 
+def event_filters(code):
+    """The third argument of every lv_obj_add_event_cb()."""
+    for call in ADDS_A_CALLBACK.finditer(code):
+        arguments, depth = [""], 0
+        for char in code[call.end():]:
+            depth += (char in "([{") - (char in ")]}")
+            if depth < 0:
+                break
+            if char == "," and depth == 0:
+                arguments.append("")
+            else:
+                arguments[-1] += char
+        yield from arguments[2:3]
+
+
 def check_app_code(name, code):
     if MANUAL_MEMORY.search(code):
         yield f"manual-memory {name} malloc/free/new/delete in an app"
     if LEAVES_BY_ITSELF.search(code):
         yield f"app-drives-shell {name} opening and closing belongs to the shell"
+    late = set(CALLED_AFTER_THE_END.findall(code))
+    late.update("LV_EVENT_ALL" for events in event_filters(code) if not NAMES_NO_EVENT.sub("", events))
+    for word in sorted(late):
+        yield (f"called-after-the-end {name} {word}: the page is deleted after the app is destroyed, so this would "
+               "use a destroyed app; register for the single events the app needs, and clean up in the destructor")
+
+
+def check_lvgl(name, code):
+    for word in sorted(set(READS_A_DELETED_WIDGET.findall(code))):
+        yield f"reads-a-deleted-widget {name} {word}: ask ui_exists() of ui_kit/widget_life.h"
 
 
 def findings():
@@ -108,13 +143,14 @@ def findings():
         if Path(name).suffix not in FIRMWARE_SUFFIXES:
             continue
         yield from check_includes(name, text)
+        code = without_comments_and_strings(text)
+        yield from check_lvgl(name, code)
         layer = layer_of(name)
         if layer.kind == "legacy":
             continue
-        code = without_comments_and_strings(text)
         yield from check_name(name)
         yield from check_functions(name, code)
-        if layer.app and layer.kind != "app_tests":
+        if layer.app and layer.kind not in ("app_tests", "app_tests/lvgl"):
             yield from check_app_code(name, code)
 
 

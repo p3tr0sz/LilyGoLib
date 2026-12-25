@@ -73,7 +73,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_trackball_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "Trackball", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* Fill the entire content area with a single card */
     lv_obj_t *card = lv_obj_create(page_container);

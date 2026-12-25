@@ -346,7 +346,7 @@ void ui_xiaomi_lightbar_enter(lv_obj_t *parent)
 {
     if (!hw_has_nrf24()) {
         static const char *buttons[] = {"OK", ""};
-        unavailable_msgbox = create_msgbox(lv_screen_active(), "Mi Light Bar",
+        unavailable_msgbox = create_msgbox(lv_screen_active(), ui_app_title(),
                                             "NRF24 module was not detected.",
                                             buttons, unavailable_cb, nullptr);
         return;
@@ -354,7 +354,7 @@ void ui_xiaomi_lightbar_enter(lv_obj_t *parent)
 
     load_remote_id();
     packet_sequence = (uint8_t)(millis() & 0xFF);
-    page_container = ui_create_app_page(parent, "Mi Light Bar", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "MJGJD01YL");
     id_textarea = lv_textarea_create(card);

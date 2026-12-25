@@ -9,10 +9,12 @@
 
 #include "apps/monitor/application/memory_page_data.h"
 #include "apps/monitor/application/memory_words.h"
-#include "made.h"
 #include "memory_graph_view.h"
 #include "row_list.h"
 #include "shared_widgets.h"
+#include "ui_kit/cards.h"
+#include "ui_kit/made.h"
+#include "ui_kit/page.h"
 
 #include <memory>
 
@@ -22,7 +24,7 @@ namespace {
 
 lv_obj_t *paragraph(lv_obj_t *card, const char *text)
 {
-    lv_obj_t *label = made(lv_label_create(card));
+    lv_obj_t *label = ui_made(lv_label_create(card));
     lv_label_set_text(label, text);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(label, LV_PCT(100));
@@ -50,7 +52,7 @@ void say(lv_obj_t *label, const char *text)
 
 lv_obj_t *box(lv_obj_t *parent, int32_t width, lv_flex_flow_t flow)
 {
-    lv_obj_t *box = made(lv_obj_create(parent));
+    lv_obj_t *box = ui_made(lv_obj_create(parent));
     lv_obj_remove_style_all(box);
     lv_obj_set_size(box, width, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(box, flow);
@@ -62,7 +64,7 @@ lv_obj_t *box(lv_obj_t *parent, int32_t width, lv_flex_flow_t flow)
 lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t mark_height)
 {
     lv_obj_t *column = box(parent, LV_PCT(50), LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *number = made(lv_label_create(column));
+    lv_obj_t *number = ui_made(lv_label_create(column));
     lv_label_set_text(number, "");
     lv_obj_set_style_text_font(number, look::kNumberFont, 0);
     lv_obj_set_style_text_color(number, look::text(), 0);
@@ -74,7 +76,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_set_height(mark, mark_height);
     lv_obj_set_style_bg_color(mark, color, 0);
     lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
-    lv_obj_t *label = made(lv_label_create(key));
+    lv_obj_t *label = ui_made(lv_label_create(key));
     lv_label_set_text(label, name);
     lv_obj_set_style_text_font(label, look::kCaptionFont, 0);
     lv_obj_set_style_text_color(label, look::quiet_text(), 0);
@@ -85,7 +87,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
  * it is needed when there is no memory. Hidden at first. */
 lv_obj_t *busy_message(lv_obj_t *content)
 {
-    lv_obj_t *message = made(lv_label_create(content));
+    lv_obj_t *message = ui_made(lv_label_create(content));
     lv_obj_add_flag(message, (lv_obj_flag_t)(LV_OBJ_FLAG_FLOATING | LV_OBJ_FLAG_HIDDEN));
     lv_label_set_text(message, memory_words::kBusy);
     lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
@@ -135,25 +137,25 @@ private:
 void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
 {
     build_graph_card(content);
-    lv_obj_t *card = made(ui_create_card(content, memory_words::kFailures));
+    lv_obj_t *card = ui_made(ui_create_card(content, memory_words::kFailures));
     no_failures_ = statement(card);
     about_failures_ = paragraph(card, "");
     not_recorded_ = statement(card);
     failures_.start(card);
-    card = made(ui_create_card(content, memory_words::kApps));
+    card = ui_made(ui_create_card(content, memory_words::kApps));
     no_apps_ = statement(card);
     about_apps_ = paragraph(card, "");
     apps_.start(card);
     busy_ = busy_message(content);
     show(data);
-    timer_.reset(made(lv_timer_create([](lv_timer_t *timer) {
+    timer_.reset(ui_made(lv_timer_create([](lv_timer_t *timer) {
         static_cast<MemoryPage *>(lv_timer_get_user_data(timer))->refresh();
     }, kRefreshMs, this)));
 }
 
 void MemoryPage::build_graph_card(lv_obj_t *content)
 {
-    lv_obj_t *card = made(ui_create_card(content, nullptr));
+    lv_obj_t *card = ui_made(ui_create_card(content, nullptr));
     lv_obj_t *numbers = box(card, LV_PCT(100), LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_bottom(numbers, 12, 0);
     free_ = headline(numbers, memory_words::kFree, look::text(), 3);
@@ -221,7 +223,7 @@ void content_deleted_cb(lv_event_t *event)
 void slide_in(lv_obj_t *from, const MemoryPageData &data)
 {
     auto owned = std::make_unique<MemoryPage>();
-    lv_obj_t *content = made(ui_push_page(from, "Memory"));
+    lv_obj_t *content = ui_made(ui_push_page(from, "Memory"));
     MemoryPage *const page = owned.release();
     lv_obj_add_event_cb(content, content_deleted_cb, LV_EVENT_DELETE, page);
     try {

@@ -712,7 +712,7 @@ void ui_music_player_enter(lv_obj_t *parent)
     play_paused = false;
     play_failed = false;
 
-    page_container = ui_create_app_page(parent, "Player", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     hw_get_filesystem_music(music_list);
     filter_supported_audio_files();

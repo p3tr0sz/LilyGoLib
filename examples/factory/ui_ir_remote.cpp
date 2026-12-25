@@ -67,7 +67,7 @@ void ui_ir_remote_enter(lv_obj_t *parent)
     // Select the IR sender function
     hw_ir_function_select(true);
 
-    page_container = ui_create_app_page(parent, "IR Remote", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     lv_obj_t *card = ui_create_card(page_container, "NEC Code");
 

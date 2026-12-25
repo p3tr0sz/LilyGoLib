@@ -27,11 +27,12 @@ export function createMockMemory(uptimeMs, openApp) {
 
   // false: a field is missing or out of range, and nothing after it was applied.
   function change(body) {
-    if (!body || !['free', 'largest', 'fail', 'settle_ms'].some((key) => key in body)) return false;
+    if (!body || !['free', 'largest', 'psram', 'fail', 'settle_ms'].some((key) => key in body)) return false;
     if ('free' in body || 'largest' in body) {
       if (!isCount(body.free) || !isCount(body.largest) || body.largest > body.free) return false;
       ram = { free: body.free, largest: body.largest };
     }
+    if ('psram' in body && !isCount(body.psram)) return false;
     if ('settle_ms' in body && !isCount(body.settle_ms)) return false;
     if (!('fail' in body)) return true;
     if (!isCount(body.fail?.size) || !isCount(body.fail?.caps)) return false;

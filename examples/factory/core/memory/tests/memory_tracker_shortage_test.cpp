@@ -17,7 +17,7 @@ TEST(tracker_writes_every_failure_to_the_file_although_the_log_had_no_memory_for
 {
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     int line = 0;
     watch.heard.at_line = [&] {
@@ -41,7 +41,7 @@ TEST(tracker_accounts_for_every_failure_wherever_memory_runs_out)
     for (size_t after = 0; after < 300; after++) {
         for (const bool app_opens : { false, true }) {
             remove(current.c_str());
-            Watch watch;
+            TrackerBench watch;
             watch.run_for(100);
             watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
             for (size_t i = 1; i <= 16; i++) watch.fail(i);
@@ -67,7 +67,7 @@ TEST(tracker_logs_every_failure_once_or_counts_it_as_dropped)
     for (uint32_t seed = 1; seed <= 100; seed++) {
         uint32_t x = seed * 2654435761u;
         const auto dice = [&](uint32_t sides) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; return x % sides; };
-        Watch watch;
+        TrackerBench watch;
         s_at_look = [&] { test_platform_set_room(HeapToAsk::kAny, dice(4) ? SIZE_MAX : 0); };
         size_t failed = 0;
         for (int step = 0; step < 100; step++) {
@@ -93,7 +93,7 @@ TEST(tracker_writes_what_it_kept_later_when_memory_goes_in_between)
 {
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
-    Watch watch;
+    TrackerBench watch;
     watch.run_for(100);
     watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
     watch.fail(1);
@@ -116,7 +116,7 @@ TEST(tracker_writes_what_it_kept_later_when_memory_goes_in_between)
 
 TEST(tracker_without_memory_writes_the_failure_down_once_there_is_some)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.app_opened("NFC", probe());
     watch.fail(4096);
     {
@@ -135,7 +135,7 @@ TEST(tracker_without_memory_writes_the_failure_down_once_there_is_some)
 
 TEST(tracker_counts_failures_it_has_no_memory_to_write_down_as_dropped)
 {
-    Watch watch;
+    TrackerBench watch;
     for (size_t i = 0; i < 5; i++) watch.fail(4096);     /* with no app open, so in no app's count either */
     {
         const NoMemory none;
@@ -152,7 +152,7 @@ TEST(tracker_counts_failures_it_has_no_memory_to_write_down_as_dropped)
 
 TEST(tracker_without_memory_still_counts_the_failures_of_an_app_that_closes)
 {
-    Watch watch;
+    TrackerBench watch;
     watch.tracker.app_opened("NFC", probe());
     for (size_t i = 0; i < 20; i++) watch.fail(4096);    /* 4 of them too fast for the ring */
     {
@@ -169,7 +169,7 @@ TEST(tracker_without_memory_still_counts_the_failures_of_an_app_that_closes)
 
 TEST(tracker_opens_and_closes_an_app_it_has_no_memory_for)
 {
-    Watch watch;
+    TrackerBench watch;
     const NoMemory none;
     watch.tracker.app_opened("NFC", probe());
     watch.fail(4096);
@@ -185,7 +185,7 @@ TEST(tracker_takes_no_more_room_for_a_burst_of_failures_than_it_asks_for)
     TemporaryFolder folder;
     const std::string current = folder.file("fail.log");
     static const std::string function(250, 'f');         /* every line as long as a line can be */
-    Watch watch;
+    TrackerBench watch;
     const auto burst = [&] {
         for (size_t i = 0; i < 16; i++) watch.tracker.failures().record(SIZE_MAX, 0x804, function.c_str(), "wifi", 0);
     };
@@ -213,7 +213,7 @@ TEST(tracker_takes_no_more_room_for_a_burst_of_failures_than_it_asks_for)
 
 TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram.largest = 12000;
     {
         const NoMemory none;
@@ -227,7 +227,7 @@ TEST(tracker_repeats_a_low_memory_notice_that_found_no_memory_until_it_was_given
 
 TEST(tracker_repeats_a_low_memory_notice_that_could_not_be_shown_until_it_was)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram.largest = 12000;
     watch.heard.busy = true;
     watch.run_for(10000);
@@ -240,7 +240,7 @@ TEST(tracker_repeats_a_low_memory_notice_that_could_not_be_shown_until_it_was)
 
 TEST(tracker_repeats_a_low_memory_notice_that_ran_out_of_memory)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram.largest = 12000;
     watch.heard.out_of_memory = true;                    /* another task took what there was a moment ago */
     watch.run_for(3000);
@@ -252,7 +252,7 @@ TEST(tracker_repeats_a_low_memory_notice_that_ran_out_of_memory)
 
 TEST(tracker_drops_a_low_memory_notice_that_is_no_longer_true)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram.largest = 12000;
     watch.heard.busy = true;
     watch.run_for(3000);
@@ -264,7 +264,7 @@ TEST(tracker_drops_a_low_memory_notice_that_is_no_longer_true)
 
 TEST(tracker_does_not_tell_about_low_memory_before_there_is_room_for_the_popup)
 {
-    Watch watch;
+    TrackerBench watch;
     s_ram.largest = 12000;
     test_platform_set_room(HeapToAsk::kPsram, kRoomToTell - 1);      /* strings would still fit elsewhere */
     watch.run_for(10000);

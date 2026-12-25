@@ -8,6 +8,7 @@
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
 
+import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 
 const args = process.argv.slice(2);
@@ -383,6 +384,24 @@ if (caps.includes('monitor')) {
   const next = r.json?.next ?? 0;
   r = await call('GET', `/api/logs?after=${next}`);
   check('logs after next: only newer lines', r.status === 200 && r.json.lines.every((l) => l.n > next), r.json);
+  r = await call('GET', `/api/logs?after=${next + 100000}`);       // a browser that knew the watch before it restarted
+  check('logs after a number not reached yet: no lines, and where to go on', r.status === 200 &&
+    r.json?.lines?.length === 0 && r.json.next >= next && r.json.next < next + 100000, r.json);
+}
+
+if (caps.includes('monitor') && caps.includes('term')) {
+  const MARK = 'selftest-logs';
+  for (const i of [1, 2]) await call('POST', '/api/notify', { title: `${MARK}-${i}` });
+  const texts = async () => (await call('GET', '/api/logs')).json.lines.map((l) => l.text);
+  const before = await texts();
+  const shown = ((await call('POST', '/api/term', { cwd: '/', line: 'logs 200' })).json?.output || '').split('\n').slice(0, -1);
+  const after = await texts();
+  check('the Terminal shows the lines of the log, oldest first', shown.length > 1 && shown.length <= 200 &&
+    [before, after].some((lines) => lines.join('\n') === shown.join('\n')), shown.slice(-3));
+  const marks = shown.filter((l) => l.includes(MARK));
+  check('the Terminal shows the newest lines last', marks.length === 2 && marks[0].includes(`${MARK}-1`) && marks[1].includes(`${MARK}-2`), marks);
+  const three = (await call('POST', '/api/term', { cwd: '/', line: 'logs 3' })).json?.output || '';
+  check('logs 3 shows three lines', three.split('\n').length === 4 && three.endsWith('\n'), three);
 }
 
 if (caps.includes('memory')) await testMemory({ call, check, dev: DEV });
@@ -648,8 +667,7 @@ if (caps.includes('wifi.tools')) {
   check('tcp bad port: 400', r.status === 400, r.status);
   r = await call('POST', '/api/net/tcp', { host: 'example.com', port: 80 });
   check('POST /api/net/tcp', r.status === 200 && typeof r.json?.ok === 'boolean' && typeof r.json.ms === 'number', r.json);
-  await busyCheck('net', 'Wi-Fi Analyzer', 'GET', '/api/net/channels');
-  await busyCheck('net', 'WiFi Analyzer', 'GET', '/api/net/channels');   // as the watch registers it
+  await busyCheck('net', 'WiFi Analyzer', 'GET', '/api/net/channels');
   r = await call('GET', '/api/net/channels');
   check('GET /api/net/channels', r.status === 200 && typeof r.json?.best === 'number' && Array.isArray(r.json.channels) &&
     r.json.channels.length >= 11 && r.json.channels.every((c) => typeof c.channel === 'number' && typeof c.count === 'number' && typeof c.score === 'number') &&
@@ -1252,7 +1270,7 @@ check('a second desktop takes the seat (seat.lost)', msgs.some((m) => m.t === 's
 ws.close(); ws2.close();
 
 // ---- app lifecycle (simulator dev hooks: open an app as a tap does; back is the /api/input swipe) ----
-// The launcher takes the app's resources (app_t.resources) before it opens and gives them back in
+// The launcher takes the app's resources (its description's `resources`) before it opens and gives them back in
 // menu_show(); RAM is logged at both ends. The mock has no watch apps, so it skips this section.
 const waitFor = async (read, ok, ms = 3000) => {
   let v;
@@ -1309,6 +1327,141 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     lines.some((t) => /^open 'Timer': free_internal=\d+ largest_internal=\d+$/.test(t)) &&
     lines.some((t) => /^close 'Timer': free_internal=\d+ \([+-]\d+ since open\) largest_internal=\d+$/.test(t)),
     lines.slice(-6));
+
+  // An app also opens by its id, and by a name it had in older firmware; what comes back is its name.
+  for (const name of ['ble-scan', 'BLE Scan']) {
+    r = await call('POST', '/api/_dev/launch', { name });
+    check(`${name} opens the BLE Scanner`, r.status === 200 && r.json?.app === 'BLE Scanner', r.json);
+    s = await closeApp();
+    check('...and back closes it', s?.app === '', s);
+  }
+  r = await call('POST', '/api/_dev/launch', { name: 'watch-face-editor' });
+  check('an app that is not in the list cannot be opened by id', r.status === 404, r.json);
+
+  // The colour of an app comes from the category in its description, in the open app and in the
+  // list. Read from the screen, with a style that colours categories.
+  const pixelsOf = async (rgb) => {
+    const wanted = ((rgb >> 8) & 0xf800) | ((rgb >> 5) & 0x07e0) | ((rgb >> 3) & 0x1f);
+    const screen = Buffer.from(await (await fetch(`${BASE}/api/screen?format=rgb565`, { headers: { cookie } })).arrayBuffer());
+    let count = 0;
+    for (let i = 0; i + 1 < screen.length; i += 2) if (screen.readUInt16LE(i) === wanted) count++;
+    return count;
+  };
+  const CATEGORY_COLOURS = { Bluetooth: 0x5b6cff, Sensors: 0x9bd43b, Clock: 0xffc24b, Tools: 0x8a93a6 };
+  const styleBefore = (await call('GET', '/api/settings')).json?.ui_style;
+  await call('PATCH', '/api/settings', { ui_style: 1 });
+  const shown = {};
+  for (const [id, category] of [['ble-scan', 'Bluetooth'], ['motion-sensor', 'Sensors'], ['alarm', 'Clock'], ['i2c-scan', 'Tools']]) {
+    await call('POST', '/api/_dev/launch', { name: id });
+    await sleep(900);
+    shown[category] = await pixelsOf(CATEGORY_COLOURS[category]);
+    check(`${id} opens in the colour of ${category}`, shown[category] > 100, shown);
+    await closeApp();
+    await sleep(600);
+  }
+  await call('POST', '/api/input', { type: 'swipe', x: 251, y: 380, x2: 251, y2: 40 });     // the face -> the list
+  await sleep(900);
+  const listed = {};
+  for (let scroll = 0; scroll < 8; scroll++) {
+    for (const [category, colour] of Object.entries(CATEGORY_COLOURS)) listed[category] = Math.max(listed[category] || 0, await pixelsOf(colour));
+    await call('POST', '/api/input', { type: 'swipe', x: 251, y: 330, x2: 251, y2: 180 });
+    await sleep(700);
+  }
+  check('...and the list shows those categories in the same colours', Object.values(listed).every((n) => n > 100), listed);
+  await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });      // back to the face
+  await sleep(900);
+  await call('PATCH', '/api/settings', { ui_style: styleBefore });
+
+  // The app contract, on an app only the simulator has: back closes a sub-page before the app, the
+  // app may handle back itself, and it is destroyed before its page goes and its resources return.
+  const sample = async (action) => (await (action ? call('POST', '/api/_dev/sample', { action }) : call('GET', '/api/_dev/sample'))).json?.trace?.join(', ');
+  const swipeBack = async () => {
+    await sleep(500);
+    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
+    await sleep(900);
+    return sample();
+  };
+  const opened = 'resource taken, build';
+  const closed = 'destroyed, page gone, resource back';
+  const closedTrace = `${opened}, callback done, callback done, ${closed}`;    // its button is tapped twice
+  let trace = await sample('open');
+  check('sample app: resources, then build', trace === opened, trace);
+  await sample('page');
+  trace = await swipeBack();
+  check('back closes the sub-page, not the app', trace === opened, trace);
+  trace = await swipeBack();
+  check('back handled inside keeps the app open', trace === `${opened}, back handled`, trace);
+  trace = await swipeBack();
+  check('the next back destroys the app, then its page, then gives its resources back',
+    trace === `${opened}, back handled, back, destroyed, page gone, resource back`, trace);
+  s = await lifecycle();
+  check('...and holds nothing', s?.app === '' && s.held?.length === 0, s);
+  await sample('open');
+  await sample('close');
+  trace = await waitFor(sample, (t) => t?.endsWith('resource back'));
+  check('closed twice from its own button: once, and only after the callback has returned',
+    trace === closedTrace, trace);
+
+  // Rule 5 of the closing specification: it closes the same way from every state, and leaves no
+  // timer, work or resource behind.
+  const sampleState = async () => (await call('GET', '/api/_dev/sample')).json;
+  const settled = async (timers) => {
+    const j = await waitFor(sampleState, (x) => x?.trace?.at(-1) === 'resource back' && x.work === 'closed' && x.timers <= timers);
+    return { ok: j?.trace?.join(', ') === closedTrace && j.work === 'closed' && j.timers <= timers, j };
+  };
+  await sleep(1500);
+  const timersBefore = (await sampleState()).timers;
+  for (const [state, actions, work] of [['just opened', [], 'idle'], ['busy', ['work'], 'busy'],
+    ['on a sub-page', ['page'], 'idle'], ['after an error', ['fail'], 'failed'],
+    ['busy on a sub-page', ['work', 'page'], 'busy']]) {
+    await sample('open');
+    for (const action of actions) await sample(action);
+    const before = await waitFor(sampleState, (x) => x?.work === work);
+    await sample('close');
+    const after = await settled(timersBefore);
+    check(`sample app closes properly ${state}`, before?.work === work && after.ok, { before, after: after.j, timersBefore });
+  }
+  // The page lets go of the focus while the app is still there: its callback gets a pointer to the app.
+  await sample('open');
+  await sample('field');
+  await sample('close');
+  trace = await waitFor(sample, (t) => t?.endsWith('resource back'));
+  check('sample app closed while its text field has the focus hears of it before it is destroyed',
+    trace === `${opened}, callback done, callback done, field left, ${closed}`, trace);
+
+  // The whole screen without a title bar: the shell makes that page too, so back works as on any other.
+  trace = await sample('open_whole_screen');
+  check('sample app opens on the whole screen', trace === opened, trace);
+  trace = await swipeBack();
+  check('back handled inside keeps a whole-screen app open', trace === `${opened}, back handled`, trace);
+  await sample('page');
+  trace = await swipeBack();
+  check('back closes the sub-page of a whole-screen app, not the app', trace === `${opened}, back handled`, trace);
+  trace = await swipeBack();
+  check('the next back closes the whole-screen app', trace === `${opened}, back handled, back, ${closed}`, trace);
+  s = await sampleState();
+  check('...and leaves no widget or timer behind', s?.on_tile === 0 && s.timers <= timersBefore, { s, timersBefore });
+  trace = await sample('open_without_memory');
+  check('sample app without memory for its widgets is closed like any other', trace === `${opened}, destroyed, page gone, resource back`, trace);
+  s = await sampleState();
+  check('...and leaves nothing behind', s?.work === 'closed' && s.timers <= timersBefore && (await lifecycle())?.app === '', { s, timersBefore });
+  await sleep(500);
+
+  const freeRam = async () => (await call('GET', '/api/memory')).json?.free;
+  const freeBefore = await freeRam();
+  let rounds = 0;
+  for (; rounds < 20; rounds++) {
+    await sample('open');
+    await sample('work');
+    await sample('close');
+    const { ok, j } = await settled(timersBefore);
+    if (!ok || j.blocks !== 0) break;
+  }
+  s = await lifecycle();
+  const freeAfter = await freeRam();
+  check('sample app opened and closed 20 times leaves nothing behind',
+    rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
+  await testAppMemory({ call, check, waitFor });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is

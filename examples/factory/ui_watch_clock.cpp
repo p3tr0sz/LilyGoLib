@@ -1253,16 +1253,16 @@ static void clock_app_back_cb(lv_event_t *e)
     menu_show();
 }
 
-static void clock_app_open(lv_obj_t *parent, const char *title, void (*build)(lv_obj_t *))
+static void clock_app_open(lv_obj_t *parent, void (*build)(lv_obj_t *))
 {
     watch_clock_init();
-    clock_app_page = ui_create_app_page(parent, title, clock_app_back_cb);
+    clock_app_page = ui_create_main_page(parent, clock_app_back_cb);
     build(clock_app_page);
 }
 
-static void stopwatch_enter(lv_obj_t *parent) { clock_app_open(parent, "Stopwatch", stopwatch_build); }
-static void timer_enter(lv_obj_t *parent) { clock_app_open(parent, "Timer", timer_build); }
-static void alarm_enter(lv_obj_t *parent) { clock_app_open(parent, "Alarm", alarms_build); }
+static void stopwatch_enter(lv_obj_t *parent) { clock_app_open(parent, stopwatch_build); }
+static void timer_enter(lv_obj_t *parent) { clock_app_open(parent, timer_build); }
+static void alarm_enter(lv_obj_t *parent) { clock_app_open(parent, alarms_build); }
 static void clock_app_exit(lv_obj_t *parent) { LV_UNUSED(parent); }
 
 app_t ui_stopwatch_main = {.setup_func_cb = stopwatch_enter, .exit_func_cb = clock_app_exit, .user_data = nullptr};

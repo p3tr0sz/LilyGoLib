@@ -1800,7 +1800,7 @@ static void bind_profile_click(lv_obj_t *obj, uint8_t index)
 static void add_profile_cb(lv_event_t *e)
 {
     if (profile_count >= LORA_HUB_MAX_PROFILES) {
-        ui_msg_pop_up("LoRa", "Profile storage is full.");
+        ui_msg_pop_up(ui_app_title(), "Profile storage is full.");
         return;
     }
     render_profile_editor(-1, false);
@@ -2308,11 +2308,11 @@ static bool save_editor_profile(uint8_t *saved_index)
 {
     collect_editor_fields();
     if (!profile_visible(editing_profile)) {
-        ui_msg_pop_up("LoRa", "Profile parameters are not supported.");
+        ui_msg_pop_up(ui_app_title(), "Profile parameters are not supported.");
         return false;
     }
     if (editing_profile.name[0] == '\0') {
-        ui_msg_pop_up("LoRa", "Profile name is empty.");
+        ui_msg_pop_up(ui_app_title(), "Profile name is empty.");
         return false;
     }
 
@@ -2324,7 +2324,7 @@ static bool save_editor_profile(uint8_t *saved_index)
         target = (uint8_t)editing_source_index;
     } else {
         if (profile_count >= LORA_HUB_MAX_PROFILES) {
-            ui_msg_pop_up("LoRa", "Profile storage is full.");
+            ui_msg_pop_up(ui_app_title(), "Profile storage is full.");
             return false;
         }
         target = profile_count++;
@@ -2430,7 +2430,7 @@ static void delete_profile_async_cb(void *)
         ui_toast("Profile deleted");
         render_profile_list();
     } else {
-        ui_msg_pop_up("LoRa", "Factory profiles cannot be deleted.");
+        ui_msg_pop_up(ui_app_title(), "Factory profiles cannot be deleted.");
     }
 }
 
@@ -2456,7 +2456,7 @@ static void delete_prompt_cb(lv_event_t *e)
         if (editing_source_index >= 0 && delete_profile_index((uint8_t)editing_source_index)) {
             render_profile_list();
         } else {
-            ui_msg_pop_up("LoRa", "Factory profiles cannot be deleted.");
+            ui_msg_pop_up(ui_app_title(), "Factory profiles cannot be deleted.");
         }
     }
 }
@@ -2465,7 +2465,7 @@ static void delete_editor_cb(lv_event_t *e)
 {
     if (editing_source_index < LORA_HUB_FACTORY_COUNT ||
             editing_source_index >= (int16_t)profile_count) {
-        ui_msg_pop_up("LoRa", "Factory profiles cannot be deleted.");
+        ui_msg_pop_up(ui_app_title(), "Factory profiles cannot be deleted.");
         return;
     }
     if (confirm_msgbox) return;
@@ -2708,12 +2708,12 @@ static bool toggle_920_profile_filter(void)
         return false;
     }
     if (!frequency_supported(920.0f)) {
-        ui_msg_pop_up("LoRa", "920 MHz is not supported by this radio.");
+        ui_msg_pop_up(ui_app_title(), "920 MHz is not supported by this radio.");
         return false;
     }
     bool next_only_920 = !only_920_profiles;
     if (!save_profile_filter(next_only_920)) {
-        ui_msg_pop_up("LoRa", "Failed to save profile filter.");
+        ui_msg_pop_up(ui_app_title(), "Failed to save profile filter.");
         return false;
     }
     only_920_profiles = next_only_920;
@@ -2756,7 +2756,7 @@ static void register_profile_filter_shortcut(void)
 void ui_lora_hub_enter(lv_obj_t *parent)
 {
     title_click_count = 0;
-    page_container = ui_create_app_page(parent, "LoRa Hub", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
     lv_obj_set_style_pad_top(page_container, LORA_HUB_ULTRA_TOP_PAD, 0);
 #endif

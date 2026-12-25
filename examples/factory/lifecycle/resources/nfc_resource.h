@@ -8,7 +8,7 @@
  * it reads or emulates. When the last holder lets go, the service is stopped and the chip powered
  * off, whatever the holder left running.
  *
- *   nfc_app_resources  app_t.resources of NFC and NFC Card: an open app holds NFC until it closes
+ *   nfc_app_resources  AppDescription::resources of NFC and NFC Card: an open app holds NFC until it closes
  *   nfc_owner          who holds it, for the web desktop's own claim (web_tool_nfc.cpp), which
  *                      lets go when a watch app wants NFC
  *   nfc_resource       the counted front-end, "NFC" (its holders: GET /api/_dev/resources)

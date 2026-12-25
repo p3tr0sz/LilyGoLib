@@ -8,7 +8,6 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
-#include "lifecycle/resources/nfc_resource.h"
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC_EMULATION)
 
@@ -55,7 +54,7 @@ static const char *kDefaultText = "LilyGo NFC Card Emulation";
 static const char *kDefaultWifiSsid = "LilyGo-NFC";
 static const char *kDefaultWifiPassword = "12345678";
 
-/* NDEF replay: re-emit a tag the NFC Reader captured (saved to /nfc/_last.replay).
+/* NDEF replay: re-emit a tag the NFC app captured (saved to /nfc/_last.replay).
  * The emulation config holds const char* pointers, so the parsed payload must live
  * in these static buffers for as long as the emulation session runs. */
 static lv_obj_t *replay_btn = NULL;
@@ -1019,7 +1018,7 @@ static void back_event_handler(lv_event_t *e)
 
 void ui_nfc_emulation_enter(lv_obj_t *parent)
 {
-    page_container = ui_create_app_page(parent, "NFC Card", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 #if FACTORY_WATCH_UI
     /* The shared page layout as it is: no resized nav, no fixed height. */
     build_watch_layout();
@@ -1055,7 +1054,6 @@ app_t ui_nfc_emulation_main = {
     .setup_func_cb = ui_nfc_emulation_enter,
     .exit_func_cb  = ui_nfc_emulation_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #else
@@ -1078,7 +1076,7 @@ void ui_nfc_emulation_enter(lv_obj_t *parent)
 {
 #if FACTORY_WATCH_UI
     /* The simulator has no NFC chip: a page that says so, with the usual back. */
-    stub_page = ui_create_app_page(parent, "NFC Card", stub_back_event_handler);
+    stub_page = ui_create_main_page(parent, stub_back_event_handler);
     lv_obj_t *card = ui_create_card(stub_page, NULL);
     lv_obj_t *label = lv_label_create(card);
     lv_label_set_text(label, "Card emulation needs the watch");
@@ -1101,7 +1099,6 @@ app_t ui_nfc_emulation_main = {
     .setup_func_cb = ui_nfc_emulation_enter,
     .exit_func_cb  = ui_nfc_emulation_exit,
     .user_data     = nullptr,
-    .resources     = nfc_app_resources,
 };
 
 #endif

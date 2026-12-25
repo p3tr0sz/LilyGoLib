@@ -114,7 +114,7 @@ void ui_i2c_scanner_enter(lv_obj_t *parent)
     scan_found = 0;
     memset(scan_buf, 0, sizeof(scan_buf));
 
-    page_container = ui_create_app_page(parent, "I2C Scanner", back_event_handler);
+    page_container = ui_create_main_page(parent, back_event_handler);
 
     /* Status card */
     lv_obj_t *card = ui_create_card(page_container, "Bus Scan");

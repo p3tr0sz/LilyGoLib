@@ -82,6 +82,31 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
 
+### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never
+  hands out zeroed memory (`core/app/tests/fake_heap.h`; it fails a test that gives a block back twice or never): all buffers or none, both
+  kinds, zeroed again at every opening, the need just met and just missed, room for the page just enough and one byte
+  short, the words of every refusal, and the order of opening and closing with an app that throws or asks to close at
+  every step (`shell/tests/app_host_memory_test.cpp`, `app_host_reserve_test.cpp`). The reserve for closing is freed
+  once and before anything else, whichever way the app closes. `shell/tests/app_table_test.cpp` finds a mistake in
+  what a listed app declares, for every board.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** a canvas that draws from a buffer, closed with its page.
+  Every test of closing runs with LVGL's memory used up: it gets none until the reserve is freed, then as much as the
+  reserve holds (`ui_kit/tests/lvgl/lvgl_memory.h`), and closing holds less than a quarter of that, also while a list
+  of 200 rows scrolls (`shell/tests/lvgl/closing_without_memory_test.cpp`). An app refused for its memory asks LVGL
+  for nothing.
+- **Simulator (`web_api_test_app_memory.mjs`, part of `web_api_test.mjs`):** the sample app with two internal buffers and
+  a large one. It opens with just enough memory, and is refused in every way with the right words, in the log, the ledger
+  and the list of failed allocations. `POST /api/_dev/memory` sets what fits, and the trace of the sample app says when a
+  block is freed too early or too late. Without memory for the message either, only the log says why.
+- **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
+  with memory really used up.
+
+### The log (`core/log/`, `GET /api/logs`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
+  cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
+- **Only the watch:** that its block is in PSRAM, and the internal RAM an open and closed app no longer takes.
+
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
@@ -98,6 +123,13 @@ full runs. See the `web-testing-gotchas` memory.
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
 
+### The order of the app list (`core/app/app_order*`, `app_arranging.*`, `ui_app_list.cpp`)
+- **Host (seconds):** `core/app/tests/`, in `run_checks.sh`: reading and writing the file, files of older firmware,
+  damaged ones, apps that are not there, and saving without memory.
+- **Simulator:** `tools/app_order_restart_test.mjs <simulator binary> <port>` starts the simulator again and again on
+  one card: the order stays, also from a file of older firmware, and arranging the apps of a category by finger saves
+  it. Run it after a change in these files. About a minute; it starts the simulator itself.
+
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config
   file and log under ASan/UBSan: a saved value keeps its meaning across firmware updates (0 Fast,
@@ -105,6 +137,13 @@ full runs. See the `web-testing-gotchas` memory.
   picker's order (fastest first) converts to and from the saved values.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).
+
+### QR Code (`apps/qr-code/`)
+- **Host (seconds):** `run_checks.sh` tests the texts and templates (`tests/`). `run_lvgl_host_test.sh` tests both
+  screens (`tests/lvgl/`): the one of the watch and the one with the text field, and closing them.
+- **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
+  the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
+- **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
 
 ---
 
@@ -119,7 +158,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).
