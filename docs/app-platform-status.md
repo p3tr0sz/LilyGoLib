@@ -211,9 +211,9 @@ With a real card: none yet.
 - `unit/memory`: with no memory left at all, a `throw` anywhere in the firmware still restarts the watch, because the
   C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
   a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
-
 - `unit/contract`: a bare widget whose style gives it a layer only once it is no longer pressed makes LVGL ask for memory
-  once while the page lets go. Only the reviewer's own test does that, no app; LVGL offers no way to prevent it.
+  once while the page lets go. Seen in a contrived test of the reviewer, the cause is read in LVGL's code and not
+  traced; no app that does this is known. Left as it is, because it needs such a style on a pressed widget at that very moment.
 
 ## Known problems found on the way
 
