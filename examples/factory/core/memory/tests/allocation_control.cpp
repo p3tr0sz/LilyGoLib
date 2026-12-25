@@ -16,6 +16,7 @@ extern "C" size_t __sanitizer_get_allocated_size(const volatile void *block);
 
 /* Not thread_local: on macOS its first use in a thread allocates, which would call the hook again. */
 static std::atomic<bool> s_refuse{false};
+static std::atomic<size_t> s_left{0};              /* that still work while s_refuse is set */
 static std::atomic<bool> s_threw{false};
 static std::atomic<size_t> s_allocations{0};
 static std::atomic<long long> s_held{0};           /* below 0 when more is freed than was allocated since */
@@ -39,9 +40,10 @@ static void watch_allocations()
     if (!installed) abort();           /* a count that is always 0 would prove nothing */
 }
 
-NoMemory::NoMemory()
+NoMemory::NoMemory(size_t after)
 {
     s_threw = false;
+    s_left = after;
     s_refuse = true;
 }
 NoMemory::~NoMemory() { s_refuse = false; }
@@ -64,7 +66,14 @@ PeakMemory::PeakMemory()
 
 size_t PeakMemory::so_far() const { return (size_t)s_most_held.load(); }
 
-static void *allocate(size_t size) { return s_refuse ? nullptr : malloc(size ? size : 1); }
+static void *allocate(size_t size)
+{
+    if (s_refuse) {
+        if (s_left == 0) return nullptr;
+        s_left--;
+    }
+    return malloc(size ? size : 1);
+}
 
 void *operator new(size_t size)
 {

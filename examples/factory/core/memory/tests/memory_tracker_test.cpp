@@ -144,7 +144,7 @@ TEST(tracker_writes_failures_down_but_spares_the_flash_from_a_storm)
 TEST(tracker_leaves_a_failure_that_comes_from_writing_one_down_for_the_next_look)
 {
     Watch watch;
-    watch.heard.failing = &watch.tracker.failures();
+    watch.heard.at_line = [&] { watch.fail(2); };
     watch.fail(4096);
     watch.run_for(5000);                                 /* it looks 5 times */
     EXPECT_EQ(watch.heard.lines.size(), 5u);
@@ -155,12 +155,11 @@ TEST(tracker_leaves_a_failure_that_comes_from_writing_one_down_for_the_next_look
 TEST(tracker_takes_one_ring_at_a_time_from_a_task_that_never_stops_failing)
 {
     Watch watch;
-    s_failing = &watch.tracker.failures();
+    s_at_look = [&] { watch.fail(1); };
     watch.tracker.poll(0);
     EXPECT_EQ(watch.heard.lines.size(), FailureRing::kSlots);
     watch.tracker.app_opened("NFC", s_ram);
     EXPECT_EQ(watch.heard.lines.size(), 2 * FailureRing::kSlots);
-    s_failing = nullptr;
 }
 
 TEST(tracker_with_nothing_recorded_gives_an_empty_snapshot)
@@ -234,6 +233,23 @@ TEST(tracker_writes_a_burst_to_the_file_in_one_go)
     EXPECT_EQ(std::count(burst.begin(), burst.end(), '\n'), 16);
     EXPECT_TRUE(burst.find("alloc failed: 1000 bytes") == 0 && burst.back() == '\n');
     EXPECT_TRUE(burst.find("\nalloc failed: 1015 bytes") != std::string::npos);
+}
+
+TEST(tracker_shares_the_lines_of_a_minute_between_bursts)
+{
+    TemporaryFolder folder;
+    const std::string current = folder.file("fail.log");
+    Watch watch;
+    watch.tracker.keep_failures_in(current.substr(0, current.size() - 4));
+    for (size_t i = 1; i <= 20; i++) {
+        watch.fail(i);
+        if (i == 10) watch.run_for(1000);
+    }
+    watch.run_for(1100);
+    EXPECT_EQ(watch.heard.lines.size(), 20u);
+    const std::vector<size_t> written = sizes_in(contents_of(current));
+    EXPECT_EQ(written.size(), 16u);
+    EXPECT_EQ(written.back(), 16u);
 }
 
 TEST(tracker_goes_on_when_failures_cannot_be_written)

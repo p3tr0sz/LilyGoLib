@@ -24,7 +24,7 @@ struct MemorySnapshot {
     uint32_t uptime_s = 0;                   /* now, on the clock of the history */
     internal_ram_t now = {};
     std::vector<MemoryFailure> failures;     /* the last ones, oldest first */
-    uint32_t dropped = 0;                    /* never in `failures`: too fast, or no memory to keep them */
+    uint32_t dropped = 0;                    /* lost: they came too fast, or there was no memory for them */
     std::vector<AppRamRow> apps;             /* in the order they were first opened */
     std::vector<RamSample> history;          /* oldest first */
 };

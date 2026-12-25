@@ -86,7 +86,10 @@ private:
     void settle_failures();
     bool take_failure(MemoryFailure &failure);
     bool keep(const MemoryFailure &failure);
-    void write_down_last(size_t count);
+    void forget_oldest();
+    void write_down_kept();
+    size_t write_to_file(size_t count);
+    void tell(const MemoryFailure &failure);
     void check_low_memory();
 
     Probe probe_;
@@ -99,7 +102,8 @@ private:
     size_t room_to_tell_;
     std::unique_ptr<RotatingLog> log_;
     std::vector<MemoryFailure> recent_;
-    uint32_t not_kept_ = 0;        /* failures taken from the ring without memory to keep them */
+    size_t unwritten_ = 0;         /* the last ones of recent_: neither in the log nor in the file yet */
+    uint32_t not_kept_ = 0;        /* failures taken from the ring that no list, log or file ever had */
     char open_app_[32] = "";
     uint32_t file_lines_left_ = 0;
     Interval drain_, check_, minute_;

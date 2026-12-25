@@ -9,13 +9,12 @@
 #include <algorithm>
 #include <cstdio>
 #include <new>
-#include <utility>
 
 static constexpr uint32_t kDrainEveryMs = 1000;
 /* Finding the largest block walks the heap under its lock: often enough to notice, too rarely to be felt. */
 static constexpr uint32_t kCheckEveryMs = 2000;
 static constexpr size_t kRecentFailures = 16;
-static_assert(kRecentFailures >= FailureRing::kSlots, "what one pass takes stays until it is written down");
+static_assert(kRecentFailures >= FailureRing::kSlots, "what one pass takes is kept until it is written down");
 static constexpr size_t kLogFileBytes = 16 * 1024;
 /* A caller that retries for ever must not wear out the flash; the log in RAM still gets every line. */
 static constexpr uint32_t kFileLinesPerMinute = 16;
@@ -110,23 +109,17 @@ void MemoryTracker::check_low_memory()
 /* While there is no memory to write them down they wait in the ring, where they cost nothing. */
 void MemoryTracker::write_down_failures()
 {
-    size_t kept = 0;
     MemoryFailure failure;
-    for (uint32_t i = 0; i < FailureRing::kSlots && room_to_write_down() && take_failure(failure); i++) {
-        if (keep(failure)) kept++;
-    }
-    write_down_last(kept);
+    while (unwritten_ < kRecentFailures && room_to_write_down() && take_failure(failure) && keep(failure)) {}
+    write_down_kept();
 }
 
 /* The open app changes, and with it whose they are: none may wait. */
 void MemoryTracker::settle_failures()
 {
-    size_t kept = 0;
     MemoryFailure failure;
-    for (uint32_t i = 0; i < FailureRing::kSlots && take_failure(failure); i++) {
-        if (keep(failure)) kept++;
-    }
-    write_down_last(kept);
+    for (uint32_t i = 0; i < FailureRing::kSlots && take_failure(failure); i++) keep(failure);
+    write_down_kept();
 }
 
 /* false: there was none. */
@@ -144,8 +137,9 @@ bool MemoryTracker::keep(const MemoryFailure &failure)
 {
     if (room_to_write_down()) {
         try {
-            if (recent_.size() >= kRecentFailures) recent_.erase(recent_.begin());
+            if (recent_.size() >= kRecentFailures) forget_oldest();
             recent_.push_back(failure);
+            unwritten_++;
             return true;
         } catch (const std::bad_alloc &) {
             /* Another task was faster. */
@@ -155,26 +149,54 @@ bool MemoryTracker::keep(const MemoryFailure &failure)
     return false;
 }
 
-/* The last `count` of those kept: a line each for the log, and for the file all lines at once, because opening it
- * holds up the UI thread. */
-void MemoryTracker::write_down_last(size_t count)
+void MemoryTracker::forget_oldest()
 {
-    if (count == 0 || !room_to_write_down()) return;
-    const size_t for_file = log_ ? std::min<size_t>(count, file_lines_left_) : 0;
-    file_lines_left_ -= (uint32_t)for_file;
+    if (unwritten_ == recent_.size()) {
+        unwritten_--;
+        not_kept_++;
+    }
+    recent_.erase(recent_.begin());
+}
+
+/* The file comes first, so that a log without memory does not cost it a line. What finds no memory waits for the
+ * next pass. */
+void MemoryTracker::write_down_kept()
+{
+    if (unwritten_ == 0 || !room_to_write_down()) return;
+    const size_t for_file = log_ ? std::min<size_t>(unwritten_, file_lines_left_) : 0;
+    const size_t in_file = write_to_file(for_file);
+    const size_t written = in_file < for_file ? in_file : unwritten_;
+    for (size_t i = 0; i < written; i++) {
+        tell(recent_[recent_.size() - unwritten_]);
+        unwritten_--;
+    }
+}
+
+/* The first `count` of the unwritten ones, all at once, because opening the file holds up the UI thread. Returns for
+ * how many there was memory. */
+size_t MemoryTracker::write_to_file(size_t count)
+{
+    std::string text;
+    size_t lines = 0;
     try {
-        std::string text;
-        text.reserve(for_file * kLongestLine);
-        for (size_t i = 0; i < count; i++) {
-            const std::string line = failure_line(recent_[recent_.size() - count + i]);
-            listener_.allocation_failed(line.c_str());
-            if (i >= for_file) continue;
-            if (i > 0) text += '\n';
-            text += line;
+        for (; lines < count; lines++) {
+            const std::string line = failure_line(recent_[recent_.size() - unwritten_ + lines]);
+            text += text.empty() ? line : '\n' + line;
         }
-        if (for_file > 0) log_->append(std::move(text));
     } catch (const std::bad_alloc &) {
-        /* Another task was faster. snapshot() has them. */
+        /* Another task was faster. */
+    }
+    if (lines > 0) log_->append(text);
+    file_lines_left_ -= (uint32_t)lines;
+    return lines;
+}
+
+void MemoryTracker::tell(const MemoryFailure &failure)
+{
+    try {
+        listener_.allocation_failed(failure_line(failure).c_str());
+    } catch (const std::bad_alloc &) {
+        /* Another task was faster. The file and snapshot() have it. */
     }
 }
 

@@ -35,20 +35,22 @@ RotatingLog::RotatingLog(const std::string &base, size_t max_file_bytes)
 {
 }
 
-bool RotatingLog::append(std::string text)
+bool RotatingLog::append(const std::string &text)
 {
-    text += '\n';
-    if (text.size() > max_file_bytes_) return false;
+    const size_t size = text.size() + 1;
+    if (size > max_file_bytes_) return false;
     const FileEnd end = end_of(current_);
-    std::string gap = end.inside_a_line ? "\n" : "";
-    if (end.size + gap.size() + text.size() > max_file_bytes_) {
+    bool gap = end.inside_a_line;
+    if (end.size + gap + size > max_file_bytes_) {
         remove(previous_.c_str());          /* FAT cannot rename over an existing file */
         if (rename(current_.c_str(), previous_.c_str()) != 0) return false;     /* or it would grow for good */
-        gap.clear();
+        gap = false;
     }
     File file(fopen(current_.c_str(), "ab"));
     if (!file) return false;
-    const bool written = fputs(gap.c_str(), file.get()) >= 0 &&
-                         fwrite(text.data(), 1, text.size(), file.get()) == text.size();
+    if (gap) fputc('\n', file.get());
+    fwrite(text.data(), 1, text.size(), file.get());
+    fputc('\n', file.get());
+    const bool written = !ferror(file.get());
     return fclose(file.release()) == 0 && written;     /* a full disk may only show when closing */
 }

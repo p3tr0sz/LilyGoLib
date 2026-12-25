@@ -12,7 +12,8 @@
 
 class NoMemory {
 public:
-    NoMemory();
+    /* The first `after` allocations still work. */
+    explicit NoMemory(size_t after = 0);
     ~NoMemory();
     /* A `new` has thrown since. */
     bool would_restart() const;

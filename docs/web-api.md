@@ -146,7 +146,7 @@ All figures are internal RAM, in bytes unless the name says otherwise.
 - `failures`: the last 16 failed allocations, oldest first. `caps` are the ESP-IDF `MALLOC_CAP_*` bits, `app` is the app
   open then (`""` for none). `free` and `largest` are from when the failure was picked up: up to a second later, or
   only once there was memory again to write it down. Some code tries one kind of memory and then another, so not every
-  entry is a fault. `dropped` counts those that never got into this list: they came too fast, or an app opened or closed
+  entry is a fault. `dropped` counts the lost ones: they came too fast, or an app opened or closed
   while there was no memory to write them down. Those in the list are also written to
   `/flash/log/memory-failures.log` (and `memory-failures-previous.log`, 16 KB each, at most 16 lines a minute), which
   survives a restart.
