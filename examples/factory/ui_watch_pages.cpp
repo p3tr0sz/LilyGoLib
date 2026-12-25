@@ -67,7 +67,9 @@ static void page_pop_root(lv_obj_t *root, uint32_t delay)
     lv_obj_remove_style_all(blocker);
     lv_obj_set_size(blocker, LV_PCT(100), LV_PCT(100));
 
-    page_slide(root, lv_obj_get_x(root), lv_display_get_horizontal_resolution(NULL),
+    /* From its style x: the back swipe has just slid the page out, and the
+     * laid-out x is still a frame behind, where the page would hop back to. */
+    page_slide(root, lv_obj_get_style_x(root, LV_PART_MAIN), lv_display_get_horizontal_resolution(NULL),
                PAGE_POP_MS, delay, lv_obj_delete_anim_completed_cb);
 }
 

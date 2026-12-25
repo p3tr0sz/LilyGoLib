@@ -155,8 +155,9 @@ void watch_shell_show_face(bool anim)
         list_reset_hidden();
         return;
     }
-    /* Back is a rightward swipe, so the list leaves to the right. */
-    list_animate(anim_set_x, lv_obj_get_x(list), screen_width(),
+    /* Back is a rightward swipe, so the list leaves to the right: from its style
+     * x, because after the swipe slid it out the laid-out x is a frame behind. */
+    list_animate(anim_set_x, lv_obj_get_style_x(list, LV_PART_MAIN), screen_width(),
                  WATCH_LIST_CLOSE_MS, list_hidden_ready_cb);
 }
 
