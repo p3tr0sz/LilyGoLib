@@ -9,3 +9,5 @@
 /* false: internal RAM has no piece that large. */
 bool sim_ram_take(size_t bytes);
 void sim_ram_give_back(size_t bytes);
+
+bool sim_psram_has_room(size_t bytes);

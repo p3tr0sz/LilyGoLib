@@ -17,6 +17,7 @@
 
 static std::atomic<size_t> s_free{40 * 1024};
 static std::atomic<size_t> s_largest{20 * 1024};
+static std::atomic<size_t> s_largest_psram{4 * 1024 * 1024};
 static const auto s_started = std::chrono::steady_clock::now();
 static FailureRing *s_ring = nullptr;
 
@@ -37,8 +38,14 @@ void sim_ram_give_back(size_t bytes)
     s_free += bytes;
 }
 
-void *memory_trial_block(HeapToAsk, size_t bytes)
+bool sim_psram_has_room(size_t bytes)
 {
+    return bytes <= s_largest_psram;
+}
+
+void *memory_trial_block(HeapToAsk heap, size_t bytes)
+{
+    if (heap == HeapToAsk::kPsram && !sim_psram_has_room(bytes)) return nullptr;
     return malloc(bytes);          /* the desktop's own, for LVGL too */
 }
 
@@ -53,6 +60,11 @@ void sim_set_ram(internal_ram_t ram)
 {
     s_free = ram.free;
     s_largest = ram.largest;
+}
+
+void sim_set_largest_psram(size_t bytes)
+{
+    s_largest_psram = bytes;
 }
 
 void sim_fail_allocation(size_t size, uint32_t caps)

@@ -4,7 +4,7 @@
  *            internal RAM of its own to run out of.
  *
  *            POST /api/_dev/memory {free, largest}        what internal RAM reads from now on, in bytes
- *                                  {psram}                the largest buffer in PSRAM an app can get, in bytes
+ *                                  {psram}                the largest piece of PSRAM from now on, in bytes
  *                                  {fail: {size, caps}}   an allocation fails, on a task called "sim-task"
  *                                  {settle_ms}            how long after a close its change is taken
  */

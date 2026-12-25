@@ -19,7 +19,6 @@ namespace {
 constexpr uint32_t INTERNAL_CAPS = 0x80c;
 constexpr uint32_t LARGE_CAPS = 0x404;
 
-std::atomic<size_t> s_largest_psram{4 * 1024 * 1024};
 std::atomic<int> s_blocks{0};
 
 /* In front of every block, for when it comes back. */
@@ -30,7 +29,7 @@ struct alignas(std::max_align_t) Header {
 
 bool take_figures(size_t bytes, MemoryKind kind)
 {
-    return kind == MemoryKind::Internal ? sim_ram_take(bytes) : bytes <= s_largest_psram;
+    return kind == MemoryKind::Internal ? sim_ram_take(bytes) : sim_psram_has_room(bytes);
 }
 
 class SimHeap final : public AppHeap {
@@ -68,11 +67,6 @@ AppHeap &app_heap()
 }
 
 namespace memory_tracking {
-
-void sim_set_largest_psram(size_t bytes)
-{
-    s_largest_psram = bytes;
-}
 
 int sim_app_blocks()
 {
