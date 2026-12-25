@@ -1,6 +1,7 @@
 // A simulator on a fresh card for one test: starts it, pairs, touches the screen, takes pictures.
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +39,16 @@ export class Checks {
   }
 }
 
+// Whoever has the port would answer instead of the simulator started here.
+async function refuseIfTaken(port) {
+  const answers = (host) => new Promise((done) => {
+    const socket = connect({ port, host });
+    socket.once('connect', () => { socket.destroy(); done(true); });
+    socket.once('error', () => done(false));
+  });
+  if (await answers('127.0.0.1') || await answers('::1')) throw new Error(`port ${port} is taken: does another simulator run?`);
+}
+
 class Watch {
   #cookie = '';
 
@@ -54,11 +65,21 @@ class Watch {
     return answer;
   }
 
+  mustRun() {
+    if (this.sim.exitCode !== null || this.sim.signalCode !== null) {
+      throw new Error(`the simulator ended (${this.sim.signalCode ?? this.sim.exitCode})`);
+    }
+  }
+
   async pair() {
     const pin = () => this.call('GET', '/api/_dev/pin');
-    for (let i = 0; i < 100 && !(await pin().then(() => true, () => false)); i++) await sleep(300);
+    for (let i = 0; i < 100 && !(await pin().then(() => true, () => false)); i++) {
+      this.mustRun();
+      await sleep(300);
+    }
     const answer = await this.call('POST', '/api/auth/pair', await (await pin()).json());
     this.#cookie = answer.headers.get('set-cookie').split(';')[0];
+    this.mustRun();                                    // or something else answered
   }
 
   openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
@@ -88,6 +109,7 @@ class Watch {
 
 // pictures: a folder that gets every picture as a PNG, or null.
 export async function withFreshWatch({ program, port, pictures }, work) {
+  await refuseIfTaken(port);
   const card = mkdtempSync(join(tmpdir(), 'fresh_watch.'));
   execFileSync(join(TOOLS, 'make_test_card.sh'), [card]);
   const sim = spawn(resolve(program), [], { cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: 'ignore' });
