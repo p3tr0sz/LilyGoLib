@@ -13,9 +13,20 @@ OUT="${TMPDIR:-/tmp}/lifecycle_host_test"
 BLOCKS=( "$ROOT"/lifecycle/*.cpp )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp )
 
+# The app contract, the shell and the real app list. The apps themselves need LVGL, so the entries of
+# those not rewritten yet are empty here, made from the names shell/old_apps/ uses.
+OLD_APPS="$OUT.old_apps.cpp"
+{
+    echo '#include "shell/old_app_adapter.h"'
+    grep -hoE 'extern app_t [a-z0-9_]+' "$ROOT"/shell/old_apps/*.cpp | sort -u | sed 's/^extern //; s/$/ = {};/'
+    grep -hoE 'extern const app_resource_t \*const [a-z0-9_]+\[\]' "$ROOT"/shell/old_apps/*.cpp | sort -u | sed 's/$/ = { nullptr };/'
+} > "$OLD_APPS"
+BLOCKS+=( "$ROOT"/core/*/*.cpp "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" )
+TESTS+=( "$ROOT"/core/*/tests/*.cpp "$ROOT"/shell/tests/*.cpp )
+
 "${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -DLIFECYCLE_HOST_TEST -I"$ROOT" \
+    -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" \
     "${BLOCKS[@]}" "${TESTS[@]}" -o "$OUT"
 
 # The harness itself: a deliberately failing check must make the binary exit non-zero.
