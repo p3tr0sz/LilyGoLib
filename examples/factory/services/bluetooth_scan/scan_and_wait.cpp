@@ -1,5 +1,7 @@
 #include "scan_and_wait.h"
 
+#include "steady_wait.h"
+
 #include <algorithm>
 #include <condition_variable>
 #include <mutex>
@@ -32,7 +34,7 @@ public:
     bool wait(std::chrono::milliseconds limit)
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        return changed_.wait_for(lock, limit, [this] { return has_ended_; }) && how_ != ScanEnd::BluetoothLost;
+        return steady_wait(changed_, lock, limit, [this] { return has_ended_; }) && how_ != ScanEnd::BluetoothLost;
     }
 
 private:

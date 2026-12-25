@@ -1,5 +1,7 @@
 #include "shared_scanner.h"
 
+#include "steady_wait.h"
+
 ScanStart SharedScanner::start(const BluetoothScanSettings &settings, BluetoothScanListener &listener)
 {
     if (!is_in_this_build()) return ScanStart::NotInThisBuild;
@@ -47,7 +49,7 @@ void SharedScanner::stop(BluetoothScanListener &listener)
 bool SharedScanner::wait_until_free(std::chrono::milliseconds limit)
 {
     Lock lock(mutex_);
-    return changed_.wait_for(lock, limit, [this] { return !is_radio_taken_ && !listener_; });
+    return steady_wait(changed_, lock, limit, [this] { return !is_radio_taken_ && !listener_; });
 }
 
 /* Nobody listens after this, and nobody is being told anything. Returns who did; nullptr: the scan had ended. */
