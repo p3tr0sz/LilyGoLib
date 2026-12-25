@@ -31,7 +31,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
-#include "ui_kit/press_end.h"
+#include "ui_kit/while_held.h"
 #ifdef ARDUINO
 #include "esp_arduino_version.h"
 
@@ -827,23 +827,24 @@ static void back_event_handler(lv_event_t *e)
 }
 
 // ============================================================
-// PTT button event handler (works for both encoder & touch)
+// Push-to-talk button (works for both encoder & touch)
 // ============================================================
-static void ptt_btn_event_cb(lv_event_t *e)
+static void ptt_started()
 {
-    lv_event_code_t code = lv_event_get_code(e);
-
-    if (code == LV_EVENT_PRESSED && s_tx_task) {
-        s_ptt_active = true;
-        if (s_mic_icon) {
-            lv_obj_set_style_image_recolor(s_mic_icon, lv_color_white(), 0);
-        }
-        xTaskNotifyGive(s_tx_task);
-    } else if (!held_after(code, s_ptt_active)) {
-        /* Also when the drag turns into a scroll or a back swipe. */
-        s_ptt_active = false;
+    if (!s_tx_task) return;
+    s_ptt_active = true;
+    if (s_mic_icon) {
+        lv_obj_set_style_image_recolor(s_mic_icon, lv_color_white(), 0);
     }
+    xTaskNotifyGive(s_tx_task);
 }
+
+static void ptt_ended()
+{
+    s_ptt_active = false;
+}
+
+static const WhileHeld PUSH_TO_TALK = { ptt_started, ptt_ended };
 
 static void close_contacts_overlay()
 {
@@ -1112,7 +1113,7 @@ static void build_walkie_ui(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_ptt_btn, 2, 0);
     lv_obj_set_style_border_color(s_ptt_btn, UI_COLOR_ACCENT, 0);
     lv_obj_center(s_ptt_btn);
-    lv_obj_add_event_cb(s_ptt_btn, ptt_btn_event_cb, LV_EVENT_ALL, NULL);
+    while_held(s_ptt_btn, PUSH_TO_TALK);
     lv_obj_add_flag(s_ptt_btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     ui_add_accent_focus_style(s_ptt_btn);
 

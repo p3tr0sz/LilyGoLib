@@ -65,7 +65,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 
-### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`)
+### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
 - **With LVGL's own events (seconds, after a first run that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
@@ -76,7 +76,9 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
   `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps".
-- **Only the watch:** the Walkie's push-to-talk button; the simulator has no Walkie.
+- **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
+  own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
+  has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
 
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config

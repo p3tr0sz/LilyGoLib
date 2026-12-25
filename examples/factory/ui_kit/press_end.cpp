@@ -12,11 +12,3 @@ PressEnd press_end(lv_event_code_t code)
         return PressEnd::None;
     }
 }
-
-bool held_after(lv_event_code_t code, bool held)
-{
-    if (code == LV_EVENT_PRESSED) return true;
-    /* A click comes after the release, so nobody holds the control any more. */
-    if (code == LV_EVENT_CLICKED || press_end(code) != PressEnd::None) return false;
-    return held;
-}
