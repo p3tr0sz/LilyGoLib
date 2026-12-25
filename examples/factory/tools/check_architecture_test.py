@@ -81,6 +81,14 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(findings("menu_show();"), 1)
         self.assertEqual(findings("auto a = std::make_unique<Thing>(); A(const A &) = delete;"), 0)
 
+    def test_app_is_not_called_after_its_end(self):
+        findings = lambda code: [finding.split()[2] for finding in checker.check_app_code("apps/qr/ui/a.cpp", code)]
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_ALL, this);"), ["LV_EVENT_ALL:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(page, gone_cb, LV_EVENT_DELETE, this);"), ["LV_EVENT_DELETE:"])
+        self.assertEqual(findings("lv_obj_null_on_delete(&field_); lv_anim_set_deleted_cb(&a, gone_cb);"),
+                         ["lv_anim_set_deleted_cb:", "lv_obj_null_on_delete:"])
+        self.assertEqual(findings("lv_obj_add_event_cb(field, field_cb, LV_EVENT_DEFOCUSED, this);"), [])
+
     def test_comments_do_not_count(self):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
         self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])

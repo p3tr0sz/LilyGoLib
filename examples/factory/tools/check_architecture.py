@@ -34,6 +34,8 @@ COMMENT_OR_STRING = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.
 NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
 MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
 LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
+# What LVGL still does with a page after its app is destroyed (core/app/app_instance.h, "Closing").
+CALLED_AFTER_THE_END = re.compile(r"\b(LV_EVENT_DELETE|LV_EVENT_ALL|lv_obj_null_on_delete|lv_anim_set_deleted_cb)\b")
 
 
 def without_comments_and_strings(text):
@@ -100,6 +102,9 @@ def check_app_code(name, code):
         yield f"manual-memory {name} malloc/free/new/delete in an app"
     if LEAVES_BY_ITSELF.search(code):
         yield f"app-drives-shell {name} opening and closing belongs to the shell"
+    for word in sorted(set(CALLED_AFTER_THE_END.findall(code))):
+        yield (f"called-after-the-end {name} {word}: the page is deleted after the app is destroyed, so this would "
+               "use a destroyed app; register for the single events the app needs, and clean up in the destructor")
 
 
 def findings():
