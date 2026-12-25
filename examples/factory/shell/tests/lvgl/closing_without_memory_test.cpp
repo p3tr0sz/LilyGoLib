@@ -48,20 +48,62 @@ TEST(closing_without_memory_while_a_finger_scrolls_what_is_around_the_page)
     open.close_by([&] { open.host.close_old_app(); });
 }
 
-/* The most found so far: every label in the list changes its look when the finger goes. */
+/* Looks different while it is touched, scrolled or focused, and gets there in steps. */
+class MovingLook {
+public:
+    MovingLook()
+    {
+        static constexpr lv_style_prop_t CHANGED[] = { LV_STYLE_TEXT_LETTER_SPACE, LV_STYLE_BORDER_WIDTH,
+            LV_STYLE_OUTLINE_WIDTH, LV_STYLE_SHADOW_WIDTH, LV_STYLE_TRANSLATE_X, LV_STYLE_TRANSLATE_Y,
+            LV_STYLE_TRANSFORM_WIDTH, LV_STYLE_TRANSFORM_HEIGHT, LV_STYLE_PROP_INV };
+        lv_style_transition_dsc_init(&steps_, CHANGED, lv_anim_path_linear, 400, 0, nullptr);
+        for (lv_style_t *style : { &at_rest_, &in_use_ }) {
+            lv_style_init(style);
+            lv_style_set_transition(style, &steps_);
+        }
+        lv_style_value_t wider = {};
+        wider.num = 5;
+        for (const lv_style_prop_t *prop = CHANGED; *prop != LV_STYLE_PROP_INV; prop++) {
+            lv_style_set_prop(&in_use_, *prop, wider);
+        }
+    }
+    ~MovingLook()
+    {
+        lv_style_reset(&at_rest_);
+        lv_style_reset(&in_use_);
+    }
+
+    void dress(lv_obj_t *widget)
+    {
+        lv_obj_add_style(widget, &at_rest_, 0);
+        for (lv_state_t state : { LV_STATE_PRESSED, LV_STATE_SCROLLED, LV_STATE_FOCUSED }) {
+            lv_obj_add_style(widget, &in_use_, state);
+        }
+    }
+
+private:
+    lv_style_t at_rest_, in_use_;
+    lv_style_transition_dsc_t steps_;
+};
+
+/* The most found so far: the list goes back to its look at rest, and every row in it has to follow. */
 TEST(closing_without_memory_while_a_list_of_200_rows_scrolls)
 {
+    MovingLook look;
     OpenApp open;
     ScriptedScreen &screen = open.stage.screen;
     lv_obj_t *list = lv_list_create(s_app->root);
     lv_obj_set_pos(list, 0, 200);
     lv_obj_set_size(list, 300, 300);
-    for (int row = 0; row < 200; row++) lv_list_add_button(list, nullptr, "row");
+    look.dress(list);
+    for (int row = 0; row < 200; row++) look.dress(lv_list_add_button(list, nullptr, "row"));
     screen.run(50);
     screen.press(screen.finger, 60, 450);
     screen.slide(screen.finger, 0, -200, 200);
+    screen.run(500);
     EXPECT_TRUE(lv_indev_get_scroll_obj(screen.finger.device) == list);
     open.close_by([&] { open.host.close_old_app(); });
+    EXPECT_TRUE(open.lvgl_held > 8 * 1024);     /* or this is no longer the case it is meant to be */
 }
 
 /* LVGL's memory goes while the app is built, and the app gives up. */

@@ -142,6 +142,8 @@ public:
         EXPECT_TRUE(shortage_.most_held() < ClosingReserve::BYTES / 4);
     }
 
+    size_t most_held() const { return shortage_.most_held(); }
+
 private:
     FakeHeap &heap_;
     LvglShortage shortage_;
@@ -176,10 +178,10 @@ public:
             way();
             stage.screen.run(20);
             shortage.expect_enough();
+            lvgl_held = shortage.most_held();
         }
         expect_closed();
     }
-
 
     void expect_closed()
     {
@@ -201,4 +203,5 @@ public:
     FakeHeap heap;
     AppHost host{ stage, heap };
     AppDescription description = fixture_app("nosy");
+    size_t lvgl_held = 0;       /* the most at once, of what LVGL took anew to close it */
 };
