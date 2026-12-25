@@ -707,7 +707,7 @@ public:
 
     bool take_resources(const AppDescription &app) override
     {
-        ram_watch_app_opened(app.id);
+        ram_watch_app_opened(app.name);     /* the Memory page shows it */
         resource_error_t error;
         if (open_app_lease_take(app.name, app.resources, &error)) return true;
         ram_watch_app_refused(error.message);

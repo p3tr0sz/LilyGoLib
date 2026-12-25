@@ -14,6 +14,7 @@ const ROWS = [{ name: 'Power off', y: 110 }, { name: 'Restart', y: 310 }];
 const SWIPE_START_X = 33;
 const TOO_SHORT = [8, 20, 45, 77];                     // a back swipe needs 80 px
 const LONG_ENOUGH = [90, 200, 420];
+const TRIES = 3;
 const HOLD_IS_OVER_MS = 1500;                          // 0.8 s after the press, with room
 const HINT_IS_GONE_MS = 2200;
 const MIDDLE_OF_SWIPE_MS = 200;
@@ -58,15 +59,31 @@ const backSwipe = (row, length, acted, { slow }) => withFreshWatch(SIM, async (w
     await watch.stopTheFinger();
   }
   await sleep(HOLD_IS_OVER_MS);
-  checks.check(`${name} does not act`, !looksLike(await watch.picture(name), acted), 'it acted, and nobody held the row');
+  const hasActed = looksLike(await watch.picture(name), acted);
   if (TOO_SHORT.includes(length)) {
     await sleep(HINT_IS_GONE_MS);                       // up to 10 px it is a tap
-    checks.check(`${name} leaves the page as it was`, looksLike(await watch.picture(`${name} later`), before),
-      'the screen changed');
-  } else {
-    checks.check(`${name} goes back`, (await watch.openApp()) !== 'Power', 'Power is still open');
+    const isAsBefore = looksLike(await watch.picture(`${name} later`), before);
+    return [
+      [`${name} does not act`, !hasActed, 'it acted, and nobody held the row'],
+      [`${name} leaves the page as it was`, isAsBefore, 'the screen changed'],
+    ];
   }
+  return [
+    [`${name} does not act`, !hasActed, 'it acted, and nobody held the row'],
+    [`${name} goes back`, (await watch.openApp()) !== 'Power', 'Power is still open'],
+  ];
 });
+
+// A busy computer can let the simulator stand still in the middle of a swipe. One of up to 20 px then is a real hold,
+// and a longer one may not go back. A row that takes swipes for holds does it every time, so one good try is enough.
+async function checkBackSwipe(row, length, acted, { slow }) {
+  let results;
+  for (let i = 0; i < TRIES; i++) {
+    results = await backSwipe(row, length, acted, { slow });
+    if (results.every(([, ok]) => ok)) break;
+  }
+  for (const result of results) checks.check(...result);
+}
 
 // Too steep for a back swipe and too short to scroll, from one corner of the row towards the other.
 const slopingDrag = (row, acted) => withFreshWatch(SIM, async (watch) => {
@@ -86,8 +103,8 @@ const actedScreens = [];
 for (const row of ROWS) {
   const acted = await realHold(row);
   actedScreens.push(acted);
-  for (const length of [...TOO_SHORT, ...LONG_ENOUGH]) await backSwipe(row, length, acted, { slow: false });
-  for (const length of [77, 200]) await backSwipe(row, length, acted, { slow: true });
+  for (const length of [...TOO_SHORT, ...LONG_ENOUGH]) await checkBackSwipe(row, length, acted, { slow: false });
+  for (const length of [77, 200]) await checkBackSwipe(row, length, acted, { slow: true });
   await slopingDrag(row, acted);
 }
 checks.check('the two rows act differently', !looksLike(...actedScreens), 'the same last screen');

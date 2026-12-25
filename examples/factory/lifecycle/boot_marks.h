@@ -10,7 +10,7 @@
  */
 #pragma once
 
-#include "memory_probe.h"
+#include "../core/memory/memory_probe.h"
 
 #include <stddef.h>
 #include <stdint.h>

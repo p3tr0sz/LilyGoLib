@@ -125,6 +125,43 @@ much internal RAM is lost to buffers that belong in PSRAM.
 `boot` is the internal RAM left after each step of the watch's start-up (`ms` since power-on), in order, ending
 with `ready`: compare two builds step by step to see where one of them lost memory.
 
+### Memory (`memory`)
+
+| Route | Auth | Body → answer |
+|---|---|---|
+| `GET /api/memory` | paired | see below. `503 busy` when the watch has no memory left for the report itself |
+
+```json
+{ "uptime_s": 28981, "free": 57344, "largest": 46080,
+  "failures": [ { "size": 4096, "caps": 2052, "function": "heap_caps_malloc", "task": "wifi", "app": "BLE Scanner",
+                  "uptime_ms": 812345, "free": 31200, "largest": 3800 } ],
+  "dropped": 0,
+  "apps": [ { "app": "BLE Scanner", "opens": 3, "refusals": 1, "failures": 1, "counted": 2,
+              "last_free": -48, "worst_free": -312, "last_largest": 0, "worst_largest": -1024 } ],
+  "history": { "every_s": 60, "at_s": [0, 60, 28860, 28920], "free_kb": [55, 57, 40, 41], "largest_kb": [43, 45, 20, 21] } }
+```
+
+All figures are internal RAM, in bytes unless the name says otherwise.
+
+- `failures`: the last 16 failed allocations, oldest first. `caps` are the ESP-IDF `MALLOC_CAP_*` bits, `app` is the app
+  open then (`""` for none). `free` and `largest` are from when the failure was picked up: up to a second later, or
+  only once there was memory again to write it down. Some code tries one kind of memory and then another, so not every
+  entry is a fault. `dropped` counts the lost ones: they came too fast, or an app opened or closed
+  while there was no memory to write them down. Those in the list are also written to
+  `/flash/log/memory-failures.log` (and `memory-failures-previous.log`, 16 KB each, at most 16 lines a minute), which
+  survives a restart.
+- `apps`: since the watch started, the app with the worst change in `free` first. A change is what was there 15 s after the
+  app closed, less what was there before it opened: negative is RAM that did not come back. It is `counted` only when
+  nothing else opened in those 15 s and nothing was still settling when the app opened (start-up counts as settling).
+- `history`: oldest first, a sample every `every_s` seconds while the watch is awake, the last 1440 (24 waking hours), lost
+  on restart. `at_s` is when each was taken, in seconds since the watch started, on a clock that also counts sleep:
+  `uptime_s - at_s[i]` is how long ago it was. Two samples further apart than about a minute are a gap in which the watch
+  slept. `uptime_ms` of a failure is the same clock, but starts again after 49 days.
+
+When the largest block falls under the 20 KB Bluetooth needs, the watch raises one notification ("Memory is low"), and
+again only after it recovered to 24 KB. The notice waits while another message is open or there is no memory to show it,
+and is dropped if the block has recovered by then.
+
 ### Notifications (`notify`)
 
 | Route | Auth | Body → answer |
@@ -479,6 +516,7 @@ Beacon campaign `progress` entries contain `{ssid, state, accepted, failed, goal
 | `input` | `POST /api/input` | P3 |
 | `display` | `POST /api/display` | P3 |
 | `monitor` | `GET /api/monitor`, `GET /api/logs` | P4 |
+| `memory` | `GET /api/memory` | — |
 | `notify` | `POST /api/notify`, `GET /api/notify`, events `notify` | P4 |
 | `sensors.imu` | `GET /api/sensors` | P4 |
 | `gnss` | `GET /api/gnss`, events `gnss.fix` | P4 |
@@ -521,7 +559,8 @@ Beacon campaign `progress` entries contain `{ssid, state, accepted, failed, goal
 
 ## Test hooks (simulator and mock only)
 
-Compiled only without `ARDUINO`; the watch never has them.
+Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soak` in a measuring build
+(`-D LILYGO_DISP_PERF`).
 
 | Route | What it does |
 |---|---|
@@ -544,6 +583,9 @@ Compiled only without `ARDUINO`; the watch never has them.
 | `POST /api/_dev/beaconspam` | `{action:"fail-target"}` fails only the running campaign SSID |
 | `POST /api/_dev/wifi-switch` | `{on}`: the user's Wi-Fi switch (the quick-settings tile) turned on or off and saved, as a tap does; answers like `GET /api/_dev/resources`, whose `wifi_switch` reports it. Off gives back only the switch's want on the Wi-Fi gate (simulator only) |
 | `POST /api/_dev/sample` | `{action}`: `open` the sample app, which only the simulator has (`examples/factory/apps/sample/`), `open_whole_screen` without a title bar, or `open_without_memory` left for its widgets; `page` pushes a sub-page, `field` puts the focus in its text field, `work` starts work that lasts until it is stopped, `fail` work that fails, `close` taps its close button twice. Answers `{trace: [...], timers, on_tile, work}`: what happened to it so far, how many LVGL timers there are, how many pages are on the tile that apps are shown on, and `idle`, `busy`, `done`, `failed` or `closed`; so does `GET /api/_dev/sample` (simulator only) |
+| `POST /api/_dev/memory` | `{free, largest}`: what internal RAM reads from now on, in bytes; `{fail:{size, caps}}`: an allocation fails on the task `sim-task`; `{settle_ms}`: how long after a close an app's change is taken (15000). Bad or missing fields → `400`. The mock takes all of them, but has no apps to open |
+| `POST /api/_dev/soak` | `{apps:[names], times:1-1000, open_ms:0-600000}`: open each app like a tap, hold it, close it with the back swipe and wait until memory has settled, `times` times, one app after the other. It runs by itself, because Bluetooth apps take Wi-Fi down. `404` unknown app, `409` while one runs. `{stop:true}` closes the open app and ends it. Simulator and measuring build; used by `tools/soak_test.mjs` |
+| `GET /api/_dev/soak` | `{state, app, rounds_done, times, apps_done, apps, not_opened, plan:[names], results:[…], known:[names]}`. `state`: `idle`, `clearing` (an app was left open), `waiting`, `holding`, `closing`, `done`, `stopped`, or `stuck` (`app` did not close, the rest was not tried). `plan` are the apps of the run started last and `results` what its rounds showed so far, one entry per app with the fields of `apps` in `GET /api/memory`, but counted from the start of the run. Both stay after its end, until the next start or a restart. `known`: the names `apps` takes |
 | `POST /api/_dev/network` | `{down_ms, emit?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers (simulator only) |
 
 The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots.
