@@ -14,8 +14,8 @@
 // The run goes on by itself on the watch: Bluetooth apps take Wi-Fi down, so no answer for a while is normal.
 // Each round waits 15 s for memory to settle; all apps 20 times takes hours. Ctrl-C leaves it running: start the
 // script again for the same apps to rejoin it. Once the run has ended, that would start a new one: see --result.
-// Exit code 1: an app is over the threshold, or the run did not finish; 2: the watch did not answer, refused, or
-// has no run to show.
+// Exit code 1: an app is over the threshold, the run did not finish, or the build on the watch is too old to judge it;
+// 2: the watch did not answer, refused, or has no run to show.
 import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
 import { WatchClient } from './watch_client.mjs';
 

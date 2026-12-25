@@ -33,22 +33,24 @@ export async function follow(watch, { say = console.log, clock = realClock } = {
   }
 }
 
-// The run started last, whoever started it; followed to its end if it is going on.
+// The run started last, whoever started it; followed to its end if it is going on. Only the first look can say that
+// there is none: idle after that is a watch that restarted during the run.
 export async function lastRun(watch, how) {
-  const soak = await follow(watch, how);
+  const soak = await watch.get('/api/_dev/soak');
   if (soak.state === 'idle') throw new Error('no run to show: none was started since the watch started');
-  return soak;
+  return ENDED.includes(soak.state) ? soak : follow(watch, how);
 }
 
 // What the run showed, in lines to print, and whether it is good. An app that was never counted is told, but is no
 // failure: it may not fit, or its close was not the last thing going on.
-export function verdict({ state, app, plan = [], results = [] }, threshold) {
+export function verdict({ state, app, plan = [], results }, threshold) {
+  // idle at the end means the watch restarted: the results are gone with it.
+  if (state === 'idle') return { lines: ['the run did not finish: the watch restarted'], good: false };
+  if (!results) return { lines: ['cannot judge the run: the build on the watch is too old, it gives no results'], good: false };
   const over = results.filter((a) => a.counted && a.worst_free < -threshold);
   const uncounted = plan.filter((name) => !results.some((a) => a.app === name && a.counted));
   const lines = over.map((a) => `OVER ${threshold} bytes: ${a.app} left ${-a.worst_free}`);
   if (uncounted.length) lines.unshift(`never counted (refused, or interrupted): ${uncounted.join(', ')}`);
-  // idle at the end means the watch restarted: the results are gone with it.
-  if (state === 'idle') lines.push('the run did not finish: the watch restarted');
-  else if (state !== 'done') lines.push(`the run did not finish: ${state} at ${app}`);
+  if (state !== 'done') lines.push(`the run did not finish: ${state} at ${app}`);
   return { lines, good: state === 'done' && !over.length };
 }

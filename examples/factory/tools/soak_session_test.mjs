@@ -60,7 +60,8 @@ test('a run that ends stuck, stopped or with a restart ends the following', asyn
 
 test('the last run is shown whether it has ended or not, and none is started', async () => {
   const done = { state: 'done', app: 'NFC', apps_done: 2, apps: 2 };
-  for (const states of [[done], [{ state: 'holding', app: 'NFC', apps_done: 1, apps: 2 }, done]]) {
+  const holding = { state: 'holding', app: 'NFC', apps_done: 1, apps: 2 };
+  for (const states of [[done], [holding, holding, done]]) {
     const watch = fakeWatch({ states });
     assert.equal(await lastRun(watch, { say() {}, clock: fakeClock() }), done);
     assert.deepEqual(watch.started, []);
@@ -70,6 +71,12 @@ test('the last run is shown whether it has ended or not, and none is started', a
 test('without a run there is nothing to show', async () => {
   const watch = fakeWatch({ states: [{ state: 'idle', app: '', apps_done: 0, apps: 0 }] });
   await assert.rejects(lastRun(watch, { say() {}, clock: fakeClock() }), /no run to show/);
+});
+
+test('a restart while the last run is followed is no missing run: it did not finish', async () => {
+  const states = [{ state: 'holding', app: 'NFC', apps_done: 1, apps: 2 }, { state: 'idle', app: '', apps_done: 0, apps: 0 }];
+  const end = await lastRun(fakeWatch({ states }), { say() {}, clock: fakeClock() });
+  assert.deepEqual(verdict(end, 1024), { lines: ['the run did not finish: the watch restarted'], good: false });
 });
 
 const row = (app, worst_free, counted = 2) => ({ app, worst_free, counted });
@@ -87,6 +94,11 @@ test('an app over the threshold is not good', () => {
 test('an app that was never counted is told but is no failure', () => {
   const { lines, good } = verdict(ended('done', [row('Timer', -9999, 0)]), 1024);
   assert.deepEqual([lines, good], [['never counted (refused, or interrupted): Timer, NFC'], true]);
+});
+
+test('a build that gives no results is too old to judge, and not good', () => {
+  assert.deepEqual(verdict(ended('done', undefined), 1024),
+    { lines: ['cannot judge the run: the build on the watch is too old, it gives no results'], good: false });
 });
 
 test('a run that did not finish is not good and says why', () => {
