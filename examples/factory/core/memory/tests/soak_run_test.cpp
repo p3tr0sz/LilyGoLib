@@ -222,6 +222,22 @@ TEST(soak_started_twice_goes_on_with_the_first_plan)
     EXPECT_STREQ(b.watch.log.back().c_str(), "close Timer");
 }
 
+TEST(soak_started_after_a_stopped_run_goes_to_its_end_and_counts_anew)
+{
+    Bench b;
+    b.watch.refuses = "NFC";
+    b.run.start({ { "NFC", "Timer" }, 1, 60000 });
+    b.poll_for(500);
+    b.run.stop();
+    b.poll_for(500);
+    EXPECT_TRUE(b.run.state() == SoakState::kStopped);
+    EXPECT_EQ(b.run.not_opened(), 1u);
+    b.run.start({ { "Timer" }, 1, 0 });
+    b.poll_for(1000);
+    EXPECT_TRUE(b.run.state() == SoakState::kDone);
+    EXPECT_EQ(b.run.not_opened(), 0u);
+}
+
 TEST(soak_results_are_of_this_run_alone)
 {
     Bench b;
