@@ -63,6 +63,7 @@ LvglStage::~LvglStage()
     lv_obj_delete(tile);
     lv_obj_delete(launcher_icon);
     lv_group_set_default(nullptr);
+    lv_indev_set_group(screen.encoder.device, screen.group);    /* as the next test expects it, not without one */
     lv_group_delete(launcher_group);
 }
 
