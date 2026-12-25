@@ -7,7 +7,6 @@ const RECENT = 16;
 const isCount = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
 
 export function createMockMemory(uptimeMs, openApp) {
-  let ram = { free: 40960, largest: 20480 };
   const failures = [];
   const apps = [
     { app: 'BLE Scanner', opens: 3, refusals: 1, failures: 0, counted: 2, last_free: -48, worst_free: -312, last_largest: 0, worst_largest: -1024 },
@@ -16,6 +15,8 @@ export function createMockMemory(uptimeMs, openApp) {
     { app: 'Settings', opens: 12, refusals: 0, failures: 0, counted: 9, last_free: 2048, worst_free: 1536, last_largest: 0, worst_largest: 0 },
   ];
   const day = sampleDay();
+  // As in the last sample, until a test says otherwise.
+  let ram = { free: day.at(-1).free_kb * 1024, largest: day.at(-1).largest_kb * 1024 };
 
   const uptime = () => uptimeMs() + DAY_UPTIME_S * 1000;
 

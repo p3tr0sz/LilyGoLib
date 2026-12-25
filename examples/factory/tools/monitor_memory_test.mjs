@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { sampleDay, DAY_UPTIME_S } from './memory_sample_day.mjs';
+import { createMockMemory } from './web_mock_memory.mjs';
 import { columnAge, memoryGraph } from '../web/apps/monitor/memory_graph.js';
 import * as words from '../web/apps/monitor/memory_words.js';
 
@@ -24,9 +25,13 @@ function inStretches(columns) {
   return found.map(({ text, count }) => `${count}x${text}`).join('|');
 }
 
-function graphFields(uptimeS, samples) {
-  const history = historyOf(list(samples).map(numbers).map(([at_s, free_kb, largest_kb]) => ({ at_s, free_kb, largest_kb })));
-  const { hours, top, lowest, columns } = memoryGraph(history, +uptimeS, 120);
+// The answer of the watch at that time, with these figures now.
+const answer = (samples, uptime_s, { free_kb, largest_kb } = samples.at(-1)) => (
+  { uptime_s, free: free_kb * 1024 + 1023, largest: largest_kb * 1024, history: historyOf(samples) });
+
+function graphFields(now, samples) {
+  const sample = (text) => { const [at_s, free_kb, largest_kb] = numbers(text); return { at_s, free_kb, largest_kb }; };
+  const { hours, top, lowest, columns } = memoryGraph(answer(list(samples).map(sample), sample(now).at_s, sample(now)), 120);
   return [String(hours), String(top), figures(lowest), inStretches(columns)];
 }
 
@@ -64,7 +69,7 @@ test('the shared cases hold every text and no function nobody runs', () => {
 });
 
 test('a day in twice as many columns as on the watch still shows its one bad minute and the night', () => {
-  const graph = memoryGraph(historyOf(sampleDay()), DAY_UPTIME_S);
+  const graph = memoryGraph(answer(sampleDay(), DAY_UPTIME_S));
   assert.equal(graph.columns.length, 240);
   assert.equal(graph.hours, 24);
   assert.deepEqual(graph.lowest, { free: 21, largest: 9 });
@@ -73,8 +78,13 @@ test('a day in twice as many columns as on the watch still shows its one bad min
   assert.ok(night >= 69 && night <= 70, `${night} empty columns for 7 hours of 6 minutes each`);
 });
 
+test('the mock device reads now what its history ends with', () => {
+  const memory = createMockMemory(() => 0, () => '').report();
+  assert.deepEqual([memory.free, memory.largest], [memory.history.free_kb.at(-1) * 1024, memory.history.largest_kb.at(-1) * 1024]);
+});
+
 test('the age of a column is that of its middle', () => {
-  const graph = memoryGraph(historyOf([{ at_s: 0, free_kb: 1, largest_kb: 1 }]), 30);
+  const graph = memoryGraph(answer([{ at_s: 0, free_kb: 1, largest_kb: 1 }], 30));
   assert.equal(columnAge(graph, 239), 8);                     // 15 s wide
   assert.equal(columnAge(graph, 0), 3593);
 });
@@ -90,6 +100,6 @@ test('a task without a name is left out', () => {
 });
 
 test('no history says so instead of figures', () => {
-  assert.equal(words.lowest(memoryGraph(historyOf([]), 100)), words.TEXT.noHistory);
+  assert.equal(words.lowest(memoryGraph(answer([], 100, { free_kb: 90, largest_kb: 70 }))), words.TEXT.noHistory);
   assert.equal(words.lowest({ lowest: { free: 0, largest: 0 } }), 'Lowest: 0 KB, 0 KB in one piece');
 });

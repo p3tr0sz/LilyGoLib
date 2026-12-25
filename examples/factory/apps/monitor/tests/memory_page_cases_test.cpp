@@ -137,7 +137,8 @@ TEST(shared_cases_graph)
             const Fields of = split(item, ':');
             history.push_back({ number(of[0]), number(of[1]) * 1024 + 1023, number(of[2]) * 1024 });
         }
-        const MemoryGraph graph = memory_graph(history, number(f[0]));
+        const Fields now = split(f[0], ':');
+        const MemoryGraph graph = memory_graph(history, { number(now[0]), number(now[1]) * 1024 + 1023, number(now[2]) * 1024 });
         EXPECT_EQ(graph.hours, number(f[2]));
         EXPECT_EQ(graph.top_kb, number(f[3]));
         expect_text(figures(graph.lowest), f[4]);

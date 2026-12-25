@@ -60,29 +60,30 @@ static void lower(GraphColumn &column, const RamSample &sample)
 }
 
 /* A sample holds until the next one, or for its own minute when the watch slept after it. */
-static uint32_t end_of(const std::vector<RamSample> &history, size_t i, uint32_t uptime_s)
+static uint32_t end_of(uint32_t at_s, uint32_t next_s)
 {
-    const uint32_t at_s = history[i].at_s;
-    const uint32_t next_s = i + 1 < history.size() ? history[i + 1].at_s : uptime_s + 1;
-    return next_s - at_s <= kGapSeconds ? next_s : at_s + RamHistory::kSampleEverySeconds;
+    return std::max(next_s - at_s <= kGapSeconds ? next_s : at_s + RamHistory::kSampleEverySeconds, at_s + 1);
 }
 
-MemoryGraph memory_graph(const std::vector<RamSample> &history, uint32_t uptime_s)
+MemoryGraph memory_graph(const std::vector<RamSample> &history, const RamSample &now)
 {
     MemoryGraph graph;
-    graph.hours = hours_for(history, uptime_s);
-    const int64_t first = first_column(graph.hours, uptime_s);
+    graph.hours = hours_for(history, now.at_s);
+    const int64_t first = first_column(graph.hours, now.at_s);
     const uint32_t seconds = column_seconds(graph.hours);
     uint16_t highest_kb = 0;
-    for (size_t i = 0; i < history.size(); i++) {
-        const uint32_t end_s = std::max(end_of(history, i, uptime_s), history[i].at_s + 1);
-        const int64_t from = std::max<int64_t>((int64_t)(history[i].at_s / seconds) - first, 0);
+    const auto add = [&](const RamSample &sample, uint32_t end_s) {
+        const int64_t from = std::max<int64_t>((int64_t)(sample.at_s / seconds) - first, 0);
         const int64_t to = std::min<int64_t>((int64_t)((end_s - 1) / seconds) - first, MemoryGraph::kColumns - 1);
-        for (int64_t column = from; column <= to; column++) lower(graph.columns[(size_t)column], history[i]);
-        if (from > to) continue;
-        lower(graph.lowest, history[i]);
-        highest_kb = std::max(highest_kb, kilobytes(history[i].free));
+        if (from > to) return;
+        for (int64_t column = from; column <= to; column++) lower(graph.columns[(size_t)column], sample);
+        lower(graph.lowest, sample);
+        highest_kb = std::max(highest_kb, kilobytes(sample.free));
+    };
+    for (size_t i = 0; i < history.size(); i++) {
+        add(history[i], end_of(history[i].at_s, i + 1 < history.size() ? history[i + 1].at_s : now.at_s));
     }
+    if (!history.empty()) add(now, now.at_s + 1);
     graph.top_kb = top_for(highest_kb);
     return graph;
 }

@@ -11,9 +11,9 @@
 #include <cstdint>
 #include <vector>
 
-/* What building the page takes of LVGL's memory at most, with a row for each of 16 failures and 64 apps: measured
- * in the simulator, see tests/memory_page_test.mjs. */
-constexpr size_t kMemoryPageRoom = 160 * 1024;
+/* More than the page takes of LVGL's memory with a row for each of 16 failures and 64 apps. tests/memory_page_test.mjs
+ * measures it in the simulator, whose pointers are twice as long: 168 KB, so the watch needs less. */
+constexpr size_t kMemoryPageRoom = 192 * 1024;
 
 struct MemoryPageData {
     uint32_t uptime_s = 0;

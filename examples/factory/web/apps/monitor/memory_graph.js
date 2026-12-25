@@ -13,27 +13,31 @@ const lower = (column, free, largest) => (column
   ? { free: Math.min(column.free, free), largest: Math.min(column.largest, largest) }
   : { free, largest });
 
-// history: {every_s, at_s, free_kb, largest_kb} of GET /api/memory; count: a divisor of 3600, for whole seconds in
-// each column. columns: {free, largest} in KB, oldest first, or null where the watch slept or was off.
-export function memoryGraph(history, uptimeS, count = 240) {
-  const { every_s: every, at_s: at, free_kb: free, largest_kb: largest } = history;
+// memory: the answer of GET /api/memory. Its reading of this moment ends the graph: the last sample can be a minute
+// old, and the graph must not end at other figures than those shown beside it. Without a history there is no graph.
+// count: a divisor of 3600, for whole seconds in each column. columns: {free, largest} in KB, oldest first, or null where the watch slept or was off.
+export function memoryGraph(memory, count = 240) {
+  const { uptime_s: uptimeS, history: { every_s: every, at_s: at, free_kb: free, largest_kb: largest } } = memory;
   const firstOf = (hours) => Math.floor(uptimeS / (hours * 3600 / count)) + 1 - count;
   const isShown = (atS, hours) => Math.floor(atS / (hours * 3600 / count)) >= firstOf(hours);
   const hours = at.length ? HOURS.find((h) => isShown(at[0], h)) ?? HOURS.at(-1) : HOURS[0];
   const seconds = hours * 3600 / count, first = firstOf(hours);
   const columns = Array(count).fill(null);
   let lowest = null, highest = 0;
-  at.forEach((atS, i) => {
-    // A sample holds until the next one, or for its own minute when the watch slept after it.
-    const next = i + 1 < at.length ? at[i + 1] : uptimeS + 1;
-    const end = Math.max(next - atS <= 2 * every ? next : atS + every, atS + 1);
+  const add = (atS, end, freeKb, largestKb) => {
     const from = Math.max(Math.floor(atS / seconds) - first, 0);
     const to = Math.min(Math.floor((end - 1) / seconds) - first, count - 1);
     if (from > to) return;
-    for (let column = from; column <= to; column++) columns[column] = lower(columns[column], free[i], largest[i]);
-    lowest = lower(lowest, free[i], largest[i]);
-    highest = Math.max(highest, free[i]);
+    for (let column = from; column <= to; column++) columns[column] = lower(columns[column], freeKb, largestKb);
+    lowest = lower(lowest, freeKb, largestKb);
+    highest = Math.max(highest, freeKb);
+  };
+  at.forEach((atS, i) => {
+    // A sample holds until the next one, or for its own minute when the watch slept after it.
+    const next = at[i + 1] ?? uptimeS;
+    add(atS, Math.max(next - atS <= 2 * every ? next : atS + every, atS + 1), free[i], largest[i]);
   });
+  if (at.length) add(uptimeS, uptimeS + 1, Math.floor(memory.free / 1024), Math.floor(memory.largest / 1024));
   return { hours, seconds, top: topFor(highest), lowest, columns };
 }
 

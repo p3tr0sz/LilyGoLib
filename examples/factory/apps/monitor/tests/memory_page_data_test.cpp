@@ -55,6 +55,13 @@ TEST(page_data_has_the_newest_failure_and_the_worst_app_first)
     EXPECT_EQ(data.graph.hours, 24u);
 }
 
+TEST(page_data_has_a_graph_that_ends_at_the_numbers_above_it)
+{
+    MemorySnapshot memory = full_snapshot();
+    memory.now = { 30 * 1024, 9 * 1024 };
+    EXPECT_EQ(memory_page_data(std::move(memory)).graph.columns.back(), (GraphColumn{ 30, 9 }));
+}
+
 TEST(page_data_takes_no_memory_and_leaves_the_history_behind)
 {
     MemorySnapshot memory = full_snapshot();

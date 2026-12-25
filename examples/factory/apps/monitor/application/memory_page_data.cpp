@@ -16,7 +16,8 @@ MemoryPageData memory_page_data(MemorySnapshot &&memory)
     MemoryPageData data;
     data.uptime_s = memory.uptime_s;
     data.now = memory.now;
-    data.graph = memory_graph(memory.history, memory.uptime_s);
+    data.graph = memory_graph(memory.history,
+                              { memory.uptime_s, (uint32_t)memory.now.free, (uint32_t)memory.now.largest });
     data.failures = std::move(memory.failures);
     std::reverse(data.failures.begin(), data.failures.end());
     data.dropped = memory.dropped;

@@ -60,7 +60,7 @@ TEST(words_of_an_app_that_was_never_counted_give_no_figure)
 
 TEST(words_of_the_graph)
 {
-    MemoryGraph graph = memory_graph({}, 0);
+    MemoryGraph graph = memory_graph({}, {});
     expect_text(memory_words::lowest(graph), memory_words::kNoHistory);
     expect_text(memory_words::graph_start(graph), "1 h ago");
     graph.lowest = { 0, 0 };

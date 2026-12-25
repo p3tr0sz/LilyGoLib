@@ -69,7 +69,7 @@ export function memoryPanel(api) {
     render() {
       status.textContent = error ? trouble(error) : memory ? '' : 'Loading…';
       if (!memory || error) return;
-      const graph = memoryGraph(memory.history, memory.uptime_s);
+      const graph = memoryGraph(memory);
       overview.hidden = lists.hidden = false;
       free.textContent = amount(memory.free);
       largest.textContent = amount(memory.largest);

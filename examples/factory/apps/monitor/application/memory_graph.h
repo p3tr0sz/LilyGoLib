@@ -42,5 +42,6 @@ struct MemoryGraph {
     }
 };
 
-/* `uptime_s` is now, on the clock of the history, which is oldest first. Allocates nothing. */
-MemoryGraph memory_graph(const std::vector<RamSample> &history, uint32_t uptime_s);
+/* `history` is oldest first, `now` a reading of this moment: the last sample can be a minute old, and the graph must
+ * not end at other figures than those shown beside it. Without a history there is no graph. Allocates nothing. */
+MemoryGraph memory_graph(const std::vector<RamSample> &history, const RamSample &now);
