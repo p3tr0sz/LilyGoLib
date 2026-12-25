@@ -128,7 +128,8 @@ without static variables. `icon` is untyped and `lv_obj_t` only declared by name
 `frame` exists for the adapter and for apps that fill the whole screen.
 
 - Each app defines its own, next to its code. The registry only lists them.
-- The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
+- The id is used for the saved order, crash notes and opening by API: what is kept, or typed by a program. The log, the
+  memory ledger and the list of failed allocations carry the name, because people read them as they are.
 - For an installed package, the manifest is read into the same description. The launcher sees one list and does
   not care where an app came from. Resources are data, so they can be checked without running the app.
 - Duplicate ids and a full registry are logged errors.
