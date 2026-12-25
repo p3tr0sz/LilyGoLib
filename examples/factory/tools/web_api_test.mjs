@@ -1359,6 +1359,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     return sample();
   };
   const opened = 'resource taken, build';
+  const closedTrace = `${opened}, callback done, callback done, destroyed, page gone, resource back`;    // its button is tapped twice
   let trace = await sample('open');
   check('sample app: resources, then build', trace === opened, trace);
   await sample('page');
@@ -1375,12 +1376,11 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   await sample('close');
   trace = await waitFor(sample, (t) => t?.endsWith('resource back'));
   check('closed twice from its own button: once, and only after the callback has returned',
-    trace === `${opened}, callback done, destroyed, page gone, resource back`, trace);
+    trace === closedTrace, trace);
 
   // Rule 5 of the closing specification: it closes the same way from every state, and leaves no
   // timer, work or resource behind.
   const sampleState = async () => (await call('GET', '/api/_dev/sample')).json;
-  const closedTrace = `${opened}, callback done, destroyed, page gone, resource back`;
   const settled = async (timers) => {
     const j = await waitFor(sampleState, (x) => x?.trace?.at(-1) === 'resource back' && x.work === 'closed' && x.timers <= timers);
     return { ok: j?.trace?.join(', ') === closedTrace && j.work === 'closed' && j.timers <= timers, j };
@@ -1397,6 +1397,12 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     const after = await settled(timersBefore);
     check(`sample app closes properly ${state}`, before?.work === work && after.ok, { before, after: after.j, timersBefore });
   }
+  trace = await sample('open_without_memory');
+  check('sample app without memory for its widgets is closed like any other', trace === `${opened}, destroyed, page gone, resource back`, trace);
+  s = await sampleState();
+  check('...and leaves nothing behind', s?.work === 'closed' && s.timers <= timersBefore && (await lifecycle())?.app === '', { s, timersBefore });
+  await sleep(500);
+
   let rounds = 0;
   for (; rounds < 20; rounds++) {
     await sample('open');

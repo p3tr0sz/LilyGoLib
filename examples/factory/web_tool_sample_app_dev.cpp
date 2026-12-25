@@ -7,30 +7,89 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "apps/sample/sample_app.h"
-#include "apps/sample/ui/sample_screen.h"
 #include "lifecycle/app_resource.h"
+#include "shell/app_host.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
 #include <chrono>
 #include <thread>
 
-static std::vector<std::string> s_trace;        /* UI thread */
+/* All of LVGL's memory, taken away and given back. The blocks are linked through their first bytes. */
+class LvglMemory {
+public:
+    void take()
+    {
+        for (size_t size = 64 * 1024; size >= sizeof(Block); size /= 2) {
+            while (Block *block = static_cast<Block *>(lv_malloc(size))) {
+                block->next = taken_;
+                taken_ = block;
+            }
+        }
+    }
 
-static void note(const char *what)
-{
-    s_trace.push_back(what);
-}
+    void give_back()
+    {
+        while (Block *block = taken_) {
+            taken_ = block->next;
+            lv_free(block);
+        }
+    }
+
+private:
+    struct Block {
+        Block *next;
+    };
+    Block *taken_ = nullptr;
+};
+
+/* Used on the UI thread only, as is everything it keeps. */
+class Probe final : public SampleProbe {
+public:
+    void building(SampleControls &controls) override
+    {
+        controls_ = &controls;
+        note("build");
+        if (is_without_memory_) memory_.take();
+    }
+
+    void destroyed() override
+    {
+        controls_ = nullptr;
+        ui_app_host().close();          /* too late for that: it does nothing */
+        note("destroyed");
+        memory_.give_back();
+    }
+
+    void note(const char *what) override { trace_.push_back(what); }
+
+    void start(bool is_without_memory)
+    {
+        trace_.clear();
+        is_without_memory_ = is_without_memory;
+    }
+
+    SampleControls *controls() const { return controls_; }
+    const std::vector<std::string> &trace() const { return trace_; }
+
+private:
+    std::vector<std::string> trace_;
+    SampleControls *controls_ = nullptr;        /* nullptr when the app is closed */
+    LvglMemory memory_;
+    bool is_without_memory_ = false;
+};
+
+static Probe s_probe;
 
 static bool acquire_sample(const app_resource_t *, resource_error_t *)
 {
-    note("resource taken");
+    s_probe.note("resource taken");
     return true;
 }
 
 static void release_sample(const app_resource_t *)
 {
-    note("resource back");
+    s_probe.note("resource back");
 }
 
 static const app_resource_t s_resource = { "Sample", acquire_sample, release_sample, NULL };
@@ -38,14 +97,15 @@ static const app_resource_t *const s_resources[] = { &s_resource, NULL };
 
 static const AppDescription &description()
 {
-    static const AppDescription sample = sample_app(note, s_resources);
+    static const AppDescription sample = sample_app(
+        [](const AppContext &context) { return create_sample(context, s_probe); }, s_resources);
     return sample;
 }
 
 static const char *work_state()
 {
-    const SampleScreen *screen = SampleScreen::open_one();
-    return screen ? screen->work_state() : "closed";
+    const SampleControls *controls = s_probe.controls();
+    return controls ? controls->work_state() : "closed";
 }
 
 /* Timers left behind by an app show up here. */
@@ -57,7 +117,7 @@ static int count_timers()
 }
 
 /* As a tap would: a wake ignores taps for a moment, so it waits until that has passed. */
-static void open_sample()
+static void open_sample(bool is_without_memory)
 {
 #if FACTORY_WATCH_UI
     web_ui_run([] { watch_shell_wake(); });
@@ -67,8 +127,8 @@ static void open_sample()
         if (is_guarded) std::this_thread::sleep_for(std::chrono::milliseconds(25));
     }
 #endif
-    web_ui_run([] {
-        s_trace.clear();
+    web_ui_run([is_without_memory] {
+        s_probe.start(is_without_memory);
 #if FACTORY_WATCH_UI
         watch_shell_launch(description(), WATCH_VIEW_FACE);
 #else
@@ -82,7 +142,7 @@ static void answer_trace(web_req_t *r)
     std::vector<std::string> trace;
     std::string work;
     int timers = 0;
-    if (!tools_on_ui(r, [&] { trace = s_trace; work = work_state(); timers = count_timers(); })) return;
+    if (!tools_on_ui(r, [&] { trace = s_probe.trace(); work = work_state(); timers = count_timers(); })) return;
     std::string json = "{\"trace\":[";
     for (size_t i = 0; i < trace.size(); i++) {
         if (i) json += ',';
@@ -93,22 +153,29 @@ static void answer_trace(web_req_t *r)
     web_resp_json(r, 200, json + "}");
 }
 
+/* The second tap finds the app about to close, and changes nothing. */
+static void tap_close_twice(SampleControls &controls)
+{
+    controls.tap_close();
+    controls.tap_close();
+}
+
 static const struct {
     const char *action;
-    void (SampleScreen::*press)();
+    void (*run)(SampleControls &controls);
 } s_actions[] = {
-    { "page", &SampleScreen::push_page },
-    { "work", &SampleScreen::start_work },
-    { "fail", &SampleScreen::start_failing_work },
-    { "close", &SampleScreen::tap_close },
+    { "page", [](SampleControls &controls) { controls.push_page(); } },
+    { "work", [](SampleControls &controls) { controls.start_work(); } },
+    { "fail", [](SampleControls &controls) { controls.start_failing_work(); } },
+    { "close", tap_close_twice },
 };
 
 static bool run_action(const std::string &action)
 {
     for (const auto &known : s_actions) {
         if (action != known.action) continue;
-        const auto press = known.press;
-        web_ui_run([press] { if (SampleScreen *screen = SampleScreen::open_one()) (screen->*press)(); });
+        const auto run = known.run;
+        web_ui_run([run] { if (SampleControls *controls = s_probe.controls()) run(*controls); });
         return true;
     }
     return false;
@@ -121,10 +188,10 @@ bool web_sample_app_dev_handle(web_req_t *r)
     std::string body, action;
     if (!tools_read_json(r, body, 256)) return true;
     web_json_get_str(body, "action", action);
-    if (action == "open") {
-        open_sample();
+    if (action == "open" || action == "open_without_memory") {
+        open_sample(action == "open_without_memory");
     } else if (!run_action(action)) {
-        web_resp_error(r, 400, "bad_request", "action: open, page, work, fail or close");
+        web_resp_error(r, 400, "bad_request", "action: open, open_without_memory, page, work, fail or close");
         return true;
     }
     answer_trace(r);

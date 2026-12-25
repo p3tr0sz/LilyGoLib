@@ -1,5 +1,6 @@
 #include "sample_screen.h"
 
+#include "ui_kit/made.h"
 #include "ui_kit/page.h"
 
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
@@ -7,51 +8,43 @@
 static constexpr std::chrono::hours UNTIL_STOPPED(24);
 static constexpr uint32_t REFRESH_MS = 50;
 
-static SampleScreen *s_open = nullptr;
-
-SampleScreen *SampleScreen::open_one()
-{
-    return s_open;
-}
-
 SampleScreen::~SampleScreen()
 {
-    s_open = nullptr;
-    closer_.close();            /* only to show that asking now does nothing */
-    note_("destroyed");
+    probe_.destroyed();
 }
 
+/* Stops at the first part there is no memory for; the shell then destroys what there is. */
 void SampleScreen::build(lv_obj_t *root)
 {
-    s_open = this;
     page_ = root;
-    note_("build");
-    /* The page outlives this object, so its callback gets the function, not `this`. */
-    lv_obj_add_event_cb(root, [](lv_event_t *event) {
-        reinterpret_cast<Note>(lv_event_get_user_data(event))("page gone");
-    }, LV_EVENT_DELETE, reinterpret_cast<void *>(note_));
-    status_ = lv_label_create(root);
+    /* The page outlives this object, so its callback gets the probe, not `this`. */
+    lv_obj_add_event_cb(root, page_gone_cb, LV_EVENT_DELETE, &probe_);
+    probe_.building(*this);
+    status_ = ui_made(lv_label_create(root));
     lv_label_set_text(status_, work_state());
-    close_button_ = lv_button_create(root);
+    close_button_ = ui_made(lv_button_create(root));
     lv_obj_add_event_cb(close_button_, close_cb, LV_EVENT_CLICKED, this);
-    refresh_.reset(lv_timer_create(refresh_cb, REFRESH_MS, this));
+    refresh_.reset(ui_made(lv_timer_create(refresh_cb, REFRESH_MS, this)));
+}
+
+void SampleScreen::page_gone_cb(lv_event_t *event)
+{
+    static_cast<SampleProbe *>(lv_event_get_user_data(event))->note("page gone");
 }
 
 bool SampleScreen::handle_back()
 {
-    note_(is_in_mode_ ? "back handled" : "back");
+    probe_.note(is_in_mode_ ? "back handled" : "back");
     const bool was_in_mode = is_in_mode_;
     is_in_mode_ = false;
     return was_in_mode;
 }
 
-/* Asked twice on purpose; the second changes nothing. */
 void SampleScreen::close_cb(lv_event_t *event)
 {
     SampleScreen &self = *static_cast<SampleScreen *>(lv_event_get_user_data(event));
-    self.closer_.close();
-    self.closer_.close();
-    if (s_open == &self) self.note_("callback done");
+    self.closer_.close();       /* the app goes once this callback has returned, not before */
+    self.probe_.note("callback done");
 }
 
 /* The thread never touches LVGL: the screen comes and looks. */
