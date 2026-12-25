@@ -16,6 +16,11 @@ bool are_keys_on()
     return s_are_keys_on;
 }
 
+void enable_keys()
+{
+    s_are_keys_on = true;
+}
+
 void enable_keyboard()
 {
     s_are_keys_on = true;

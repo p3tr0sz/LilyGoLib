@@ -5,3 +5,4 @@
 #pragma once
 
 bool are_keys_on();
+void enable_keys();     /* as if a field had been edited */
