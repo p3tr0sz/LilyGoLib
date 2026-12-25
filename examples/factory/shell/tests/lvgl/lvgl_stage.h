@@ -30,11 +30,11 @@ public:
     void clear_area() override { lv_obj_clean(tile); }
     void say_app_stopped(const AppDescription &) override { stopped++; }
 
+
     ScriptedScreen &screen;
-    lv_obj_t *launcher;                 /* below the tile */
     lv_obj_t *tile;
     lv_group_t *launcher_group;
-    lv_obj_t *launcher_icon;            /* focused whenever no app is open */
+    lv_obj_t *launcher_icon;            /* below the tile, focused whenever no app is open */
     bool has_touch = true;              /* false: an encoder is all there is to go back with */
     int icon_taps = 0;
     int refusals = 0;

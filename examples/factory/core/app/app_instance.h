@@ -20,10 +20,9 @@ typedef struct _lv_obj_t lv_obj_t;
 
 /* Closing, in this order:
  *  1. The page lets go of focus, editing and touch. The app still hears of it (LV_EVENT_DEFOCUSED,
- *     LV_EVENT_INDEV_RESET), and a close it asks for now does nothing. Needs no memory of LVGL: the app may
- *     go because there is none, and gives its own back only in step 2.
+ *     LV_EVENT_INDEV_RESET), and a close it asks for now does nothing.
  *  2. The app is destroyed. Its widgets are still there, so a destructor may write to them.
- *  3. The page is deleted, with every widget on it. LVGL itself may need a little memory for this.
+ *  3. The page is deleted, with every widget on it.
  * In step 3 LVGL calls whoever listens for LV_EVENT_DELETE, and LV_EVENT_ALL includes it, also when it is
  * written as 0, {} or LV_EVENT_PREPROCESS alone. A callback of the app would get a pointer to the destroyed
  * app, so an app registers for neither. The same goes for lv_obj_null_on_delete() and

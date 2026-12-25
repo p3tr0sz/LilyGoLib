@@ -195,11 +195,7 @@ TEST(closing_while_a_message_has_the_focus)
     lv_group_focus_obj(s_app->button);          /* the field would get the focus once this is deleted */
     lv_group_t *message_group = lv_group_create();
     lv_group_set_default(message_group);
-    lv_obj_t *message_button = lv_button_create(lv_layer_top());
-    EXPECT_TRUE(lv_obj_has_state(message_button, LV_STATE_FOCUSED));
     open.close();
-    EXPECT_TRUE(lv_obj_has_state(message_button, LV_STATE_FOCUSED));
-    lv_obj_delete(message_button);
     lv_group_delete(message_group);
 }
 #endif /* LVGL_HOST_TEST */

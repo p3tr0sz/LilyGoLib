@@ -86,6 +86,8 @@ public:
         lv_dropdown_open(dropdown);
     }
 
+    void listen_to(lv_obj_t *widget) { listen(widget, any_event_cb); }
+
     AppCloser &closer;
     lv_obj_t *root = nullptr, *label = nullptr, *button = nullptr, *field = nullptr, *tall = nullptr;
     lv_obj_t *dropdown_list = nullptr;
