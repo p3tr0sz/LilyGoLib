@@ -129,7 +129,7 @@ On the watch:
 - Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
-- Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:05.
+- Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:04.
 - Wi-Fi of the watch, code from before this work and not changed by it. On 2026-12-25 it was lost four times between
   18:04 and 18:22, cause unknown. After a restart (18:24) and after the last Bluetooth app (18:46) it did not get back on
   the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
@@ -164,7 +164,8 @@ With a real card: none yet.
 - Second run on the watch: BLE Scanner and Sentinel 20 times each, no restart. Free internal RAM after closing went from
   100.7 to 94.8 KB with BLE Scanner and levelled off, then stayed at about 94.3 KB with Sentinel. Largest block 78 to 82 KB.
   Then Settings and WiFi 5 times, Sensor, Music Eyes, Terminal, Mic and Display Test 3 times: no restart, free 91 to 92 KB.
-  Never opened there: Power, and on purpose the apps that attack networks (Deauth Flood, Beacon Spam, Evil Portal).
+  Not finished: Power (open at the restart at 18:24, not tried again). Left out on purpose: the apps that attack networks
+  (Deauth Flood, Beacon Spam, Evil Portal).
 
 ## How to build and check
 
