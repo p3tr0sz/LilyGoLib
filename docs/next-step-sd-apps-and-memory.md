@@ -104,19 +104,28 @@ order is keyed by a hash of the name, so renaming an app loses its place. Past 4
 drops the app without a message.
 
 ```cpp
+struct AppContext {                              // what the shell gives the app when it opens
+    const AppMemory &memory;                     // the buffers it declared
+};
+
 struct AppDescription {
     const char *id;                              // "ble-scan": permanent, never shown
     const char *name;                            // "BLE Scanner": may change
     const char *summary;                         // one line, for the list and Help
     AppCategory category;                        // from a fixed list; the shell picks colour and order
-    const lv_img_dsc_t *icon;
+    const void *icon;                            // an LVGL image source
+    AppInstance (*create)(const AppContext &);   // called only when the app opens
+    AppFrame frame;                              // TitledPage: the shell draws title bar and page
+    bool (*is_available)();                      // does this watch have the hardware?
     const app_resource_t *const *resources;      // radios and services, as today
     const AppBuffer *buffers;                    // working memory, given before opening
-    size_t min_free_internal, min_largest_internal;
-    bool (*is_available)();                      // does this watch have the hardware?
-    AppInstance (*create)();                     // called only when the app opens
+    size_t buffer_count, min_free_internal, min_largest_internal;
 };
 ```
+
+The headers in `core/app/` are the reference. `create()` takes a context, because declared buffers must reach the app
+without static variables. `icon` is untyped and `lv_obj_t` only declared by name, because `core/` does not know LVGL.
+`frame` exists for the adapter and for apps that fill the whole screen.
 
 - Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
 - The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
