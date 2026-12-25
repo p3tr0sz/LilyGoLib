@@ -7,7 +7,9 @@
 
 #include "allocation_control.h"
 #include "core/memory/ram_ledger.h"
+#include "tools/lifecycle_test_platform.h"
 
+#include <cstdint>
 #include <string>
 
 static constexpr uint32_t kSettleMs = 1000;
@@ -216,6 +218,23 @@ TEST(ledger_without_memory_for_a_row_leaves_the_other_rows_alone)
     EXPECT_EQ(b.ledger.rows().size(), 1u);
     EXPECT_EQ(b.ledger.rows()[0].refusals, 0u);
     EXPECT_EQ(b.ledger.rows()[0].counted, 1u);
+}
+
+TEST(ledger_adds_a_row_only_when_the_list_has_room_to_double)
+{
+    constexpr size_t kRows = 8;                          /* and room for no more */
+    constexpr size_t kRoom = 2 * (kRows + 1) * sizeof(AppRamRow);
+    Bench b;
+    for (size_t i = 0; i < kRows; i++) b.ledger.opened(("app " + std::to_string(i)).c_str(), { 50000, 30000 });
+    test_platform_set_room(MemoryKind::kAny, kRoom - 1);
+    b.ledger.opened("one more", { 50000, 30000 });
+    EXPECT_EQ(b.ledger.rows().size(), kRows);
+    test_platform_set_room(MemoryKind::kAny, kRoom);
+    const PeakMemory peak;
+    b.ledger.opened("one more", { 50000, 30000 });
+    EXPECT_EQ(b.ledger.rows().size(), kRows + 1);
+    EXPECT_TRUE(peak.so_far() <= kRoom);
+    test_platform_set_room(MemoryKind::kAny, SIZE_MAX);
 }
 
 TEST(ledger_waits_again_when_the_clock_jumps_back)

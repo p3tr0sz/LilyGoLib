@@ -44,9 +44,10 @@ test('any other refusal is passed on', async () => {
 test('a run is followed to its end, one line per app', async () => {
   const at = (state, app, done) => ({ state, app, apps_done: done, apps: 2 });
   const states = [at('waiting', 'Timer', 0), at('holding', 'Timer', 0), at('closing', 'NFC', 1), at('done', 'NFC', 2)];
-  const said = [];
-  const end = await follow(fakeWatch({ states }), { say: (line) => said.push(line), clock: fakeClock() });
+  const said = [], clock = fakeClock();
+  const end = await follow(fakeWatch({ states }), { say: (line) => said.push(line), clock });
   assert.equal(end.state, 'done');
+  assert.equal(clock.now(), 3 * 3000, 'it looks every 3 s');
   assert.deepEqual(said, ['  1/2  Timer', '  2/2  NFC']);
 });
 

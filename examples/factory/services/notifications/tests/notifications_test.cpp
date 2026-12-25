@@ -1,14 +1,17 @@
 #if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  notifications_test.cpp
- * @brief Host tests for Notifications: the list, replacing, and what is left behind when a step fails.
+ * @brief Host tests for Notifications: the list, replacing, what is left behind when a step fails, and two threads.
  */
 #include "tools/host_test.h"
 
 #include "core/memory/tests/allocation_control.h"
 #include "services/notifications/notifications.h"
 
+#include <atomic>
 #include <new>
+#include <optional>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -39,23 +42,31 @@ void show(const Notification &n)
     s_shown.push_back(n.title);
 }
 
+std::optional<NoMemory> s_none;
+
+void show_with_the_last_memory(const Notification &n)
+{
+    show(n);
+    s_none.emplace();
+}
+
 struct Bench {
     Desktop desktop;
     Notifications notifications{desktop};
 
     Bench() { s_shown.clear(); }
-    std::string raise(const char *title, const char *id = "")
+    std::string raise(const char *title, const char *id = "", Notifications::Show how = show)
     {
         Notification n;
         n.id = id;
         n.title = title;
-        return notifications.raise(n, show);
+        return notifications.raise(n, how);
     }
     /* true: it threw std::bad_alloc, which the caller takes for "nobody was told". */
-    bool raise_fails(const char *title)
+    bool raise_fails(const char *title, const char *id = "", Notifications::Show how = show)
     {
         try {
-            raise(title);
+            raise(title, id, how);
         } catch (const std::bad_alloc &) {
             return true;
         }
@@ -135,6 +146,15 @@ TEST(notification_that_could_not_be_shown_is_not_kept)
     EXPECT_TRUE(b.desktop.published.empty());
 }
 
+TEST(notification_shown_with_the_last_memory_is_kept_and_does_not_look_like_a_failed_one)
+{
+    Bench b;
+    EXPECT_FALSE(b.raise_fails("Memory is low", "an id too long to fit into the string itself", show_with_the_last_memory));
+    s_none.reset();
+    EXPECT_EQ(b.notifications.list_json(), "[<an id too long to fit into the string itself:Memory is low>]");
+    EXPECT_EQ(s_shown.size(), 1u);
+}
+
 TEST(notification_with_no_memory_at_all_leaves_nothing_behind)
 {
     Bench b;
@@ -144,6 +164,24 @@ TEST(notification_with_no_memory_at_all_leaves_nothing_behind)
     }
     EXPECT_EQ(b.notifications.list_json(), "[]");
     EXPECT_TRUE(s_shown.empty());
+}
+
+TEST(notifications_can_be_listed_while_another_task_raises_them)
+{
+    Bench b;
+    std::atomic<bool> done{false};
+    std::thread raises([&] {
+        for (int i = 0; i < 2000; i++) b.raise("A title too long to fit into the string itself");
+        done = true;
+    });
+    size_t broken = 0;
+    while (!done) {
+        const std::string list = b.notifications.list_json();
+        if (list.front() != '[' || list.back() != ']') broken++;
+    }
+    raises.join();
+    EXPECT_EQ(broken, 0u);
+    EXPECT_TRUE(b.notifications.list_json().find("[<n2000:") == 0);
 }
 
 #endif /* LIFECYCLE_HOST_TEST */
