@@ -113,5 +113,5 @@ static constexpr OldAppCode motion_sensor_code = built_in<ui_sensor_main>();
 #endif
 constexpr AppDescription motion_sensor_app = old_app(
     "motion-sensor", "Sensor",
-    "Motion sensor: orientation and movement from the accelerometer/gyroscope.",
+    "Motion sensor: orientation and movement.",
     AppCategory::Sensors, &img_gyroscope, motion_sensor_code);
