@@ -101,6 +101,11 @@ static bool read_copy(const char *root, const char *name, std::string &out)
     return read_file(path, out) || read_file(path + ".tmp", out);
 }
 
+const char *hw_config_flash_root(void)
+{
+    return flash_root();
+}
+
 bool hw_config_read(const char *name, std::string &out)
 {
     if (read_copy(flash_root(), name, out)) return true;

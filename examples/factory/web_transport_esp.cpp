@@ -4,9 +4,10 @@
  *            mDNS (watch.local), and the watch's SD card, flash, battery and Wi-Fi.
  *
  *            /sd    -> the SD card's VFS mount "/sd"
- *            /flash -> the internal FFat mount "/ffat"
+ *            /flash -> the internal FFat volume, wherever the board mounted it (hw_config_flash_root)
  */
 #include "web_internal.h"
+#include "hw_config.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -89,10 +90,12 @@ static const char *status_line(int status)
 {
     switch (status) {
     case 200: return "200 OK";
+    case 202: return "202 Accepted";
     case 206: return "206 Partial Content";
     case 304: return "304 Not Modified";
     case 400: return "400 Bad Request";
     case 401: return "401 Unauthorized";
+    case 403: return "403 Forbidden";
     case 404: return "404 Not Found";
     case 405: return "405 Method Not Allowed";
     case 409: return "409 Conflict";
@@ -376,7 +379,7 @@ static bool s_mount_failed = false;
 const char *web_plat_root_dir(const char *root)
 {
     if (!strcmp(root, "sd")) return "/sd";
-    if (!strcmp(root, "flash")) return "/ffat";
+    if (!strcmp(root, "flash")) return hw_config_flash_root();    /* the live mount: "/fs" on this board */
     return NULL;
 }
 
@@ -498,7 +501,10 @@ static void ap_credentials(void)
     uint8_t mac[6] = {0};
     WiFi.macAddress(mac);
     snprintf(s_ap_ssid, sizeof(s_ap_ssid), "T-Watch-%02X%02X", mac[4], mac[5]);
-    FILE *f = fopen("/ffat/.web/ap.txt", "rb");
+    const char *flash = hw_config_flash_root();
+    const std::string web_dir = std::string(flash ? flash : "") + "/.web";
+    const std::string pass_path = web_dir + "/ap.txt";
+    FILE *f = flash ? fopen(pass_path.c_str(), "rb") : NULL;
     if (f) {
         size_t n = fread(s_ap_pass, 1, sizeof(s_ap_pass) - 1, f);
         s_ap_pass[n] = 0;
@@ -511,8 +517,8 @@ static void ap_credentials(void)
         esp_fill_random(r, sizeof(r));
         for (int i = 0; i < 10; i++) s_ap_pass[i] = A[r[i] % (sizeof(A) - 1)];
         s_ap_pass[10] = 0;
-        mkdir("/ffat/.web", 0775);
-        f = fopen("/ffat/.web/ap.txt", "wb");
+        if (flash) mkdir(web_dir.c_str(), 0775);
+        f = flash ? fopen(pass_path.c_str(), "wb") : NULL;
         if (f) {
             fputs(s_ap_pass, f);
             fclose(f);

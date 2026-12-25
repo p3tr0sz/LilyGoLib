@@ -15,6 +15,11 @@
 #include <vector>
 
 /* Reads <name>; false when neither copy exists. */
+/* Where the internal flash volume is mounted ("/fs" or "/ffat" on the watch, the sim_flash folder
+ * in the simulator), or NULL when it could not be mounted. Everything that keeps files on the
+ * internal flash asks here, so they all use the mount that is live. */
+const char *hw_config_flash_root(void);
+
 bool hw_config_read(const char *name, std::string &out);
 /* Writes <name> to flash (atomically) and mirrors it to the SD card if one is in. */
 bool hw_config_write(const char *name, const std::string &data);
