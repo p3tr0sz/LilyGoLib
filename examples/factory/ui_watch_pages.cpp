@@ -14,10 +14,7 @@
  */
 #include "ui_define.h"
 #include "word_list.h"
-#include "ui_kit/hold_press.h"
-#include "ui_kit/press_end.h"
-
-#include <new>
+#include "ui_kit/hold_to_confirm.h"
 
 #if FACTORY_WATCH_UI
 
@@ -29,7 +26,6 @@
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-#define HOLD_CONFIRM_MS         800
 #define TOAST_MS                1400
 #define ACTION_PILL_H           82
 
@@ -1427,132 +1423,7 @@ void ui_toast(const char *text)
     lv_obj_delete_delayed(toast_obj, TOAST_MS);
 }
 
-/* ── Hold to confirm ──
- * The control's own LV_EVENT_CLICKED handlers run only after a full hold. A
- * fill sweeps across the control while it is held; it only shows the time.
- * HoldPress decides, from LVGL's reports that the control is still pressed. */
-
-typedef struct {
-    lv_obj_t *obj;
-    lv_obj_t *fill;
-    const char *hint;   /* Shown on a short tap; static text */
-    HoldPress press;
-} hold_state_t;
-
-static void hold_fill_set_width(void *obj, int32_t w)
-{
-    lv_obj_set_width((lv_obj_t *)obj, w);
-}
-
-static void hold_fill_remove(hold_state_t *state)
-{
-    if (!state->fill) return;
-    lv_obj_delete(state->fill);     /* Also deletes its animation */
-    state->fill = NULL;
-}
-
-static void hold_fill_start(hold_state_t *state)
-{
-    lv_obj_t *obj = state->obj;
-    hold_fill_remove(state);
-    lv_obj_update_layout(obj);
-    int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
-    state->fill = lv_obj_create(obj);
-    lv_obj_remove_style_all(state->fill);
-    lv_obj_add_flag(state->fill, LV_OBJ_FLAG_FLOATING);
-    lv_obj_remove_flag(state->fill, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(state->fill, lv_color_white(), 0);
-    lv_obj_set_style_bg_opa(state->fill, LV_OPA_30, 0);
-    /* Child positions start inside the padding; the fill covers the whole control. */
-    lv_obj_set_pos(state->fill, -lv_obj_get_style_pad_left(obj, LV_PART_MAIN) - border,
-                   -lv_obj_get_style_pad_top(obj, LV_PART_MAIN) - border);
-    lv_obj_set_size(state->fill, 0, lv_obj_get_height(obj));
-    lv_obj_set_style_clip_corner(obj, true, 0);
-
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, state->fill);
-    lv_anim_set_values(&a, 0, lv_obj_get_width(obj));
-    lv_anim_set_duration(&a, HOLD_CONFIRM_MS);
-    lv_anim_set_exec_cb(&a, hold_fill_set_width);
-    lv_anim_start(&a);
-}
-
-static void hold_cancel(hold_state_t *state)
-{
-    state->press.cancel();
-    hold_fill_remove(state);
-}
-
-/* The finger now does something else: it scrolls, moves the page back, or has left the control. */
-static bool hold_finger_went_elsewhere(lv_obj_t *obj)
-{
-    lv_indev_t *indev = lv_indev_active();
-    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return false;
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
-    return lv_indev_get_scroll_obj(indev) || ui_swipe_back_is_moving(obj) || !lv_obj_hit_test(obj, &point);
-}
-
-static void hold_still_down(hold_state_t *state)
-{
-    lv_obj_t *obj = state->obj;
-    if (hold_finger_went_elsewhere(obj)) {
-        hold_cancel(state);
-        return;
-    }
-    if (!state->press.still_down(lv_tick_get())) return;
-
-    hw_haptic(HW_HAPTIC_SUCCESS);
-    /* The action may delete the control, and its state with it. */
-    if (lv_obj_send_event(obj, LV_EVENT_CLICKED, NULL) == LV_RESULT_INVALID) return;
-    state->press.acted();
-}
-
-static void hold_event_cb(lv_event_t *e)
-{
-    lv_obj_t *obj = lv_event_get_current_target_obj(e);
-    hold_state_t *state = (hold_state_t *)lv_event_get_user_data(e);
-
-    lv_event_code_t code = lv_event_get_code(e);
-
-    switch (press_end(code)) {
-    case PressEnd::Lifted:
-        hold_fill_remove(state);
-        if (state->press.release()) ui_toast(state->hint ? state->hint : "Hold to confirm");
-        return;
-    case PressEnd::Taken:
-        hold_cancel(state);
-        return;
-    case PressEnd::None:
-        break;
-    }
-
-    switch (code) {
-    case LV_EVENT_CLICKED:
-        /* Registered as a preprocess handler: block clicks that weren't a full hold. */
-        if (!state->press.acting()) lv_event_stop_processing(e);
-        break;
-    case LV_EVENT_PRESSED:
-        if (lv_obj_has_state(obj, LV_STATE_DISABLED)) break;
-        hold_fill_start(state);
-        state->press.press(lv_tick_get());
-        break;
-    case LV_EVENT_PRESSING:
-    case LV_EVENT_LONG_PRESSED_REPEAT:      /* All an encoder reports of a button held down */
-        hold_still_down(state);
-        break;
-    case LV_EVENT_STATE_CHANGED:
-        /* LVGL reports nothing more about a control that is disabled while pressed. */
-        if (lv_obj_has_state(obj, LV_STATE_DISABLED)) hold_cancel(state);
-        break;
-    case LV_EVENT_DELETE:
-        lv_free(state);
-        break;
-    default:
-        break;
-    }
-}
+/* ── Hold to confirm ── */
 
 void ui_require_hold(lv_obj_t *obj)
 {
@@ -1561,17 +1432,12 @@ void ui_require_hold(lv_obj_t *obj)
 
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint)
 {
-    if (!obj) return;
-    void *memory = lv_malloc(sizeof(hold_state_t));
-    if (!memory) return;
-    hold_state_t *state = new (memory) hold_state_t{ obj, NULL, hint, HoldPress(HOLD_CONFIRM_MS) };
-    lv_obj_add_event_cb(obj, hold_event_cb,
-                        (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), state);
-    static const lv_event_code_t CODES[] = {
-        LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED,
-        LV_EVENT_PRESS_LOST, LV_EVENT_INDEV_RESET, LV_EVENT_STATE_CHANGED, LV_EVENT_DELETE,
+    static const HoldSurroundings surroundings = {
+        []() { hw_haptic(HW_HAPTIC_SUCCESS); },
+        ui_toast,
+        ui_swipe_back_is_moving,
     };
-    for (lv_event_code_t code : CODES) lv_obj_add_event_cb(obj, hold_event_cb, code, state);
+    hold_to_confirm(obj, hint ? hint : "Hold to confirm", surroundings);
 }
 
 #else
