@@ -6,6 +6,7 @@
 
 #if FACTORY_WEB
 
+#include "lifecycle/boot_marks.h"
 #include "lifecycle/memory_probe.h"
 #include "psram_static.h"
 #include "web_log_sd.h"
@@ -123,7 +124,22 @@ static void get_monitor(web_req_t *r)
         web_json_str(j, tasks[i].name);
         j += ",\"stack_free\":" + tools_int(tasks[i].stack_free) + "}";
     }
-    j += "]}";                           /* close "tasks" and the root */
+    j += "]";                            /* close "tasks" */
+    web_workers_t workers;
+    web_workers_count(&workers);
+    j += ",\"workers\":{\"running\":" + tools_int(workers.running) + ",\"waiting\":" + tools_int(workers.waiting) +
+         ",\"max\":" + tools_int(workers.max) + "}";
+    const boot_mark_t *marks = NULL;
+    const size_t mark_count = boot_marks(&marks);
+    j += ",\"boot\":[";                 /* internal RAM after each step of start-up */
+    for (size_t i = 0; i < mark_count; i++) {
+        if (i) j += ",";
+        j += "{\"step\":";
+        web_json_str(j, marks[i].step);
+        j += ",\"ms\":" + tools_int(marks[i].ms) + ",\"free\":" + tools_int(marks[i].ram.free) +
+             ",\"largest\":" + tools_int(marks[i].ram.largest) + "}";
+    }
+    j += "]}";                           /* close "boot" and the root */
     web_resp_json(r, 200, j);
 }
 

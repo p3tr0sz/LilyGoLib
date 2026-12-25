@@ -242,7 +242,7 @@ static void start_route(web_req_t *r)
         s_rec.samples = 0;
         s_rec.level = 0;
     }
-    web_plat_spawn(recorder_task, NULL);
+    web_spawn(recorder_task, NULL);
     web_plat_log("[web] recording to %s", path.c_str());
     web_events_publish("recorder", rec_json().c_str());
     std::string extra = "\"path\":";

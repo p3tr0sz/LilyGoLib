@@ -693,7 +693,7 @@ void web_desktop_check(const char *source)
         }
         s_busy = true;
     }
-    web_plat_spawn(job, strdup(source));
+    web_spawn(job, strdup(source));
 }
 
 /* One line for the watch's Web page. */

@@ -85,7 +85,7 @@ static bool wifi_handle(web_req_t *r)
     if (!strcmp(r->method, "GET")) {
         web_resp_json(r, 200, wifi_json());
     } else if (!strcmp(r->method, "POST")) {
-        if (s_wifi.begin(0)) web_plat_spawn(wifi_task, NULL);
+        if (s_wifi.begin(0)) web_spawn(wifi_task, NULL);
         web_resp_json(r, 202, "{\"ok\":true}");
     } else {
         web_resp_error(r, 405, "bad_request", "GET or POST");
@@ -149,7 +149,7 @@ static void ble_post(web_req_t *r)
         return;
     }
     if (tools_busy(r, BLE_APPS)) return;
-    if (s_ble.begin((int)secs)) web_plat_spawn(ble_task, NULL);
+    if (s_ble.begin((int)secs)) web_spawn(ble_task, NULL);
     web_resp_json(r, 202, "{\"ok\":true}");
 }
 

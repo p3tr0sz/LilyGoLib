@@ -633,9 +633,13 @@ bool web_plat_ap_info(char *ssid, size_t ssid_len, char *pass, size_t pass_len)
 
 /* ---------------------------------------------------------------- desktop self-install (simulator) */
 
-void web_plat_spawn(void (*fn)(void *), void *arg)
+bool web_plat_start_worker(void (*fn)(void *), void *arg)
 {
+    /* TWATCH_SIM_WORKER_FAIL=<n>: the first n starts fail, as on a watch short of internal RAM. */
+    static std::atomic<int> to_fail{ getenv("TWATCH_SIM_WORKER_FAIL") ? atoi(getenv("TWATCH_SIM_WORKER_FAIL")) : 0 };
+    if (to_fail.load() > 0 && to_fail.fetch_sub(1) > 0) return false;
     std::thread(fn, arg).detach();
+    return true;
 }
 
 bool web_plat_inflate_raw(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)

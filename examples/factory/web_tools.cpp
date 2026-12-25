@@ -109,6 +109,7 @@ static void tools_timer_cb(lv_timer_t *timer)
     }
     if (now - last_second < 1000) return;
     last_second = now;
+    web_workers_retry();
     for (const web_tool_t *t : TOOLS) {
         if (t->second) t->second(now);
     }

@@ -285,7 +285,7 @@ static void sentinel_second(uint32_t now_ms)
         }
     }
     /* In its own task, also in the simulator: the scan takes 3 s, too long for the UI thread. */
-    if (spawn) web_plat_spawn(scan_task, NULL);
+    if (spawn) web_spawn(scan_task, NULL);
 }
 
 static void sentinel_stop(void)

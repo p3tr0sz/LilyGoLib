@@ -576,13 +576,14 @@ static void spawn_trampoline(void *p)
     vTaskDelete(NULL);
 }
 
-void web_plat_spawn(void (*fn)(void *), void *arg)
+bool web_plat_start_worker(void (*fn)(void *), void *arg)
 {
     spawn_t *s = new spawn_t { fn, arg };
     if (xTaskCreatePinnedToCore(spawn_trampoline, "web_desktop", 12 * 1024, s, 1, NULL, 0) != pdPASS) {
         delete s;
-        fn(arg);                    /* no memory for a task: run here */
+        return false;
     }
+    return true;
 }
 
 bool web_plat_inflate_raw(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len)

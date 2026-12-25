@@ -210,6 +210,9 @@ can't move. In priority order:
    (`web_tools_hw.cpp`, ESP-IDF reports bytes). Costs ~40 B static RAM. **To do on device:** read the
    high-water of each under real load, then trim the create-site stack sizes to the measured peak
    plus a margin. Can't be measured on the simulator (no FreeRTOS tasks; it reports fakes).
+   **Static half (2026-12-25):** `tools/stack_depth.py <function>` reads the worst known call chain
+   from `firmware.elf`, so a stack can be checked against the build before a device run; it is a
+   floor (calls through a computed pointer are counted, not followed). Use both numbers to trim.
 2. **Reserve a contiguous internal pool for the BT controller** so each enable reuses the same block
    instead of carving a fresh hole — fixes the per-cycle largest-block fragmentation (the root cause
    above). A running TLSF heap can't be defragmented (fixed pointers), so reservation is the only lever.

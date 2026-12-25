@@ -147,7 +147,7 @@ static void get_channels(web_req_t *r)
         start = !s_scanning && (s_aps.empty() || tools_epoch() - s_aps_ts > 20);
         if (start) s_scanning = true;
     }
-    if (start) web_plat_spawn(channels_task, NULL);
+    if (start) web_spawn(channels_task, NULL);
     web_resp_json(r, 200, channels_json());
 }
 

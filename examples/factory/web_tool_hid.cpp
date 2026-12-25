@@ -218,7 +218,7 @@ static void run_route(web_req_t *r)
         s_lines = count_lines(text);
     }
     s_stop = false;
-    web_plat_spawn(hid_task, NULL);
+    web_spawn(hid_task, NULL);
     web_plat_log("[web] HID run %s (%d lines)", name.c_str(), count_lines(text));
     web_resp_json(r, 202, "{\"ok\":true}");
 }

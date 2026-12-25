@@ -115,8 +115,9 @@ void web_plat_net_stop(void);
 bool web_plat_ap_info(char *ssid, size_t ssid_len, char *pass, size_t pass_len);
 
 /* ---- desktop self-install (web_desktop.cpp) */
-/* Run fn(arg) on its own task / thread, with room for file and network work. */
-void web_plat_spawn(void (*fn)(void *), void *arg);
+/* Start a task / thread that runs fn(arg) and ends, with room for file and network work.
+ * false: it could not be created. Only web_workers.cpp calls this; everything else uses web_spawn. */
+bool web_plat_start_worker(void (*fn)(void *), void *arg);
 /* Raw DEFLATE (ZIP method 8), whole buffer: the ROM's tinfl on the watch, zlib in the simulator. */
 bool web_plat_inflate_raw(const uint8_t *in, size_t in_len, uint8_t *out, size_t out_len);
 /* Can the watch reach the internet now (joined a network)? */
@@ -131,6 +132,19 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
 /* Serialise access to the SD/SPI bus around one file I/O step (no-op in the simulator). */
 void web_plat_io_lock(void);
 void web_plat_io_unlock(void);
+
+/* ---------------------------------------------------------------- background jobs (web_workers.cpp) */
+/* Run fn(arg) on a worker task, off the caller's thread. At most a few workers exist at once: a
+ * job past that waits for one to finish, so it can start late but always runs. Any thread. */
+void web_spawn(void (*fn)(void *), void *arg);
+/* Start a worker for a job whose worker could not be started earlier. Once a second, UI thread. */
+void web_workers_retry(void);
+typedef struct {
+    int running;    /* worker tasks alive */
+    int waiting;    /* jobs waiting for one */
+    int max;        /* the most workers at once */
+} web_workers_t;
+void web_workers_count(web_workers_t *out);
 
 /* ---------------------------------------------------------------- core services */
 

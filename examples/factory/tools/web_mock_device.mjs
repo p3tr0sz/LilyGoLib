@@ -1364,6 +1364,9 @@ function monitor() {
       heap_internal_free: 40960, heap_internal_largest: 20480, psram_static_fallback: 0 },
     tasks: [ { name: 'loopTask', stack_free: 16384 }, { name: 'web_desktop', stack_free: 7168 },
              { name: 'httpd', stack_free: 3072 } ],
+    workers: { running: 0, waiting: 0, max: 2 },
+    boot: [ { step: 'display', ms: 812, free: 143360, largest: 98304 }, { step: 'hardware', ms: 1490, free: 121000, largest: 90112 },
+            { step: 'ready', ms: 2950, free: 40960, largest: 20480 } ],
   };
 }
 

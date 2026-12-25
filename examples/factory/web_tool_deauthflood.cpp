@@ -198,7 +198,7 @@ static int begin_scan(std::string &error)
         s_scan_running = true;
         s_scan_error[0] = 0;
     }
-    web_plat_spawn(scan_task, NULL);
+    web_spawn(scan_task, NULL);
     return 0;
 }
 

@@ -264,7 +264,7 @@ static void post_scan(web_req_t *r)
         if (!s_running) { web_resp_error(r, 409, "not_running", "start a session first"); return; }
         if (!s_scanning) { s_scanning = true; spawn = true; }
     }
-    if (spawn) web_plat_spawn(wardrive_task, NULL);
+    if (spawn) web_spawn(wardrive_task, NULL);
     web_resp_json(r, 202, "{\"ok\":true}");
 }
 
@@ -343,7 +343,7 @@ bool wardrive_scan_async(void)
         if (!s_running || s_scanning) return false;
         s_scanning = true;
     }
-    web_plat_spawn(wardrive_task, NULL);
+    web_spawn(wardrive_task, NULL);
     return true;
 }
 

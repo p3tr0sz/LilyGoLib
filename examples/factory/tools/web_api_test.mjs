@@ -368,6 +368,14 @@ if (caps.includes('monitor')) {
     Array.isArray(r.json?.tasks) && r.json.tasks.length > 0 &&
     r.json.tasks.every(t => typeof t.name === 'string' && t.name.length > 0 && Number.isInteger(t.stack_free) && t.stack_free >= 0),
     r.json?.tasks);
+  check('monitor reports the web worker tasks within their cap',
+    Number.isInteger(r.json?.workers?.running) && Number.isInteger(r.json.workers.waiting) && r.json.workers.max >= 1 &&
+    r.json.workers.running >= 0 && r.json.workers.running <= r.json.workers.max && r.json.workers.waiting >= 0, r.json?.workers);
+  check('monitor reports internal RAM after each start-up step, in time order',
+    Array.isArray(r.json?.boot) && r.json.boot.length > 0 && r.json.boot.at(-1).step === 'ready' &&
+    r.json.boot.every((b, i, a) => typeof b.step === 'string' && b.step.length > 0 && Number.isInteger(b.ms) &&
+      Number.isInteger(b.free) && Number.isInteger(b.largest) && b.largest <= b.free && (i === 0 || b.ms >= a[i - 1].ms)),
+    r.json?.boot);
   r = await call('GET', '/api/logs');
   check('GET /api/logs', r.status === 200 && Array.isArray(r.json?.lines) && typeof r.json.next === 'number', r.json);
   const next = r.json?.next ?? 0;

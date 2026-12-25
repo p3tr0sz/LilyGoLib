@@ -106,7 +106,10 @@ Each tool has its capability; the desktop shows an app only when the watch lists
 { "uptime_s": 812, "cpu_mhz": 240, "app": "GNSS",
   "battery": { "percent": 76, "charging": false, "mv": 3968, "ma": -85, "temp_c": 27.5, "vbus_mv": 0 },
   "mem": { "heap_free": 182000, "heap_min": 150000, "heap_total": 320000, "psram_free": 6100000, "psram_total": 8388608,
-           "heap_internal_free": 40960, "heap_internal_largest": 20480, "psram_static_fallback": 0 } }
+           "heap_internal_free": 40960, "heap_internal_largest": 20480, "psram_static_fallback": 0 },
+  "tasks": [ { "name": "loopTask", "stack_free": 16384 } ],
+  "workers": { "running": 1, "waiting": 0, "max": 2 },
+  "boot": [ { "step": "display", "ms": 812, "free": 143360, "largest": 98304 } ] }
 ```
 
 `app` is the app open on the watch, `""` on the face or the app list. A value the watch cannot measure is `null`.
@@ -116,6 +119,11 @@ can open. The simulator reports a typical watch's figure.
 `psram_static_fallback` is how many bytes of the firmware's large fixed buffers sit in internal RAM because
 PSRAM could not take them when the watch started. It is `0` on a healthy watch; anything else means that
 much internal RAM is lost to buffers that belong in PSRAM.
+`tasks` lists, per running task, the bytes of its stack that were never used.
+`workers` counts the tasks that run the desktop's background jobs (scans, recordings, downloads): at most
+`max` exist at once, and `waiting` jobs run when one finishes. A job never runs on the HTTP server's own task.
+`boot` is the internal RAM left after each step of the watch's start-up (`ms` since power-on), in order, ending
+with `ready`: compare two builds step by step to see where one of them lost memory.
 
 ### Notifications (`notify`)
 

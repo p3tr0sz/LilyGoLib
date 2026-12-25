@@ -141,7 +141,20 @@ but every one needs the watch to confirm.
 Done when: opening and closing Walkie with Wi-Fi off leaves internal RAM within a few hundred
 bytes of where it started, and the Wi-Fi tile is correct throughout.
 
-### Step 2: bound the web workers
+### Step 2: bound the web workers — done in the simulator (2026-12-25), not run on a watch
+
+What was built (`web_workers.cpp` over `lifecycle/background_jobs.h`): at most two worker tasks
+exist at once. A job past that waits and runs on a worker that has finished its own job, so the
+ten call sites did not change (`web_spawn` replaces `web_plat_spawn`). A job whose worker could not
+be created waits too and is retried once a second; it never runs on the caller's stack. Waiting was
+chosen over answering "busy" because each caller has already marked itself running by the time it
+spawns; a refusal would need an undo at every call site. `/api/monitor` reports `workers`
+(`running`, `waiting`, `max`). Verified: host tests (cap, order, failed start, threads), and the
+API suite passes on a simulator whose first three worker starts fail (`TWATCH_SIM_WORKER_FAIL=3`).
+Left: trimming the 12 KB from a device high-water mark; `tools/stack_depth.py` gives the known
+chains (2.6 to 4 KB for the scans, see below).
+
+The original plan, for reference:
 
 - Cap concurrent workers (one, or two if a measured case needs it). Further requests answer
   "busy" instead of spawning.
@@ -191,6 +204,26 @@ Confirm on the watch whether the receiver draws power with no GNSS app open. If 
 3. Activity manager step 1 (read-only list): from then on the watch shows what takes the most.
 4. Steps 4 and 5 above, alongside activity manager steps 2 and 3.
 5. Stack trimming and the Bluetooth block reservation, sized from the measurements.
+
+## Tools added on 2026-12-25
+
+- **Start-up marks** (`lifecycle/boot_marks.h`): internal RAM after each step of `setup()`, logged
+  once start-up is done and listed in `/api/monitor` (`boot`). Two builds can be compared step by
+  step, which is how a build that boots with less memory is traced to the step that took it.
+- **`tools/stack_depth.py`**: worst known stack use of a function and what it calls, read from
+  `firmware.elf` (frame sizes from `entry`, direct calls and long calls through a literal, the
+  precompiled libraries included). Calls through a computed pointer are counted and not followed,
+  so the result is a floor. On the 2026-12-01 build: Wi-Fi scan workers about 4.0 KB, BLE scan
+  2.6 KB, recorder 3.2 KB, HID 2.9 KB, desktop install 3.5 KB, `httpd` 2.2 KB, and the wardrive
+  worker 7.2 KB of its 12 KB.
+- The wardrive figure came from `hw_get_gps_info()`: a 3.8 KB frame, because it built a
+  `gps_params_t` (about 1.9 KB) on the stack and copied it. It now clears the caller's struct in
+  place: the frame is 2.1 KB (what is left is the satellite list it reads) and the wardrive worker's
+  known chain is 5.5 KB. It runs on the UI thread as well, so the loop task gains the same headroom.
+- Not taken from the comparison with other firmwares: restarting into a single app on a clean
+  heap. The 2026-12-24 numbers above (largest block 59 KB after three Bluetooth cycles) do not
+  show the fragmentation that would justify a restart per app; "Restart watch" in the activity
+  manager covers the case if it comes back.
 
 ## What this audit did not cover
 
