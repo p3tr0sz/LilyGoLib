@@ -93,8 +93,9 @@ Questions for the user in the morning:
   review (threads), while `unit/app-memory` is merged into it. The design: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. The
-  checks run once for it and `unit/app-memory` together, with watch and pager, results in `main/checks/qr-code+app-memory/`.
+- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. All
+  checks for it and `unit/app-memory` together passed, with watch and pager (`main/checks/qr-code+app-memory/`). One picture,
+  Scripts, was shifted to the side once and equal in six repeats: probably a late back swipe of the app before it.
 - `unit/test-tools`: all five parts are committed: the host tests compile only what changed (main script 123 s before,
   45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
   `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
@@ -130,8 +131,7 @@ Next, in this order:
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
-7. Small unit, right after `unit/contract` is merged: a check in `ui_kit/` that only compares pointers takes the place of
-   every `lv_obj_is_valid()`, and the structure check refuses that name.
+7. Done: `ui_exists()` in place of `lv_obj_is_valid()`.
 8. Merge `unit/wifi`, then try it on the watch, see "Open checks".
 
 ## Rules for the work
@@ -188,10 +188,10 @@ Next, in this order:
 | 1 | Monitor screens for memory | Reviewed, findings being fixed, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
-| 2 | Declared buffers and need | Merged, checks running |
+| 2 | Declared buffers and need | Done |
 | 2 | One owner per shared part | In review, `unit/owners` |
 | 2 | Exclusive mode | Open |
-| 3 | QR Code | Merged, checks running |
+| 3 | QR Code | Done |
 | 3 | BLE Scanner | In progress, `unit/ble-scanner` |
 | 3 | The other apps | Open |
 
@@ -207,6 +207,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Memory tracking, cb05865 | 4,455,525 | 114,600 | not built | not built |
 | Web log, 13ffdb4 | 4,456,005 | 114,592 | not built | not built |
 | App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
+| QR Code and app memory, 5e45170 | 4,478,741 | 113,416 | 3,097,453 | 95,396 |
 
 ## Contract changes
 
@@ -285,12 +286,8 @@ With a real card: none yet.
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
   refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
-- **`lv_obj_is_valid()` is not safe on the watch.** In LVGL 9.6 it is another name for `lv_obj_is_in_widget_tree()`, which
-  reads the widget it is asked about; 9.5, in the simulator, only compares pointers. Asked about a deleted widget it reads
-  freed memory and can answer "valid", so the code goes on with a widget that is gone. Read in both sources, and seen by
-  the address checker in a test of `unit/contract`. About 40 calls in `ui_tools.cpp`, `ui_navigation.cpp`,
-  `ui_watch_pages.cpp`, `ui_gnss.cpp`, `ui_ws2812.cpp` and `ui_wireless.cpp`; not checked which of them can get a deleted
-  widget. Older than this work.
+- `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
+  check refuses the old name.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
 - **The watch can hang for 20 s and restart when a Bluetooth app opens while the desktop transfers a file.** The UI thread holds
