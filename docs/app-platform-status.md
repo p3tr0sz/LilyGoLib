@@ -39,7 +39,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   `hold_rows_test.mjs` failed one of its checks once ("Power off: ready for a hold after a swipe: the screen changed") and
   then passed three times, twice of them on an equally busy Mac: cause unknown, look into it if it happens again. The reviewer's probes are in `review-tests/web-log/`.
 - `unit/contract`: **merged** (dc8885b, up to 3d8035f). Checks after the merge, in `main/checks/contract/`: host and LVGL
-  tests, API and UI tests on simulator and mock pass, watch build done, pager build running. Two tests were corrected: the API
+  tests, API and UI tests on simulator and mock pass, watch and pager builds done. Two tests were corrected: the API
   test expected ids in the log, and the UI test sent Presence its frames before sensing had started (4 failures once, on a
   very busy Mac). Five screenshots differ, all by decision: BLE Scanner, Sensor, and the title of WiFi Sniffer. They are the
   new "before" pictures, the old ones are in `baseline/screens-before-contract/`. Its last serious finding, closing an app while PSRAM is used up, is not solved in it on
@@ -52,16 +52,16 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 - `unit/app-memory`: declared buffers and declared need, allocated after the resources are taken, freed after the page is
   deleted; 64 KB kept back for closing; and an app opens only with 64 KB of room for its page. All seven findings of the
   review of 426c89d are fixed (b616303), and `feat/app-platform` is merged into it (3485e8a): host tests, 82 LVGL tests on both
-  versions, API 572 on the simulator and 430 on the mock pass. The same reviewer checks what is new since 426c89d, nothing
-  serious so far. Then watch and pager builds, once. Tests in `review-tests/app-memory/`.
+  versions, API 572 on the simulator and 430 on the mock pass. The same reviewer checked what is new since 426c89d:
+  nothing serious, two small points are being fixed. Next to merge. Tests in `review-tests/app-memory/`.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
   Written (2e67e7e): 520 + 31 host tests, API 590 and 426, UI 202 pass; no race in its code under the thread sanitizer. In
   review (threads), while `unit/app-memory` is merged into it. The design: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **ready**, two reviews, read by the coordinator. `feat/app-platform` and the follow-ups of
-  `unit/contract` are merged into it (8a167c3); it is merged when the pager build of `unit/contract` is through. Not run yet: mock tests,
-  pager build, screenshots of the other apps; they come with the checks after the merge.
+- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. Before the
+  merge 102 LVGL tests passed on both versions. The checks after the merge are running, results in `main/checks/qr-code/`;
+  the pager build comes with the next merge.
 - `unit/test-tools`: all five parts are committed: the host tests compile only what changed (main script 123 s before,
   45 s from scratch, 7 s with nothing changed, measured on a busy Mac), types of the same name are refused,
   `run_checks.sh` finds the tests by itself, `run_app_tests.sh <id>` runs one app alone, the structure check refuses
@@ -80,7 +80,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 Next, in this order:
 
-1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
+1. All checks of `unit/qr-code` after its merge.
 2. Finish, review and merge `unit/monitor`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
@@ -143,11 +143,11 @@ Next, in this order:
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | Reviewed, findings being fixed, `unit/monitor` |
 | 2 | App contract: interfaces in `core/app/` | Done |
-| 2 | Registry, shell, adapter, ids | Merged, checks running |
-| 2 | Declared buffers and need | In review, `unit/app-memory` |
+| 2 | Registry, shell, adapter, ids | Done |
+| 2 | Declared buffers and need | Reviewed, next to merge, `unit/app-memory` |
 | 2 | One owner per shared part | In review, `unit/owners` |
 | 2 | Exclusive mode | Open |
-| 3 | QR Code | Ready to merge, `unit/qr-code` |
+| 3 | QR Code | Merged, checks running |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -161,7 +161,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Press-and-hold fix, 41cc272 | 4,439,881 | 113,808 | not built | not built |
 | Memory tracking, cb05865 | 4,455,525 | 114,600 | not built | not built |
 | Web log, 13ffdb4 | 4,456,005 | 114,592 | not built | not built |
-| App contract, dc8885b | 4,473,273 | 113,656 | building | building |
+| App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
 
 ## Contract changes
 
