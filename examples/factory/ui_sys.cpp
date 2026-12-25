@@ -472,7 +472,7 @@ static void ui_style_cb(lv_event_t *e)
     hw_set_user_setting(local_param);
 }
 
-#if defined(ARDUINO_T_WATCH_S3_ULTRA) || !defined(ARDUINO)
+#if defined(ARDUINO_T_WATCH_S3_ULTRA)
 /* The draw buffer is taken once at boot, so the choice applies after a restart. */
 static void display_speed_cb(lv_event_t *e)
 {
@@ -693,7 +693,7 @@ static bool run_sys_deferred_step()
         }
         ui_create_card_picker(sys_deferred_card, SYS_ICON(LV_SYMBOL_IMAGE), "UI Style",
                               style_options, ui_style_idx_local, ui_style_cb);
-#if defined(ARDUINO_T_WATCH_S3_ULTRA) || !defined(ARDUINO)
+#if defined(ARDUINO_T_WATCH_S3_ULTRA)
         /* Faster drawing costs internal RAM that Wi-Fi and Bluetooth start from. */
         ui_create_card_picker(sys_deferred_card, SYS_ICON(LV_SYMBOL_CHARGE), "Display speed",
                               display_speed_options(), display_speed_option_of(display_speed_saved()),
