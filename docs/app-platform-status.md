@@ -23,7 +23,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 ## Now
 
-- `unit/memory`: written, reviewed twice, the findings of the second review are being fixed. Then a third review.
+- `unit/memory`: written, reviewed twice, all findings fixed. Third review going on.
 - `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
   review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
 - `unit/hold`: a fix for the hold bug, see "Known problems". Written, first review going on.
@@ -42,6 +42,10 @@ Next, in this order:
 4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
 5. Declared buffers, declared need, exclusive mode, one owner per shared part.
+6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
+   build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
+   once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
+7. Wi-Fi that does not get back on the network, see "Open checks".
 
 ## Rules for the work
 
@@ -139,7 +143,9 @@ With a real card: none yet.
 
 ## Review findings not fixed
 
-None yet.
+- `unit/memory`: with no memory left at all, a `throw` anywhere in the firmware still restarts the watch, because the
+  C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
+  a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
 
 ## Known problems found on the way
 
