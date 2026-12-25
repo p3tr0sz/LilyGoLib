@@ -15,6 +15,7 @@
 #include "lifecycle/platform/ui_resource_notice.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
+#include "shell/app_grid_label.h"
 #include "shell/app_host.h"
 #include <thread>
 #include <math.h>
@@ -796,41 +797,11 @@ static bool grid_is_240_square(uint32_t w, uint32_t h)
     return w <= 240 && h <= 240;
 }
 
-/* What fits under an icon on a 240 px screen, for the apps whose name does not. */
-static const struct {
-    const char *id;
-    const char *name;
-} grid_short_names[] = {
-    { "recorder", "Record" },
-    { "display-test", "Display" },
-    { "i2c-scan", "I2C" },
-    { "clock-tools", "Clock" },
-    { "sd-card", "SD" },
-    { "files", "Files" },
-    { "usb-disk", "USB" },
-    { "settings", "Set" },
-    { "wifi-analyzer", "Analyzer" },
-    { "wifi-tools", "Tools" },
-    { "keyboard", "Keys" },
-    { "net-radio", "NetRadio" },
-    { "music-eyes", "Eyes" },
-    { "i2s-test", "I2S" },
-    { "nfc-card", "Card" },
-    { "ble-scan", "BLE" },
-    { "ble-hid", "HID" },
-    { "trackball", "Ball" },
-    { "track-log", "Track" },
-    { "lorawan", "WAN" },
-    { "qr-code", "QR" },
-};
-
-static const char *grid_app_name(const AppDescription &app)
+static int32_t grid_text_width(const char *text)
 {
-    if (!grid_compact_240) return app.name;
-    for (const auto &shorter : grid_short_names) {
-        if (strcmp(app.id, shorter.id) == 0) return shorter.name;
-    }
-    return app.name;
+    lv_point_t size;
+    lv_text_get_size(&size, text, &lv_font_montserrat_12, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return size.x;
 }
 
 /* ── Create a single grid icon with name below ── */
@@ -881,7 +852,7 @@ static lv_obj_t *create_grid_icon(lv_obj_t *parent, const AppDescription &app,
 
     /* Name label — use the full grid cell; truncate only when the name still does not fit. */
     lv_obj_t *lbl = lv_label_create(cont);
-    lv_label_set_text(lbl, grid_app_name(app));
+    lv_label_set_text(lbl, app_grid_label(app, cell_width, grid_text_width));
     lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
     lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
