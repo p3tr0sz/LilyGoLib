@@ -3061,9 +3061,10 @@ bool hw_get_gps_info(gps_params_t &param)
         interval = millis() + 1000;
     }
 
-    gps_params_t next = {};
-    next.nmea_to_serial = nmea_to_serial;
-    param = next;
+    /* Cleared in place: a temporary gps_params_t is about 1.9 KB of stack, and this runs on
+     * the web worker tasks too (tools/stack_depth.py: this frame was 3.8 KB, now 2.1 KB). */
+    memset(&param, 0, sizeof(param));
+    param.nmea_to_serial = nmea_to_serial;
     param.pps = pps;
 
 
