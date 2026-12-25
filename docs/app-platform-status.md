@@ -49,6 +49,10 @@ Next, in this order:
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
 - Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
   cases, the reviewer looks for missing ones, and a unit without them is not merged.
+- Every agent reports to the coordinator about every 5 minutes, in at most 5 lines: done, doing now, test and build
+  results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
+  the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
+  5-minute check, and removes the check when no agent is running.
 - After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
   The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
 - No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card
