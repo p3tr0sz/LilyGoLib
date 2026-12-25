@@ -184,7 +184,9 @@ close does nothing until an app is opened again.
 
 1. **Once per opening:** the page lets go of focus and touch, the app is destroyed, its page removed, its resources
    given back and the launcher shown, in this order and exactly once, whichever way it closes: back, a button of the
-   app, the shell, or a failed start.
+   app, the shell, or a failed start. Letting go needs no memory, because the app may go for the very reason that
+   there is none, and gives its own back only when it is destroyed. Deleting the page after that can still need a
+   little: that is LVGL's own, in both versions in use, and the memory the app has just given back is there for it.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it

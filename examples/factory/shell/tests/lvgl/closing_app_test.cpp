@@ -147,6 +147,21 @@ TEST(closing_after_a_build_that_failed_with_a_focused_field)
     EXPECT_EQ(open.stage.stopped, 1);
 }
 
+/* LVGL puts that list on the screen, not on the page. */
+TEST(closing_with_a_finger_on_the_open_list_of_a_dropdown)
+{
+    OpenApp open;
+    s_app->open_a_dropdown();
+    open.stage.screen.run(50);
+    lv_area_t list;
+    lv_obj_get_coords(s_app->dropdown_list, &list);
+    open.stage.screen.press(open.stage.screen.finger, list.x1 + 20, list.y1 + 20);
+    EXPECT_TRUE(lv_obj_has_state(s_app->dropdown_list, LV_STATE_PRESSED));
+    s_heard.alive.clear();
+    open.close();
+    EXPECT_TRUE(s_heard.while_alive(LV_EVENT_INDEV_RESET) > 0);
+}
+
 /* The shell's message has its own group, which is the default one until the message is closed. */
 TEST(closing_while_a_message_has_the_focus)
 {
@@ -154,7 +169,11 @@ TEST(closing_while_a_message_has_the_focus)
     lv_group_focus_obj(s_app->button);          /* the field would get the focus once this is deleted */
     lv_group_t *message_group = lv_group_create();
     lv_group_set_default(message_group);
+    lv_obj_t *message_button = lv_button_create(lv_layer_top());
+    EXPECT_TRUE(lv_obj_has_state(message_button, LV_STATE_FOCUSED));
     open.close();
+    EXPECT_TRUE(lv_obj_has_state(message_button, LV_STATE_FOCUSED));
+    lv_obj_delete(message_button);
     lv_group_delete(message_group);
 }
 #endif /* LVGL_HOST_TEST */
