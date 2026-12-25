@@ -11,10 +11,14 @@
 
 #include <stdint.h>
 
+/* The values are what display.json holds, so they never change: a watch keeps
+ * its saved choice across a firmware update. A new speed takes the next number,
+ * wherever the picker lists it. */
 typedef enum {
-    DISPLAY_SPEED_FAST = 0,     /* 68-row strips in internal RAM (55.8 KB on the Ultra) */
-    DISPLAY_SPEED_BALANCED,     /* 42-row strips in internal RAM (34.4 KB) */
-    DISPLAY_SPEED_SAVE_MEMORY,  /* strips in PSRAM: no internal RAM, slowest */
+    DISPLAY_SPEED_FAST = 0,         /* 68-row strips in internal RAM (55.8 KB on the Ultra) */
+    DISPLAY_SPEED_BALANCED = 1,     /* 42-row strips in internal RAM (34.4 KB) */
+    DISPLAY_SPEED_SAVE_MEMORY = 2,  /* strips in PSRAM: no internal RAM, slowest */
+    DISPLAY_SPEED_EXTRA_FAST = 3,   /* 84-row strips in internal RAM (68.9 KB): about 5% quicker than Fast */
     DISPLAY_SPEED_COUNT,
 } display_speed_t;
 
@@ -33,8 +37,11 @@ uint16_t display_speed_boot_rows(void);
  * free and the screen draws slower than the setting says: that goes in the log. */
 void display_speed_boot_granted(uint16_t rows);
 
-/* "Fast\nBalanced\nSave memory", for a picker. */
+/* The picker's lines, fastest first: "Extra fast\nFast\nBalanced\nSave memory".
+ * A line's place in the list is not its saved value: the two below convert. */
 const char *display_speed_options(void);
+uint8_t display_speed_option_of(display_speed_t speed);
+display_speed_t display_speed_at_option(uint32_t option);  /* Fast for a line that is not there */
 
 #if defined(LILYGO_DISP_PERF)
 /* Measuring builds only: boot with exactly this many rows until another speed is
