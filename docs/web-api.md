@@ -132,13 +132,13 @@ with `ready`: compare two builds step by step to see where one of them lost memo
 | `GET /api/memory` | paired | see below. `503 busy` when the watch has no memory left for the report itself |
 
 ```json
-{ "free": 57344, "largest": 46080,
+{ "uptime_s": 28981, "free": 57344, "largest": 46080,
   "failures": [ { "size": 4096, "caps": 2052, "function": "heap_caps_malloc", "task": "wifi", "app": "BLE Scanner",
                   "uptime_ms": 812345, "free": 31200, "largest": 3800 } ],
   "dropped": 0,
   "apps": [ { "app": "BLE Scanner", "opens": 3, "refusals": 1, "failures": 1, "counted": 2,
               "last_free": -48, "worst_free": -312, "last_largest": 0, "worst_largest": -1024 } ],
-  "history": { "every_s": 60, "free_kb": [55, 57], "largest_kb": [43, 45] } }
+  "history": { "every_s": 60, "at_s": [0, 60, 28860, 28920], "free_kb": [55, 57, 40, 41], "largest_kb": [43, 45, 20, 21] } }
 ```
 
 All figures are internal RAM, in bytes unless the name says otherwise.
@@ -151,7 +151,10 @@ All figures are internal RAM, in bytes unless the name says otherwise.
 - `apps`: since the watch started, the app with the worst change in `free` first. A change is what was there 15 s after the
   app closed, less what was there before it opened: negative is RAM that did not come back. It is `counted` only when
   nothing else opened in those 15 s and nothing was still settling when the app opened (start-up counts as settling).
-- `history`: oldest first, one figure a minute for the last 24 hours, lost on restart.
+- `history`: oldest first, a sample every `every_s` seconds while the watch is awake, the last 1440 (24 waking hours), lost
+  on restart. `at_s` is when each was taken, in seconds since the watch started, on a clock that also counts sleep:
+  `uptime_s - at_s[i]` is how long ago it was. Two samples further apart than about a minute are a gap in which the watch
+  slept. `uptime_ms` of a failure is the same clock, but starts again after 49 days.
 
 When the largest block falls under the 20 KB Bluetooth needs, the watch raises one notification ("Memory is low"), and
 again only after it recovered to 24 KB.

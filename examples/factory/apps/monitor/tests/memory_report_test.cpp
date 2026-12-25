@@ -25,8 +25,8 @@ TEST(report_of_a_watch_that_just_started)
 {
     const std::string json = memory_report_json({});
     EXPECT_STREQ(json.c_str(),
-                 "{\"free\":0,\"largest\":0,\"failures\":[],\"dropped\":0,\"apps\":[],"
-                 "\"history\":{\"every_s\":60,\"free_kb\":[],\"largest_kb\":[]}}");
+                 "{\"uptime_s\":0,\"free\":0,\"largest\":0,\"failures\":[],\"dropped\":0,\"apps\":[],"
+                 "\"history\":{\"every_s\":60,\"at_s\":[],\"free_kb\":[],\"largest_kb\":[]}}");
 }
 
 TEST(report_lists_a_failure_with_names_that_need_escaping)
@@ -52,11 +52,14 @@ TEST(report_puts_the_app_that_lost_most_first)
                           "\"worst_free\":-2048,\"last_largest\":0,\"worst_largest\":0}") != std::string::npos);
 }
 
-TEST(report_gives_the_history_in_whole_kilobytes)
+TEST(report_gives_the_history_in_whole_kilobytes_with_its_times)
 {
     MemorySnapshot memory;
-    memory.history = { { 40960, 20480 }, { 40959, 1023 } };
-    EXPECT_TRUE(memory_report_json(memory).find("\"free_kb\":[40,39],\"largest_kb\":[20,0]") != std::string::npos);
+    memory.uptime_s = 28920;
+    memory.history = { { 60, 40960, 20480 }, { 28860, 40959, 1023 } };
+    const std::string json = memory_report_json(memory);
+    EXPECT_TRUE(json.find("{\"uptime_s\":28920,") == 0);
+    EXPECT_TRUE(json.find("\"at_s\":[60,28860],\"free_kb\":[40,39],\"largest_kb\":[20,0]") != std::string::npos);
 }
 
 TEST(report_of_a_full_day_takes_no_more_room_than_it_says)
@@ -65,7 +68,7 @@ TEST(report_of_a_full_day_takes_no_more_room_than_it_says)
     memory.failures.assign(16, { { UINT32_MAX, UINT32_MAX, "heap_caps_malloc", "a task's name..", UINT32_MAX },
                                  "an app with a very long name...", { UINT32_MAX, UINT32_MAX } });
     memory.apps.assign(64, row("an app with a very long name...", INT32_MIN, INT32_MIN));
-    memory.history.assign(RamHistory::kSamples, { 999 * 1024, 999 * 1024 });
+    memory.history.assign(RamHistory::kSamples, { UINT32_MAX, 999 * 1024, 999 * 1024 });
     const PeakMemory peak;
     const std::string json = memory_report_json(memory);
     EXPECT_TRUE(json.size() > 20000);

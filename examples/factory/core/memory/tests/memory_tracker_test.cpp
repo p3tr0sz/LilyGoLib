@@ -117,6 +117,20 @@ TEST(tracker_samples_once_a_minute)
     EXPECT_EQ(watch.tracker.snapshot().history.size(), 4u);        /* at 0, 1, 2 and 3 minutes */
 }
 
+TEST(tracker_samples_show_a_night_of_sleep_as_a_gap)
+{
+    constexpr uint32_t kNight = 8 * 3600;
+    Watch watch;
+    watch.run_for(61000);                                /* at 0 and 60 s, then the loop stands still */
+    watch.now_ms = 60000 + kNight * 1000;
+    watch.run_for(61000);
+    const MemorySnapshot memory = watch.tracker.snapshot();
+    std::vector<uint32_t> at_s;
+    for (const RamSample &sample : memory.history) at_s.push_back(sample.at_s);
+    EXPECT_TRUE(at_s == (std::vector<uint32_t>{ 0, 60, 60 + kNight, 120 + kNight }));
+    EXPECT_EQ(memory.uptime_s, 120 + kNight);
+}
+
 TEST(tracker_keeps_the_last_failures_and_reports_the_dropped)
 {
     Watch watch;

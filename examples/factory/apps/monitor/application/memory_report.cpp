@@ -80,6 +80,7 @@ std::string history_json(const std::vector<RamSample> &history)
 {
     std::string json = "{";
     add(json, "every_s", std::to_string(RamHistory::kSampleEverySeconds));
+    add(json, "at_s", list_json(history, [](const RamSample &s) { return std::to_string(s.at_s); }));
     add(json, "free_kb", list_json(history, [](const RamSample &s) { return std::to_string(s.free / 1024); }));
     add(json, "largest_kb", list_json(history, [](const RamSample &s) { return std::to_string(s.largest / 1024); }));
     return json + "}";
@@ -94,6 +95,7 @@ std::string memory_report_json(const MemorySnapshot &memory)
         return a.worst_free != b.worst_free ? a.worst_free < b.worst_free : a.worst_largest < b.worst_largest;
     });
     std::string json = "{";
+    add(json, "uptime_s", std::to_string(memory.uptime_s));
     add(json, "free", std::to_string(memory.now.free));
     add(json, "largest", std::to_string(memory.now.largest));
     add(json, "failures", list_json(memory.failures, failure_json));

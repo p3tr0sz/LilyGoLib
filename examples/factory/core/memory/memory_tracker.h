@@ -15,6 +15,7 @@
 #include "ram_ledger.h"
 #include "rotating_log.h"
 #include "stopwatch.h"
+#include "uptime.h"
 
 #include <cstdint>
 #include <memory>
@@ -88,6 +89,7 @@ private:
 
     Probe probe_;
     MemoryListener &listener_;
+    Uptime uptime_;
     FailureRing ring_;
     RamLedger ledger_;
     RamHistory history_;

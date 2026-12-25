@@ -46,8 +46,11 @@ async function testReport(call, check) {
   const m = r.json;
   check('GET /api/memory', r.status === 200 && Number.isInteger(m?.free) && m.largest <= m.free &&
     Array.isArray(m.failures) && Number.isInteger(m.dropped) && Array.isArray(m.apps), m);
-  check('memory history: one figure a minute for both, at most a day', m?.history?.every_s === 60 &&
-    m.history.free_kb.length === m.history.largest_kb.length && m.history.free_kb.length <= 1440, m?.history);
+  const { every_s, at_s = [], free_kb, largest_kb } = m?.history ?? {};
+  check('memory history: each sample has a time and both figures, at most a day of them', every_s === 60 && at_s.length > 0 &&
+    at_s.length <= 1440 && free_kb?.length === at_s.length && largest_kb?.length === at_s.length, m?.history);
+  check('memory history: the times go up to now', at_s.every((at, i) => Number.isInteger(at) && (i === 0 || at >= at_s[i - 1] + 59)) &&
+    Number.isInteger(m?.uptime_s) && at_s.at(-1) <= m.uptime_s, { uptime_s: m?.uptime_s, at_s });
   check('memory: POST is not a route', (await call('POST', '/api/memory', {})).status === 404);
 }
 

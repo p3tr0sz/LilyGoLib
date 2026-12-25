@@ -1,7 +1,9 @@
 /**
  * @file  ram_history.h
- * @brief The last 24 hours of internal RAM, one sample a minute, lost on restart. 11.5 KB, taken in one piece
- *        by the first sample (PSRAM on the watch: every block this large goes there).
+ * @brief The last 24 waking hours of internal RAM, one sample a minute, lost on restart. 17 KB, taken in one
+ *        piece by the first sample (PSRAM on the watch: every block this large goes there).
+ *
+ * Nobody samples while the watch sleeps, so each sample has its time: a gap between two is sleep.
  */
 #pragma once
 
@@ -12,6 +14,7 @@
 #include <memory>
 
 struct RamSample {
+    uint32_t at_s;             /* seconds since the start (uptime.h) */
     uint32_t free;
     uint32_t largest;
 };
@@ -23,7 +26,7 @@ public:
 
     /* Past kSamples the oldest is overwritten. Without memory for the samples this keeps nothing, and the
      * next add() tries again. */
-    void add(internal_ram_t ram);
+    void add(uint32_t at_s, internal_ram_t ram);
 
     size_t size() const { return size_; }
     /* i from 0 (oldest) to size() - 1 (newest). */

@@ -39,7 +39,8 @@ bool MemoryTracker::Interval::due(uint32_t now_ms)
 
 MemoryTracker::MemoryTracker(Probe probe, MemoryListener &listener, const MemoryLimits &limits)
     : probe_(probe), listener_(listener), ledger_(limits.settle_ms), alarm_(limits.low_level, limits.low_margin),
-      room_to_tell_(limits.room_to_tell), drain_(kDrainEveryMs), check_(kCheckEveryMs), minute_(RamHistory::kSampleEverySeconds * 1000)
+      room_to_tell_(limits.room_to_tell), drain_(kDrainEveryMs), check_(kCheckEveryMs),
+      minute_(RamHistory::kSampleEverySeconds * 1000)
 {
 }
 
@@ -71,8 +72,9 @@ void MemoryTracker::app_closed()
 
 void MemoryTracker::poll(uint32_t now_ms)
 {
+    const uint32_t uptime_s = uptime_.seconds(now_ms);
     if (minute_.due(now_ms)) {
-        history_.add(probe_());
+        history_.add(uptime_s, probe_());
         file_lines_left_ = kFileLinesPerMinute;
     }
     if (drain_.due(now_ms)) write_down_failures();
@@ -142,6 +144,7 @@ void MemoryTracker::keep(const MemoryFailure &failure)
 MemorySnapshot MemoryTracker::snapshot() const
 {
     MemorySnapshot out;
+    out.uptime_s = uptime_.seconds();
     out.now = probe_();
     out.failures = recent_;
     out.dropped = ring_.dropped();
