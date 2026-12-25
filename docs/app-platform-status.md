@@ -57,13 +57,20 @@ Next, in this order:
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
-- **Review until nothing is found.** This holds for every unit, and for every session:
-  1. A reviewer that did not write the unit reports its findings.
-  2. An agent fixes all of them, minor ones too, each bug with a test that fails without the fix.
-  3. A new reviewer checks the fixes and then the whole unit again.
-  4. Repeat 2 and 3 until a review reports no findings. Only then is the unit merged.
+- **Review, fix, merge.** This holds for every unit, and for every session (made faster by the user on 2026-12-25):
+  1. A reviewer that did not write the unit reports its findings, each as serious, minor, or older than the unit.
+     Serious: a crash, lost data, wrong behaviour a person can notice, or a break of the contract or the structure rules.
+  2. An agent fixes all serious and minor ones, each bug with a test that fails without the fix.
+  3. After serious findings a new reviewer checks the fixes and the whole unit again. After minor ones only, the
+     coordinator checks the fixes against the list, runs all checks and merges, without another review.
+  4. A fault that is older than the unit goes to "Known problems" and gets a small unit of its own later. It does not
+     hold up the merge, unless the unit makes it worse.
   A finding is never dropped silently. If it is wrong or cannot be fixed in the unit, the reason is written below under
   "Review findings not fixed" and the user is told; the next reviewer gets that list.
+- Depth of a review: deliberate faults and tests on several boards for the contract, memory, closing and shared services.
+  For an ordinary app: read the diff, run its tests, a handful of faults in its own logic.
+- One firmware build at a time on this machine. Watch and pager are built at the end of a unit, not after each commit.
+- Work that does not depend on a unit still in review starts right away.
 - Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
   cases, the reviewer looks for missing ones, and a unit without them is not merged.
 - New agents run with raised thinking effort, set explicitly when they are started: high for implementers, extra high
