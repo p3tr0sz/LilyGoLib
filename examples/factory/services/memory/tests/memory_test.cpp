@@ -6,6 +6,7 @@
  */
 #include "tools/host_test.h"
 
+#include "core/memory/bluetooth_need.h"
 #include "core/memory/tests/allocation_control.h"
 #include "core/memory/tests/temporary_folder.h"
 #include "memory_fakes.h"
@@ -34,6 +35,13 @@ TEST(service_writes_failures_of_start_up_to_flash_and_the_log)
     EXPECT_TRUE(s_logged.find("alloc failed: 4096 bytes") == 0);
     EXPECT_TRUE(contents_of(file) == s_logged + "\n");
     remove(file.c_str());
+}
+
+TEST(service_does_not_warn_while_bluetooth_can_still_start)
+{
+    test_platform_set_ram(50000, kBluetoothLargestBlock);
+    run_for(5000);
+    EXPECT_TRUE(s_warned.empty());
 }
 
 TEST(service_warns_in_words_when_the_largest_block_is_too_small)

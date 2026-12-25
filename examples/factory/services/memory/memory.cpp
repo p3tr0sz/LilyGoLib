@@ -4,6 +4,7 @@
  */
 #include "memory.h"
 
+#include "core/memory/bluetooth_need.h"
 #include "core/memory/memory_tracker.h"
 #include "failure_log_opener.h"
 #include "memory_platform.h"
@@ -17,8 +18,6 @@ namespace {
  * exits after 10 s without sound (lifecycle/platform/audio_worker.h, 16 KB), and Wi-Fi rejoining after a
  * pause, a few seconds. */
 constexpr uint32_t kSettleMs = 15 * 1000;
-/* Bluetooth is refused under this (BLE_MIN_LARGEST_INTERNAL in ble_guard.cpp). */
-constexpr size_t kBluetoothNeeds = 20 * 1024;
 constexpr size_t kRecoveredBy = 4 * 1024;
 
 class Findings final : public MemoryListener {
@@ -36,7 +35,7 @@ public:
         char text[128];
         snprintf(text, sizeof(text), "Bluetooth may not start: %u KB in one piece, it needs %u KB. "
                  "Restarting the watch frees memory.", (unsigned)(now.largest / 1024),
-                 (unsigned)(kBluetoothNeeds / 1024));
+                 (unsigned)(kBluetoothLargestBlock / 1024));
         callbacks_.memory_low("Memory is low", text);
     }
 
@@ -47,7 +46,7 @@ private:
 /* Static, not made on first use: a failing malloc() on another task must never be what constructs it. In
  * internal RAM: its ring is written while PSRAM may be the thing that fails. */
 Findings s_findings;
-MemoryTracker s_tracker(internal_ram_now, s_findings, { kSettleMs, kBluetoothNeeds, kRecoveredBy });
+MemoryTracker s_tracker(internal_ram_now, s_findings, { kSettleMs, kBluetoothLargestBlock, kRecoveredBy });
 
 FailureLogOpener s_failure_log;      /* from poll(), not begin(): flash is mounted later in setup() */
 

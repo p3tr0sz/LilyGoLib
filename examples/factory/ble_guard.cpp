@@ -4,6 +4,8 @@
  */
 #include "ble_guard.h"
 
+#include "core/memory/bluetooth_need.h"
+
 #include <stdarg.h>
 #include <stdio.h>
 
@@ -30,7 +32,7 @@
  * rebooting. (Heap fragmentation still shrinks the largest block per open/close cycle — see
  * the Memory headroom roadmap; this guard refuses gracefully before it bites.) */
 #define BLE_MIN_FREE_INTERNAL      (40 * 1024)
-#define BLE_MIN_LARGEST_INTERNAL   (20 * 1024)
+#define BLE_MIN_LARGEST_INTERNAL   kBluetoothLargestBlock
 #define BLE_MIN_LARGEST_DMA        (12 * 1024)
 
 static uint32_t s_generation = 0;
