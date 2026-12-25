@@ -14,6 +14,9 @@ FILES = {
     "apps/qr/domain/code.h": "",
     "apps/qr/ui/screen.h": "",
     "apps/other/domain/thing.h": "",
+    "apps/other/ui/screen.h": "",
+    "ui_kit/tests/lvgl/scripted_screen.h": "",
+    "shell/app_host.h": "",
     "web_tools.h": "",
     "hal_interface.h": "",
 }
@@ -57,6 +60,15 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(self.refused("apps/qr/ui/screen.cpp", "<lvgl.h>", '"../../../ui_kit/card.h"', "<WiFi.h>",
                                       '"../../../hal_interface.h"', '"../../../web_tools.h"'),
                          ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
+
+    def test_only_tests_with_lvgl_operate_the_screens_of_their_app(self):
+        headers = ('"apps/qr/ui/screen.h"', '"ui_kit/card.h"', '"ui_kit/tests/lvgl/scripted_screen.h"')
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", *headers, '"apps/qr/domain/code.h"',
+                                      '"core/app/app_description.h"'), [])
+        self.assertEqual(self.refused("apps/qr/tests/lvgl/screen_test.cpp", '"apps/other/ui/screen.h"',
+                                      '"shell/app_host.h"', '"hal_interface.h"'),
+                         ["apps/other/ui/screen.h", "shell/app_host.h", "hal_interface.h"])
+        self.assertEqual(len(self.refused("apps/qr/tests/code_test.cpp", *headers)), 3)
 
     def test_core_knows_nothing_else(self):
         self.assertEqual(self.refused("core/app/registry.cpp", '"app_description.h"', "<lvgl.h>", "<esp_log.h>",

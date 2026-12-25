@@ -119,7 +119,7 @@ def findings():
         code = without_comments_and_strings(text)
         yield from check_name(name)
         yield from check_functions(name, code)
-        if layer.app and layer.kind != "app_tests":
+        if layer.app and layer.kind not in ("app_tests", "app_tests/lvgl"):
             yield from check_app_code(name, code)
 
 
