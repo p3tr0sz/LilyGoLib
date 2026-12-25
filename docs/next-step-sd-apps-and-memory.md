@@ -392,7 +392,7 @@ First, because without it we cannot tell whether later steps make memory worse.
 2. **Per-app totals.** New `core/memory/ram_ledger.{h,cpp}`, fed by `ram_watch`: opens, refusals, last and worst
    change in free, last and worst change in the largest block. Wi-Fi may still be coming back when an app
    closes, so take a second sample once it has settled and count that one.
-3. **History.** One sample a minute for 24 hours, in PSRAM (about 12 KB). It is lost on restart. Failures
+3. **History.** One sample a minute for 24 hours, in PSRAM (about 17 KB). It is lost on restart. Failures
    are also written to a small file in `/flash` (two files of 16 KB, in turn), so they survive a restart
    without a card.
 4. **Show it.** `GET /api/memory`, and in the Monitor app a graph, a list of failures and a table of apps

@@ -10,7 +10,9 @@ Neither is pushed.
 
 A fresh session starts after each milestone and takes over from this file. A milestone is finished when its units are
 reviewed, merged and checked, no agent is running, and this file is up to date and committed. Only one session
-coordinates at a time: the old one stops when the new one starts.
+coordinates at a time: the old one stops when the new one starts. The coordinator does this without asking again: once
+everything is clean it commits on `feat/app-platform` and starts the new session for the next milestone (the user,
+2026-12-25). Pushing still needs a question.
 
 | Milestone | Contents | State |
 |---|---|---|
@@ -21,21 +23,32 @@ coordinates at a time: the old one stops when the new one starts.
 
 ## Now
 
-- `unit/memory` and `unit/contract` are being written by one agent each, not reviewed, nothing committed on either
-  branch yet. Both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`, `lifecycle/ram_watch.*` and
-  `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
+- `unit/memory`: written, reviewed three times. The third found one serious, rare fault (failures that vanish from the
+  report when an app is opened with no memory left) and nine minor ones; being fixed. Then a fourth review, of the fixes
+  only (decided by the user for this unit).
+- `unit/contract`: written, first review done: nothing that must be fixed, 12 smaller findings, being fixed. Then a second
+  review. The reviewer's tests and faults are in `~/Development/app-platform-build/review-tests/contract/`.
+- `unit/hold`: a fix for the hold bug, see "Known problems". Reviewed, nothing serious; the minor findings are being fixed,
+  and with them that a slow drag inside the row counts as a hold. Then checks and merge.
+- `unit/memory` and `unit/contract` both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`,
+  `lifecycle/ram_watch.*` and `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
 - `feat/app-platform` was last built in full before the contract headers were added. The API and UI test suites have
   not been run on it yet.
 
 Next, in this order:
 
-1. Review and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
-2. A unit for the Monitor screens: memory graph, failures, table per app, low-memory notice.
+1. Finish the reviews and merge `unit/memory`, `unit/contract` and `unit/hold`, one at a time, with all checks after each.
+2. A unit for the Monitor screens: memory graph, failures, table per app. A small unit that moves the last 200 lines of
+   the web log out of internal RAM.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
    `run_app_tests.sh <id>` builds one app alone. Before the pilots.
 5. Declared buffers, declared need, exclusive mode, one owner per shared part.
+6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
+   build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
+   once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
+7. Wi-Fi that does not get back on the network, see "Open checks".
 
 ## Rules for the work
 
@@ -47,13 +60,20 @@ Next, in this order:
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
   which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
-- **Review until nothing is found.** This holds for every unit, and for every session:
-  1. A reviewer that did not write the unit reports its findings.
-  2. An agent fixes all of them, minor ones too, each bug with a test that fails without the fix.
-  3. A new reviewer checks the fixes and then the whole unit again.
-  4. Repeat 2 and 3 until a review reports no findings. Only then is the unit merged.
+- **Review, fix, merge.** This holds for every unit, and for every session (made faster by the user on 2026-12-25):
+  1. A reviewer that did not write the unit reports its findings, each as serious, minor, or older than the unit.
+     Serious: a crash, lost data, wrong behaviour a person can notice, or a break of the contract or the structure rules.
+  2. An agent fixes all serious and minor ones, each bug with a test that fails without the fix.
+  3. After serious findings a new reviewer checks the fixes and the whole unit again. After minor ones only, the
+     coordinator checks the fixes against the list, runs all checks and merges, without another review.
+  4. A fault that is older than the unit goes to "Known problems" and gets a small unit of its own later. It does not
+     hold up the merge, unless the unit makes it worse.
   A finding is never dropped silently. If it is wrong or cannot be fixed in the unit, the reason is written below under
   "Review findings not fixed" and the user is told; the next reviewer gets that list.
+- Depth of a review: deliberate faults and tests on several boards for the contract, memory, closing and shared services.
+  For an ordinary app: read the diff, run its tests, a handful of faults in its own logic.
+- One firmware build at a time on this machine. Watch and pager are built at the end of a unit, not after each commit.
+- Work that does not depend on a unit still in review starts right away.
 - Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
   cases, the reviewer looks for missing ones, and a unit without them is not merged.
 - New agents run with raised thinking effort, set explicitly when they are started: high for implementers, extra high
@@ -107,6 +127,15 @@ Bytes, as PlatformIO reports them at the end of a build.
   the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
   Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
   screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
+- Every board shows the same app names, the ones the watch has. On boards without the watch UI 12 names change, for
+  example BLE Scan to BLE Scanner, LoRa to LoRa Hub and IMU to Sensor. Old names must still lead to the app. Decided by
+  the user on 2026-12-25.
+- Short names under the icons of boards without the watch UI stand only where the full name does not fit, and are
+  recognisable from it (list in `shell/app_grid_label.cpp` of `unit/contract`). Shown to the user on 2026-12-25, no objection.
+- The title of an app's main page is its name in the app list, without exceptions, on the watch too: Microphone becomes
+  Mic, NFC Reader becomes NFC, Wi-Fi Sniffer becomes WiFi Sniffer. Other boards: QRCode, SD Manager, IR Remote and
+  Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. Replace the "before" screenshots
+  of the changed pages when `unit/contract` is merged.
 
 ## Open checks
 
@@ -116,6 +145,14 @@ On the watch:
 - Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
+- Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:04.
+- Wi-Fi of the watch, code from before this work and not changed by it. On 2026-12-25 it was lost four times between
+  18:04 and 18:22, cause unknown. After a restart (18:24) and after the last Bluetooth app (18:46) it did not get back on
+  the network for minutes, with a try every 15 s. Seen in the log: after a Bluetooth pause the watch opens its own access
+  point after 1 to 3 s instead of 20 s. From the code: `web_plat_net_tick()` keeps `s_sta_lost_since` over the pause.
+  Not tested: that the access point, or a new `WiFi.begin()` during a join, is what stops the watch from joining.
+- That Power no longer restarts the watch by itself, once `unit/hold` is merged. It happened once, at 18:24. With it:
+  "Arrange apps" and the talk button of Walkie after a short back swipe; Walkie is not in the simulator.
 - The low-memory notice (largest block under 20 KB) does not appear in normal use, also with Bluetooth and the web
   desktop on.
 
@@ -123,12 +160,40 @@ With a real card: none yet.
 
 ## Review findings not fixed
 
-None yet.
+- `unit/memory`: with no memory left at all, a `throw` anywhere in the firmware still restarts the watch, because the
+  C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
+  a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
 
 ## Known problems found on the way
 
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
+- Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
+  Seen in the simulator from before the work, so `dev` has it too. LVGL reports the cancelled touch
+  (`LV_EVENT_INDEV_RESET`), but the hold code does not listen for it. Very likely the cause of the restart at 18:24.
+- LoRa Hub: "Send" sends as soon as it is touched (`ui_lora_hub.cpp`, about line 2125), so a back swipe that starts on it
+  should send the message too. Read in the code, not tried. To fix in the rewrite of LoRa Hub.
+- Walkie keeps sending while the page scrolls under the finger, until it is lifted: LVGL reports no end of the press then.
+  To fix in the rewrite of Walkie.
+- Press-and-hold rows, older than `unit/hold`: without memory for its state the row loses its protection, so a plain tap
+  acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
+  an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
+- A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
+  shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
+  the pager; read in the code only. For small units of their own.
+- The simulator of the T-Watch S3 (`emulator_twatchs3`) does not compile: `ui_sys.cpp`, about line 483, uses `ui_toast`,
+  which only the watch UI has. Since 1f68162 (2026-12-24). Read in the code: the guard there takes in every simulator, but
+  no firmware of other boards. To fix together with the test tooling.
+- The desktop test "Nearby peer appears in separate list" fails now and then.
+- First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
+  no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
+  internal RAM, up to about 14 KB. The largest block fell by 4 KB after BLE Scanner and again after Sentinel. GNSS
+  keeps about 16 KB for some seconds after it is closed.
+- Second run on the watch: BLE Scanner and Sentinel 20 times each, no restart. Free internal RAM after closing went from
+  100.7 to 94.8 KB with BLE Scanner and levelled off, then stayed at about 94.3 KB with Sentinel. Largest block 78 to 82 KB.
+  Then Settings and WiFi 5 times, Sensor, Music Eyes, Terminal, Mic and Display Test 3 times: no restart, free 91 to 92 KB.
+  Not finished: Power (open at the restart at 18:24, not tried again). Left out on purpose: the apps that attack networks
+  (Deauth Flood, Beacon Spam, Evil Portal).
 
 ## How to build and check
 

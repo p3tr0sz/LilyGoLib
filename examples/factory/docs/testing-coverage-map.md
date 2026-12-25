@@ -65,6 +65,22 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 
+### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
+- **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
+  full hold, every way a press can end, overlapping presses, the overflow of the clock.
+- **With LVGL's own events (seconds, after a first run that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
+  `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock.
+  `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
+  new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:
+  `tools/run_lvgl_host_test.sh $LIBS/twatch_ultra/lvgl $LIBS/emulator_watch_ultra/lvgl`.
+- **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
+  several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
+  `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps". Both refuse a port that
+  is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
+- **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
+  own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
+  has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
+
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config
   file and log under ASan/UBSan: a saved value keeps its meaning across firmware updates (0 Fast,

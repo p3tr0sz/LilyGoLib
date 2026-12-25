@@ -15,6 +15,7 @@
 #include "ui_watch_shell.h"
 #include "apps/app_list.h"
 #include "core/app/app_arranging.h"
+#include "ui_kit/press_end.h"
 #include "lifecycle/app_groups.h"
 #include "services/saved_app_order/saved_app_order.h"
 
@@ -169,8 +170,15 @@ static void app_list_row_event_cb(lv_event_t *e)
 {
     lv_obj_t *row = lv_event_get_current_target_obj(e);
     lv_indev_t *indev = lv_indev_active();
+    lv_event_code_t code = lv_event_get_code(e);
 
-    switch (lv_event_get_code(e)) {
+    if (press_end(code) != PressEnd::None && drag.row == row) {
+        drag_drop();
+        drag.swallow_click = true;
+        return;
+    }
+
+    switch (code) {
     case LV_EVENT_LONG_PRESSED:
         if (!drag.row && indev) drag_lift(row, indev);
         break;
@@ -194,13 +202,6 @@ static void app_list_row_event_cb(lv_event_t *e)
         drag_place_row(row, point.y);
         break;
     }
-    case LV_EVENT_RELEASED:
-    case LV_EVENT_PRESS_LOST:
-        if (drag.row == row) {
-            drag_drop();
-            drag.swallow_click = true;
-        }
-        break;
     case LV_EVENT_CLICKED:
         if (drag.swallow_click) {
             drag.swallow_click = false;

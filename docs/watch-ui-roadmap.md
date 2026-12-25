@@ -94,7 +94,9 @@ Changes in the shared helpers, so every app gets them at once:
   - The row's children end with value, chevron and a hidden `lv_slider` (the model). `row_widget()`-style `lv_obj_get_child(row, -1)` still returns the slider.
   - The page has −/+ (96 px, hold to repeat, 20 steps from end to end) and a 28 px bar. It doesn't scroll. A swipe right that starts on the bar moves the bar instead of going back.
   - The page sets the model and sends `LV_EVENT_VALUE_CHANGED` to it, then shows the value the app kept.
-- **`ui_require_hold(obj)`:** a preprocess `LV_EVENT_CLICKED` handler blocks the control's own click handlers. Holding for 800 ms sweeps a white fill across it, then sends the click. A short tap shows the "Hold to confirm" toast; a scroll cancels the hold. It does nothing on other boards.
+- **`ui_require_hold(obj)`:** a preprocess `LV_EVENT_CLICKED` handler blocks the control's own click handlers. Holding for 800 ms sweeps a white fill across it, then sends the click. A short tap shows the "Hold to confirm" toast. It does nothing on other boards.
+  - A scroll, a back swipe, a touch reset and disabling the control end the hold without a word. A finger more than 20 px from where it came down ends it too, and gets the toast when it is lifted; slipping over the edge of the control does not matter.
+  - The hold itself is `ui_kit/hold_to_confirm.*`, and `ui_kit/hold_press.*` decides when it acts.
 - **`ui_toast(text)`:** a pill at the bottom of the top layer that goes away after 1.4 s.
 
 **`ui_tools.cpp`, on the watch:**

@@ -1,0 +1,135 @@
+// A simulator on a fresh card for one test: starts it, pairs, touches the screen, takes pictures.
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { encodePng } from './png_rgb.mjs';
+
+const TOOLS = dirname(fileURLToPath(import.meta.url));
+const TITLE_HEIGHT = 57;                               // shows the clock
+const CLOCK_RUNS_ON_MS = 1500;
+
+export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
+// Pictures without their title bar. A row's rounded edge is drawn a shade differently once it was
+// pressed: one step of RGB565 is no change.
+export function looksLike(one, other) {
+  for (let i = 0; i < one.length; i += 2) {
+    const a = one.readUInt16LE(i), b = other.readUInt16LE(i);
+    if (a === b) continue;
+    if (Math.abs((a >> 11) - (b >> 11)) > 1 || Math.abs((a >> 5 & 63) - (b >> 5 & 63)) > 2
+      || Math.abs((a & 31) - (b & 31)) > 1) return false;
+  }
+  return true;
+}
+
+export class Checks {
+  failed = 0;
+
+  check(name, ok, detail) {
+    console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : `: ${detail}`}`);
+    if (!ok) this.failed++;
+  }
+
+  exit() {
+    console.log(this.failed ? `\n${this.failed} checks failed` : '\nall checks passed');
+    process.exit(this.failed ? 1 : 0);
+  }
+}
+
+// Whoever has the port would answer instead of the simulator started here.
+async function refuseIfTaken(port) {
+  const answers = (host) => new Promise((done) => {
+    const socket = connect({ port, host });
+    socket.once('connect', () => { socket.destroy(); done(true); });
+    socket.once('error', () => done(false));
+  });
+  if (await answers('127.0.0.1') || await answers('::1')) throw new Error(`port ${port} is taken: does another simulator run?`);
+}
+
+class Watch {
+  #cookie = '';
+
+  constructor(sim, port, pictures) {
+    this.sim = sim;
+    this.base = `http://localhost:${port}`;
+    this.pictures = pictures;
+  }
+
+  async call(method, path, body) {
+    const answer = await fetch(this.base + path, {
+      method, headers: { cookie: this.#cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+    if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status} ${await answer.text()}`);
+    return answer;
+  }
+
+  mustRun() {
+    if (this.sim.exitCode !== null || this.sim.signalCode !== null) {
+      throw new Error(`the simulator ended (${this.sim.signalCode ?? this.sim.exitCode})`);
+    }
+  }
+
+  async pair() {
+    const pin = () => this.call('GET', '/api/_dev/pin');
+    for (let i = 0; i < 100 && !(await pin().then(() => true, () => false)); i++) {
+      this.mustRun();
+      await sleep(300);
+    }
+    const answer = await this.call('POST', '/api/auth/pair', await (await pin()).json());
+    this.#cookie = answer.headers.get('set-cookie').split(';')[0];
+    this.mustRun();                                    // or something else answered
+  }
+
+  openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
+  launch = (name) => this.call('POST', '/api/_dev/launch', { name });
+  tap = (x, y) => this.call('POST', '/api/input', { type: 'tap', x, y });
+  swipe = (x, y, x2, y2) => this.call('POST', '/api/input', { type: 'swipe', x, y, x2, y2 });   // about 350 ms
+
+  // To the firmware the finger stops for longer than any hold: the simulator stands still, its clock does not.
+  async stopTheFinger() {
+    this.sim.kill('SIGSTOP');
+    await sleep(CLOCK_RUNS_ON_MS);
+    this.sim.kill('SIGCONT');
+  }
+
+  // A finger that stays down for seconds, however busy the computer is: a swipe that goes nowhere, stopped
+  // several times. One stop with the finger down is enough, and it holds for much longer than 0.8 s.
+  async hold(x, y) {
+    await this.swipe(x, y, x, y);
+    for (let i = 0; i < 3; i++) {
+      await sleep(80);
+      await this.stopTheFinger();
+    }
+  }
+
+  async picture(name) {
+    const answer = await this.call('GET', '/api/screen?format=rgb565');
+    const width = +answer.headers.get('x-width'), height = +answer.headers.get('x-height');
+    const pixels = Buffer.from(await answer.arrayBuffer());
+    if (this.pictures) {
+      mkdirSync(this.pictures, { recursive: true });
+      writeFileSync(join(this.pictures, `${name.replace(/\W+/g, '-')}.png`), encodePng({ width, height, pixels }));
+    }
+    return pixels.subarray(TITLE_HEIGHT * width * 2);
+  }
+}
+
+// pictures: a folder that gets every picture as a PNG, or null.
+export async function withFreshWatch({ program, port, pictures }, work) {
+  await refuseIfTaken(port);
+  const card = mkdtempSync(join(tmpdir(), 'fresh_watch.'));
+  execFileSync(join(TOOLS, 'make_test_card.sh'), [card]);
+  const sim = spawn(resolve(program), [], { cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: 'ignore' });
+  const ended = new Promise((done) => sim.once('exit', done));
+  try {
+    const watch = new Watch(sim, port, pictures && resolve(pictures));
+    await watch.pair();
+    return await work(watch);
+  } finally {
+    sim.kill('SIGKILL');
+    await ended;
+    rmSync(card, { recursive: true, force: true });
+  }
+}
