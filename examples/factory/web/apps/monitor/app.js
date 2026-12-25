@@ -1,12 +1,13 @@
 // Monitor: battery and memory over the last minutes, what the watch is doing, and its log.
 import { h, fmtBytes, fmtDuration, errorText } from '../../js/ui.js';
 import { drawLines, push, palette } from '../../js/chart.js';
+import { memoryPanel } from './memory_panel.js';
 
 const EVERY_MS = 2000;
 const CAP = 150;            // 5 minutes of samples
 
 export function mount(el, ctx) {
-  const { api } = ctx;
+  const { api, caps } = ctx;
   const box = (label) => { const b = h('b', {}, '–'); return [h('div', { class: 'stat-box' }, h('small', {}, label), b), b]; };
   const [sBat, vBat] = box('Battery');
   const [sVolt, vVolt] = box('Voltage');
@@ -25,12 +26,13 @@ export function mount(el, ctx) {
   };
   const logEl = h('pre', { class: 'logbox', 'aria-label': 'Watch log' });
   const err = h('div', { class: 'muted' });
+  const memory = caps.includes('memory') ? memoryPanel(api) : null;
   const root = h('div', { class: 'tool monitor' },
     h('div', { class: 'stats' }, sBat, sVolt, sCur, sTmp, sUp, sApp, sCpu, sHeap, sPs), err,
     h('div', { class: 'grid2' },
       chartPanel('pct', 'Battery %', '%'), chartPanel('mv', 'Battery voltage', ' mV'), chartPanel('ma', 'Battery current', ' mA'),
       chartPanel('heap', 'Free heap', ' KB'), chartPanel('psram', 'Free PSRAM', ' MB')),
-    h('div', { class: 'panel' }, h('h3', {}, 'Log'), logEl));
+    h('div', { class: 'panel' }, h('h3', {}, 'Log'), logEl), memory?.el);
   el.append(h('div', { class: 'app' }, root));
 
   const hist = { pct: [], mv: [], ma: [], heap: [], psram: [] };
@@ -83,8 +85,9 @@ export function mount(el, ctx) {
       if (alive) timer = setTimeout(tick, document.hidden ? EVERY_MS * 3 : EVERY_MS);
     }
   }
-  const ro = new ResizeObserver(draw);
+  const ro = new ResizeObserver(() => { draw(); memory?.redraw(); });
   ro.observe(root);
   tick();
-  return { unmount() { alive = false; clearTimeout(timer); ro.disconnect(); } };
+  memory?.start();
+  return { unmount() { alive = false; clearTimeout(timer); ro.disconnect(); memory?.unmount(); } };
 }
