@@ -1,0 +1,41 @@
+/**
+ * @file  app_order_store.h
+ * @brief Remembers the order the person gave the app list: read once, brought over from older
+ *        firmware once, written only when it changed.
+ */
+#pragma once
+
+#include <stdint.h>
+#include <string>
+#include <vector>
+
+/* Where the order is kept. */
+class AppOrderStorage {
+public:
+    virtual bool read_file(std::string &text) = 0;              /* false: there is no file */
+    virtual bool write_file(const std::string &text) = 0;       /* false: the old file is still there */
+    virtual std::vector<uint32_t> read_before_files() = 0;      /* hashes of names, from the first firmware */
+
+protected:
+    ~AppOrderStorage() = default;
+};
+
+class AppOrderStore {
+public:
+    explicit AppOrderStore(AppOrderStorage &storage) : storage_(storage) {}
+
+    /* Empty when the person never arranged the list, or the file cannot be read. */
+    const std::vector<std::string> &ids();
+
+    /* The new order counts at once. false: it could not be written, and saving it again retries. */
+    bool save(const std::vector<std::string> &ids);
+
+private:
+    void load();
+    bool write();
+
+    AppOrderStorage &storage_;
+    std::vector<std::string> ids_;
+    bool is_loaded_ = false;
+    bool is_written_ = false;       /* the file holds ids_ */
+};
