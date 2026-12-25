@@ -296,6 +296,11 @@ With a real card: none yet.
 - `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
   (`handle_input()` in `web_screen.cpp`). Older than this work.
 - Simulator only, seen once: the UI hung for good after Power opened, because LVGL's pool of 576 KB there was used up.
+- **Terminal could not be closed at the end of a run of random input** (`storm.mjs`, seed 7, 300 s, merged state 5e45170):
+  18 swipes and 40 s of silence did not help. On its own it closes at the first swipe. Cause being looked for.
+- Simulator, same script with LVGL's memory used up: it crashes while an app that failed to open is taken down. Very likely only
+  there, because LVGL has a pool of its own in the simulator, which the reserve for closing cannot fill; on the watch both
+  use PSRAM. To confirm, and to change in the simulator.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
