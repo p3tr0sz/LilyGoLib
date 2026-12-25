@@ -6,6 +6,59 @@ so another session can take over. Scope of the current work: steps 1 to 3.
 Branches: `feat/app-platform` in LilyGoLib and in LilyGoLib-PlatformIO. Both are needed: the second one sets C++17.
 Neither is pushed.
 
+## Milestones
+
+A fresh session starts after each milestone and takes over from this file. A milestone is finished when its units are
+reviewed, merged and checked, no agent is running, and this file is up to date and committed. Only one session
+coordinates at a time: the old one stops when the new one starts.
+
+| Milestone | Contents | State |
+|---|---|---|
+| M1 | Step 1: preparation, memory tracking, Monitor screens | In progress |
+| M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
+| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Open |
+| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
+
+## Now
+
+- `unit/memory` and `unit/contract` are being written by one agent each, not reviewed, nothing committed on either
+  branch yet. Both touch `ui_main.cpp`, `web_tools.cpp`, `web_tool_lifecycle_dev.cpp`, `lifecycle/ram_watch.*` and
+  `run_lifecycle_host_test.sh`: expect small conflicts in the second merge.
+- Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
+- `feat/app-platform` was last built in full before the contract headers were added. The API and UI test suites have
+  not been run on it yet.
+
+Next, in this order:
+
+1. Review and merge `unit/memory` and `unit/contract`, one at a time, with all checks after each.
+2. A unit for the Monitor screens: memory graph, failures, table per app, low-memory notice.
+3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
+4. Test tooling: `run_checks.sh` finds new test files by itself, the structure check refuses untested logic, and
+   `run_app_tests.sh <id>` builds one app alone. Before the pilots.
+5. Declared buffers, declared need, exclusive mode, one owner per shared part.
+
+## Rules for the work
+
+- Read the plan first: "Must-have: structure and code rules" and "The app contract" are requirements.
+- Nothing is committed to `dev`. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
+  main checkouts and the worktrees and branches of other sessions alone.
+- Ask the user before pushing, resetting or flashing the watch. No pull request.
+- Commit messages are one line, without a trailer.
+- The look of the watch and the desktop stays the same, apart from the additions in the plan.
+- One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
+  which gets only the diff and the must-have section, reviews it. The coordinator reads the diff too.
+- Every unit has automated unit tests for its corner cases, by "Automated unit tests" in the plan. The brief lists the
+  cases, the reviewer looks for missing ones, and a unit without them is not merged.
+- Every agent reports to the coordinator about every 5 minutes, in at most 5 lines: done, doing now, test and build
+  results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
+  the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
+  5-minute check, and removes the check when no agent is running.
+- After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
+  The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
+- No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card
+  goes to "Open checks", not to "Done".
+- Stop and report after step 3. Steps 4 to 8 are not part of this work.
+
 ## Progress
 
 | Step | Unit | State |
@@ -13,8 +66,11 @@ Neither is pushed.
 | 1 | C++17 on the watch | Done, builds. Not run on a watch |
 | 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
 | 1 | "Before" screenshots | Done, see below |
-| 1 | Memory tracking | In progress |
-| 2 | App contract and declared resources | Open |
+| 1 | Memory tracking | In progress, `unit/memory` |
+| 1 | Monitor screens for memory | Open |
+| 2 | App contract: interfaces in `core/app/` | Done |
+| 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
+| 2 | Declared buffers, need, exclusive mode | Open |
 | 3 | Rewrite app by app | Open |
 
 ## Sizes
@@ -24,17 +80,22 @@ Bytes, as PlatformIO reports them at the end of a build.
 | After | Watch flash | Watch static RAM | Pager flash | Pager static RAM |
 |---|---:|---:|---:|---:|
 | Start, e352bcd | 4,442,193 | 113,808 | 3,072,193 | 95,356 |
-| C++17 | 4,439,037 | 113,808 | not built yet | not built yet |
+| C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
 
 ## Contract changes
 
-None yet.
+- `create()` takes an `AppContext`, so declared buffers reach the app without static variables.
+- `AppFrame` says whether the shell draws the title bar and page, or the app fills the screen.
+- `icon` is an untyped LVGL image source, because `core/` does not know LVGL.
+- The registry asks `is_available()` before it checks that a description is complete, so an app left out of the build keeps its line in `app_list.cpp` and needs no `create()`.
+- Closing is specified as idempotent ("Closing an app: specification" in the plan): after a successful close, closing again does nothing.
 
 ## Open checks
 
 On the watch:
 
 - C++17 build starts and runs.
+- Real memory numbers and the first soak run, once memory tracking is merged.
 
 With a real card: none yet.
 

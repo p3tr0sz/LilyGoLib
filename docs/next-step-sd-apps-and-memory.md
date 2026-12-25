@@ -104,19 +104,28 @@ order is keyed by a hash of the name, so renaming an app loses its place. Past 4
 drops the app without a message.
 
 ```cpp
+struct AppContext {                              // what the shell gives the app when it opens
+    const AppMemory &memory;                     // the buffers it declared
+};
+
 struct AppDescription {
     const char *id;                              // "ble-scan": permanent, never shown
     const char *name;                            // "BLE Scanner": may change
     const char *summary;                         // one line, for the list and Help
     AppCategory category;                        // from a fixed list; the shell picks colour and order
-    const lv_img_dsc_t *icon;
+    const void *icon;                            // an LVGL image source
+    AppInstance (*create)(const AppContext &);   // called only when the app opens
+    AppFrame frame;                              // TitledPage: the shell draws title bar and page
+    bool (*is_available)();                      // does this watch have the hardware?
     const app_resource_t *const *resources;      // radios and services, as today
     const AppBuffer *buffers;                    // working memory, given before opening
-    size_t min_free_internal, min_largest_internal;
-    bool (*is_available)();                      // does this watch have the hardware?
-    AppInstance (*create)();                     // called only when the app opens
+    size_t buffer_count, min_free_internal, min_largest_internal;
 };
 ```
+
+The headers in `core/app/` are the reference. `create()` takes a context, because declared buffers must reach the app
+without static variables. `icon` is untyped and `lv_obj_t` only declared by name, because `core/` does not know LVGL.
+`frame` exists for the adapter and for apps that fill the whole screen.
 
 - Each app defines its own, next to its code. The registry only lists them; the tables in `ui_main.cpp` go away.
 - The id is used for saved order, logs, the memory ledger, crash notes and opening by API.
@@ -159,6 +168,34 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
 - The instance exists only while the app is open, so no state stays behind in static variables.
+
+### Closing an app: specification
+
+Closing is **idempotent**: closing once or many times has the same result. Once a close has succeeded, every further
+close does nothing until an app is opened again.
+
+| State | A close request |
+|---|---|
+| Open | Accepted. The app closes once its own running code has returned |
+| Closing (accepted, not finished) | Does nothing |
+| No app open, also after a successful close | Does nothing: nothing destroyed, no resource given back, launcher not redrawn |
+| Request not accepted (no memory for it, or not on the UI thread) | The app stays open and unchanged, a line is logged, and a later request works |
+
+1. **Once per opening:** the app is destroyed, its page removed, its resources given back and the launcher shown, in
+   this order and exactly once, whichever way it closes: back, a button of the app, the shell, or a failed start.
+2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
+   A request from the app's destructor does nothing.
+3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
+   is the same app.
+4. **UI thread only:** the state is a plain variable. Other tasks post to the UI job queue. An atomic flag would not
+   help, because LVGL may not be used from another thread anyway.
+5. **What the app does:** cleanup is in destructors, which do not throw. Stopping its own parts (task, radio, file,
+   timer) is idempotent too: stopping what never started or has already stopped does nothing. A late result after
+   closing is dropped.
+6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
+   other rules, idempotence included, hold for them too.
+
+Each row and each rule has a unit test. Rule 5 is tested in every app.
 
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
@@ -241,6 +278,26 @@ of an app stays in `web/apps/<id>/`, because it ships on the card.
 Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965, `ui_lora_hub.cpp` 2,821,
 `ui_main.cpp` 2,622, `ui_ws2812.cpp` 2,431, `ui_tools.cpp` 2,081.
 
+### Automated unit tests
+
+- Every `.cpp` in `core/`, `domain/` and `application/`, and all logic in `services/` that needs no hardware, has unit
+  tests in the same commit series. They run on the computer with the address and undefined-behaviour sanitizers.
+- **Corner cases are listed first**, in the unit's brief, and each has a test named after the behaviour. Consider for
+  each unit, and test every case that applies:
+  - nothing, one, exactly full, one too many; null, empty, longest and too long text; smallest and largest numbers
+  - clock and counter overflow, time that jumps back, zero duration
+  - memory refused, file missing, cut off, damaged or not writable, card removed halfway
+  - resource busy or refused, start fails halfway, stop before start, start or stop twice
+  - app closed while work is running, a late result after closing, opened again at once
+  - data from an older version, unknown values, malformed input from the web or a radio
+- A test checks results a user or caller can see, not private details. Time, random numbers, files and hardware are
+  fakes, so a test never sleeps and gives the same result each time.
+- A bug fix starts with a test that fails without the fix.
+- `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
+  editing a list. The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+- What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
+  an open check on the watch.
+
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
@@ -257,7 +314,7 @@ application with fakes, without the rest of the firmware: **if an app cannot be 
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; host tests cover the domain and the failure cases; `twatch_ultra` and
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; `twatch_ultra` and
   `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
