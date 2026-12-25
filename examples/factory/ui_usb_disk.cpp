@@ -340,10 +340,9 @@ static void back_event_handler(lv_event_t *e)
 
     if (lilygo_usb_msc_is_active()) {
         if (!lilygo_usb_msc_set_active(false)) {
+            /* Still on this page (the computer holds the card): keep its status live. */
             update_status(NULL);
-            if (status_timer) {
-                status_timer = lv_timer_create(update_status, 1000, NULL);
-            }
+            status_timer = lv_timer_create(update_status, 1000, NULL);
             return;
         }
     }
