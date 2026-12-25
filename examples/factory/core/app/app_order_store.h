@@ -30,13 +30,14 @@ public:
      * order from before there were files, if there is one. That file stays as it is until save(). */
     const std::vector<std::string> &ids();
 
-    /* The new order counts at once. false: it could not be written, and saving it again retries. */
-    bool save(const std::vector<std::string> &ids);
+    /* The new order counts at once. false: it could not be written, and saving it again retries. When memory
+     * runs out it throws, and the old order goes on counting. */
+    bool save(const std::vector<std::string> &order);
 
 private:
     void load();
     bool take_file(const std::string &text);
-    bool write();
+    void write(const std::vector<std::string> &order);
 
     AppOrderStorage &storage_;
     std::vector<std::string> ids_;

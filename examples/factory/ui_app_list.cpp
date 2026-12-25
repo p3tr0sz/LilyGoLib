@@ -88,14 +88,16 @@ static struct {
 static void app_list_save_order(void)
 {
     if (!open_category) return;
-    std::vector<const AppDescription *> rows;
+    const AppDescription *rows[AppRegistry::CAPACITY];
+    size_t count = 0;
     uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children; i++) {
+    for (uint32_t i = 0; i < children && count < AppRegistry::CAPACITY; i++) {
         const void *app = lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
-        if (app) rows.push_back((const AppDescription *)app);
+        if (app) rows[count++] = (const AppDescription *)app;
     }
-    AppOrderStore &order = saved_app_order();
-    order.save(app_order_after_arranging(order.ids(), APP_LIST, APP_LIST_SIZE, rows));
+    if (save_arranged_apps(saved_app_order(), APP_LIST, APP_LIST_SIZE, rows, count)) return;
+    app_list_fill_soon();       /* the order that counts now */
+    ui_toast("The new order was not saved");
 }
 
 static void drag_place_row(lv_obj_t *row, int32_t finger_y)

@@ -98,6 +98,13 @@ full runs. See the `web-testing-gotchas` memory.
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
 
+### The order of the app list (`core/app/app_order*`, `app_arranging.*`, `ui_app_list.cpp`)
+- **Host (seconds):** `core/app/tests/`, in `run_checks.sh`: reading and writing the file, files of older firmware,
+  damaged ones, apps that are not there, and saving without memory.
+- **Simulator:** `tools/app_order_restart_test.mjs <simulator binary> <port>` starts the simulator again and again on
+  one card: the order stays, also from a file of older firmware, and arranging the apps of a category by finger saves
+  it. Run it after a change in these files. About a minute; it starts the simulator itself.
+
 ### Display speed setting (`display_speed.cpp`)
 - **Host (seconds):** `tools/run_display_speed_host_test.sh` builds the setting with a faked config
   file and log under ASan/UBSan: a saved value keeps its meaning across firmware updates (0 Fast,
