@@ -1,31 +1,13 @@
 #include "desktop_report.h"
 
+#include "apps/ble-scan/domain/utf8.h"
+
 #include <cstdio>
 #include <string_view>
 
 namespace ble_scan {
 
 static const char *const REPLACEMENT = "\xEF\xBF\xBD";
-
-/* Bytes of the character `text` starts with; 0: they are not valid UTF-8. The second byte rules out characters
- * written longer than needed, surrogates, and those past the last one. */
-static size_t character_size(std::string_view text)
-{
-    const auto byte = [&](size_t i) { return i < text.size() ? static_cast<uint8_t>(text[i]) : 0; };
-    const auto follows = [&](size_t i) { return (byte(i) & 0xC0) == 0x80; };
-    const uint8_t first = byte(0), second = byte(1);
-    if (first < 0x80) return 1;
-    if (first >= 0xC2 && first <= 0xDF) return follows(1) ? 2 : 0;
-    if (first >= 0xE0 && first <= 0xEF) {
-        const bool is_allowed = !(first == 0xE0 && second < 0xA0) && !(first == 0xED && second > 0x9F);
-        return is_allowed && follows(1) && follows(2) ? 3 : 0;
-    }
-    if (first >= 0xF0 && first <= 0xF4) {
-        const bool is_allowed = !(first == 0xF0 && second < 0x90) && !(first == 0xF4 && second > 0x8F);
-        return is_allowed && follows(1) && follows(2) && follows(3) ? 4 : 0;
-    }
-    return 0;
-}
 
 static void add_ascii(std::string &json, char c)
 {
@@ -52,11 +34,11 @@ static std::string quoted(const std::string &text)
     std::string_view rest = text.c_str();
     std::string json = "\"";
     while (!rest.empty()) {
-        const size_t size = character_size(rest);
-        if (size == 1) add_ascii(json, rest[0]);
-        else if (size == 0) json += REPLACEMENT;
-        else json += rest.substr(0, size);
-        rest.remove_prefix(size ? size : 1);
+        const Utf8Letter letter = first_letter(rest);
+        if (letter.form != Utf8Letter::Form::Whole) json += REPLACEMENT;
+        else if (letter.size == 1) add_ascii(json, rest[0]);
+        else json += rest.substr(0, letter.size);
+        rest.remove_prefix(letter.size);
     }
     return json + "\"";
 }

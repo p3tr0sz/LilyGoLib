@@ -12,8 +12,8 @@ static constexpr uint32_t REDRAW_WHILE_SCANNING_MS = 2000;
 static constexpr uint32_t REDRAW_MS = 3000;
 
 Scanner::Scanner(const ScannerParts &parts)
-    : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), devices_(parts.memory.heard),
-      copy_(parts.memory.shown), options_(parts.store.load())
+    : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), letters_(parts.letters),
+      devices_(parts.memory.heard), copy_(parts.memory.shown), options_(parts.store.load())
 {
     shown_.devices = copy_;
 }
@@ -231,7 +231,7 @@ void Scanner::interval_changed()
 
 void Scanner::heard(const BluetoothReport &report) noexcept
 {
-    const FoundDevice device = heard_device(report, now_());
+    const FoundDevice device = heard_device(report, now_(), letters_);
     std::lock_guard<std::mutex> lock(mutex_);
     devices_.hear(device);
 }

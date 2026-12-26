@@ -14,7 +14,7 @@ namespace {
 
 class OpenBoard : public OpenScannerScreen {
 public:
-    explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, scene) {}
+    explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, Letters::Ascii, scene) {}
 
     lv_obj_t *box() { return lv_obj_get_child(card("Nearby Devices"), -1); }
     lv_obj_t *card(const char *title) { return lv_obj_get_parent(text(title)); }
@@ -157,6 +157,16 @@ TEST(ble_board_screen_gives_the_focus_away_when_its_device_is_gone)
     EXPECT_TRUE(find_text(board.box(), "Scanning for named devices...") != nullptr);
     EXPECT_EQ(lv_obj_get_child_count(board.box()), 1u);
     EXPECT_EQ(board.selected("Name"), "--");
+}
+
+TEST(ble_board_screen_shows_names_in_the_letters_its_font_has)
+{
+    OpenBoard board;
+    board.bluetooth.hear(1, "K\xC3\xBC" "che", -40);
+    board.finish_scan();
+    EXPECT_TRUE(find_text(board.box(), "Kuche") != nullptr);
+    EXPECT_EQ(board.value("Strongest"), "Kuche  -40 dBm");
+    EXPECT_EQ(board.selected("Name"), "Kuche");
 }
 
 TEST(ble_board_screen_draws_24_rows)

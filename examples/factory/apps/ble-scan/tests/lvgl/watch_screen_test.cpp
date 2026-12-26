@@ -16,7 +16,7 @@ namespace {
 
 class OpenWatch : public OpenScannerScreen {
 public:
-    explicit OpenWatch(const Scene &scene = Scene()) : OpenScannerScreen(create_watch_screen, scene) {}
+    explicit OpenWatch(const Scene &scene = Scene()) : OpenScannerScreen(create_watch_screen, Letters::Latin, scene) {}
 
     void open_options()
     {
@@ -82,6 +82,17 @@ TEST(ble_watch_screen_shows_unnamed_devices_by_their_address)
     watch.open_device("c8:2b:96:11:04:03");
     EXPECT_TRUE(watch.shows("Device"));
     EXPECT_EQ(watch.value("Name"), "<unnamed>");
+}
+
+TEST(ble_watch_screen_shows_accents_and_a_title_without_them)
+{
+    OpenWatch watch;
+    watch.bluetooth.hear(1, "K\xC3\xBC" "che \xF0\x9F\x8E\xA7");
+    watch.finish_scan();
+    EXPECT_TRUE(watch.shows("1 found, 1 named"));
+    watch.open_device("K\xC3\xBC" "che ?");
+    EXPECT_EQ(watch.value("Name"), "K\xC3\xBC" "che ?");
+    EXPECT_TRUE(watch.shows("Kuche ?"));
 }
 
 TEST(ble_watch_screen_shows_24_of_the_devices)
@@ -309,7 +320,7 @@ TEST(ble_watch_screen_closes_when_it_was_not_built)
     FakeMemory memory;
     FakeBluetooth bluetooth;
     FakeStore store;
-    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get() }).reset();
+    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get(), Letters::Latin }).reset();
     EXPECT_EQ(bluetooth.log, "");
     EXPECT_TRUE(gives_up_without_a_scan(create_watch_screen));
 }

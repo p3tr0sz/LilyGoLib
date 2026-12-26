@@ -95,7 +95,7 @@ TEST(ble_details_show_the_first_service_and_how_many_more)
 
 TEST(ble_details_hold_the_longest_name_and_count)
 {
-    const std::string name(FoundDevice::LONGEST_NAME, 'n');
+    const std::string name(LONGEST_NAME, 'n');
     FoundDevice device = some_device(1, name.c_str(), -50, 1000);
     device.times_heard = UINT32_MAX;
     EXPECT_EQ(detail(device, Detail::Name), name);

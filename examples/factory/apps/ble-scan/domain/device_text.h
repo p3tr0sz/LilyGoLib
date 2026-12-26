@@ -20,7 +20,7 @@ void write_signal(int8_t rssi, SignalText &text);
 uint32_t seconds_since_heard(const FoundDevice &device, uint32_t now_ms);
 
 struct RowTexts {
-    char title[FoundDevice::LONGEST_NAME + 1];
+    NameText title;
     char detail[56];
     SignalText signal;
 };

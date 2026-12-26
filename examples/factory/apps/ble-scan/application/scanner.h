@@ -36,6 +36,7 @@ struct ScannerParts {
     ScanOptionsStore &store;
     Clock now;
     ScannerMemory memory;
+    Letters letters;            /* for the names */
 };
 
 class Scanner final : private BluetoothScanListener {
@@ -104,6 +105,7 @@ private:
     BluetoothScanner &bluetooth_;
     ScanOptionsStore &store_;
     const Clock now_;
+    const Letters letters_;
 
     std::mutex mutex_;                  /* for these two */
     DeviceList devices_;

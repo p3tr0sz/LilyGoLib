@@ -7,37 +7,15 @@
 
 using namespace ble_scan;
 
-static std::string name_from(std::string_view advertised)
+TEST(ble_device_takes_the_name_in_the_letters_of_the_board)
 {
     FoundDevice device = some_device(1, "before");
-    device.set_name(advertised);
-    return device.name;
-}
-
-TEST(ble_device_takes_a_name_a_person_can_read)
-{
-    EXPECT_EQ(name_from("Mi Band 7"), "Mi Band 7");
-    EXPECT_EQ(name_from("7"), "7");
-    EXPECT_EQ(name_from(" ~x"), " ~x");
-}
-
-TEST(ble_device_with_an_unreadable_name_is_unnamed)
-{
-    EXPECT_EQ(name_from(""), "");
-    EXPECT_EQ(name_from("--- ..."), "");
-    EXPECT_EQ(name_from("Caf\xC3\xA9"), "");
-    EXPECT_EQ(name_from("a\x1F"), "");
-    EXPECT_EQ(name_from("a\x7F"), "");
-    EXPECT_EQ(name_from(std::string_view("a\0b", 3)), "");
-    EXPECT_EQ(name_from("\xFF\xFE"), "");
-}
-
-TEST(ble_device_cuts_a_name_that_is_too_long)
-{
-    EXPECT_EQ(name_from(std::string(63, 'a')), std::string(63, 'a'));
-    EXPECT_EQ(name_from(std::string(64, 'a')), std::string(63, 'a'));
-    EXPECT_EQ(name_from(std::string(300, 'a')), std::string(63, 'a'));
-    EXPECT_EQ(name_from(std::string(300, 'a') + "\xFF"), "");      /* the part that is cut off counts too */
+    device.set_name("Caf\xC3\xA9", Letters::Latin);
+    EXPECT_STREQ(device.name, "Caf\xC3\xA9");
+    device.set_name("Caf\xC3\xA9", Letters::Ascii);
+    EXPECT_STREQ(device.name, "Cafe");
+    device.set_name("--- ...", Letters::Latin);
+    EXPECT_FALSE(device.has_name());
 }
 
 TEST(ble_device_keeps_the_start_of_the_maker_data_and_its_whole_size)

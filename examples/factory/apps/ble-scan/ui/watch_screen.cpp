@@ -81,7 +81,9 @@ void WatchScreen::device_picked(const DeviceId &id, lv_obj_t *row)
     if (!device) return;
     scanner_.select(id);
     show_details();
-    details_.build(ui_create_card(ui_push_page(row, device->has_name() ? device->name : "Device"), nullptr));
+    NameText title;                                                 /* the font of the titles has no accents */
+    write_readable_name(device->name, Letters::Ascii, title);
+    details_.build(ui_create_card(ui_push_page(row, title[0] ? title : "Device"), nullptr));
 }
 
 }   // namespace ble_scan

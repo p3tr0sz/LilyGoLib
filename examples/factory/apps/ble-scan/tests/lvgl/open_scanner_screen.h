@@ -25,7 +25,7 @@ class OpenScannerScreen : public AppOnPage {
 public:
     typedef std::unique_ptr<AppScreen> (*Create)(const ScannerParts &parts);
 
-    explicit OpenScannerScreen(Create create, const Scene &scene = Scene()) : create_(create)
+    OpenScannerScreen(Create create, Letters letters, const Scene &scene) : create_(create), letters_(letters)
     {
         store.options = scene.options;
         bluetooth.result = scene.first_start;
@@ -34,7 +34,7 @@ public:
     }
     ~OpenScannerScreen() { close(); }       /* it uses the members below */
 
-    void open_again() { open(create_({ bluetooth, store, lv_tick_get, memory.get() })); }
+    void open_again() { open(create_({ bluetooth, store, lv_tick_get, memory.get(), letters_ })); }
 
     /* Four seconds, then the end, and the tick that sees it. */
     void finish_scan()
@@ -70,6 +70,7 @@ public:
 
 private:
     Create create_;
+    Letters letters_;
 };
 
 /* For closes_properly(): afterwards nothing scans, and what is still heard reaches nobody. */
@@ -102,7 +103,7 @@ inline bool gives_up_without_a_scan(OpenScannerScreen::Create create)
     FakeBluetooth bluetooth;
     FakeStore store;
     bool has_thrown = false;
-    std::unique_ptr<AppScreen> app = create({ bluetooth, store, lv_tick_get, memory.get() });
+    std::unique_ptr<AppScreen> app = create({ bluetooth, store, lv_tick_get, memory.get(), Letters::Ascii });
     try {
         LvglShortage nothing_left;
         app->build(page);

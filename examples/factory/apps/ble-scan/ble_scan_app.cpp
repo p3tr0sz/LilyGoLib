@@ -38,12 +38,11 @@ static AppInstance create(const AppContext &context)
     static_assert(std::is_trivially_copyable<FoundDevice>::value, "plain data only: it lies in memory of the shell");
     const ScannerMemory memory = { static_cast<FoundDevice *>(context.memory.buffer(0)),
                                    static_cast<FoundDevice *>(context.memory.buffer(1)) };
-    const ScannerParts parts = { bluetooth_scanner(), saved_options(), milliseconds, memory };
     AppInstance instance;
 #if FACTORY_WATCH_UI
-    instance.screen = create_watch_screen(parts);
+    instance.screen = create_watch_screen({ bluetooth_scanner(), saved_options(), milliseconds, memory, Letters::Latin });
 #else
-    instance.screen = create_board_screen(parts);
+    instance.screen = create_board_screen({ bluetooth_scanner(), saved_options(), milliseconds, memory, Letters::Ascii });
 #endif
     return instance;
 }

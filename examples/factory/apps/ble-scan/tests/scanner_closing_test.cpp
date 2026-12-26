@@ -38,7 +38,7 @@ TEST(ble_scanner_closes_when_it_was_never_opened)
     FakeMemory memory;
     FakeBluetooth bluetooth;
     FakeStore store;
-    { Scanner scanner({ bluetooth, store, [] { return fake_now(); }, memory.get() }); }
+    { Scanner scanner({ bluetooth, store, [] { return fake_now(); }, memory.get(), Letters::Latin }); }
     EXPECT_EQ(bluetooth.log, "");
 }
 
@@ -139,7 +139,7 @@ TEST(ble_scanner_status_counts_a_device_heard_just_before_the_end)
         FakeBluetooth bluetooth;
         FakeStore store;
         store.options = all_devices();
-        Scanner scanner({ bluetooth, store, [] { return is_tick_running = true, uint32_t(1000); }, memory.get() });
+        Scanner scanner({ bluetooth, store, [] { return is_tick_running = true, uint32_t(1000); }, memory.get(), Letters::Latin });
         scanner.open();
         for (uint8_t i = 0; i < 40; i++) bluetooth.hear(i);
         is_tick_running = false;
@@ -164,7 +164,7 @@ TEST(ble_scanner_works_and_closes_while_the_bluetooth_task_reports)
     for (int round = 0; round < 30; round++) {
         FakeMemory memory;
         auto scanner = std::make_unique<Scanner>(
-            ScannerParts{ bluetooth, store, [] { return uint32_t(1000); }, memory.get() });
+            ScannerParts{ bluetooth, store, [] { return uint32_t(1000); }, memory.get(), Letters::Latin });
         scanner->open();
         for (int i = 0; i < 20; i++) {
             scanner->tick();
