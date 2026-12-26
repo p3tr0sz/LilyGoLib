@@ -91,6 +91,7 @@ static void take_no_more_taps(lv_obj_t *page)
     if (!cover) return;
     lv_obj_remove_style_all(cover);
     lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    lv_obj_update_layout(cover);        /* or it has no size before the next frame, and a tap gets through */
 }
 
 void ui_slide_page_out(lv_obj_t *page, uint32_t delay_ms)
