@@ -17,6 +17,7 @@
 #include "lifecycle/resource_scope.h"
 #include "shell/app_catalog.h"
 #include "lifecycle/resources/bluetooth_resource.h"
+#include "services/background_scans/background_scans.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -680,15 +681,28 @@ static const char *auth_name(uint8_t a)
     }
 }
 
+/* The driver says when it has stopped, normally within a few ms. */
+static void abort_wifi_scan(void)
+{
+    wifi_driver_scan_stop();
+    for (int waited = 0; WiFi.scanComplete() == WIFI_SCAN_RUNNING && waited < 300; waited += 10) sleep_ms(10);
+    WiFi.scanDelete();
+}
+
 bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out)
 {
     out.clear();
+    const BackgroundScan scan;
+    if (!scan) return false;
     if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
         /* The watch's own Wi-Fi page is scanning: use its result. */
     } else if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
         return false;
     }
-    for (int waited = 0; WiFi.scanComplete() == WIFI_SCAN_RUNNING && waited < 15000; waited += 100) sleep_ms(100);
+    for (int waited = 0; WiFi.scanComplete() == WIFI_SCAN_RUNNING && waited < 15000; waited += 100) {
+        if (scan.is_broken_off()) return abort_wifi_scan(), false;
+        sleep_ms(100);
+    }
     int n = WiFi.scanComplete();
     for (int i = 0; i < n; i++) {
         web_hw_wifi_t w;
@@ -716,8 +730,13 @@ bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out)
         { "Office", "00:1d:7e:55:42:10", -77, 1, "wpa2-ent" },
         { "Neighbour's very long network name", "b0:be:76:43:19:aa", -84, 1, "wpa" },
     };
-    sleep_ms(1000);
     out.clear();
+    const BackgroundScan scan;
+    if (!scan) return false;
+    for (int waited = 0; waited < 1000; waited += 100) {
+        if (scan.is_broken_off()) return false;
+        sleep_ms(100);
+    }
     for (auto &n : NETS) {
         web_hw_wifi_t w;
         memset(&w, 0, sizeof(w));

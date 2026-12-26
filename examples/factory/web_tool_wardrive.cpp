@@ -258,6 +258,7 @@ static void post_clear(web_req_t *r)
 
 static void post_scan(web_req_t *r)
 {
+    if (tools_scans_paused(r)) return;
     bool spawn = false;
     {
         std::lock_guard<std::mutex> lk(s_mx);

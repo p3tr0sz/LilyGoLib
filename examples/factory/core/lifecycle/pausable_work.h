@@ -39,6 +39,8 @@ public:
      * resumes. */
     bool pause(Patience patience);
     void resume();
+    /* Any thread; it may change right after. Also true while a pause is still waiting. */
+    bool is_paused();
 
     class Run {
     public:

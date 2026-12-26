@@ -9,8 +9,8 @@
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
 # except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue and web_requests, also runs under
-# the thread sanitizer.
+# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue, web_requests and the background
+# scans, also runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -63,6 +63,8 @@ echo "  ok   harness_reports_failure"
     "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT/core/lifecycle/tests/pausable_work_test.cpp" \
     "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
     "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
+    "$ROOT/services/background_scans/background_scans.cpp" \
+    "$ROOT/services/background_scans/tests/background_scans_test.cpp" \
     -o "$OUT.threads"
 echo "What several tasks use at once, under the thread sanitizer:"
 "$OUT.threads"

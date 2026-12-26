@@ -470,6 +470,15 @@ Then the resource rules:
    *What does not come back is tried again.* Wi-Fi that did not start after a pause, for lack of memory for example,
    stayed off until the next switch. Now the main loop tries again every 5 s, and stops when it runs, when nobody
    wants it any more, or at the next pause. `/api/logs` has one line for the failure and one for the return.
+
+   *Background scans* (`services/background_scans/`) are the scans of the desktop, its channel list, the target list of
+   Deauth Flood, Sentinel and Wardrive. Each asks before it starts. A pause ends a running Wi-Fi scan within half a
+   second; if a scan does not end, the app is refused. Two limits:
+
+   - A Bluetooth scan cannot be ended yet, so such an app is refused until the scan is over, 15 s at most. Open until
+     `unit/ble-scanner` is merged: then the pause takes the scanner over as the open app does, which ends the scan.
+   - Wardrive and Deauth Flood scan through the same worker when they are open on the watch. If they paused the
+     background scans they would stop their own, so they must not declare it as it is.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

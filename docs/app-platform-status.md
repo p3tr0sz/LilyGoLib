@@ -229,6 +229,9 @@ On the watch:
   stop takes over 0.5 s. The same with a page that is open and idle, with the screen mirrored, and with a firmware
   upload (BLE Scanner is refused).
 
+- `unit/exclusive-mode`: a Wi-Fi scan of the desktop ends when an app pauses the background scans, and the next scan works
+  again. How long `esp_wifi_scan_stop()` takes is only known from the documentation.
+
 With a real card: none yet.
 
 ## Review findings not fixed

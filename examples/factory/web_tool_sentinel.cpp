@@ -5,6 +5,7 @@
  */
 #include "web_tools.h"
 #include "psram_static.h"
+#include "services/background_scans/background_scans.h"
 
 #if FACTORY_WEB
 
@@ -135,12 +136,13 @@ static void expire_devices(long long now)
 static void scan_task(void *)
 {
     std::vector<web_hw_ble_t> results;
-    bool ok = web_hw_ble_scan(3, results, false);       /* passive: no scan requests */
+    bool ok = web_background_ble_scan(3, results, false);       /* passive: no scan requests */
     long long now = tools_epoch();
     if (s_active) {
         std::lock_guard<std::mutex> lk(s_dev_mx);
-        if (!ok) snprintf(s_error, sizeof(s_error), "%s", "BLE scan failed; retrying");
-        else {
+        if (!ok) {
+            if (!background_scans_are_paused()) snprintf(s_error, sizeof(s_error), "%s", "BLE scan failed; retrying");
+        } else {
             s_error[0] = 0;
             for (const auto &result : results) {
                 bool separated = false;
@@ -275,6 +277,7 @@ static void sentinel_tick(uint32_t now_ms)
 
 static void sentinel_second(uint32_t now_ms)
 {
+    if (background_scans_are_paused()) return;
     bool spawn = false;
     {
         std::lock_guard<std::mutex> lk(s_dev_mx);

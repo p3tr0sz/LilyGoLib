@@ -239,7 +239,7 @@ A scan runs in the background (the watch's server answers one request at a time,
 
 | Route | Auth | Body → answer |
 |---|---|---|
-| `POST /api/wifi/scan` | paired | → `202 {ok}`. A scan takes about 3–6 s; the watch stays on its network. A scan already running is joined |
+| `POST /api/wifi/scan` | paired | → `202 {ok}`. A scan takes about 3–6 s; the watch stays on its network. A scan already running is joined. `503 busy` with `app` while the open app has paused the background scans; that also ends a running scan, and the last result stays. The same holds for `POST /api/ble/scan`, `GET /api/net/channels` and `POST /api/wardrive/scan`; Sentinel leaves out its scans |
 | `GET /api/wifi/scan` | paired | `{scanning, ts, networks: [{ssid, bssid, rssi, channel, auth}]}`: the last result, strongest first, `ts` `null` before the first scan. `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa/wpa2`, `wpa2-ent`, `wpa3`, `wpa2/wpa3` or `other` |
 | `POST /api/ble/scan` | paired | `{seconds?}` 1–15, default 5 → `202 {ok}`. `503 busy` while the watch's BLE Scan or BLE HID app is open |
 | `GET /api/ble/scan` | paired | `{scanning, ts, devices: [{addr, name, rssi, connectable, mfr, services}]}`, strongest first. `name` and `mfr` (manufacturer data, hex) may be `""`; `services` is a list of UUIDs |

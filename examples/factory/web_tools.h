@@ -116,6 +116,8 @@ const char *tools_current_app(void);
 const char *tools_holder(const char *const *ids);
 /* If one of these apps holds the tool, answer 503 busy naming it and return true. */
 bool tools_busy(web_req_t *r, const char *const *ids);
+/* The same while the open app has paused the background scans (services/background_scans/). */
+bool tools_scans_paused(web_req_t *r);
 
 /* Why the desktop cannot use a part of the watch that one owner at a time uses (lifecycle/watch_parts.h). */
 typedef struct {
@@ -247,6 +249,7 @@ typedef struct {
     int rssi, channel;
     const char *auth;
 } web_hw_wifi_t;
+/* false: it failed, or an app on the watch has paused the background scans. */
 bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out);
 typedef struct {
     std::string addr, name, mfr;
@@ -255,6 +258,8 @@ typedef struct {
     std::vector<std::string> services;
 } web_hw_ble_t;
 bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
+/* The same, unless an app on the watch has paused the background scans. web_background_ble_scan.cpp. */
+bool web_background_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
 
 /* ---------------------------------------------------------------- P5 hardware (web_tools_hw2.cpp) */
 

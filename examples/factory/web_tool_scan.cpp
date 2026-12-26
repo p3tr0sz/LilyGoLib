@@ -4,6 +4,7 @@
  *            POST starts it, the result is published when it ends and kept for GET.
  */
 #include "web_tools.h"
+#include "services/background_scans/background_scans.h"
 
 #if FACTORY_WEB
 
@@ -37,6 +38,13 @@ struct web_scanner_t {
         std::lock_guard<std::mutex> lk(mx);
         found.swap(v);
         ts = tools_epoch();
+        scanning = false;
+    }
+
+    /* An app has paused the scans: the last result stays. */
+    void give_up(void)
+    {
+        std::lock_guard<std::mutex> lk(mx);
         scanning = false;
     }
 
@@ -74,8 +82,12 @@ static void wifi_task(void *arg)
     std::vector<web_hw_wifi_t> v;
     web_hw_wifi_scan(v);
     std::sort(v.begin(), v.end(), [](const web_hw_wifi_t &a, const web_hw_wifi_t &b) { return a.rssi > b.rssi; });
-    web_plat_log("[web] Wi-Fi scan: %u networks", (unsigned)v.size());
-    s_wifi.finish(v);
+    if (background_scans_are_paused()) {
+        s_wifi.give_up();
+    } else {
+        web_plat_log("[web] Wi-Fi scan: %u networks", (unsigned)v.size());
+        s_wifi.finish(v);
+    }
     web_events_publish("wifi.scan", wifi_json().c_str());
 }
 
@@ -85,6 +97,7 @@ static bool wifi_handle(web_req_t *r)
     if (!strcmp(r->method, "GET")) {
         web_resp_json(r, 200, wifi_json());
     } else if (!strcmp(r->method, "POST")) {
+        if (tools_scans_paused(r)) return true;
         if (s_wifi.begin(0)) web_spawn(wifi_task, NULL);
         web_resp_json(r, 202, "{\"ok\":true}");
     } else {
@@ -132,10 +145,14 @@ static void ble_task(void *arg)
         secs = s_ble.seconds;
     }
     std::vector<web_hw_ble_t> v;
-    web_hw_ble_scan(secs, v);
+    web_background_ble_scan(secs, v);
     std::sort(v.begin(), v.end(), [](const web_hw_ble_t &a, const web_hw_ble_t &b) { return a.rssi > b.rssi; });
-    web_plat_log("[web] BLE scan: %u devices", (unsigned)v.size());
-    s_ble.finish(v);
+    if (background_scans_are_paused()) {
+        s_ble.give_up();
+    } else {
+        web_plat_log("[web] BLE scan: %u devices", (unsigned)v.size());
+        s_ble.finish(v);
+    }
     web_events_publish("ble.scan", ble_json().c_str());
 }
 
@@ -148,7 +165,7 @@ static void ble_post(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "seconds: 1-15");
         return;
     }
-    if (tools_busy(r, BLE_APPS)) return;
+    if (tools_busy(r, BLE_APPS) || tools_scans_paused(r)) return;
     if (s_ble.begin((int)secs)) web_spawn(ble_task, NULL);
     web_resp_json(r, 202, "{\"ok\":true}");
 }

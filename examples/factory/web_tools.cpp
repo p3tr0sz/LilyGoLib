@@ -11,6 +11,7 @@
 #include "ui_define.h"
 #include "core/app/app_past_names.h"
 #include "lifecycle/open_app_lease.h"
+#include "services/background_scans/background_scans.h"
 #include "shell/app_catalog.h"
 #include <lvgl.h>
 #include <string.h>
@@ -216,6 +217,13 @@ static void answer_close_the_app(web_req_t *r, const std::string &app)
 bool tools_busy(web_req_t *r, const char *const *ids)
 {
     if (!tools_holder(ids)) return false;
+    answer_close_the_app(r, tools_current_app());
+    return true;
+}
+
+bool tools_scans_paused(web_req_t *r)
+{
+    if (!background_scans_are_paused()) return false;
     answer_close_the_app(r, tools_current_app());
     return true;
 }
