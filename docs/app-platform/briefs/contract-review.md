@@ -204,7 +204,7 @@ Replace line 207:
 
 ### Change 3. Resources an app can include
 
-Do this as units, not only as text: move `lifecycle/` below `core/`, and its `platform/` and `resources/` to `services/`. Move
+The move of `lifecycle/` is done (2026-12-26). It was: do this as units, not only as text: move `lifecycle/` below `core/`, and its `platform/` and `resources/` to `services/`. Move
 `services/board/board_lock.h` to `services/board_lock/board_lock.h`.
 
 Replace lines 235 and 239-240:
