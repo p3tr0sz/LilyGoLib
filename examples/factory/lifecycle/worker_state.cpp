@@ -44,6 +44,21 @@ worker_request_result_t worker_request(worker_state_t *worker, const void *messa
     return result;
 }
 
+bool worker_take(worker_state_t *worker, void *message)
+{
+    const worker_platform_t *platform = worker->platform;
+    held_lock lock(platform);
+    if (!platform->take(platform->context, message)) return false;
+    worker->working = true;
+    return true;
+}
+
+void worker_finished(worker_state_t *worker)
+{
+    held_lock lock(worker->platform);
+    worker->working = false;
+}
+
 bool worker_idle_exit(worker_state_t *worker)
 {
     const worker_platform_t *platform = worker->platform;
@@ -88,6 +103,7 @@ bool worker_stop(worker_state_t *worker)
     if (was_running) {
         platform->delete_task(platform->context);
         worker->running = false;
+        worker->working = false;
     }
     platform->drop_queued(platform->context);
     return was_running;
@@ -97,4 +113,10 @@ bool worker_running(const worker_state_t *worker)
 {
     held_lock lock(worker->platform);
     return worker->running;
+}
+
+bool worker_is_working(const worker_state_t *worker)
+{
+    held_lock lock(worker->platform);
+    return worker->working;
 }

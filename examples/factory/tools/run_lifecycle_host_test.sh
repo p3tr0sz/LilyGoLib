@@ -10,19 +10,17 @@
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
 # except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue, web_requests,
-# web_server_stop, EventOutbox and the background scans, also runs under the thread sanitizer.
+# listed at the end, and the apps whose tests start tasks (apps_with_threads.sh) also run under the thread sanitizer.
+# Only what changed is compiled again (build_host_program.py).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another checkout may run its tests at the same time.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
-BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp"
-         "$ROOT"/web_{requests,server_stop,event_outbox}.cpp
+WEB_BLOCKS=( "$ROOT"/web_{requests,server_stop,stop_times,control_port,event_outbox}.cpp )
+BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp "$ROOT"/apps/*/application/*.cpp
+         "$ROOT/services/board/sim/board_lock.cpp" "${WEB_BLOCKS[@]}"
          "$ROOT"/lifecycle/resources/{wifi_yields_to_bluetooth,wifi_pause}.cpp )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
@@ -30,20 +28,25 @@ TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
 # The shell and the services include headers of several parts at once: two of them must not define the same name.
 for header in "$ROOT"/core/*/*.h "$ROOT"/services/*/*.h; do
     echo "#include \"${header#"$ROOT"/}\""
-done > "$BUILD/all_headers.cpp"
-"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -I"$ROOT" -fsyntax-only "$BUILD/all_headers.cpp"
+done | "$ROOT/tools/build_host_program.py" --stdin-as all_headers.cpp -- -std=c++17 -Wall -Wextra -Werror -I"$ROOT" --
 echo "  ok   headers_of_core_and_services_fit_together"
 
-# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here.
-OLD_APPS="$OUT.old_apps.cpp"
-"$ROOT/tools/old_app_stubs.sh" > "$OLD_APPS"
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" )
+# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
+# its description, and has its empty screens in tests/no_screens.cpp.
+BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
+    if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
+done
+for SCREENS in "$ROOT"/apps/*/tests/no_screens.cpp; do
+    if [ -f "$SCREENS" ]; then BLOCKS+=( "${SCREENS%/tests/no_screens.cpp}"/*_app.cpp ); fi
+done
 TESTS+=( "$ROOT"/shell/tests/*.cpp )
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+"$ROOT/tools/old_app_stubs.sh" | "$ROOT/tools/build_host_program.py" --out "$OUT" --stdin-as old_apps.cpp -- \
+    -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" \
-    "${BLOCKS[@]}" "${TESTS[@]}" -o "$OUT"
+    -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" -- \
+    "${BLOCKS[@]}" "${TESTS[@]}"
 
 # The harness itself: a deliberately failing check must make the binary exit non-zero.
 if "$OUT" --deliberate-failure > /dev/null; then
@@ -60,24 +63,34 @@ if [ "$hang" -ne 142 ]; then
 fi
 echo "  ok   harness_ends_a_test_that_hangs"
 
-"$OUT"
+run_tests "$OUT"
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
-    "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
-    "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
-    "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
-    "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
-    "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
-    "$ROOT"/lifecycle/{recallable_part,part_hold,watch_parts,one_owner_part,owner_claim,resource_counter}.cpp \
-    "$ROOT"/lifecycle/{refusal_switch,resource_chain,app_lease,app_resource}.cpp \
-    "$ROOT/tools/lifecycle_test_recallable_part.cpp" \
-    "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT/core/lifecycle/tests/pausable_work_test.cpp" \
-    "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
-    "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
-    "$ROOT/web_server_stop.cpp" "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
-    "$ROOT/web_event_outbox.cpp" "$ROOT/tools/lifecycle_test_web_event_outbox.cpp" \
-    "$ROOT/services/background_scans/background_scans.cpp" \
-    "$ROOT/services/background_scans/tests/background_scans_test.cpp" \
-    -o "$OUT.threads"
-echo "What several tasks use at once, under the thread sanitizer:"
-"$OUT.threads"
+# Under the thread sanitizer: the parts named here, and every app whose tests start tasks. What they use comes from a
+# library, as in run_app_tests.sh, so such an app needs no change here.
+FLAGS=( -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA
+        -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" )
+LIBRARY=( "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp
+          "$ROOT/services/board/sim/board_lock.cpp" "${WEB_BLOCKS[@]}" )
+for SOURCE in "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/tools/lifecycle_test_*.cpp; do
+    if ! grep -q '^TEST(' "$SOURCE"; then LIBRARY+=( "$SOURCE" ); fi
+done
+"$ROOT/tools/build_host_program.py" --out "$BUILD/threads.a" -- "${FLAGS[@]}" -- "${LIBRARY[@]}"
+
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
+        "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
+        "$ROOT"/services/{notifications,bluetooth_scan,background_scans}/tests/*_test.cpp
+        "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within}_test.cpp
+        "$ROOT"/tools/lifecycle_test_{recallable_part,worker_state_threads,ui_job_queue}.cpp
+        "$ROOT"/tools/lifecycle_test_web_{requests,server_stop,event_outbox}.cpp )
+APPS=""
+"$ROOT/tools/apps_with_threads.sh" "$ROOT/apps" > "$BUILD/apps_with_threads"
+while read -r APP; do
+    APPS="$APPS $(basename "$APP")"
+    for SOURCE in "$APP"/domain/*.cpp "$APP"/application/*.cpp "$APP"/tests/*.cpp; do
+        if [ -f "$SOURCE" ] && [ "$(basename "$SOURCE")" != no_screens.cpp ]; then TESTS+=( "$SOURCE" ); fi
+    done
+done < "$BUILD/apps_with_threads"
+"$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- "${FLAGS[@]}" -- "${TESTS[@]}" -- "$BUILD/threads.a"
+echo "What several tasks use at once, and these apps, under the thread sanitizer:$APPS"
+run_tests "$OUT.threads"
+REACHED_THE_END=yes

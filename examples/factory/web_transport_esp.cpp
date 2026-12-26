@@ -9,9 +9,11 @@
 #include "web_internal.h"
 #include "hw_config.h"
 #include "services/board/board_lock.h"
+#include "web_control_port.h"
 #include "web_event_outbox.h"
 #include "web_requests.h"
 #include "web_server_stop.h"
+#include "lifecycle/resources/wifi_station.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -51,7 +53,6 @@
  * backlog until one closes. */
 #define WEB_ESP_STACK_SIZE      (6 * 1024)
 #define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
-#define WEB_ESP_SLOW_STOP_MS    500             /* logged: normally it takes 100 to 200 */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
 static httpd_handle_t s_server = NULL;          /* UI thread */
@@ -355,7 +356,6 @@ bool web_transport_start(uint16_t port)
     if (s_server) return true;
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = port;
-    cfg.ctrl_port = 32770;                  /* away from other httpd instances */
     cfg.max_open_sockets = WEB_ESP_MAX_SOCKETS;
     /* No LRU purge: it would close the desktop's idle event socket first. */
     cfg.lru_purge_enable = false;
@@ -379,7 +379,12 @@ bool web_transport_start(uint16_t port)
     }
 
     s_sockets.allow();
-    esp_err_t _hs = httpd_start(&s_server, &cfg);
+    esp_err_t _hs = ESP_FAIL;
+    start_on_a_control_port([&](uint16_t control_port) {
+        cfg.ctrl_port = control_port;
+        _hs = httpd_start(&s_server, &cfg);
+        return _hs == ESP_FAIL;             /* a socket did not open or bind; every other error has a code of its own */
+    });
     if (_hs != ESP_OK) {
         if (!is_failing) {
             web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
@@ -413,19 +418,20 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-void web_transport_stop(void)
+bool web_transport_stop(StopTimes &times)
 {
-    if (!s_server) return;
-    MDNS.end();
+    if (!s_server) return true;
     let_events_use(NULL);
-    const uint32_t start = millis();
-    end_connections(s_sockets, s_queue);
-    httpd_stop(s_server);
-    const uint32_t took = millis() - start;
-    if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);
+    if (!end_connections(s_sockets, s_queue, times)) {
+        let_events_use(s_server);
+        return false;
+    }
+    times.measure("mDNS", [] { MDNS.end(); return true; });
+    times.measure("httpd_stop", [] { httpd_stop(s_server); return true; });
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();
+    return true;
 }
 
 /* ---------------------------------------------------------------- platform (watch) */
@@ -543,10 +549,7 @@ void web_plat_log(const char *fmt, ...)
 
 /* ---------------------------------------------------------------- the watch's own access point */
 
-#define WEB_AP_AFTER_MS     20000       /* no known network joined for this long: start the AP */
-
 static bool s_ap_on = false;
-static uint32_t s_sta_lost_since = 0;
 static char s_ap_ssid[33];
 static char s_ap_pass[24];
 
@@ -582,23 +585,36 @@ static void ap_credentials(void)
     }
 }
 
-void web_plat_net_tick(bool server_running)
+static AccessPoint access_point_now(void)
 {
-    if (!server_running) return;
-    uint32_t now = millis();
-    if (WiFi.isConnected()) {
-        s_sta_lost_since = 0;
-        /* Back on a known network: drop the access point once nobody uses it. */
-        if (s_ap_on && WiFi.softAPgetStationNum() == 0) web_plat_net_stop();
-        return;
-    }
-    if (!s_sta_lost_since) s_sta_lost_since = now ? now : 1;
-    if (s_ap_on || now - s_sta_lost_since < WEB_AP_AFTER_MS) return;
+    if (!s_ap_on) return AccessPoint::Closed;
+    return WiFi.softAPgetStationNum() ? AccessPoint::InUse : AccessPoint::Open;
+}
+
+static void open_access_point(void)
+{
     ap_credentials();
     WiFi.mode(WIFI_AP_STA);
     if (WiFi.softAP(s_ap_ssid, s_ap_pass)) {
         s_ap_on = true;
         web_plat_log("[web] no Wi-Fi joined: access point %s on %s", s_ap_ssid, WiFi.softAPIP().toString().c_str());
+    }
+}
+
+/* When: lifecycle/station_recovery.h. */
+void web_plat_net_tick(bool server_running)
+{
+    if (!server_running) return;
+    switch (wifi_station_access_point_step(access_point_now())) {
+        case AccessPointStep::Keep:
+            break;
+        case AccessPointStep::Open:
+            open_access_point();
+            break;
+        case AccessPointStep::Close:
+            web_plat_log("[web] back on Wi-Fi: access point closed");
+            web_plat_net_stop();
+            break;
     }
 }
 

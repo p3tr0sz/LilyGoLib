@@ -188,8 +188,9 @@ close does nothing until an app is opened again.
    closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
    may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
    watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
-   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
-   declared buffers do not help here, they are freed only after the page is gone.
+   begins (`core/app/closing_reserve.h`). The limits: another task may take the freed block before LVGL does, and it
+   helps only from the request to close on. An app that uses up all PSRAM while it is open still restarts the watch at
+   the next redraw. The declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -248,7 +249,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries
@@ -311,16 +313,19 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
   fakes, so a test never sleeps and gives the same result each time.
 - A bug fix starts with a test that fails without the fix.
 - `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
-  editing a list. The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+  editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
+  The structure check refuses a `.cpp` in `core/`, `domain/`, `application/` or a service (outside its `esp/`, `sim/` and
+  `hal/`) without a test: `<name>.cpp` needs a `<name>_test.cpp` in the `tests/` folder of its part or app.
 - What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
   an open check on the watch.
 
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
-or a hardware library outside `infrastructure/` and `services/`. Today's violations go into a list that may only get
-shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds one app's domain and
-application with fakes, without the rest of the firmware: **if an app cannot be tested alone, it is not isolated.**
+a hardware library outside `infrastructure/` and `services/`, or logic without a test. Today's violations go into a
+list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
+one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app
+cannot be tested alone, it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
 
 ### Work by subagents
 
@@ -331,8 +336,9 @@ application with fakes, without the rest of the firmware: **if an app cannot be 
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra` and
-  `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
+  `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
+  has); screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.
@@ -455,24 +461,44 @@ Then the resource rules:
    got it, so both waited until the watch restarted itself after 20 s (`hw_ui_watchdog_start()`). This was read in the
    code and never seen on a watch; the simulator, which now has a real board lock, hangs the same way without the fix.
    How to try it on the watch: start a download of 20 MB from the desktop and open BLE Scanner. It has to open within
-   about 1 s, the download breaks off, and `/api/logs` has "[web] the server took … ms to stop" if the stop took more
-   than 0.5 s.
+   about 1 s, and the download breaks off. The log, on the serial line and in `/api/logs`, says how long each part of
+   the stop took and which limits it reached, for example: "[web] the server stopped after 440 ms: requests 0,
+   answer 300 (limit), sockets 4, queue 2, mDNS 9, httpd_stop 125".
 
    - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
      runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on. The requests that
      were cut do not come back: the browser sees a broken connection.
-   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (10 s for
-     each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the seventh without a word,
-     even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
-     socket, and waits until the queue is empty (`web_server_stop.h`). Tried with IDF's own server (4.4.7) on the Mac:
-     without this it still stood there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the
-     repository, because it needs seven of IDF's source files; the host tests use a small server that behaves like it.
+   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (by the
+     code 20 to 30 s for each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the
+     seventh without a word, even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
+     socket, waits until those are closed, and then until the queue is empty (`web_server_stop.h`). The order matters:
+     to close a WebSocket that was shut down, IDF's server sends itself a message in every round until it is closed, and
+     that can fill the queue again. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
+     there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the repository, because it needs seven
+     of IDF's source files; the host tests use a small server that behaves like it.
+   - No request is answered between the shutdown and the end of `httpd_stop()`. The handshake of a WebSocket that comes
+     late would fill the queue again: without this, 54 of 240 tries hung.
+   - Each of the two waits after the shutdown ends after 0.5 s. Nothing known makes them last that long. If it happens,
+     `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
+     events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI waits for the server
+     for 2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`. When the server has let go,
+     mDNS and `httpd_stop()` come on top. They have no limit. `httpd_stop()` has nothing left to wait for by then; how
+     long mDNS takes was never measured. The log shows both.
+   - When a Bluetooth app opens, the server can refuse it only for its requests, before anything has changed. If its task
+     does not let go after that, Wi-Fi is already on its way down: the app opens, no notice comes, only the log says
+     "[web] the server runs on without a network", and the server's RAM stays taken while the app is open.
+   - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
+     server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
+     held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By
+     the code of the watch's lwIP none can come so late; that was read, not measured.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
    - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
      every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
      UI task. `services/board/board_lock.h` says so too.
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
+     Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
+     Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
 
    *What does not come back is tried again.* Wi-Fi that did not start after a pause, for lack of memory for example,
    stayed off until the next switch. Now the main loop tries again every 5 s, and stops when it runs, when nobody
@@ -498,9 +524,6 @@ Then the resource rules:
    (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, and only then stop anything. A server that does
    not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back
    within about 5 s after it has closed (`web/js/link.js`, `web/js/api.js`).
-
-   Wi-Fi also goes off when nobody wants it any more, and that cannot be refused. A request that does not end then keeps
-   the server running without a network, instead of the UI task waiting for it.
 
    *How an app asks for it* (`lifecycle/paused_services.h`): as the first entry of its list of resources.
 
@@ -549,14 +572,12 @@ Then the resource rules:
    - The desktop leaves the LoRa radio before the app opens. It used to do so up to a second later, and then set
      the radio back to its default frequency under the app.
    - Opening an app can take up to 1 s longer while the desktop records or plays, normally a few hundredths.
-   - On other boards the desktop does not play while I2S Test, NES or FM Radio is open, nor record while FM Radio is.
    - An app that is refused for its memory has already ended the recording or the music (item 2, the order of opening).
 
    Not covered, on purpose. Short sounds (Presence, GNSS, LED Strip, the start of the watch) claim nothing. Recordings of
    the desktop still end for Player and Net Radio, which hold no microphone, and its LoRa still rests while Walkie Talkie
    is open, which talks over ESP-NOW: these are the last lists of app names in `web_tool_recorder.cpp` and
-   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts, so an app
-   and the desktop can still disturb each other there.
+   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts.
 
 Done when every app that uses a radio, audio or a large buffer declares it, and the soak test shows no app
 that keeps internal RAM after closing.

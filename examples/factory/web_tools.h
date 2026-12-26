@@ -11,7 +11,7 @@
  *    web_tool_nfc.cpp      NFC
  *    web_tool_recorder.cpp recorder
  *    web_tool_audio.cpp    player
- *    web_tool_scan.cpp     Wi-Fi and BLE scans
+ *    web_tool_scan.cpp     Wi-Fi scan
  *    web_tools_hw.cpp      web_hw_*(): the watch's hardware, or fakes in the simulator
  *
  *  Tool modules are platform-independent: they keep the tool's state, check requests, answer
@@ -41,7 +41,7 @@ typedef struct {
 
 /* Each module defines its tools; web_tools.cpp lists those this board has. */
 extern const web_tool_t web_tool_monitor, web_tool_notify, web_tool_sensors, web_tool_gnss, web_tool_lora,
-       web_tool_nfc, web_tool_recorder, web_tool_audio, web_tool_wifi_scan, web_tool_ble_scan,
+       web_tool_nfc, web_tool_recorder, web_tool_audio, web_tool_wifi_scan,
        web_tool_link, web_tool_hid, web_tool_net, web_tool_ota,
        web_tool_sniffer, web_tool_airspace, web_tool_sentinel, web_tool_presence, web_tool_fido2,
        web_tool_evilportal, web_tool_deauthflood, web_tool_beaconspam, web_tool_term, web_tool_script,
@@ -89,6 +89,7 @@ int  wardrive_export(std::string &path_out, int *skipped);
 bool web_lifecycle_dev_handle(web_req_t *r);
 bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
 bool web_pauses_dev_handle(web_req_t *r);            /* web_tool_pauses_dev.cpp */
+bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif
@@ -672,6 +673,10 @@ void web_hw_fido2_status(web_hw_fido2_t *out);
 #ifndef ARDUINO
 /* Simulator test hooks. */
 void web_hw_sim_lora_inject(const std::string &data, int rssi, int snr);    /* /api/_dev/lora */
+typedef struct { bool receiving; int sent; } web_hw_sim_radio_t;            /* sent: packets since the start */
+web_hw_sim_radio_t web_hw_sim_radio(void);                                  /* /api/_dev/parts, any thread */
+void web_hw_sim_send_ms(int ms);                                            /* a packet is on air for so long */
+void web_hw_sim_player_stop_ms(int ms);                                     /* music plays on for so long */
 void web_hw_sim_link_peer(const char *name);                                /* /api/_dev/link {peer} */
 void web_hw_sim_link_rx(const char *name, uint32_t size);                   /* /api/_dev/link {rx} */
 void web_hw_sim_hid_available(bool on);                                     /* /api/_dev/hid */

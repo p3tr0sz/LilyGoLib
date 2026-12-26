@@ -26,7 +26,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 
 | Cap / area | Tool file | What the contract test proves (hardware-independent) |
 |---|---|---|
-| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
+| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp`, `apps/ble-scanner/web/` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
 | `wardrive` | `web_tool_wardrive.cpp` | start/stop gating; logs networks w/ GNSS fix; dedupe by BSSID |
 | `wifi.sniffer` | `web_tool_sniffer.cpp` | capture lifecycle; PCAP written; `max_bytes` stop reason |
 | `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
@@ -53,7 +53,9 @@ full runs. See the `web-testing-gotchas` memory.
   with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
   (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
   `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
-  firmware build.
+  firmware build. Only changed files are compiled again (`tools/build_host_program.py`); that no change is missed is
+  checked by `tools/build_host_program_test.py`, on a small program in a temporary folder. For one app alone:
+  `tools/run_app_tests.sh <id>`.
 - **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
   `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
   `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
@@ -104,6 +106,18 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
   with memory really used up.
 
+### The simulator's PSRAM and LVGL's memory in it (`services/memory/sim_psram*`, `sim_lvgl_memory.cpp`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the large piece and the small ones to the byte, blocks that are refused,
+  grow in place, move or shrink, no bytes, no block, and everything free again after it is given back; tasks that take at
+  once, also under the thread sanitizer.
+- **Simulator:** `tools/lvgl_memory_test.mjs <simulator binary> <port>`: an app without memory for its page while a finger is on
+  the watch face, Music Eyes after the app list was scrolled, and the end of the simulator when a check of LVGL fails. Whether
+  the UI thread hangs shows in `GET /api/_dev/sample`, not in `/api/_dev/resources`, which answers without it.
+- **Only the watch:** how PSRAM really breaks into pieces, and what else takes it there: `malloc()` of more than 4 KB, the
+  picture buffers of the display, statics. Widgets are larger in the simulator, because its pointers are. A block that LVGL
+  does not get is in the list of failed allocations on the watch, not in the simulator. And with `{psram: 0}` set while an app
+  is open, the freed reserve for closing comes back as small pieces there: LVGL gets blocks of up to 4 KB of it, none larger.
+
 ### The log (`core/log/`, `GET /api/logs`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
   cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
@@ -112,7 +126,7 @@ full runs. See the `web-testing-gotchas` memory.
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
-- **With LVGL's own events (seconds, after a first run that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
+- **With LVGL's own events (seconds, after a first run in each worktree that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
   `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock.
   `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
   new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:
@@ -140,6 +154,22 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).
 
+### QR Code (`apps/qr-code/`)
+- **Host (seconds):** `run_checks.sh` tests the texts and templates (`tests/`). `run_lvgl_host_test.sh` tests both
+  screens (`tests/lvgl/`): the one of the watch and the one with the text field, and closing them.
+- **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
+  the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
+- **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
+
+### BLE Scanner (`apps/ble-scanner/`)
+- **Host (seconds):** `run_checks.sh` tests the device list, the texts, the options, when the next scan comes, closing
+  from every state, and the desktop's report (`tests/`), against a Bluetooth scanner that hears what the test says.
+  `run_lvgl_host_test.sh` tests both screens (`tests/lvgl/`): the one of the watch and the one of other boards.
+- **Simulator:** `node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port>` presses the
+  buttons and opens and closes the app until 20 rounds leave no timer, memory or task behind. macOS only. The simulator
+  has no Bluetooth, so the list of devices is only in the LVGL tests. `web_api_test.mjs` tests the desktop's scan.
+- **Only the watch:** real devices, how long closing takes while a scan runs, and what Bluetooth takes of internal RAM.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)
@@ -153,7 +183,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).

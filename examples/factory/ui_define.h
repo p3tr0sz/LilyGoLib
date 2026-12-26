@@ -28,6 +28,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
 #include "ui_kit/cards.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/page.h"
 #include "ui_kit/theme.h"
@@ -101,14 +102,6 @@ static inline bool ui_style_has_depth(void)
 /* Per-category accent (0xRRGGBB). Falls back to the theme accent for unknown
  * categories or when category colouring is off. */
 uint32_t ui_category_color(const char *category);
-
-/* The other colours are in ui_kit/theme.h. */
-#if FACTORY_WATCH_UI
-/* At least 5.5 : 1 on every preset's card (0x888888 was 4.0 on Mono). */
-#define UI_COLOR_TEXT_SECONDARY lv_color_hex(0xA0A0A0)
-#else
-#define UI_COLOR_TEXT_SECONDARY lv_color_hex(0x888888)
-#endif
 
 /* ── Accents ──
  * On the watch, every Montserrat size the app uses points at a font with the
@@ -341,9 +334,6 @@ void ui_keyboard_settings_build(lv_obj_t *content);
 /* Settings > Web desktop (ui_web.cpp): server on/off, QR code, address, PIN. */
 void ui_web_settings_build(lv_obj_t *content);
 #endif
-/* A tappable pill row: icon in an accent disc and the title. */
-lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *symbol, const char *title,
-                             lv_event_cb_t cb, void *user_data);
 /* ui_create_card_slider() on the watch: the row shows the value ("60% >") and opens
  * a full-screen −/+ page. Its last child is a hidden lv_slider that holds the value
  * and sends LV_EVENT_VALUE_CHANGED. */
@@ -356,12 +346,6 @@ lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *la
 /* An action pill that shows only an icon (LV_SYMBOL_OK, …), for verbs the icon
  * already says, such as confirming the wheels on a "Set" page. */
 lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb);
-/* A found network or device: the icon in the signal's colour, the name over a grey
- * detail line, and the signal ("-52 dBm") on the right. A card row like the others
- * (same height, edges and divider); a tap anywhere on it runs cb with user_data. */
-lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title,
-                                    const char *detail, const char *value, lv_color_t color,
-                                    lv_event_cb_t cb, void *user_data);
 /* A short message at the bottom of the screen that goes away by itself. */
 void ui_toast(const char *text);
 /* Scroll wheels for picking numbers: ui_push_wheel_page() pushes a page with an

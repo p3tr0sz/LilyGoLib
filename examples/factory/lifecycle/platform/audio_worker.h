@@ -11,7 +11,12 @@
  *   static void playerTask(void *)                  // hal_interface.cpp
  *   {
  *       audio_params_t params;
- *       while (audio_worker_next(&params)) play(params);
+ *       while (audio_worker_wait()) {
+ *           forget_old_stop_requests();             // a stop from here on is meant for this request
+ *           if (!audio_worker_take(&params)) continue;
+ *           play(params);
+ *           audio_worker_finished();
+ *       }
  *       audio_worker_exit();
  *   }
  */
@@ -33,9 +38,15 @@ void audio_worker_init(QueueHandle_t requests, TaskFunction_t player_task);
  * nothing plays, as when the player is busy. */
 bool audio_worker_send(const audio_params_t *request);
 
-/* The player task: the next request, waiting up to 10 s for it. false: none came, or audio is paused; the
- * task's next and last call is audio_worker_exit(). */
-bool audio_worker_next(audio_params_t *request);
+/* The player task: waits up to 10 s for a request, which stays in the queue. false: none came, or audio is
+ * paused; the task's next and last call is audio_worker_exit(). */
+bool audio_worker_wait(void);
+
+/* The player task: takes the request. false: somebody has emptied the queue since. */
+bool audio_worker_take(audio_params_t *request);
+
+/* The player task, when the request it took has been played, or could not be. */
+void audio_worker_finished(void);
 
 /* The player task's last call: logs and deletes the task. */
 void audio_worker_exit(void);
@@ -51,5 +62,8 @@ void audio_worker_resume(void);
 
 /* A player task exists: playing, or waiting for its next request. */
 bool audio_worker_running(void);
+
+/* It has taken a request and is not done with it, also while it still opens the file. */
+bool audio_worker_is_working(void);
 
 #endif /* ARDUINO */

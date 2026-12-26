@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_architecture as checker
 
@@ -116,10 +117,49 @@ class ArchitectureRules(unittest.TestCase):
         code = checker.without_comments_and_strings('/* new Thing */ // malloc(\nf("new Thing");')
         self.assertEqual(list(checker.check_app_code("apps/qr/ui/a.cpp", code)), [])
 
+    def test_logic_needs_a_test_of_its_name(self):
+        def needs(name, test=None, text="TEST(it_works) {}\n"):
+            if test:
+                path = checker.ROOT / test
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            return [finding.split()[3] for finding in checker.check_has_test(name)]
+
+        self.assertEqual(needs("core/app/order.cpp"), ["core/app/tests/order_test.cpp"])
+        self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", "// TEST(later)\n"),
+                         ["core/app/tests/order_test.cpp"])
+        for text in ("/*\nTEST(later) {}\n*/\n", "#if 0\nTEST(later) {}\n#endif\n",
+                     "#if 0\n#if A\n#else\nTEST(later) {}\n#endif\nTEST(later) {}\n#endif\n"):
+            self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", text),
+                             ["core/app/tests/order_test.cpp"], text)
+        for text in ("#if 0\n#else\nTEST(now) {}\n#endif\n", "#if 0\n#endif\nTEST(now) {}\n",
+                     "#if A\nTEST(now) {}\n#endif\n", "TEST(it_works) {}\n"):
+            self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", text), [], text)
+        self.assertEqual(needs("services/radio/radio.cpp"), ["services/radio/tests/radio_test.cpp"])
+        for folder in ("domain", "application"):
+            self.assertEqual(needs(f"apps/qr/{folder}/{folder}.cpp"), [f"apps/qr/tests/{folder}_test.cpp"])
+        for name in ("core/app/order.h", "core/app/tests/fakes.cpp", "services/radio/esp/driver.cpp",
+                     "services/radio/sim/driver.cpp", "services/radio/hal/driver.cpp", "apps/qr/ui/screen.cpp",
+                     "apps/qr/infrastructure/file.cpp", "apps/qr/qr_app.cpp", "shell/app_host.cpp", "ui_radio.cpp"):
+            self.assertEqual(needs(name), [], name)
+
     def test_code_between_two_digit_separators_counts(self):
         code = "wait(1'000); listen(LV_EVENT_DELETE); wait(0xFF'FF);"
         self.assertEqual(checker.without_comments_and_strings(code), code)
         self.assertEqual(checker.without_comments_and_strings("f(u8'a', '\\'', 1'0, 'b');"), "f(u8   ,     , 1'0,    );")
+
+    def test_nothing_asks_lvgl_about_a_deleted_widget(self):
+        for word in ("lv_obj_is_valid", "lv_obj_is_in_widget_tree"):
+            for name in ("ui_gnss.cpp", "ui_kit/widget_life.cpp", "ui_kit/tests/lvgl/widget_life_test.cpp"):
+                with self.subTest(word, name=name):
+                    self.assertEqual([finding.split()[:3] for finding in checker.check_lvgl(name, f"if ({word}(row)) return;")],
+                                     [["reads-a-deleted-widget", name, f"{word}:"]])
+        self.assertEqual(list(checker.check_lvgl("ui_gnss.cpp", "if (ui_exists(row) && is_valid(row)) return;")), [])
+
+    def test_old_files_are_not_excused_from_that(self):
+        files = [("ui_gnss.cpp", "/* lv_obj_is_valid() */ bool gone = !lv_obj_is_valid(row);\n"), ("ui_radio.cpp", "// lv_obj_is_valid()\n")]
+        with mock.patch.object(checker, "source_files", return_value=files):
+            self.assertEqual([finding.split()[1] for finding in checker.findings()], ["ui_gnss.cpp"])
 
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)

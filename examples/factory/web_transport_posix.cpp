@@ -11,6 +11,7 @@
 #include "web_internal.h"
 #include "services/board/board_lock.h"
 #include "web_requests.h"
+#include "lifecycle/refusal_switch.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
@@ -509,10 +510,14 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-/* Like httpd_stop() on the watch: waits without a limit until no request is running any more (web_requests.h). */
-void web_transport_stop(void)
+/* Waits without a limit until no request is running any more (web_requests.h). */
+static bool stop_server(void)
 {
-    if (!s_running) return;
+    if (refusal_switch_take("Web server")) {
+        std::lock_guard<std::mutex> lk(s_conns_lock);
+        for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
+        return false;
+    }
     shutdown(s_listen_fd, SHUT_RDWR);
     close(s_listen_fd);
     s_listen_fd = -1;
@@ -520,6 +525,12 @@ void web_transport_stop(void)
     s_running = false;
     for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
     s_conn_ended.wait(lk, [] { return s_conns.empty(); });
+    return true;
+}
+
+bool web_transport_stop(StopTimes &times)
+{
+    return !s_running || times.measure("server", stop_server);
 }
 
 /* ---------------------------------------------------------------- platform (simulator) */
@@ -809,8 +820,18 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
     return -1;
 }
 
+static std::atomic<int> s_card_ms { 0 };
+
+void web_plat_sim_slow_card(int ms)
+{
+    s_card_ms = ms;
+}
+
+/* The delay comes before the lock. The UI thread needs the lock for every round, so inside it no app could open during a
+ * slow step, and that is the moment the tests want. */
 void web_plat_io_lock(void)
 {
+    if (s_card_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(s_card_ms));
     board_lock_take();
 }
 

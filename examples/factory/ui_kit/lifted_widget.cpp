@@ -1,5 +1,7 @@
 #include "lifted_widget.h"
 
+#include "widget_life.h"
+
 #include <lvgl.h>
 #include <new>
 
@@ -45,7 +47,7 @@ static LiftedWidget *lifted_of(lv_obj_t *widget)
 void ui_lift(lv_obj_t *widget)
 {
     lv_obj_t *home = lv_obj_get_parent(widget);
-    if (home == lv_layer_top()) return;
+    if (home == lv_layer_top() || ui_is_being_deleted(widget)) return;
     void *memory = lv_malloc(sizeof(LiftedWidget));
     if (!memory) return;
     LiftedWidget *lifted = new (memory) LiftedWidget{ widget, home };
@@ -53,6 +55,8 @@ void ui_lift(lv_obj_t *widget)
     lv_obj_add_event_cb(home, home_deleted_cb, LV_EVENT_DELETE, lifted);
     lv_obj_set_parent(widget, lv_layer_top());
 }
+
+bool ui_is_lifted(lv_obj_t *widget) { return lifted_of(widget) != nullptr; }
 
 bool ui_put_back(lv_obj_t *widget)
 {

@@ -153,6 +153,33 @@ TEST(listening_app_does_not_disturb_a_recording)
     EXPECT_EQ(s_asked, 1);
 }
 
+/* Decided by the user too: FM Radio listens for a picture only, although it plays as well. */
+TEST(fm_radio_does_not_disturb_a_recording)
+{
+    WillingDesk desk(microphone_part);
+    EXPECT_TRUE(desk.hold.take(nullptr));
+    {
+        OpenApp radio(fm_radio_app_resources);
+        EXPECT_FALSE(radio.is_open);
+        EXPECT_STREQ(radio.error.message, "Microphone is in use by the web desktop.");
+    }
+    EXPECT_EQ(s_asked, 0);
+    EXPECT_TRUE(desk.hold.is_held());
+    EXPECT_EQ(holders(speaker_part), 0);
+    desk.hold.give_back();                                  /* the recording has ended */
+    OpenApp radio(fm_radio_app_resources);
+    EXPECT_TRUE(radio.is_open);
+}
+
+TEST(fm_radio_stops_the_music)
+{
+    WillingDesk desk(speaker_part);
+    EXPECT_TRUE(desk.hold.take(nullptr));
+    OpenApp radio(fm_radio_app_resources);
+    EXPECT_TRUE(radio.is_open);
+    EXPECT_EQ(s_asked, 1);
+}
+
 TEST(first_part_goes_back_when_the_second_is_refused)
 {
     Desk desk(speaker_part, keep);

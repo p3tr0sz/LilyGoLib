@@ -1016,6 +1016,14 @@ void hw_set_sd_music_resume();
 bool hw_player_running();
 
 /**
+ * @brief Check if the player has a request in its hands: it opens the file, plays it or closes it.
+ *
+ * @return True from the moment it takes a request until it is done with it; hw_player_running() is true
+ *         only while there is sound.
+ */
+bool hw_player_is_busy();
+
+/**
  * @brief Set the volume level.
  *
  * @param volume The volume level to set (0-100).

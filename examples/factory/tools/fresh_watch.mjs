@@ -11,6 +11,7 @@ import { encodePng } from './png_rgb.mjs';
 const TOOLS = dirname(fileURLToPath(import.meta.url));
 const TITLE_HEIGHT = 57;                               // shows the clock
 const CLOCK_RUNS_ON_MS = 1500;
+const ENDING_MS = 100;                                 // from the last connection of a simulator that ends to its end
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -59,17 +60,27 @@ class Watch {
     this.pictures = pictures;
   }
 
+  // The error of an answer that is not ok has its status; without any answer it has none.
   async call(method, path, body) {
     const answer = await fetch(this.base + path, {
-      method, headers: { cookie: this.#cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
-    if (!answer.ok) throw new Error(`${method} ${path}: ${answer.status} ${await answer.text()}`);
+      method, headers: { cookie: this.#cookie, 'content-type': 'application/json' }, body: body && JSON.stringify(body),
+    }).catch(async (error) => {
+      await sleep(ENDING_MS);
+      throw new Error(`${method} ${path}: ${error.message} (${error.cause?.code}), ${this.#ended() ?? 'the simulator still runs'}`);
+    });
+    if (!answer.ok) throw Object.assign(new Error(`${method} ${path}: ${answer.status} ${await answer.text()}`), { status: answer.status });
     return answer;
   }
 
+  // null while it runs.
+  #ended() {
+    const { exitCode, signalCode } = this.sim;
+    return exitCode === null && signalCode === null ? null : `the simulator ended (${signalCode ?? exitCode})`;
+  }
+
   mustRun() {
-    if (this.sim.exitCode !== null || this.sim.signalCode !== null) {
-      throw new Error(`the simulator ended (${this.sim.signalCode ?? this.sim.exitCode})`);
-    }
+    const ended = this.#ended();
+    if (ended) throw new Error(ended);
   }
 
   async pair() {
@@ -81,6 +92,18 @@ class Watch {
     const answer = await this.call('POST', '/api/auth/pair', await (await pin()).json());
     this.#cookie = answer.headers.get('set-cookie').split(';')[0];
     this.mustRun();                                    // or something else answered
+  }
+
+  // What a desktop hears from now on: a list that grows by {t, d}, topic and data. The connection ends with the watch.
+  async hearEvents() {
+    const socket = new WebSocket(`${this.base.replace(/^http/, 'ws')}/api/events`, { headers: { cookie: this.#cookie } });
+    const heard = [];
+    socket.onmessage = ({ data }) => heard.push(JSON.parse(data));
+    await new Promise((done, failed) => {
+      socket.onopen = done;
+      socket.onerror = () => failed(new Error('/api/events does not open'));
+    });
+    return heard;
   }
 
   openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;

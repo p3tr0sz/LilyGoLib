@@ -152,10 +152,15 @@ static void handle_connect(web_req_t *r)
     strncpy(s_target, params.ssid, sizeof(s_target) - 1);
     s_target[sizeof(s_target) - 1] = 0;
     s_result_ip[0] = 0;
-    s_state = WEB_PROV_CONNECTING;
-    s_connect_deadline = lv_tick_get() + PROV_CONNECT_MS;
 
-    web_ui_call([&] { wifi_switch_turn_on(); hw_set_wifi_connect(params); });   /* joining = Wi-Fi on */
+    const bool asked = web_ui_call([&] {
+        wifi_switch_turn_on();                  /* joining = Wi-Fi on */
+        hw_set_wifi_connect(params);
+        /* Only now, or prov_tick() could take the network before for the new one. */
+        s_state = WEB_PROV_CONNECTING;
+        s_connect_deadline = lv_tick_get() + PROV_CONNECT_MS;
+    });
+    if (!asked) s_state = WEB_PROV_FAILED;      /* the watch is busy and never saw it */
     web_plat_log("[prov] joining \"%s\"", s_target);
     web_resp_ok(r);
 }

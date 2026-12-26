@@ -12,7 +12,8 @@
  *                                              switch, and whether a pop-up message is on the screen
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
- *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
+ *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails, or for
+ *                                              "Web server" its next stop
  *            POST /api/_dev/wifi-switch {on}  → the user's Wi-Fi switch (the quick-settings tile)
  *                                              turned on or off, saved; answers as resources
  *            POST /api/_dev/network {down_ms, emit?, unasked?} → after this answer the web desktop's

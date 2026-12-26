@@ -92,6 +92,46 @@ TEST(part_comes_back_when_the_running_read_ends)
     EXPECT_EQ(s_closed, 1);
 }
 
+/* Whoever waits is woken by the end of the read, and does not sit there until the limit. */
+TEST(part_comes_back_as_soon_as_the_read_ends)
+{
+    Microphone microphone;
+    Gate is_reading;
+    std::thread worker([&] {
+        read_once(microphone, [&] {
+            is_reading.open();
+            std::this_thread::sleep_for(SHORT);             /* the wait below starts meanwhile */
+        });
+    });
+    is_reading.wait();
+    const auto started = std::chrono::steady_clock::now();
+    EXPECT_TRUE(microphone.take_back(LONG));
+    EXPECT_TRUE(std::chrono::steady_clock::now() - started < LONG / 2);
+    worker.join();
+}
+
+/* It would end the claim of the read that is still running, and the microphone would close under it. */
+TEST(no_read_is_granted_after_the_call_back_while_another_runs)
+{
+    Microphone microphone;
+    Gate is_reading, read_ends;
+    std::thread worker([&] {
+        read_once(microphone, [&] {
+            is_reading.open();
+            read_ends.wait();
+        });
+    });
+    is_reading.wait();
+    microphone.call_back();
+    EXPECT_FALSE(read_once(microphone));
+    EXPECT_FALSE(microphone.is_closed());
+    read_ends.open();
+    worker.join();
+    EXPECT_TRUE(microphone.is_closed());
+    EXPECT_EQ(s_closed, 1);
+    EXPECT_EQ(s_closed_during_a_read, 0);
+}
+
 /* The write ends only after the part is back: waiting for the card would hang here. */
 TEST(part_comes_back_while_the_worker_writes_to_a_slow_card)
 {

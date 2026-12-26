@@ -7,6 +7,7 @@
 //   node web_api_test.mjs --url http://192.168.1.50 --pin 123456     (watch: PIN from its screen)
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
+// Not in run_checks.sh: needs the mock watch, a simulator or a watch.
 
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
@@ -572,10 +573,14 @@ if (caps.includes('ble.scan')) {
   check('GET /api/ble/scan shape', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.devices) && 'ts' in r.json, r.json);
   r = await call('POST', '/api/ble/scan', { seconds: 99 });
   check('ble scan: bad seconds 400', r.status === 400, r.status);
+  r = await call('POST', '/api/ble/scan', { seconds: 0 });
+  check('ble scan: less than a second 400', r.status === 400, r.status);
+  r = await call('POST', '/api/ble/scan', { seconds: 'five' });
+  check('ble scan: seconds as a word 400', r.status === 400, r.status);
   await busyCheck('ble', 'BLE Scan', 'POST', '/api/ble/scan', { seconds: 1 });
   await busyCheck('ble', 'BLE Scanner', 'POST', '/api/ble/scan', { seconds: 1 });   // BLE Scan's name on the watch
   // A second POST while a scan is running JOINS it rather than starting another: still 202, and only
-  // one result event lands (web_tool_scan.cpp begin() returns false for the second caller).
+  // one result event lands (DesktopScan::begin() returns false for the second caller).
   const bleEvents = () => msgs.filter((m) => m.t === 'ble.scan' && m.d.scanning === false).length;
   const n0 = bleEvents();
   r = await call('POST', '/api/ble/scan', { seconds: 3 });

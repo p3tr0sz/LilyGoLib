@@ -6,6 +6,9 @@
 
 #include <cstddef>
 
+/* How many pieces of memory LVGL holds, so that a test sees what is left behind. */
+size_t lvgl_blocks();
+
 /* As long as it lives, LVGL gets no new memory but what is allowed. What it has it may keep, make smaller and give
  * back; that leaves no room for anything new. One at a time. */
 class LvglShortage {

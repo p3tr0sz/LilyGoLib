@@ -82,6 +82,11 @@ static bool post(void *, const void *request)
     return xQueueSend(s_requests, request, 0) == pdPASS;
 }
 
+static bool take(void *, void *request)
+{
+    return xQueueReceive(s_requests, request, 0) == pdPASS;
+}
+
 static size_t queued(void *)
 {
     return uxQueueMessagesWaiting(s_requests);
@@ -93,7 +98,7 @@ static void drop_queued(void *)
 }
 
 static const worker_platform_t s_platform = {
-    lock_decisions, unlock_decisions, start_task, delete_task, post, queued, drop_queued, NULL,
+    lock_decisions, unlock_decisions, start_task, delete_task, post, take, queued, drop_queued, NULL,
 };
 static worker_state_t s_worker = WORKER_STATE_STOPPED(&s_platform);
 
@@ -112,21 +117,30 @@ bool audio_worker_send(const audio_params_t *request)
     return result == WORKER_POSTED || result == WORKER_STARTED;
 }
 
-bool audio_worker_next(audio_params_t *request)
+bool audio_worker_wait(void)
 {
+    audio_params_t waiting;                         /* only looked at */
     for (;;) {
         if (worker_has_to_leave(&s_worker)) {
             s_why_it_exits = "for a pause";
             return false;
         }
-        if (xQueueReceive(s_requests, request, pdMS_TO_TICKS(AUDIO_WORKER_IDLE_S * 1000)) == pdPASS) {
-            return true;
-        }
+        if (xQueuePeek(s_requests, &waiting, pdMS_TO_TICKS(AUDIO_WORKER_IDLE_S * 1000)) == pdPASS) return true;
         if (worker_idle_exit(&s_worker)) {
             s_why_it_exits = "after 10 s idle";
             return false;
         }
     }
+}
+
+bool audio_worker_take(audio_params_t *request)
+{
+    return worker_take(&s_worker, request);
+}
+
+void audio_worker_finished(void)
+{
+    worker_finished(&s_worker);
 }
 
 void audio_worker_exit(void)
@@ -159,6 +173,11 @@ void audio_worker_resume(void)
 bool audio_worker_running(void)
 {
     return s_decisions && worker_running(&s_worker);
+}
+
+bool audio_worker_is_working(void)
+{
+    return s_decisions && worker_is_working(&s_worker);
 }
 
 #endif /* ARDUINO */
