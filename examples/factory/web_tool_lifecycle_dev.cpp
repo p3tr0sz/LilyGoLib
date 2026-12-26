@@ -3,11 +3,14 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
+ *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open,
+ *                                               lvgl_blocks}:
  *                                              the open app, what its lease holds, the holders of
  *                                              each shared resource, the state of each gate (Wi-Fi)
- *                                              and of the user's Wi-Fi switch, and whether a pop-up
- *                                              message is on the screen
+ *                                              and of the user's Wi-Fi switch, whether a pop-up
+ *                                              message is on the screen, and how many blocks of
+ *                                              memory LVGL holds: what an app leaves behind of its
+ *                                              widgets, styles and timers shows there
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
@@ -73,6 +76,13 @@ static void gate_json(std::string &j, const resource_gate_t *gate)
     j += "}";
 }
 
+static size_t lvgl_blocks(void)
+{
+    lv_mem_monitor_t memory;
+    lv_mem_monitor(&memory);
+    return memory.used_cnt;
+}
+
 /* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},
  *  "gates":{"Wi-Fi":{"running":true,"wanted":2,"required":0,"hushes":0}}} — read on the UI
  * thread, where the lease, the counters and the gates live. */
@@ -101,6 +111,7 @@ static std::string lifecycle_json(void)
         j += wifi_switch_is_on() ? "true" : "false";
         j += ",\"message_open\":";
         j += ui_msg_is_open() ? "true" : "false";
+        j += ",\"lvgl_blocks\":" + tools_int(lvgl_blocks());
     });
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());
