@@ -15,7 +15,7 @@ typedef AppCategory Category;
 enum Boards { SIM = 1, WATCH = 2, PAGER = 4, EVERY = SIM | WATCH | PAGER };
 
 /* While it is open. `IfFree`: refused while the web desktop records, which is not asked to stop. */
-enum class Holds { None, WiFi, Bluetooth, Nfc, Speaker, WiFiAndSpeaker, LoraRadio,
+enum class Holds { None, WiFi, WiFiWithoutBackgroundScans, Bluetooth, Nfc, Speaker, WiFiAndSpeaker, LoraRadio,
                    MicrophoneIfFree, MicrophoneIfFreeAndSpeaker, MicrophoneAndSpeaker };
 
 /* The part without which the app is not listed. The LED strip uses the pins of the LoRa radio, so that
@@ -119,10 +119,10 @@ inline const std::vector<Row> TABLE = {
     { "settings", "Settings", Category::Tools, EVERY, NOTHING, Holds::None, { "Setting", "Settings" },
       "img_configuration", "ui_sys_main",
       "Time, theme, Wi-Fi, brightness and the web-desktop PIN." },
-    { "wifi", "WiFi", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi" },
+    { "wifi", "WiFi", Category::WiFi, EVERY, NOTHING, Holds::WiFiWithoutBackgroundScans, { "WiFi" },
       "img_wifi", "ui_wireless_main",
       "List nearby Wi-Fi access points the watch can see." },
-    { "wifi-analyzer", "WiFi Analyzer", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi Analyzer" },
+    { "wifi-analyzer", "WiFi Analyzer", Category::WiFi, EVERY, NOTHING, Holds::WiFiWithoutBackgroundScans, { "WiFi Analyzer" },
       "img_wireless", "ui_wifi_analyzer_main",
       "See how busy each Wi-Fi channel is and who is on air." },
     { "wifi-tools", "WiFi Tools", Category::WiFi, EVERY, NOTHING, Holds::WiFi, { "WiFi Tools" },

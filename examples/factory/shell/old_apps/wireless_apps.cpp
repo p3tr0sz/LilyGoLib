@@ -14,6 +14,7 @@ LV_IMG_DECLARE(img_nfc);
 
 /* lifecycle/resources/: what the app holds while it is open. */
 extern const app_resource_t *const wifi_app_resources[];
+extern const app_resource_t *const wifi_list_app_resources[];
 extern const app_resource_t *const bluetooth_app_resources[];
 extern const app_resource_t *const nfc_app_resources[];
 
@@ -26,7 +27,7 @@ extern const AppDescription wifi_app,
     nfc_card_app;
 
 extern app_t ui_wireless_main;
-static constexpr OldAppCode wifi_code = built_in<ui_wireless_main>(nullptr, wifi_app_resources);
+static constexpr OldAppCode wifi_code = built_in<ui_wireless_main>(nullptr, wifi_list_app_resources);
 constexpr AppDescription wifi_app = old_app(
     "wifi", "WiFi",
     "List nearby Wi-Fi access points the watch can see.",
@@ -36,7 +37,7 @@ constexpr AppDescription wifi_app = old_app(
 static constexpr OldAppCode wifi_analyzer_code = LEFT_OUT;
 #else
 extern app_t ui_wifi_analyzer_main;
-static constexpr OldAppCode wifi_analyzer_code = built_in<ui_wifi_analyzer_main>(nullptr, wifi_app_resources);
+static constexpr OldAppCode wifi_analyzer_code = built_in<ui_wifi_analyzer_main>(nullptr, wifi_list_app_resources);
 #endif
 constexpr AppDescription wifi_analyzer_app = old_app(
     "wifi-analyzer", "WiFi Analyzer",

@@ -542,13 +542,15 @@ Then the resource rules:
    that pauses what the app uses itself, or a pause that is not first; the API test asks it about every app of the
    simulator, because only a whole firmware has all the lists.
 
-   *Which apps should use it* is not decided. No app does today. To suggest to the user:
+   *Which apps use it.* WiFi and WiFi Analyzer pause the background scans (`wifi_list_app_resources`), decided by the user
+   on 2026-12-26: the driver runs one scan at a time and keeps one result, so a scan for the desktop could take the app's
+   list away. An app opened during such a scan ends it first and then scans itself. Wardrive does not, although it was
+   meant to: its own scan is a background scan, so it would pause itself and log nothing. Not decided, to suggest:
 
    | Apps | Pause | Why |
    |---|---|---|
    | BLE Scanner, BLE HID | background scans | a desktop scan and the app share one scanner of the Bluetooth stack |
-   | WiFi, WiFi Analyzer | background scans | both use the one Wi-Fi scan of the radio |
-   | Wardrive, Deauth Flood, Sentinel | background scans, once their own scans are told from those of the desktop | the same |
+   | Wardrive, Deauth Flood, Sentinel | background scans, once their own scans are told from those of the desktop | the same radio |
    | NES, LoRaWAN, Recorder | web desktop, for its memory | only if numbers from the watch show the need |
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.

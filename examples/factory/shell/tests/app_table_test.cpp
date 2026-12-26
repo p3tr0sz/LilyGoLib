@@ -16,6 +16,7 @@
 extern const AppDescription *const APP_LIST[];
 extern const size_t APP_LIST_SIZE;
 extern const app_resource_t *const wifi_app_resources[];
+extern const app_resource_t *const wifi_list_app_resources[];
 extern const app_resource_t *const bluetooth_app_resources[];
 extern const app_resource_t *const nfc_app_resources[];
 extern const app_resource_t *const net_radio_app_resources[];
@@ -59,6 +60,7 @@ const app_resource_t *const *resources_of(Holds holds)
     switch (holds) {
     case Holds::None:      return nullptr;
     case Holds::WiFi:      return wifi_app_resources;
+    case Holds::WiFiWithoutBackgroundScans: return wifi_list_app_resources;
     case Holds::Bluetooth: return bluetooth_app_resources;
     case Holds::Nfc:       return nfc_app_resources;
     case Holds::Speaker:   return speaker_app_resources;

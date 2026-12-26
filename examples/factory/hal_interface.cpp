@@ -11,6 +11,7 @@
 #include "hw_config.h"
 #include "web_server.h"
 #include "services/board/board_lock.h"
+#include "lifecycle/refusal_switch.h"
 #include "lifecycle/resources/wifi_station.h"
 #include <math.h>
 #include <time.h>
@@ -3305,6 +3306,7 @@ void hw_get_wifi_scan_result(vector < wifi_scan_params_t > &list)
         list.push_back(param);
     }
 #else
+    if (refusal_switch_take("Wi-Fi networks")) return;      /* a test sees what an empty list looks like */
     /* A few networks of each strength, so the list can be reviewed. */
     static const struct { const char *ssid; int8_t rssi; uint8_t channel; uint8_t auth; } fake[] = {
         {"LilyGo-AABB0", -42, 6, 3},

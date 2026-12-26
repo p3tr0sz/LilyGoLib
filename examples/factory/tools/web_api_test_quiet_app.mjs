@@ -1,5 +1,5 @@
-// The part of web_api_test.mjs about an app that pauses services while it is open (simulator only). No app of today
-// does, so the sample app takes their place: POST /api/_dev/pauses opens it a moment after the answer, like a tap, and
+// The part of web_api_test.mjs about an app that pauses services while it is open (simulator only). The apps of today
+// pause scans at most (web_api_test_wifi_apps.mjs), so the sample app takes the place of others: POST /api/_dev/pauses opens it a moment after the answer, like a tap, and
 // closes it again. While the web desktop is off the network the test learns what happened from the log afterwards.
 import { closeMessage } from './web_api_test_memory.mjs';
 import { FILE_BYTES, PIECE, openRequest, readSteadily } from './web_api_test_server_stop.mjs';

@@ -66,7 +66,8 @@ New units reuse the work folders of merged ones, because only 5 GB of disk are f
 
 Decided by the user on 2026-12-26 at 18:00: **WiFi, WiFi Analyzer and Wardrive pause the background scans** while they are open. It is
 a small unit right after `unit/exclusive-mode` is merged, with a test for each app. First check for each that its own scans do not go
-through the paused worker, as Sentinel's do. No other app pauses anything for now.
+through the paused worker, as Sentinel's do. No other app pauses anything for now. Built on `unit/scan-pause` for WiFi and WiFi
+Analyzer. Not for Wardrive: its own scan does go through that worker, so it would pause itself and log nothing.
 
 Question for the user: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other transfers end.
 Built that way. NES, LoRaWAN and Recorder could pause the web desktop if numbers from the watch show the need.
@@ -357,6 +358,8 @@ On the watch:
 
 - `unit/exclusive-mode`: a Wi-Fi scan of the desktop ends when an app pauses the background scans, and the next scan works
   again. How long `esp_wifi_scan_stop()` takes is only known from the documentation.
+- `unit/scan-pause`: start a Wi-Fi scan on the desktop and open WiFi Analyzer at once: it has to list networks. If the driver
+  does not report the end of the stopped scan within 0.3 s, the app waits for it with "Scanning..." instead of scanning itself.
 - `unit/exclusive-mode`: audio paused while the desktop plays music and while a beep sounds. `/api/logs` has "audio worker
   exits for a pause" and its 16 KB are free before the app opens. The simulator has no player task.
 - `unit/exclusive-mode`: the desktop is told before its connection goes: open BLE Scanner with the desktop open, its
