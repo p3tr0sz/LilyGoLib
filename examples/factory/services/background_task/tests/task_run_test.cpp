@@ -6,8 +6,8 @@
 #include "tools/host_test.h"
 
 #include "core/lifecycle/tests/fake_platform.h"
-#include "scripted_work.h"
-#include "tools/host_test_gate.h"
+#include "deaf_work.h"
+#include "services/background_task/task_run.h"
 #include "services/board/board_lock.h"
 
 #include <atomic>
@@ -20,28 +20,6 @@ using std::chrono::milliseconds;
 
 constexpr size_t STACK = 4096;
 constexpr milliseconds PLENTY(4000);
-
-/* Deaf to the stop sign until the test lets it go on. */
-struct DeafWork {
-    std::shared_ptr<TaskWork> work()
-    {
-        return work_that([this](StopSign &) {
-            may_go_on.wait();
-            has_ended = true;
-            return true;
-        });
-    }
-    Gate may_go_on;
-    std::atomic<bool> has_ended{ false };
-};
-
-/* Until a task of this name can start again, so that the next test finds nothing left behind. */
-void wait_until_gone(const char *name)
-{
-    BackgroundTask task(name, STACK, PLENTY);
-    while (task.start(work_until_stopped()) == TaskStart::LeftBehind) std::this_thread::yield();
-    EXPECT_TRUE(task.stop());
-}
 
 int times_held()
 {
@@ -103,6 +81,38 @@ TEST(background_task_does_not_start_beside_one_of_its_name_that_was_left_behind)
     EXPECT_TRUE(second.start(work_until_stopped()) == TaskStart::LeftBehind);
     other.may_go_on.open();
     wait_until_gone("other");
+}
+
+TEST(runs_left_behind_are_forgotten_when_they_have_ended_also_on_their_way_into_the_list)
+{
+    RunsLeftBehind runs;
+    std::shared_ptr<RunsLeftBehind::Run> made[4];
+    for (auto &run : made) run = std::make_shared<RunsLeftBehind::Run>("some", work_until_stopped());
+    for (int i = 0; i < 3; i++) runs.add(made[i]);
+    made[3]->finish(TaskState::Done);
+    runs.add(made[3]);
+    EXPECT_EQ(made[3].use_count(), 1);
+    for (const int ends : { 1, 0, 2 }) {                    /* in the middle, the last one, the only one */
+        EXPECT_TRUE(runs.is_running("some"));
+        made[ends]->finish(TaskState::Failed);
+        runs.forget_ended();
+        EXPECT_EQ(made[ends].use_count(), 1);
+    }
+    EXPECT_FALSE(runs.is_running("some"));
+}
+
+TEST(background_task_that_ends_removes_what_has_ended_from_the_list)
+{
+    DeafWork deaf;
+    BackgroundTask task("deaf", STACK, PLENTY);
+    task.start(deaf.work());
+    const auto run = std::make_shared<RunsLeftBehind::Run>("some", work_until_stopped());
+    left_behind().add(run);
+    run->finish(TaskState::Done);
+    EXPECT_EQ(run.use_count(), 2);
+    deaf.may_go_on.open();
+    while (run.use_count() > 1) std::this_thread::yield();
+    EXPECT_TRUE(task.stop());
 }
 
 TEST(background_task_that_needs_the_board_lock_to_end_gets_it_from_the_thread_that_stops_it)

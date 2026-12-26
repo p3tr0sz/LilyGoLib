@@ -19,7 +19,7 @@ numeric optional queue random set string string_view thread tuple type_traits un
 vector assert.h ctype.h errno.h float.h inttypes.h limits.h math.h stdarg.h stdbool.h stddef.h stdint.h stdio.h
 stdlib.h string.h strings.h time.h
 """.split())
-OPERATING_SYSTEM = {"dirent.h", "fcntl.h", "netdb.h", "signal.h", "unistd.h", "zlib.h"}
+OPERATING_SYSTEM = {"dirent.h", "fcntl.h", "netdb.h", "pthread.h", "signal.h", "unistd.h", "zlib.h"}
 OPERATING_SYSTEM_FOLDERS = ("sys/", "netinet/", "arpa/")
 
 # The old hardware layer. New code reaches it from services and infrastructure only, until each

@@ -21,6 +21,7 @@ template <typename Condition, typename IsDone>
 bool steady_wait(Condition &changed, std::unique_lock<std::mutex> &lock, std::chrono::milliseconds limit, IsDone is_done)
 {
     using std::chrono::steady_clock;
+    static_assert(steady_clock::is_steady, "setting the time of day would change how long a wait lasts");
     constexpr std::chrono::milliseconds LONGEST_SLEEP = std::chrono::hours(1);     /* any limit fits into the sum */
     const auto start = steady_clock::now();
     while (!is_done()) {

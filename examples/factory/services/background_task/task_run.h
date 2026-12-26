@@ -6,8 +6,6 @@
 
 #include "background_task.h"
 
-#include <condition_variable>
-
 struct BackgroundTask::Run final : StopSign {
     Run(const char *name, std::shared_ptr<TaskWork> work) : name(name), work(std::move(work)) {}
 
@@ -25,8 +23,8 @@ struct BackgroundTask::Run final : StopSign {
     std::shared_ptr<Run> next;              /* RunsLeftBehind's */
 
 private:
-    std::mutex mutex_;                      /* guards the fields below */
-    std::condition_variable changed_;
+    PreparedMutex mutex_;                   /* guards the fields below */
+    PreparedCondition changed_;
     bool is_stopping_ = false;
     TaskState state_ = TaskState::Busy;
 };
@@ -38,10 +36,13 @@ public:
     typedef BackgroundTask::Run Run;
 
     void add(std::shared_ptr<Run> run);
-    bool is_running(const char *name);      /* also forgets the runs that have ended */
+    bool is_running(const char *name);
+    void forget_ended();                    /* each run calls it when it has ended */
 
 private:
-    std::mutex mutex_;
+    void remove_ended();
+
+    PreparedMutex mutex_;
     std::shared_ptr<Run> first_;
 };
 

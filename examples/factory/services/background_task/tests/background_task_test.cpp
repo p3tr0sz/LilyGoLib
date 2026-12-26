@@ -61,6 +61,20 @@ TEST(background_task_that_waits_is_woken_by_the_stop)
     EXPECT_TRUE(bench.task.stop());
 }
 
+TEST(background_task_without_memory_for_its_work_does_not_start)
+{
+    struct Large {
+        explicit Large(int) { throw std::bad_alloc(); }
+    };
+    EXPECT_TRUE(make_work<Large>(1) == nullptr);
+    EXPECT_EQ(*make_work<int>(7), 7);
+    BackgroundTask task("test", STACK, PLENTY);
+    EXPECT_TRUE(task.start(nullptr) == TaskStart::NoMemory);
+    EXPECT_TRUE(task.state() == TaskState::Idle);
+    task.start(work_until_stopped());
+    EXPECT_TRUE(task.start(nullptr) == TaskStart::Busy);
+}
+
 TEST(background_task_refuses_a_second_start_while_busy)
 {
     Bench bench;

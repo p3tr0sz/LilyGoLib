@@ -42,31 +42,43 @@ TaskState BackgroundTask::Run::state()
     return state_;
 }
 
+/* `run` may have ended while it was on its way here. */
 void RunsLeftBehind::add(std::shared_ptr<Run> run)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     run->next = std::move(first_);
     first_ = std::move(run);
+    remove_ended();
 }
 
 bool RunsLeftBehind::is_running(const char *name)
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    bool found = false;
-    for (std::shared_ptr<Run> *link = &first_; *link;) {
-        Run &run = **link;
-        if (run.state() != TaskState::Busy) {
-            *link = std::shared_ptr<Run>(std::move(run.next));
-            continue;
-        }
-        found |= !strcmp(run.name, name);
-        link = &run.next;
+    remove_ended();
+    for (const Run *run = first_.get(); run; run = run->next.get()) {
+        if (!strcmp(run->name, name)) return true;
     }
-    return found;
+    return false;
 }
 
+void RunsLeftBehind::forget_ended()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    remove_ended();
+}
+
+void RunsLeftBehind::remove_ended()
+{
+    for (std::shared_ptr<Run> *link = &first_; *link;) {
+        Run &run = **link;
+        if (run.state() == TaskState::Busy) link = &run.next;
+        else *link = std::shared_ptr<Run>(std::move(run.next));
+    }
+}
+
+/* Never destroyed: on the computer a task may still end while the program does. */
 RunsLeftBehind &left_behind()
 {
-    static RunsLeftBehind runs;
+    static RunsLeftBehind &runs = *new RunsLeftBehind;
     return runs;
 }

@@ -17,6 +17,13 @@ BackgroundTask::BackgroundTask(const char *name, size_t stack_bytes, std::chrono
 {
 }
 
+/* The work is still there when it destroys its own task: that is left behind too. */
+BackgroundTask::~BackgroundTask()
+{
+    stop();
+    if (const std::shared_ptr<Run> run = current()) left_behind().add(run);
+}
+
 /* On the task. The work goes first, so that nothing of it is left when the owner hears that it has ended. */
 void BackgroundTask::carry_out(void *run_of_the_task)
 {
@@ -30,15 +37,17 @@ void BackgroundTask::carry_out(void *run_of_the_task)
     }
     run->work.reset();
     run->finish(result);
+    left_behind().forget_ended();
 }
 
 TaskStart BackgroundTask::start(std::shared_ptr<TaskWork> work)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (run_ && run_->state() == TaskState::Busy) return TaskStart::Busy;
-    if (left_behind().is_running(name_)) return TaskStart::LeftBehind;
+    if (!work) return TaskStart::NoMemory;
     std::shared_ptr<Run> run;
     try {
+        if (left_behind().is_running(name_)) return TaskStart::LeftBehind;
         run = std::make_shared<Run>(name_, std::move(work));
     } catch (const std::bad_alloc &) {
         return TaskStart::NoMemory;
@@ -78,16 +87,17 @@ bool BackgroundTask::stop()
     if (!run) return true;
     run->ask_to_stop();
     if (t_run == run.get()) return false;
+    const std::chrono::milliseconds limit = SharedStopLimit::for_this_thread(stop_limit_);
     bool has_ended = run->state() != TaskState::Busy;
     if (!has_ended) {
         const LockBreakIfHeld unlocked(board_lock);
-        has_ended = run->has_ended_within(stop_limit_);
+        has_ended = run->has_ended_within(limit);
     }
     if (!forget(run) || has_ended) return has_ended;
     left_behind().add(run);
     char line[96];
     snprintf(line, sizeof(line), "task '%s' did not end within %d ms and is left behind", name_,
-             static_cast<int>(stop_limit_.count()));
+             static_cast<int>(limit.count()));
     lifecycle_log(line);
     return false;
 }
