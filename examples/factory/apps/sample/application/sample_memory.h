@@ -8,6 +8,8 @@
 
 #include <cstdint>
 
+namespace sample {
+
 struct SampleMemory {
     static constexpr int32_t PICTURE_SIDE = 128;
 
@@ -22,3 +24,5 @@ struct SampleMemory {
     BufferObjects<uint8_t> filter;
     BufferObjects<uint32_t> picture;        /* pixels, ARGB8888 */
 };
+
+}   // namespace sample

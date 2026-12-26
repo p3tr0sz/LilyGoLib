@@ -12,6 +12,8 @@
 
 #include <lvgl.h>
 
+namespace sample {
+
 class SampleScreen final : public AppScreen, public BackHandler, public SampleControls {
 public:
     SampleScreen(AppCloser &closer, SampleProbe &probe, const AppMemory &memory)
@@ -52,3 +54,5 @@ private:
     SampleWork work_;
     std::unique_ptr<lv_timer_t, TimerDeleter> refresh_;     /* last, so it goes before what it reads */
 };
+
+}   // namespace sample

@@ -9,6 +9,8 @@
 
 #include "services/background_task/background_task.h"
 
+namespace sample {
+
 class SampleWork {
 public:
     void start();                       /* goes on until the app is closed */
@@ -18,3 +20,5 @@ public:
 private:
     BackgroundTask task_{ "sample", 4096, std::chrono::milliseconds(500) };
 };
+
+}   // namespace sample

@@ -13,11 +13,11 @@
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
 
 static constexpr auto BUFFERS =
-    declared_buffers(SampleMemory::READINGS, SampleMemory::FILTER, SampleMemory::PICTURE);
+    declared_buffers(sample::SampleMemory::READINGS, sample::SampleMemory::FILTER, sample::SampleMemory::PICTURE);
 
-AppInstance create_sample(const AppContext &context, SampleProbe &probe)
+AppInstance create_sample(const AppContext &context, sample::SampleProbe &probe)
 {
-    auto screen = std::make_unique<SampleScreen>(context.closer, probe, context.memory);
+    auto screen = std::make_unique<sample::SampleScreen>(context.closer, probe, context.memory);
     AppInstance instance;
     instance.back = screen.get();
     instance.screen = std::move(screen);

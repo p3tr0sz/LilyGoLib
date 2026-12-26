@@ -1,5 +1,7 @@
 #include "sample_work.h"
 
+namespace sample {
+
 namespace {
 
 class UntilStopped final : public TaskWork {
@@ -34,3 +36,5 @@ const char *SampleWork::state() const
     }
     return "";
 }
+
+}   // namespace sample

@@ -26,9 +26,9 @@
 namespace {
 
 /* Nobody presses the buttons of this one. */
-class SilentProbe final : public SampleProbe {
+class SilentProbe final : public sample::SampleProbe {
 public:
-    void building(SampleControls &) override {}
+    void building(sample::SampleControls &) override {}
     void destroyed() override {}
     void note(const char *) override {}
 };

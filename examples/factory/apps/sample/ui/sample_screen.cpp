@@ -3,6 +3,8 @@
 #include "ui_kit/made.h"
 #include "ui_kit/page.h"
 
+namespace sample {
+
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
 
 static constexpr uint32_t REFRESH_MS = 50;
@@ -111,3 +113,5 @@ const char *SampleScreen::work_state() const
 }
 
 #endif
+
+}   // namespace sample
