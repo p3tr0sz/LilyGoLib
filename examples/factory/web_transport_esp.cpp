@@ -9,6 +9,7 @@
 #include "web_internal.h"
 #include "hw_config.h"
 #include "services/board/board_lock.h"
+#include "web_control_port.h"
 #include "web_event_outbox.h"
 #include "web_requests.h"
 #include "web_server_stop.h"
@@ -355,7 +356,6 @@ bool web_transport_start(uint16_t port)
     if (s_server) return true;
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = port;
-    cfg.ctrl_port = 32770;                  /* away from other httpd instances */
     cfg.max_open_sockets = WEB_ESP_MAX_SOCKETS;
     /* No LRU purge: it would close the desktop's idle event socket first. */
     cfg.lru_purge_enable = false;
@@ -375,7 +375,12 @@ bool web_transport_start(uint16_t port)
                  (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
 
     s_sockets.allow();
-    esp_err_t _hs = httpd_start(&s_server, &cfg);
+    esp_err_t _hs = ESP_FAIL;
+    start_on_a_control_port([&](uint16_t control_port) {
+        cfg.ctrl_port = control_port;
+        _hs = httpd_start(&s_server, &cfg);
+        return _hs == ESP_FAIL;             /* a socket did not open or bind; every other error has a code of its own */
+    });
     if (_hs != ESP_OK) {
         web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
                      (unsigned)_hs,

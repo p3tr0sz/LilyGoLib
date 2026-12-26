@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop,stop_times,event_outbox}.cpp
+         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop,stop_times,control_port,event_outbox}.cpp
          "$ROOT/lifecycle/resources/wifi_yields_to_bluetooth.cpp" )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )

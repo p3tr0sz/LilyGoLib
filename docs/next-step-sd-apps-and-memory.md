@@ -482,6 +482,10 @@ Then the resource rules:
      `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
      events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI stands still for
      2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`.
+   - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
+     server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
+     held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By
+     the code of the watch's lwIP none can come so late; that was read, not measured.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
    - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
