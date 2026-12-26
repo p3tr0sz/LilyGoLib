@@ -346,6 +346,10 @@ With a real card: none yet.
 - Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
   exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
   script searches (`services/memory/tests/deep/`, `lifecycle/tests/`) or with another kind of name is silently not run.
+- Structure check, older than `unit/test-tools`, for a small unit of its own: `classify_include()` in `architecture_layers.py` looks up
+  only includes in quotes. In angle brackets `<apps/...>`, `<ui_kit/...>` and LVGL's headers other than `lvgl.h` count as a hardware
+  library, so they pass where those are allowed: in `services/` and in `infrastructure/` of an app. A `.cc` file in `core/` is not
+  looked at, and an `#include` of a macro is not seen.
 - Older than `unit/owners`: the volume in `web_tool_audio.cpp` is written without the lock and read by the server's task (harmless on
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.

@@ -98,6 +98,8 @@ node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost
 `tools/run_checks.sh` runs everything that needs neither a firmware build nor a simulator. It finds `*_test.py`,
 `run_*_test.sh` and `*_test.mjs` in `tools/`, and `apps/*/tests/*_test.mjs`, by itself. A test that needs more has a
 comment line `Not in run_checks.sh: <what it needs>.` and is only listed at the end.
+One that tests nothing fails: a `*_test.py` has to end with `unittest.main()`, a `*_test.mjs` to have a `test()` of
+`node:test` or a check of `Checks` (`fresh_watch.mjs`).
 
 While working on one app, `tools/run_app_tests.sh <id>` runs only the tests of `apps/<id>/`, also those with LVGL when
 `LilyGoLib-PlatformIO` is beside the repository. It takes seconds.
@@ -105,7 +107,8 @@ While working on one app, `tools/run_app_tests.sh <id>` runs only the tests of `
 The `run_*_host_test.sh` build their programs with `tools/build_host_program.py`: file by file, four at once
 (`HOST_TEST_JOBS=<n>` changes that), and only what changed. A file is compiled again when its contents, a header it
 uses, a flag or the compiler changed; dates do not matter. The objects are in `build/host_tests/` of the worktree,
-which git ignores and which can be deleted at any time. A second run in the same worktree waits until the first has built.
+which git ignores and which can be deleted at any time; those not used for a day
+are removed by the next run. A second run in the same worktree waits until the first has built.
 
 All tests of a script are one program, so a helper type of a test belongs in an unnamed namespace. Two types of the same
 name would be mixed up by the linker without a word; the build is refused then, with both places. It does not notice two
@@ -113,6 +116,8 @@ inline functions of one name, or one header that means something else in two fil
 
 Such a script gets its folder from `tools/test_folder.sh` and ends with the line `REACHED_THE_END=yes`. Without that line
 it fails: the bash of macOS would end with 0 after a syntax error or a variable that is not set.
+It starts its program with `run_tests`, which also fails when a `TEST()` in the sources did not run, for example because
+the macro around it is never set.
 
 ## FIDO2 host conformance test
 
