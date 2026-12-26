@@ -272,7 +272,7 @@ An app exists only while it is open. What runs, counts, rings or is asked for by
 |---|---|
 | Nothing after closing | In the app |
 | Small choices until the restart, plain data up to 64 bytes | `services/kept_until_restart`, called from `application/`, or from the screen where there is none |
-| A setting that survives a restart | The settings of today (`settings.json`, `compass.json`, Preferences), behind an interface of `application/` or of the service. Names and form of what is stored do not change |
+| A setting that survives a restart | Behind an interface of `application/` or of the service. The settings of today stay where they are (`settings.json`, `compass.json`, Preferences); names and form of what is stored do not change. A new one gets a file of its app or its service, `config/<id>.json`, with `hw_config_read()` and `hw_config_write()` (`hw_config.h`) in `infrastructure/` or `hal/`: `ble-scan.json` of BLE Scanner |
 | Something that runs | The object of a service |
 
 ## Must-have: structure and code rules
@@ -304,19 +304,26 @@ describes the part.
 **Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
 `std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
 a page that was only half built is removed with `ui_pop_page()`: `slide_in()` and `open_memory_page()` in
-`apps/monitor/ui/memory_page.cpp`. This does not cover the memory of LVGL: when it gets none for a widget, the watch
-restarts before `ui_push_page()` returns. So before a large page the app asks for room with `memory_has_room_for()`
-(`core/memory/memory_room.h`), as `application/memory_page_data.cpp` does there.
+`apps/monitor/ui/memory_page.cpp`. Only this catching and removing is the pattern there, not how the page ends (see below).
+
+This does not cover the memory of LVGL: when it gets none for a widget, the watch restarts before `ui_push_page()`
+returns. So before a large page the app asks for room with `memory_has_room_for()` (`core/memory/memory_room.h`), as
+`apps/monitor/application/memory_page_data.cpp` does. `ui/` may not include that header: until `SubPage` exists, an app
+without `application/` that has a large page gets one for this question, and its screen then uses services through it.
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
 - BLE Scanner: the scan of the desktop is a static object in `web/ble_scan_routes.cpp`; it moves to `services/bluetooth_scan/`
-  together with change 6. The functions of that file are outside the namespace.
-- BLE Scanner: `infrastructure/this_watch.cpp` includes `hw_config.h`, because no service offers the settings files yet. Its two
-  static objects are no fault: they hold no state.
+  together with change 6. The functions of that file are outside the namespace. The two static objects in
+  `infrastructure/this_watch.cpp` are no fault: they hold no state.
 - BLE Scanner: its clock, its cast buffers, its list with `extern` and its sub-pages are as the table says, and the sub-pages
   are opened without `ui_made()`.
-- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace.
+- BLE Scanner: its timer is not the last member of its screens. `controls_`, which has it, stands before `details_` in
+  `ui/watch_screen.h` and `ui/board_screen.h`.
+- BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
+- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and `slide_in()` in
+  `ui/memory_page.cpp` ends its page with `LV_EVENT_DELETE`, which rule 5 of the closing specification forbids. It passes
+  only because `tools/architecture_exceptions.txt` names it.
 - The sample app has no namespace, and does its work on a `std::thread` that waits with `wait_for()`.
 
 ### Folders
@@ -348,8 +355,11 @@ The folder is the id, and everything in it is in a namespace with that name, `-`
 written once, in the description. An app that stores something gets its id from one constant in its own header, and the
 description uses the same one: `apps/ble-scan/application/app_id.h`.
 
-File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only the `AppDescription` and what
-`web_tools.cpp` names, such as `web_tool_ble_scan`.
+File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only:
+
+- in `<id>_app.cpp` the `AppDescription` and what it is made of: `create()`, `ICON`, `CREATE`, `IS_AVAILABLE`, `BUFFERS`
+- what `web_tools.cpp` names, such as `web_tool_ble_scan`
+- in `tests/no_screens.cpp` the stand-ins for functions of services, such as `bluetooth_scanner()`
 
 **A small app is small.** Required are `<id>_app.cpp`, `ui/` with one screen, a test in `tests/lvgl/` that closes it from every state it
 has, and `tests/no_screens.cpp`: empty stand-ins for the functions `<id>_app.cpp` calls, because the tests of the app
@@ -361,6 +371,10 @@ list link the description without LVGL and hardware. Everything else needs a rea
 | `application/` | there is a state that is more than its widgets, or the screen and the web use the same steps |
 | `infrastructure/` | it needs something from outside that no service offers |
 | `web/` | it has routes |
+
+The test in `tests/lvgl/` gets the shared widgets from `ui_kit/tests/lvgl/plain_widgets.cpp`. When a function has no
+stand-in there, the test does not link; `ui_create_grid()`, `ui_grid_cell_size()`, `ui_card_row_set_hidden()` and the colour
+`UI_COLOR_ACCENT_DIM` have none today. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
 
 One screen means the same one on every board: the watch's, if it works in the simulators of the T-Watch S3 and the pager. An
 app gets a second look only when its brief names it.
@@ -381,7 +395,7 @@ The C++ library is open to all.
 | `apps/<id>/<id>_app.cpp` | Everything of its own app, `core/`, public service headers, LVGL | `ui_kit/`, hardware libraries, the shell |
 | `apps/<id>/domain` | Itself | Anything else |
 | `apps/<id>/application` | Its domain, `core/`, public service headers | LVGL, hardware libraries |
-| `apps/<id>/infrastructure` | Its application and domain, `core/`, public service headers, hardware libraries, `hal_interface.h` until a service has its part | LVGL, its own `ui/` |
+| `apps/<id>/infrastructure` | Its application and domain, `core/`, public service headers, hardware libraries, `hal_interface.h` and `hw_config.h` until a service has their part | LVGL, its own `ui/` |
 | `apps/<id>/ui` | Its application and domain, `ui_kit/`, `core/app`, `core/time`, LVGL; public service headers if the app has no `application/` | Hardware libraries, `web_*`, the shell |
 | `apps/<id>/web` | Its application and domain, `core/`, public service headers, the web server's public headers `web_tools.h` and `web_server.h` | LVGL, its own `ui/` |
 | `apps/<id>/tests/` | Its application and domain, `core/`, public service headers, `tools/`, the operating system | LVGL, its own `ui/`, hardware libraries |
@@ -427,8 +441,8 @@ The C++ library is open to all.
 - One class or one clear purpose per file, named after it. No `utils`, `helpers`, `common` or `manager`.
 - A comment says why, not what. Each app folder starts with a short comment on its purpose in `<id>_app.cpp`.
 
-Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965, `ui_lora_hub.cpp` 2,821,
-`ui_main.cpp` 2,622, `ui_ws2812.cpp` 2,431, `ui_tools.cpp` 2,081.
+On 2026-12-26, 74 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,906, `ui_lora_hub.cpp` 2,821,
+`ui_ws2812.cpp` 2,432, `ui_tools.cpp` 2,043, `ui_main.cpp` 2,001.
 
 ### Automated unit tests
 
@@ -468,6 +482,8 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
     `examples/factory/docs/testing-coverage-map.md` and `ui_define.h`;
   - its routes in `web_tools.cpp`, if it has any;
   - **a new service that its brief names**, in a commit before the app. It first only wraps today's functions, and other users stay as they are.
+    A service that several apps wait for, such as `services/haptics/`, is not among these: it has a unit of its own, and
+    their agents start after its merge.
 - It works in its own worktree from the current state of the branch of this work, `feat/app-platform`, and has its own
   build folder. Two builds in one folder break each other.
 - It does not change the contract, an existing service, `ui_kit/` or `core/`. If something is missing, it stops and reports what and why. The
