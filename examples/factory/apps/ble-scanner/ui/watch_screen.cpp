@@ -1,0 +1,84 @@
+#include "watch_screen.h"
+
+#include "look.h"
+#include "ui_kit/cards.h"
+#include "ui_kit/made.h"
+#include "ui_kit/page.h"
+
+namespace ble_scanner {
+
+static constexpr OptionTitles TITLES = {
+    { LV_SYMBOL_BLUETOOTH, "Active scan" }, { LV_SYMBOL_EDIT, "Named only" }, { LV_SYMBOL_REFRESH, "Auto refresh" },
+    { LV_SYMBOL_BELL, "Every" }, "15 s\n30 s\n60 s",
+};
+
+std::unique_ptr<AppScreen> create_watch_screen(const ScannerParts &parts)
+{
+    return std::make_unique<WatchScreen>(parts);
+}
+
+void WatchScreen::build(lv_obj_t *root)
+{
+    build_list(root);
+    controls_.add_scan_button(root, "Scan now");
+    ui_made(ui_create_menu_row(root, LV_SYMBOL_SETTINGS, "Options", options_cb, this));
+
+    scanner_.open();
+    refresh();
+    if (scanner_.can_scan()) {
+        controls_.start_timer();
+    } else {
+        rows_.hide();
+        lv_obj_add_flag(scan_line_, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void WatchScreen::build_list(lv_obj_t *root)
+{
+    lv_obj_t *card = ui_made(ui_create_card(root, "Nearby"));
+    status_ = ui_made(create_note(card, ""));
+    rows_.build(card);
+    scan_line_ = ui_made(create_caption(card, ""));
+}
+
+void WatchScreen::refresh()
+{
+    const StatusLine status = scanner_.status();
+    show_text(status_, status.text);
+    lv_obj_set_style_text_color(status_, color_of(status.tone), 0);
+    show_text(scan_line_, scanner_.scan_line());
+    show_details();
+    if (!scanner_.is_list_due() || is_something_pressed()) return;
+    rows_.draw(scanner_);
+    scanner_.list_drawn();
+}
+
+/* "--" while the device is not in the list; another one never takes its place. */
+void WatchScreen::show_details()
+{
+    details_.show(details_of(scanner_.selected(), scanner_.now_ms()));
+}
+
+void WatchScreen::options_cb(lv_event_t *event)
+{
+    static_cast<WatchScreen *>(lv_event_get_user_data(event))->open_options(lv_event_get_target_obj(event));
+}
+
+void WatchScreen::open_options(lv_obj_t *from)
+{
+    lv_obj_t *page = ui_push_page(from, "Options");
+    controls_.add_options(ui_create_card(page, nullptr), TITLES);
+    controls_.add_clear_button(page, "Clear list");
+}
+
+/* Does nothing for a device that has gone since the list was drawn. */
+void WatchScreen::device_picked(const DeviceId &id, lv_obj_t *row)
+{
+    const FoundDevice *device = scanner_.shown().find(id);
+    if (!device) return;
+    scanner_.select(id);
+    show_details();
+    details_.build(ui_create_card(ui_push_page(row, device->has_name() ? device->name : "Device"), nullptr));
+}
+
+}   // namespace ble_scanner

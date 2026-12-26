@@ -45,6 +45,7 @@ public:
         lv_group_set_default(group());
         page_ = lv_obj_create(lv_screen_active());
         lv_obj_set_size(page_, LV_PCT(100), LV_PCT(100));
+        lv_obj_set_flex_flow(page_, LV_FLEX_FLOW_COLUMN);       /* as the real page: no card covers another */
         app_ = std::move(app);
         app_->build(page_);
         run(50);
