@@ -23,7 +23,7 @@ const KINDS = {
   },
 };
 
-// Why the last scan brought no result of its own (Bluetooth only). The list is still the one before.
+// Why the last scan brought no result of its own. The list is still the one before.
 const NO_RESULT = {
   failed: { status: 'Scan failed', text: 'The scan failed. Try again.' },
   stopped: { status: 'Scan ended by an app on the watch', text: 'An app on the watch ended the scan. Try again when it is closed.' },

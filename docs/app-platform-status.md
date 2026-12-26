@@ -425,11 +425,6 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
-- **The desktop's Wi-Fi scan shows 0 networks while the watch is on Wi-Fi.** Seen on the watch on 2026-12-26 each time, also in `dev`, code of
-  2026-11-05. `web_hw_wifi_scan()` in `web_tools_hw.cpp` asks Arduino's `WiFi.scanComplete()`, which gives up after 6 s; the scan
-  takes about 6.6 s here. The apps on the watch wait for the bit of the scan (`hw_get_wifi_scanning()`) and list networks at the same time.
-  Fix: wait as they do, and let a scan that failed say so, as the Bluetooth one does now. While it scans, the watch answers
-  other requests only after about 6 s, once after 13 s.
 - **A firmware upload from the desktop takes effect without "commit".** Seen on the watch on 2026-12-26; code of 2026-11-05, so `dev` has it
   too. `web_hw_ota_end()` in `web_tools_hw2.cpp` calls `Update.end()`, which already sets the boot slot. An upload that nobody commits starts
   at the next restart, and flashing over USB then seems to do nothing. Fix: set the slot back after `Update.end()`, and set the new one

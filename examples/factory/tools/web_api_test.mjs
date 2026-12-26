@@ -14,6 +14,7 @@ import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
 import { testPauses } from './web_api_test_pauses.mjs';
 import { testQuietApp } from './web_api_test_quiet_app.mjs';
+import { testScanEnds } from './web_api_test_scans.mjs';
 import { testWifiApps } from './web_api_test_wifi_apps.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 import { blocksAtRest } from './left_behind.mjs';
@@ -555,19 +556,21 @@ if (caps.includes('recorder')) {
   await call('DELETE', `/api/files?path=${q(T + '-rec')}&recursive=1`);
 }
 
+const scanTest = { call, check, msgs, waitMsg, isMock: DEV && IS_MOCK };
 if (caps.includes('wifi.scan')) {
   console.log('wifi scan');
   r = await call('GET', '/api/wifi/scan');
-  check('GET /api/wifi/scan', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.networks) && 'ts' in r.json, r.json);
+  check('GET /api/wifi/scan', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.networks) && 'ts' in r.json && 'outcome' in r.json, r.json);
   r = await call('POST', '/api/wifi/scan', {});
   check('POST /api/wifi/scan: 202', r.status === 202 && r.json?.ok, r.json);
   const ev = await waitMsg((m) => m.t === 'wifi.scan' && m.d.scanning === false, 15000);
   const n = ev?.d?.networks || [];
-  check('wifi.scan event with networks', ev && typeof ev.d.ts === 'number' && n.length > 0 &&
+  check('wifi.scan event with networks', ev && ev.d.outcome === 'complete' && typeof ev.d.ts === 'number' && n.length > 0 &&
     n.every((x) => typeof x.ssid === 'string' && typeof x.rssi === 'number' && typeof x.auth === 'string' && typeof x.channel === 'number'), ev?.d);
   check('wifi: strongest first', n.every((x, i) => !i || x.rssi <= n[i - 1].rssi), n.map((x) => x.rssi));
   r = await call('GET', '/api/wifi/scan');
   check('GET /api/wifi/scan keeps the result', r.json?.scanning === false && r.json.networks.length === n.length, r.json);
+  await testScanEnds({ ...scanTest, hook: '/api/_dev/wifi-scan', route: '/api/wifi/scan', topic: 'wifi.scan', list: 'networks' });
 }
 
 if (caps.includes('ble.scan')) {
@@ -606,27 +609,7 @@ if (caps.includes('ble.scan')) {
   // After the scan the result is kept for later GETs (idle, same device list as the event).
   r = await call('GET', '/api/ble/scan');
   check('GET /api/ble/scan keeps the result', r.status === 200 && r.json?.scanning === false && r.json.devices.length === d.length && typeof r.json.ts === 'number', r.json);
-  // How the next scan ends can only be chosen on the mock. The watch's own code for it has host tests (desktop_scan_test.cpp).
-  const scanThatEnds = async (how) => {
-    const hook = await call('POST', '/api/_dev/ble-scan', how);
-    if (hook.status !== 200) return null;
-    const from = msgs.length;
-    await call('POST', '/api/ble/scan', { seconds: 1 });
-    return (await waitMsg((m) => msgs.indexOf(m) >= from && m.t === 'ble.scan' && m.d.scanning === false, 5000))?.d;
-  };
-  const canChoose = (await call('POST', '/api/_dev/ble-scan', { outcome: 'complete' })).status === 200;
-  if (DEV && IS_MOCK) check('ble: the mock lets a test choose how a scan ends', canChoose);
-  else if (!canChoose) console.log('ble scan that fails, is stopped or hears nothing: /api/_dev/ble-scan absent (simulator, watch) — skipped');
-  if (canChoose) {
-    const failed = await scanThatEnds({ outcome: 'failed' });
-    check('ble: a scan that fails says so and keeps the last result', failed?.outcome === 'failed' && failed.ts === ev.d.ts && failed.devices.length === d.length, failed);
-    const stopped = await scanThatEnds({ outcome: 'stopped' });
-    check('ble: a scan that an app on the watch ends says so and keeps the last result', stopped?.outcome === 'stopped' && stopped.ts === ev.d.ts && stopped.devices.length === d.length, stopped);
-    const empty = await scanThatEnds({ outcome: 'complete', empty: true });
-    check('ble: a scan that hears nothing is a complete one without devices', empty?.outcome === 'complete' && empty.ts >= ev.d.ts && empty.devices.length === 0, empty);
-    const again = await scanThatEnds({ outcome: 'complete' });
-    check('ble: ...and the next one lists devices again', again?.outcome === 'complete' && again.devices.length === d.length, again);
-  }
+  await testScanEnds({ ...scanTest, hook: '/api/_dev/ble-scan', route: '/api/ble/scan', topic: 'ble.scan', list: 'devices' });
 }
 
 if (caps.includes('link.espnow')) {
@@ -705,6 +688,7 @@ if (caps.includes('wifi.tools')) {
   await busyCheck('net', 'WiFi Analyzer', 'GET', '/api/net/channels');
   r = await call('GET', '/api/net/channels');
   check('GET /api/net/channels', r.status === 200 && typeof r.json?.best === 'number' && Array.isArray(r.json.channels) &&
+    typeof r.json.scanning === 'boolean' && [null, 'complete', 'failed', 'stopped'].includes(r.json.outcome) &&
     r.json.channels.length >= 11 && r.json.channels.every((c) => typeof c.channel === 'number' && typeof c.count === 'number' && typeof c.score === 'number') &&
     Array.isArray(r.json.aps), r.json);
 }

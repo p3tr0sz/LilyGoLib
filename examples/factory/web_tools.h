@@ -91,6 +91,7 @@ bool web_lifecycle_dev_handle(web_req_t *r);
 bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
 bool web_pauses_dev_handle(web_req_t *r);            /* web_tool_pauses_dev.cpp */
 bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp */
+bool web_wifi_scan_dev_handle(web_req_t *r);         /* web_tool_wifi_scan_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif
@@ -246,14 +247,6 @@ int web_hw_audio_volume(void);
 void web_hw_audio_set_volume(int pct);
 
 /* Scans: block the calling task for the scan's length; run them on their own task. */
-typedef struct {
-    char ssid[33];
-    char bssid[18];
-    int rssi, channel;
-    const char *auth;
-} web_hw_wifi_t;
-/* false: it failed, or an app on the watch has paused the background scans. */
-bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out);
 typedef struct {
     std::string addr, name, mfr;
     int rssi;

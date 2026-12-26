@@ -5,22 +5,20 @@
  *            not transmit management frames. The Network Tools and Wi-Fi Analyzer apps, remoted.
  */
 #include "web_tools.h"
-#include "services/background_scans/background_scans.h"
+#include "services/wifi/background_wifi_scan.h"
+#include "services/wifi/kept_wifi_scan.h"
 
 #if FACTORY_WEB
 
 #include <string.h>
 #include <stdio.h>
-#include <algorithm>
-#include <mutex>
 #include <vector>
 
 static const char *const APPS[] = { "wifi-tools", "wifi-analyzer", NULL };
 
-static std::mutex s_mx;
-static std::vector<web_hw_wifi_t> s_aps;        /* the last channel scan */
-static long long s_aps_ts = 0;
-static bool s_scanning = false;
+static constexpr uint32_t CHANNELS_AGE_MS = 20000;      /* older ones are looked at again */
+
+static KeptWifiScan s_channels;
 
 /* ---------------------------------------------------------------- the watch's own connection */
 
@@ -85,10 +83,10 @@ static void tcp_route(web_req_t *r)
 
 /* ---------------------------------------------------------------- channel overview (from a scan) */
 
-static int overlap_score(int channel)
+static int overlap_score(const std::vector<WifiNetwork> &networks, int channel)
 {
     int score = 0;                      /* lower is clearer: nearby APs weighted by channel distance */
-    for (const web_hw_wifi_t &ap : s_aps) {
+    for (const WifiNetwork &ap : networks) {
         int delta = abs(ap.channel - channel);
         if (delta <= 4) score += (5 - delta) * (ap.rssi + 100 > 0 ? ap.rssi + 100 : 1);
     }
@@ -97,13 +95,14 @@ static int overlap_score(int channel)
 
 static std::string channels_json(void)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
+    const KeptWifiNetworks last = s_channels.result();
+    const char *outcome = wifi_scan_outcome(last.outcome);
     int best = 1, best_score = -1;
     std::string chans = "[";
     for (int ch = 1; ch <= 13; ch++) {
         int count = 0;
-        for (const web_hw_wifi_t &ap : s_aps) if (ap.channel == ch) count++;
-        int score = overlap_score(ch);
+        for (const WifiNetwork &ap : last.networks) if (ap.channel == ch) count++;
+        int score = overlap_score(last.networks, ch);
         if (best_score < 0 || score < best_score) {
             best_score = score;
             best = ch;
@@ -113,9 +112,8 @@ static std::string channels_json(void)
     }
     chans += "]";
     std::string aps = "[";
-    for (size_t i = 0; i < s_aps.size(); i++) {
-        const web_hw_wifi_t &ap = s_aps[i];
-        if (i) aps += ",";
+    for (const WifiNetwork &ap : last.networks) {
+        if (aps.size() > 1) aps += ",";
         aps += "{\"ssid\":";
         web_json_str(aps, ap.ssid);
         aps += ",\"bssid\":";
@@ -123,36 +121,22 @@ static std::string channels_json(void)
         aps += ",\"channel\":" + tools_int(ap.channel) + ",\"rssi\":" + tools_int(ap.rssi) + "}";
     }
     aps += "]";
-    std::string j = std::string("{\"best\":") + tools_int(best) + ",\"scanning\":" + (s_scanning ? "true" : "false") +
-                    ",\"channels\":" + chans + ",\"aps\":" + aps + "}";
+    std::string j = std::string("{\"best\":") + tools_int(best) + ",\"scanning\":" + (last.is_scanning ? "true" : "false") +
+                    ",\"outcome\":" + (outcome ? std::string("\"") + outcome + "\"" : "null") + ",\"channels\":" + chans + ",\"aps\":" + aps + "}";
     return j;
 }
 
 static void channels_task(void *arg)
 {
     (void)arg;
-    std::vector<web_hw_wifi_t> v;
-    web_hw_wifi_scan(v);
-    std::sort(v.begin(), v.end(), [](const web_hw_wifi_t &a, const web_hw_wifi_t &b) { return a.rssi > b.rssi; });
-    std::lock_guard<std::mutex> lk(s_mx);
-    if (background_scans_are_paused()) {        /* keeps the last result */
-        s_scanning = false;
-        return;
-    }
-    s_aps = v;
-    s_aps_ts = tools_epoch();
-    s_scanning = false;
+    std::vector<WifiNetwork> found;
+    const WifiScanEnd end = background_wifi_scan(shared_wifi_scan(), found);
+    s_channels.end(end, std::move(found), tools_epoch(), tools_now_ms());
 }
 
 static void get_channels(web_req_t *r)
 {
-    bool start;
-    {
-        std::lock_guard<std::mutex> lk(s_mx);
-        start = !s_scanning && (s_aps.empty() || tools_epoch() - s_aps_ts > 20);
-        if (start) s_scanning = true;
-    }
-    if (start) web_spawn(channels_task, NULL);
+    if (s_channels.begin_if_older(tools_now_ms(), CHANNELS_AGE_MS)) web_spawn(channels_task, NULL);
     web_resp_json(r, 200, channels_json());
 }
 

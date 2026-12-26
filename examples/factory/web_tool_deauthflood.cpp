@@ -6,6 +6,7 @@
  * permission to test. Starting it disconnects the watch's normal Wi-Fi link.
  */
 #include "web_tools.h"
+#include "services/wifi/background_wifi_scan.h"
 #include "psram_static.h"
 
 #if FACTORY_WEB
@@ -167,19 +168,22 @@ static void send_cycle(void)
 
 /* ---------------------------------------------------------------- target scan (asynchronous) */
 
-static std::vector<web_hw_wifi_t> s_scan_targets;
+static std::vector<WifiNetwork> s_scan_targets;
 static std::mutex s_scan_mx;
 static bool s_scan_running = false;
 static char s_scan_error[96] = "";
 
 static void scan_task(void *)
 {
-    std::vector<web_hw_wifi_t> aps;
-    const bool ok = web_hw_wifi_scan(aps);
+    std::vector<WifiNetwork> aps;
+    const WifiScanEnd end = background_wifi_scan(shared_wifi_scan(), aps);
+    const bool ok = end == WifiScanEnd::Complete;
     tools_wifi_release(DEAUTH_RADIO_OWNER);
     std::string error;
     if (!ok) error = tools_scan_pause_reason();
-    if (!ok && error.empty()) error = "Wi-Fi scan failed; try again";
+    if (!ok && error.empty()) {                     /* or the app that stopped it has closed already */
+        error = end == WifiScanEnd::Stopped ? "An app on the watch ended the scan; try again" : "Wi-Fi scan failed; try again";
+    }
 
     std::lock_guard<std::mutex> lk(s_scan_mx);
     if (ok) s_scan_targets = aps;
@@ -389,7 +393,7 @@ static int begin_campaign(const std::vector<std::string> &bssids, const char *st
     {
         std::lock_guard<std::mutex> lk(s_scan_mx);
         for (int i = 0; i < s_campaign_count; i++) {
-            const web_hw_wifi_t *found = NULL;
+            const WifiNetwork *found = NULL;
             for (const auto &ap : s_scan_targets) if (!strcasecmp(ap.bssid, bssids[i].c_str())) { found = &ap; break; }
             if (!found) { set_error("Every campaign BSSID must come from the latest scan"); return 400; }
             deauth_campaign_target_t &t = s_campaign[i];
