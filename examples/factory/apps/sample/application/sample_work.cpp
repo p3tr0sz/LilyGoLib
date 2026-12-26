@@ -18,16 +18,22 @@ public:
 
 void SampleWork::start()
 {
-    task_.start(std::make_shared<UntilStopped>());
+    last_start_ = task_.start(make_work<UntilStopped>());
 }
 
 void SampleWork::start_failing()
 {
-    task_.start(std::make_shared<Failing>());
+    last_start_ = task_.start(make_work<Failing>());
 }
 
 const char *SampleWork::state() const
 {
+    switch (last_start_) {
+    case TaskStart::NoMemory:   return "no memory";
+    case TaskStart::LeftBehind: return "the last one still runs";
+    case TaskStart::Busy:
+    case TaskStart::Started:    break;
+    }
     switch (task_.state()) {
     case TaskState::Idle:   return "idle";
     case TaskState::Busy:   return "busy";

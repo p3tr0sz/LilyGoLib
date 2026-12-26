@@ -5,7 +5,9 @@
  */
 #include "apps/sample/application/sample_work.h"
 
+#include "core/lifecycle/refusal_switch.h"
 #include "tools/host_test.h"
+#include "tools/host_test_gate.h"
 
 #include <string>
 #include <thread>
@@ -33,5 +35,30 @@ TEST(sample_work_that_fails_says_so_and_starts_again)
     EXPECT_EQ(state_when_not_busy(work), "failed");
     work.start();
     EXPECT_STREQ(work.state(), "busy");
+}
+
+TEST(sample_work_without_memory_for_its_task_says_so_and_starts_when_there_is_some)
+{
+    sample::SampleWork work;
+    refusal_switch_arm("sample");
+    work.start();
+    EXPECT_STREQ(work.state(), "no memory");
+    work.start();
+    EXPECT_STREQ(work.state(), "busy");
+}
+
+TEST(sample_work_does_not_start_beside_that_of_the_app_before)
+{
+    struct Deaf final : TaskWork {
+        bool run(StopSign &) override { return may_go_on.wait(), true; }
+        Gate may_go_on;
+    };
+    const auto deaf = std::make_shared<Deaf>();
+    BackgroundTask("sample", 4096, std::chrono::milliseconds(0)).start(deaf);       /* closed at once */
+    sample::SampleWork work;
+    work.start();
+    EXPECT_STREQ(work.state(), "the last one still runs");
+    deaf->may_go_on.open();
+    while (std::string(work.state()) != "busy") work.start();
 }
 #endif

@@ -15,9 +15,10 @@ class SampleWork {
 public:
     void start();                       /* goes on until the app is closed */
     void start_failing();
-    const char *state() const;          /* "idle", "busy", "done" or "failed" */
+    const char *state() const;          /* "idle", "busy", "done", "failed", or why it did not start */
 
 private:
+    TaskStart last_start_ = TaskStart::Started;
     BackgroundTask task_{ "sample", 4096, std::chrono::milliseconds(500) };
 };
 
