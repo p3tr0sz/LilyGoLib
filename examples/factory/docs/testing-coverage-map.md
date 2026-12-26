@@ -53,7 +53,9 @@ full runs. See the `web-testing-gotchas` memory.
   with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
   (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
   `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
-  firmware build.
+  firmware build. Only changed files are compiled again (`tools/build_host_program.py`); that no change is missed is
+  checked by `tools/build_host_program_test.py`, on a small program in a temporary folder. For one app alone:
+  `tools/run_app_tests.sh <id>`.
 - **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
   `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
   `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
@@ -110,7 +112,7 @@ full runs. See the `web-testing-gotchas` memory.
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
-- **With LVGL's own events (seconds, after a first run that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
+- **With LVGL's own events (seconds, after a first run in each worktree that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
   `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock.
   `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
   new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:
@@ -138,6 +140,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** what each speed costs in internal RAM and gives in frame time (the table in
   `src/display/LV_Helper_v9.cpp`; measure with a `-D LILYGO_DISP_PERF` build).
 
+### QR Code (`apps/qr-code/`)
+- **Host (seconds):** `run_checks.sh` tests the texts and templates (`tests/`). `run_lvgl_host_test.sh` tests both
+  screens (`tests/lvgl/`): the one of the watch and the one with the text field, and closing them.
+- **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
+  the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
+- **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)
@@ -151,7 +160,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`, `qrcode`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).

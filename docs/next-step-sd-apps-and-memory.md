@@ -188,8 +188,9 @@ close does nothing until an app is opened again.
    closes: back, a button of the app, the shell, or a failed start. The buffers outlive the page, because a widget
    may draw from one. LVGL needs a little memory of its own to let go of a page and to delete it, and without it the
    watch restarts. So the shell holds 64 KB of PSRAM while an app is open, and frees it first of all when closing
-   begins (`core/app/closing_reserve.h`). The limit: another task may take the freed block before LVGL does. The
-   declared buffers do not help here, they are freed only after the page is gone.
+   begins (`core/app/closing_reserve.h`). The limits: another task may take the freed block before LVGL does, and it
+   helps only from the request to close on. An app that uses up all PSRAM while it is open still restarts the watch at
+   the next redraw. The declared buffers do not help here, they are freed only after the page is gone.
 2. **Never under its own code:** a request from a button, a timer, `build()` or `handle_back()` waits for the return.
    A request while the page lets go, or from the app's destructor, does nothing.
 3. **Belongs to one opening:** a request left over from a closed app never closes the app opened after it, also when it
@@ -248,7 +249,8 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/` and `ui/`. No empty layers for show. The desktop side
+A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
+`ui/`. No empty layers for show. The desktop side
 of an app stays in `web/apps/<id>/`, because it ships on the card.
 
 ### Boundaries
@@ -311,16 +313,19 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
   fakes, so a test never sleeps and gives the same result each time.
 - A bug fix starts with a test that fails without the fix.
 - `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
-  editing a list. The structure check refuses a `.cpp` in `core/`, `domain/` or `application/` that has no test file.
+  editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
+  The structure check refuses a `.cpp` in `core/`, `domain/`, `application/` or a service (outside its `esp/`, `sim/` and
+  `hal/`) without a test: `<name>.cpp` needs a `<name>_test.cpp` in the `tests/` folder of its part or app.
 - What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
   an open check on the watch.
 
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
-or a hardware library outside `infrastructure/` and `services/`. Today's violations go into a list that may only get
-shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds one app's domain and
-application with fakes, without the rest of the firmware: **if an app cannot be tested alone, it is not isolated.**
+a hardware library outside `infrastructure/` and `services/`, or logic without a test. Today's violations go into a
+list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
+one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app
+cannot be tested alone, it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
 
 ### Work by subagents
 
@@ -331,8 +336,9 @@ application with fakes, without the rest of the firmware: **if an app cannot be 
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra` and
-  `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
+  `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
+  has); screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.

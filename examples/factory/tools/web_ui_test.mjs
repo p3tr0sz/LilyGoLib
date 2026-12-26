@@ -6,6 +6,7 @@
 // Usage: node web_ui_test.mjs [--url http://localhost:5620] [--png-dir <dir>]
 // Needs Node 22+ and Google Chrome, and a server with the /api/_dev hooks (mock or simulator).
 // It creates and removes /sd/ui-test on the server.
+// Not in run_checks.sh: needs the mock watch or a simulator, and Google Chrome.
 
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -91,6 +93,34 @@ const waitFor = async (expr, ms = 4000) => {
   }
   return false;
 };
+// Clicks what `find` finds in the page, once it is there and not disabled: an app is drawn after its page has loaded, and
+// its buttons wait for the answer to the click before. `first` runs in the page in the same breath, so nothing is drawn
+// anew between filling in a form and sending it.
+const clickWhenThere = async (find, name, first = '', ms = 4000) => {
+  for (const end = Date.now() + ms; ; await sleep(100)) {
+    const missing = await js(`
+      const there = ${find};
+      if (!there || there.disabled) return there ? 'stayed disabled' : 'never appeared';
+      ${first}
+      ${find}.click();`);
+    if (!missing) return;
+    if (Date.now() > end) throw new Error(`cannot click ${name}: it ${missing} within ${ms / 1000} s`);
+  }
+};
+// The last answer of the watch: asks until it is `right`, for as long as a click may take to reach the watch.
+const askUntil = async (ask, right, ms = 4000) => {
+  for (const end = Date.now() + ms; ; await sleep(100)) {
+    const answer = await ask();
+    if (right(answer) || Date.now() > end) return answer;
+  }
+};
+const quoted = (text) => JSON.stringify(text);
+const click = (sel, text, first) => (text
+  ? clickWhenThere(`$t(${quoted(sel)}, ${quoted(text)})`, `${sel} with the text ${quoted(text)}`, first)
+  : clickWhenThere(`document.querySelector(${quoted(sel)})`, sel, first));
+const clickRow = (file, sel) => (sel                        // a file or folder in Files, or a button of its row
+  ? clickWhenThere(`$row(${quoted(file)})?.querySelector(${quoted(sel)})`, `${sel} in the row of ${file}`)
+  : clickWhenThere(`$row(${quoted(file)})`, `the row of ${file}`));
 const shot = async (name) => {
   if (!SHOTS) return;
   const r = await S('Page.captureScreenshot', { format: 'png' });
@@ -149,7 +179,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
 
   await go('rescue');
   check('rescue page asks for the PIN', await waitFor('!document.getElementById("pair").hidden'));
-  await js(`document.getElementById('pin').value = ${JSON.stringify(pin)}; document.getElementById('pairBtn').click();`);
+  await click('#pairBtn', '', `document.getElementById('pin').value = ${JSON.stringify(pin)};`);
   check('rescue page pairs and shows the installer', await waitFor('!document.getElementById("install").hidden && !document.getElementById("pickBtn").disabled'));
 
   const watchInstalls = (await (await fetch(`${BASE}/api/caps`)).json()).caps.includes('desktop.install');
@@ -199,45 +229,46 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   await js(`$type(document.querySelector('.lp-search'), 'zzzz');`);
   check('a search with no matches shows the empty note', await waitFor('!document.querySelector(".lp-empty").classList.contains("hidden")'));
   await js(`$type(document.querySelector('.lp-search'), '');`);
-  await js(`document.querySelector('.launcher .tile[data-id=settings]').click();`);
+  await click('.launcher .tile[data-id=settings]');
   check('clicking a launchpad icon opens the app', await waitFor('document.querySelector(".win .settings")'));
   check('settings shows an Appearance section', await waitFor('(() => [...document.querySelectorAll(".settings section h3")].some((e) => e.textContent === "Appearance"))()'));
   check('Appearance has Theme + UI style selects', await waitFor('document.querySelector(".srow[data-setting=theme] select") && document.querySelector(".srow[data-setting=ui-style] select")'));
   check('the dock lists the running app', await waitFor('$t(".dock-task .lbl", "Settings")'));
   check('the launchpad hides while a window is open', await waitFor('document.querySelector(".launcher").classList.contains("hidden")'));
-  await js(`document.querySelector('.win .win-min').click();`);
+  await click('.win .win-min');
   check('minimize hides the window', await waitFor('document.querySelector(".win").classList.contains("min")'));
   check('the launchpad returns when nothing is open', await waitFor('!document.querySelector(".launcher").classList.contains("hidden")'));
   check('the dock marks the app minimized', await waitFor('document.querySelector(".dock-task").classList.contains("min")'));
-  await js(`document.querySelector('.dock-task').click();`);
+  await click('.dock-task');
   check('clicking the dock restores and focuses the window', await waitFor('!document.querySelector(".win").classList.contains("min") && document.querySelector(".dock-task").classList.contains("active")'));
-  await js(`document.querySelector('.win .win-max').click();`);
+  await click('.win .win-max');
   check('maximize fills the desktop', await waitFor('document.querySelector(".win").classList.contains("max")'));
-  await js(`document.querySelector('.win .win-max').click();`);
+  await click('.win .win-max');
   check('maximize toggles back', await waitFor('!document.querySelector(".win").classList.contains("max")'));
-  await js(`document.querySelector('.win .close').click();`);
+  await click('.win .close');
   await waitFor('!document.querySelector(".win")');
-  await js(`document.querySelector('.statuses').click();`);
+  await click('.statuses');
   check('the system menu opens with battery detail', await waitFor('document.querySelector(".sysmenu") && /\\d+%/.test(document.querySelector(".sysmenu").textContent)'));
-  await js(`document.querySelector('.statuses').click();`);
+  await click('.statuses');
   check('the system menu closes', await waitFor('!document.querySelector(".sysmenu")'));
-  await js(`document.querySelector('.tray-btn').click();`);
+  await click('.tray-btn');
   check('the notifications tray opens', await waitFor('document.querySelector(".tray-panel")'));
-  await js(`document.querySelector('.tray-btn').click();`);
+  await click('.tray-btn');
   check('the notifications tray closes', await waitFor('!document.querySelector(".tray-panel")'));
   await shot('2b-os-shell');
 
   // Global search (P8.1): files open in their app; settings open at the matching control.
   await js(`$type(document.querySelector('.lp-search'), 'todo');`);
   check('global search finds a file on the SD card', await waitFor('document.querySelector(\'.lp-result[data-kind=file][data-path="/sd/ui-test/notes/todo.txt"]\')', 8000));
-  await js(`document.querySelector('.lp-result[data-kind=file][data-path="/sd/ui-test/notes/todo.txt"]').click();`);
+  await click('.lp-result[data-kind=file][data-path="/sd/ui-test/notes/todo.txt"]');
   check('a file search result opens its preview', await waitFor('document.querySelector(".dialog h2")?.textContent === "todo.txt" && document.querySelector(".dialog pre")?.textContent.includes("Shopping: milk")'));
-  await js(`$t('.dialog .btn', 'Close').click(); document.querySelector('.win .close').click();`);
+  await click('.dialog .btn', 'Close');
+  await click('.win .close');
   await js(`$type(document.querySelector('.lp-search'), 'brightness');`);
   check('global search finds a setting', await waitFor('document.querySelector(\'.lp-result[data-kind=setting][data-id=brightness]\')'));
-  await js(`document.querySelector('.lp-result[data-kind=setting][data-id=brightness]').click();`);
+  await click('.lp-result[data-kind=setting][data-id=brightness]');
   check('a setting search result opens and highlights its control', await waitFor('document.querySelector(\'.srow[data-setting=brightness].search-hit input[type=range]\')'));
-  await js(`document.querySelector('.win .close').click();`);
+  await click('.win .close');
 
   // ---- terminal
   console.log('terminal');
@@ -255,48 +286,48 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   check('unknown command is reported', await waitFor('document.querySelector(".win .term").textContent.includes("command not found")'));
   await termType('clear');
   check('clear empties the console', await waitFor('!document.querySelector(".win .term").textContent.includes("working directory")'));
-  await js(`document.querySelector('.win .close').click();`);
+  await click('.win .close');
 
   // ---- scripts
   console.log('scripts');
   await go('#app=scripts');
   check('Scripts opens from the URL', await waitFor('document.querySelector(".win textarea[aria-label=\\"Script source\\"]")'));
   await js(`$type(document.querySelector('.win textarea[aria-label="Script source"]'), 'for n in 1 2 3; do echo row-$n; done');`);
-  await js(`$t('.win button', 'Run').click();`);
+  await click('.win button', 'Run');
   check('Run shows the script output', await waitFor('document.querySelector(".win .scr-out").textContent.includes("row-3")'));
   await js(`$type(document.querySelector('.win textarea[aria-label="Script source"]'), 'if true; then echo hi');`);
-  await js(`$t('.win button', 'Run').click();`);
+  await click('.win button', 'Run');
   check('a parse error is shown in the output', await waitFor('document.querySelector(".win .scr-out").textContent.includes("script: if:")'));
-  await js(`document.querySelector('.win .close').click();`);
+  await click('.win .close');
 
   // ---- files
   console.log('files');
   await go('#app=files');
   check('Files opens from the URL', await waitFor('document.querySelector(".win .frow")'));
   // per-app help: the ? in the window title bar shows the shared blurb from /help.txt
-  await js(`document.querySelector('.win .win-help').click();`);
+  await click('.win .win-help');
   check('per-app help shows the blurb', await waitFor(`document.querySelector('.dialog .help-blurb')?.textContent.includes('Browse, upload')`));
-  await js(`$t('.dialog .btn', 'Close').click();`);
-  await js(`$row('ui-test').click();`);
+  await click('.dialog .btn', 'Close');
+  await clickRow('ui-test');
   check('open a folder', await waitFor('$row("notes") && $row("settings.json")'));
-  await js(`$row('settings.json').click();`);
+  await clickRow('settings.json');
   check('preview pretty-prints JSON', await waitFor('document.querySelector(".dialog pre")?.textContent.includes(\'"b": [\')'));
-  await js(`$t('.dialog .btn', 'Close').click();`);
-  await js(`$row('notes').click();`);
+  await click('.dialog .btn', 'Close');
+  await clickRow('notes');
   await waitFor('$row("todo.txt")');
-  await js(`$row('todo.txt').querySelector('[title="Rename"]').click();`);
+  await clickRow('todo.txt', '[title="Rename"]');
   await waitFor('document.querySelector(".dialog input")');
-  await js(`$type(document.querySelector('.dialog input'), 'todo-2.txt'); $t('.dialog .btn', 'Rename').click();`);
+  await click('.dialog .btn', 'Rename', `$type(document.querySelector('.dialog input'), 'todo-2.txt');`);
   check('rename', await waitFor('$row("todo-2.txt") && !$row("todo.txt")'));
-  await js(`$row('todo-2.txt').querySelector('[title="More"]').click();`);
+  await clickRow('todo-2.txt', '[title="More"]');
   await waitFor(`$t('.dialog .btn', 'Duplicate')`);
-  await js(`$t('.dialog .btn', 'Duplicate').click();`);
+  await click('.dialog .btn', 'Duplicate');
   await waitFor('document.querySelector(".dialog input")');
-  await js(`$t('.dialog .btn', 'Duplicate').click();`);          // accept the suggested "… copy" name
+  await click('.dialog .btn', 'Duplicate');          // accept the suggested "… copy" name
   check('duplicate (copy)', await waitFor('$row("todo-2 copy.txt") && $row("todo-2.txt")'));
-  await js(`document.querySelector('[aria-label="New folder"]').click();`);
+  await click('[aria-label="New folder"]');
   await waitFor('document.querySelector(".dialog input")');
-  await js(`$type(document.querySelector('.dialog input'), 'sub'); $t('.dialog .btn', 'Create').click();`);
+  await click('.dialog .btn', 'Create', `$type(document.querySelector('.dialog input'), 'sub');`);
   check('new folder', await waitFor('$row("sub")'));
   await js(`
     const input = document.querySelector('input[type=file]');
@@ -308,21 +339,21 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   const up = await (await call('GET', '/api/files/content?path=%2Fsd%2Fui-test%2Fnotes%2Fhello.txt')).text();
   check('uploaded file has the right content', up === 'uploaded from the browser', up);
   // move a file into a subfolder with the "Move to…" picker
-  await js(`$row('todo-2 copy.txt').querySelector('[title="More"]').click();`);
+  await clickRow('todo-2 copy.txt', '[title="More"]');
   await waitFor(`$t('.dialog .btn', 'Move to…')`);
-  await js(`$t('.dialog .btn', 'Move to…').click();`);
+  await click('.dialog .btn', 'Move to…');
   await waitFor(`$t('.dialog .frow', 'sub')`);                 // picker lists the subfolders
-  await js(`$t('.dialog .frow', 'sub').click();`);             // descend into sub
+  await click('.dialog .frow', 'sub');             // descend into sub
   await waitFor(`$t('.dialog .btn', 'Move here')`);
-  await js(`$t('.dialog .btn', 'Move here').click();`);
+  await click('.dialog .btn', 'Move here');
   check('move to subfolder removes it from here', await waitFor('!$row("todo-2 copy.txt")'));
-  await js(`$row('sub').click();`);
+  await clickRow('sub');
   check('moved file is now in the subfolder', await waitFor('$row("todo-2 copy.txt")'));
-  await js(`document.querySelector('[aria-label="Up one folder"]').click();`);
+  await click('[aria-label="Up one folder"]');
   await waitFor('$row("sub")');
-  await js(`$row('sub').querySelector('[title="Delete"]').click();`);
+  await clickRow('sub', '[title="Delete"]');
   await waitFor('document.querySelector(".dialog")');
-  await js(`$t('.dialog .btn', 'Delete').click();`);
+  await click('.dialog .btn', 'Delete');
   check('delete', await waitFor('!$row("sub")'));
   await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fnotes%2Ffrom-outside.txt', 'x', true);
   check('a change made elsewhere shows up by itself', await waitFor('$row("from-outside.txt")'));
@@ -336,11 +367,11 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   await js(`$type(document.querySelector('.win [aria-label="Secret"]'), 'otpauth://totp/ACME:alice@example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=ACME&digits=8&period=30');`);
   check('otpauth paste fills the issuer', await waitFor(`document.querySelector('.win [aria-label="Issuer"]').value === 'ACME'`));
   check('otpauth paste extracts the raw secret', await waitFor(`document.querySelector('.win [aria-label="Secret"]').value === 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'`));
-  await js(`$t('.win .btn', 'Add').click();`);
+  await click('.win .btn', 'Add');
   check('account appears with a live code', await waitFor(`[...document.querySelectorAll('.win .totp-card')].some((c) => c.querySelector('.totp-issuer')?.textContent === 'ACME' && /\\d/.test(c.querySelector('.totp-code')?.textContent || ''))`));
-  await js(`document.querySelector('.win [aria-label="Remove ACME"]').click();`);
+  await click('.win [aria-label="Remove ACME"]');
   await waitFor('document.querySelector(".dialog")');
-  await js(`$t('.dialog .btn', 'Remove').click();`);
+  await click('.dialog .btn', 'Remove');
   check('removing the account clears it', await waitFor(`![...document.querySelectorAll('.win .totp-card')].some((c) => c.querySelector('.totp-issuer')?.textContent === 'ACME')`));
   await shot('4-totp');
 
@@ -349,12 +380,12 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   await call('PUT', '/api/files/content?path=%2Fsd%2Fnp-test.txt', 'first line', true);
   await go('#app=notepad');
   check('Notepad opens', await waitFor('document.querySelector(".win .np-editor")'));
-  await js(`$t('.win .btn', 'Open').click();`);
+  await click('.win .btn', 'Open');
   await waitFor(`$t('.dialog .frow', 'np-test.txt')`);
-  await js(`$t('.dialog .frow', 'np-test.txt').click();`);
+  await click('.dialog .frow', 'np-test.txt');
   check('Open loads the file text', await waitFor(`document.querySelector('.win .np-editor').value === 'first line'`));
   await js(`$type(document.querySelector('.win .np-editor'), 'first line\\nsecond line');`);
-  await js(`$t('.win .btn', 'Save').click();`);
+  await click('.win .btn', 'Save');
   let npSaved = '';
   for (let i = 0; i < 20 && npSaved !== 'first line\nsecond line'; i++) { await sleep(100); npSaved = await (await call('GET', '/api/files/content?path=%2Fsd%2Fnp-test.txt')).text(); }
   check('Save writes the edits back', npSaved === 'first line\nsecond line', npSaved);
@@ -463,10 +494,9 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('notify');
     await go('#app=notify');
     check('Notify opens', await waitFor('document.querySelector(".win [name=title]")'));
-    await js(`$type(document.querySelector('.win [name=title]'), 'Hello from the UI test');
+    await click('.win .btn', 'Send to watch', `$type(document.querySelector('.win [name=title]'), 'Hello from the UI test');
       $type(document.querySelector('.win [name=body]'), 'Two lines\\nof text');
-      document.querySelector('.win [data-level=warn]').click();
-      $t('.win .btn', 'Send to watch').click();`);
+      document.querySelector('.win [data-level=warn]').click();`);
     check('a sent notification shows in the history', await waitFor('[...document.querySelectorAll(".win .note b")].some((b) => b.textContent === "Hello from the UI test")'));
     const ns = (await (await call('GET', '/api/notify')).json()).items || [];
     check('the watch has it, as a warning', ns[0]?.title === 'Hello from the UI test' && ns[0].level === 'warn', ns[0]);
@@ -483,6 +513,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
       const c = document.querySelector('.monitor canvas.chart'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] && d[i + 1] > 120) lit++; return lit > 20;`));
     await shot('10-monitor');
+    if (has('memory')) await testMemoryPanel({ S, js, waitFor, check, shot, go });
   }
 
   if (has('sensors.imu')) {
@@ -518,14 +549,13 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await call('POST', '/api/wardrive/clear', {});
     await go('#app=wardrive');
     check('Wardrive opens', await waitFor('document.querySelector(".win .wardrive .toolbar")'));
-    // The first toolbar button is the Start/Stop toggle; click it only when it offers to start.
-    await js(`(() => { const b = [...document.querySelectorAll('.win .wardrive .btn')].find((x) => /^(Start|Stop)$/.test(x.textContent.trim())); if (b && /Start/.test(b.textContent)) b.click(); })();`);
+    await click('.win .wardrive .btn', 'Start');
     check('starting enables Scan now', await waitFor(`[...document.querySelectorAll('.win .wardrive .btn')].some((b) => /Scan now/.test(b.textContent) && !b.disabled)`));
-    await js(`[...document.querySelectorAll('.win .wardrive .btn')].find((b) => /Scan now/.test(b.textContent)).click();`);
+    await click('.win .wardrive .btn', 'Scan now');
     check('a scan logs an access point with a position', await waitFor('document.querySelector(".win .wd-list tbody tr .wd-fix")', 8000));
     check('the status shows how many have a fix', await waitFor(`/with a fix/.test(document.querySelector('.win .wardrive .wd-status')?.textContent || '')`));
     await waitFor(`[...document.querySelectorAll('.win .wardrive .btn')].some((b) => /Export CSV/.test(b.textContent) && !b.disabled)`);
-    await js(`[...document.querySelectorAll('.win .wardrive .btn')].find((b) => /Export CSV/.test(b.textContent)).click();`);
+    await click('.win .wardrive .btn', 'Export CSV');
     let wrote = false;
     for (let i = 0; i < 40 && !wrote; i++) {
       await new Promise((x) => setTimeout(x, 150));
@@ -547,21 +577,19 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await call('PATCH', '/api/lora/config', { listen: false });
     await go('#app=lora');
     check('LoRa opens', await waitFor('document.querySelector(".lora .composer input")'));
-    await js(`$t('.lora .btn', 'Not listening').click();`);
+    await click('.lora .btn', 'Not listening');
     check('Listening turns receive on', await waitFor('$t(".lora .btn", "Listening")'));
-    await js(`$type(document.querySelector('.lora .composer input'), 'ping from the UI test'); $t('.lora .btn', 'Send').click();`);
+    await click('.lora .btn', 'Send', `$type(document.querySelector('.lora .composer input'), 'ping from the UI test');`);
     check('the sent message shows', await waitFor('[...document.querySelectorAll(".bubble.tx")].some((b) => b.textContent.includes("ping from the UI test"))'));
     check('the reply arrives', await waitFor('[...document.querySelectorAll(".bubble.rx")].some((b) => b.textContent.includes("ack: ping from the UI test"))', 5000));
-    await js(`document.querySelector('.lora [data-tab=radio]').click();`);
+    await click('.lora [data-tab=radio]');
     await waitFor('document.querySelector(".lora [name=sf]")');
-    await js(`const sf = document.querySelector('.lora [name=sf]'); sf.value = '9'; $t('.lora .btn', 'Apply').click();`);
-    await sleep(500);
-    const lc = await (await call('GET', '/api/lora/config')).json();
+    await click('.lora .btn', 'Apply', `const sf = document.querySelector('.lora [name=sf]'); sf.value = '9';`);
+    const lc = await askUntil(async () => (await call('GET', '/api/lora/config')).json(), (c) => c.sf === 9);
     check('radio settings apply to the watch', lc.sf === 9 && lc.listen === true, lc);
     const loraBefore = await listNames('/sd/data/lora');
-    await js(`$t('.lora .btn', 'Save log').click();`);
-    await sleep(600);
-    const saved = (await listNames('/sd/data/lora')).filter((n) => !loraBefore.includes(n));
+    await click('.lora .btn', 'Save log');
+    const saved = await askUntil(async () => (await listNames('/sd/data/lora')).filter((n) => !loraBefore.includes(n)), (names) => names.length);
     check('Save log writes the log to the card', saved.length === 1 && /^log-.*\.json$/.test(saved[0]), saved);
     saved.forEach((n) => made.push(`/sd/data/lora/${n}`));
     await shot('13-lora');
@@ -569,7 +597,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await go('#app=lora');
     check('LoRa Hub open on the watch: the desktop says so', await waitFor('document.querySelector(".win .notice")?.textContent.includes("Close LoRa Hub on the watch")'));
     await closeOnWatch();
-    await js(`$t('.win .notice .btn', 'Try again').click();`);
+    await click('.win .notice .btn', 'Try again');
     check('and works again once it is closed', await waitFor('document.querySelector(".lora .composer input")'));
     await call('PATCH', '/api/lora/config', { sf: 12, listen: false });
   }
@@ -578,21 +606,20 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('nfc');
     await go('#app=nfc');
     check('NFC opens', await waitFor('$t(".win .btn", "Scan")'));
-    await js(`$t('.win .btn', 'Scan').click();`);
+    await click('.win .btn', 'Scan');
     check('scanning counts down', await waitFor('/Hold a tag to the watch… \\d+ s/.test(document.querySelector(".win .toolbar").textContent)'));
     check('a tag held to the watch shows', await waitFor('document.querySelector(".uid")?.textContent.length > 4', 5000));
     const uid = await js(`return document.querySelector('.uid').textContent;`);
     check('its NDEF records are listed', await js(`return document.querySelectorAll('.nfc-tag tbody tr').length >= 1;`));
-    await js(`$t('.nfc-tag .btn', 'Save').click();`);
+    await click('.nfc-tag .btn', 'Save');
     const base = `/sd/nfc/nfc_${uid.replace(/[^0-9a-f]/gi, '').toUpperCase()}`;
-    await sleep(500);
     const nfcGet = async (p) => { const r = await call('GET', `/api/files/content?path=${encodeURIComponent(p)}`); return r.ok ? r.text() : null; };
+    const nfcReplay = await askUntil(() => nfcGet(`${base}.replay`), (text) => text);       // written after the .txt
     const nfcSaved = await nfcGet(`${base}.txt`);
     check('Save keeps the tag in the watch\'s /nfc catalog', !!nfcSaved?.startsWith('NFC capture') && nfcSaved.includes(`uid: ${uid}`), nfcSaved);
-    const nfcReplay = await nfcGet(`${base}.replay`);
     check('with a replay line NFC Card can re-emit', /^(URL|TEXT)\|.+/.test(nfcReplay || ''), nfcReplay);
     made.push(`${base}.txt`, `${base}.replay`, '/sd/nfc/_last.replay');
-    await js(`$t('.win .btn', 'Stop').click();`);
+    await click('.win .btn', 'Stop');
     check('Stop turns the reader off', await waitFor('$t(".win .btn", "Scan")'));
     await shot('14-nfc');
   }
@@ -602,17 +629,17 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     const recBefore = await listNames('/sd/data/recordings');
     await go('#app=recorder');
     check('Recorder opens', await waitFor('document.querySelector(".rec-btn")'));
-    await js(`document.querySelector('.rec-btn').click();`);
+    await click('.rec-btn');
     check('recording runs, with a level', await waitFor('document.querySelector(".rec-btn.on") && parseFloat(document.querySelector(".rec-head .bar-meter i").style.width) > 0', 4000));
     await sleep(1200);
-    await js(`document.querySelector('.rec-btn').click();`);
+    await click('.rec-btn');
     check('stop: the recording is listed', await waitFor(`[...document.querySelectorAll('.rec-row')].some((r) => !${JSON.stringify(recBefore)}.includes(r.dataset.name))`, 4000));
     const newRec = (await listNames('/sd/data/recordings')).filter((n) => !recBefore.includes(n));
     newRec.forEach((n) => made.push(`/sd/data/recordings/${n}`));
     const ent = ((await (await call('GET', '/api/files?path=%2Fsd%2Fdata%2Frecordings')).json()).entries || []).find((e) => e.name === newRec[0]);
     check('it is a WAV with sound in it', newRec.length === 1 && ent?.size > 16000, ent);
     if (has('audio.play')) {
-      await js(`document.querySelector('.rec-row[data-name="${newRec[0]}"] .btn').click();`);
+      await click(`.rec-row[data-name="${newRec[0]}"] .btn`);
       check('Play on watch plays it on the speaker', await waitFor('document.querySelector(".audio-state")?.textContent.startsWith("Playing")', 3000));
       const au = await (await call('GET', '/api/audio')).json();
       check('the watch reports it playing', au.playing && au.path.endsWith(newRec[0]), au);
@@ -626,7 +653,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await go('#app=scanners');
     if (has('wifi.scan')) check('Wi-Fi networks are listed', await waitFor('document.querySelectorAll(".wifi-list .scan-row").length >= 3', 6000));
     if (has('ble.scan')) {
-      await js(`document.querySelector('.scanners [data-tab=ble]')?.click();`);
+      if (has('wifi.scan')) await click('.scanners [data-tab=ble]');       // no tabs with Bluetooth alone
       check('Bluetooth devices are listed', await waitFor('document.querySelectorAll(".ble-list .scan-row").length >= 3', 6000));
       const rssi = await js(`return [...document.querySelectorAll('.ble-list .scan-row .sig')].map((s) => parseInt(s.textContent.match(/-\\d+/)[0]));`);
       check('strongest first', rssi.every((v, i) => !i || v <= rssi[i - 1]), rssi);
@@ -641,15 +668,14 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await go('#app=link');
     check('Link opens', await waitFor('document.querySelector(".link")'));
     await waitFor('$t(".link .btn", "Link off")');
-    await js(`$t('.link .btn', 'Link off').click();`);
+    await click('.link .btn', 'Link off');
     check('Link turns on', await waitFor('$t(".link .btn", "Link on")', 4000));
     await call('POST', '/api/_dev/link', {});                          // a watch appears in range
     check('a peer shows up', await waitFor('document.querySelectorAll(".link .tbl tbody tr").length >= 1', 4000));
     await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fsend.txt', 'x'.repeat(60000), true);
-    await js(`$type(document.querySelector('.link .form input'), '/sd/ui-test/send.txt');
+    await click('.link .btn', 'Send', `$type(document.querySelector('.link .form input'), '/sd/ui-test/send.txt');
               const sel = document.querySelector('.link select'); sel.selectedIndex = sel.options.length - 1;
-              sel.dispatchEvent(new Event('change', { bubbles: true }));
-              $t('.link .btn', 'Send').click();`);
+              sel.dispatchEvent(new Event('change', { bubbles: true }));`);
     check('a transfer shows progress', await waitFor('document.querySelector(".link .progress i")', 4000));
     check('the transfer finishes', await waitFor('/Done/.test(document.querySelector(".link")?.textContent || "")', 6000));
     await shot('18-link');
@@ -664,9 +690,9 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('greys out while no host', await waitFor('document.querySelector(".hid .btn[disabled]")'));
     await call('POST', '/api/_dev/hid', { available: true });
     check('ready once a host enumerates it', await waitFor('[...document.querySelectorAll(".hid .callout")].some((c) => /ready/i.test(c.textContent))', 4000));
-    await js(`$type(document.querySelector('.hid input.field'), 'hello'); $t('.hid .btn', 'Type').click();`);
+    await click('.hid .btn', 'Type', `$type(document.querySelector('.hid input.field'), 'hello');`);
     check('typing a line is accepted', await waitFor('!window.__err', 1500) !== false, errors[errors.length - 1]);
-    await js(`document.querySelector('.hid textarea').value = 'STRING a\\nENTER\\nSTRING b\\n'; $t('.hid .btn', 'Run').click();`);
+    await click('.hid .btn', 'Run', `document.querySelector('.hid textarea').value = 'STRING a\\nENTER\\nSTRING b\\n';`);
     check('a script runs line by line', await waitFor('/line \\d+\\/\\d+/.test(document.querySelector(".hid .toolbar")?.textContent || "") || /Arming/.test(document.body.textContent)', 4000));
     await shot('19-hid');
     await call('POST', '/api/_dev/hid', { available: false });
@@ -677,9 +703,9 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await go('#app=wifitools');
     check('Net Tools opens', await waitFor('document.querySelector(".wifitools")'));
     check('shows the connection', await waitFor('document.querySelector(".wifitools .srow .mono")'));
-    await js(`$type(document.querySelector('.wifitools input.field'), 'example.com'); $t('.wifitools .btn', 'Resolve').click();`);
+    await click('.wifitools .btn', 'Resolve', `$type(document.querySelector('.wifitools input.field'), 'example.com');`);
     check('a DNS lookup answers', await waitFor('/→/.test(document.querySelector(".wifitools")?.textContent || "")', 4000));
-    await js(`$t('.wifitools .btn', 'Connect').click();`);
+    await click('.wifitools .btn', 'Connect');
     check('a TCP test answers', await waitFor('/TCP .*(open|refused)/.test(document.body.textContent)', 4000));
     check('the channel chart draws', await waitFor('document.querySelectorAll(".wifitools .chanbar").length === 13', 4000));
     check('a best channel is marked', await waitFor('document.querySelector(".wifitools .chanbar.best")'));
@@ -708,12 +734,12 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await call('POST', '/api/sniffer/stop', {});
     await go('#app=sniffer');
     check('Sniffer opens from launchpad registry', await waitFor('document.querySelector(".sniffer")'));
-    await js(`$t('.sniffer .btn', 'Start capture').click();`);
+    await click('.sniffer .btn', 'Start capture');
     check('Sniffer starts and reports real state', await waitFor('/CAPTURING/.test(document.querySelector(".sniffer")?.textContent || "")'));
     await call('POST', '/api/_dev/sniffer', { kind: 'beacon', count: 2 });
     await call('POST', '/api/_dev/sniffer', { kind: 'eapol', msg: 1, count: 1 });
     check('Sniffer shows live analysis and AP details', await waitFor('/Beacons/.test(document.querySelector(".sniffer")?.textContent || "") && /TestNet/.test(document.querySelector(".sniffer")?.textContent || "") && /EAPOL/.test(document.querySelector(".sniffer")?.textContent || "")'));
-    await js(`$t('.sniffer .btn', 'Stop and save').click();`);
+    await click('.sniffer .btn', 'Stop and save');
     check('Sniffer stops and saves', await waitFor('/STOPPED/.test(document.querySelector(".sniffer")?.textContent || "")'));
     await shot('22-sniffer');
   }
@@ -721,7 +747,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('P9 airspace');
     await call('POST', '/api/airspace/stop', {});
     await go('#app=airspace');
-    await js(`$t('.airspace .btn', 'Start monitor').click();`);
+    await click('.airspace .btn', 'Start monitor');
     check('Airspace monitors', await waitFor('/MONITORING/.test(document.querySelector(".airspace")?.textContent || "")'));
     await call('POST', '/api/_dev/airspace', { type: 'deauth_flood', detail: 'Lab flood' });
     check('Airspace displays textual alert and counters', await waitFor('/deauth flood/i.test(document.querySelector(".airspace")?.textContent || "") && /Lab flood/.test(document.querySelector(".airspace")?.textContent || "")'));
@@ -731,7 +757,8 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('P9 sentinel');
     await call('POST', '/api/sentinel/stop', {});
     await go('#app=sentinel');
-    await js(`$t('.sentinel .btn', 'Start passive scan').click();`);
+    await click('.sentinel .btn', 'Start passive scan');
+    await waitFor(`$t('.sentinel .btn', 'Stop')?.disabled === false`);        // a tracker before the scan is refused
     await call('POST', '/api/_dev/sentinel', { addr: '02:00:00:00:00:0a', kind: 'Find My', age_s: 300, sightings: 4 });
     check('Sentinel shows classified persistent tracker', await waitFor('/Find My/.test(document.querySelector(".sentinel")?.textContent || "") && /Persistent/.test(document.querySelector(".sentinel")?.textContent || "")'));
     check('Sentinel explains heuristic, not proof', await js('return /does not prove stalking/.test(document.querySelector(".sentinel").textContent);'));
@@ -744,7 +771,9 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await go('#app=presence');
     check('Presence opens with CSI limitations explained', await waitFor('document.querySelector(".presence") && /not a camera, person counter/.test(document.querySelector(".presence").textContent)'));
     if (has('presence.csi')) {
-      await js(`$t('.presence .btn', 'Start sensing').click();`);
+      await click('.presence .btn', 'Start sensing');
+      // Frames that arrive before sensing has started are not counted.
+      check('CSI sensing starts with calibration', await waitFor('/CALIBRATING/.test(document.querySelector(".presence")?.textContent || "")'));
       await call('POST', '/api/_dev/presence-csi', { pattern: 'stable', count: 64 });
       check('CSI stable calibration renders clear', await waitFor('/CLEAR/.test(document.querySelector(".presence")?.textContent || "")'));
       await call('POST', '/api/_dev/presence-csi', { pattern: 'motion', count: 64 });
@@ -756,9 +785,8 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
       await call('POST', '/api/_dev/presence-csi', { zone: 'faro', pattern: 'motion', count: 64 });
       check('Faro zone moves independently in desktop', await waitFor('/MOTION/.test(document.querySelector(".presence .faro-zone")?.textContent || "") && /02:00:00:00:00:f1/.test(document.querySelector(".presence .faro-zone")?.textContent || "")'));
       check('Router zone remains latched during Faro motion', await js('return /PRESENT/.test(document.querySelector(".presence .grid2 .panel")?.textContent || "");'));
-      await js(`$type(document.querySelector('.presence select[aria-label="Alarm exit delay"]'), '5');
-                $type(document.querySelector('.presence select[aria-label="Alarm siren duration"]'), '10');
-                $t('.presence .btn', 'Arm alarm').click();`);
+      await click('.presence .btn', 'Arm alarm', `$type(document.querySelector('.presence select[aria-label="Alarm exit delay"]'), '5');
+                $type(document.querySelector('.presence select[aria-label="Alarm siren duration"]'), '10');`);
       check('Alarm arms through desktop controls', await waitFor('/ARMING/.test(document.querySelector(".presence .alarm-panel")?.textContent || "")'));
       await call('POST', '/api/_dev/presence-csi', { count: 0, advance_ms: 5000 });
       await call('POST', '/api/_dev/presence-csi', { count: 0, advance_ms: 1600 });
@@ -767,19 +795,20 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
       check('Desktop shows triggered Faro alarm', await waitFor('/TRIGGERED/.test(document.querySelector(".presence .alarm-panel")?.textContent || "") && /faro/.test(document.querySelector(".presence .alarm-panel")?.textContent || "")'), { alarm: alarmDebug.alarm, rendered: await js('return document.querySelector(".presence .alarm-panel")?.textContent;') });
       await call('POST', '/api/_dev/presence-csi', { count: 0, advance_ms: 10000 });
       check('Desktop alarm times out', await waitFor('/OFF/.test(document.querySelector(".presence .alarm-panel")?.textContent || "")'));
-      await js(`$t('.presence .btn', 'Arm alarm').click();`);
+      await click('.presence .btn', 'Arm alarm');
       await waitFor('/ARMING/.test(document.querySelector(".presence .alarm-panel")?.textContent || "")');
-      await js(`$t('.presence .btn', 'Disarm alarm').click();`);
+      await click('.presence .btn', 'Disarm alarm');
       check('Desktop alarm disarms manually', await waitFor('/OFF/.test(document.querySelector(".presence .alarm-panel")?.textContent || "")'));
-      await js(`document.querySelector('.presence .faro-transmitter summary').click();`);
-      await js(`$t('.presence .btn', 'Stop sensing').click();`);
+      await click('.presence .faro-transmitter summary');
+      await click('.presence .btn', 'Stop sensing');
       await waitFor(`!$t('.presence .btn', 'Start discovery')?.disabled && !$t('.presence .btn', 'Start sensing')?.disabled`);
-      await js(`$t('.presence .btn', 'Start Faro transmitter').click();`);
+      await click('.presence .btn', 'Start Faro transmitter');
       check('Desktop Faro transmitter starts', await waitFor('/TRANSMITTING/.test(document.querySelector(".presence .faro-transmitter")?.textContent || "") && /accepted/.test(document.querySelector(".presence .faro-transmitter")?.textContent || "")'));
-      await js(`$t('.presence .btn', 'Stop Faro transmitter').click();`);
+      await click('.presence .btn', 'Stop Faro transmitter');
       check('Desktop Faro transmitter stops', await waitFor('/STOPPED/.test(document.querySelector(".presence .faro-transmitter")?.textContent || "")'));
     }
-    await js(`$t('.presence .btn', 'Start discovery').click();`);
+    await click('.presence .btn', 'Start discovery');
+    await waitFor(`$t('.presence .btn', 'Stop discovery')?.disabled === false`);
     await call('POST', '/api/_dev/presence', { mac: '02:00:00:00:00:0b', name: 'Lab Watch' });
     check('Nearby peer appears in separate list', await waitFor('/Lab Watch/.test(document.querySelector(".presence")?.textContent || "")'));
     await call('POST', '/api/presence/stop', {});
@@ -791,14 +820,13 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('FIDO2 disables actions while unavailable', await waitFor('document.querySelector(".fido2 .btn.primary")?.disabled === true'));
     await call('POST', '/api/_dev/fido2', { available: true });
     check('FIDO2 enables only when transport exists', await waitFor('document.querySelector(".fido2 .btn.primary")?.disabled === false'));
-    await js(`$type(document.querySelector('.fido2 input[aria-label="Relying party hostname"]'), 'example.com');
-              $type(document.querySelector('.fido2 input[aria-label="User name"]'), 'alice');
-              $t('.fido2 .btn', 'Register').click();`);
+    await click('.fido2 .btn', 'Register', `$type(document.querySelector('.fido2 input[aria-label="Relying party hostname"]'), 'example.com');
+              $type(document.querySelector('.fido2 input[aria-label="User name"]'), 'alice');`);
     check('FIDO2 registered credential appears', await waitFor('[...document.querySelectorAll(".fido2 .list .note b")].some(x => x.textContent === "example.com")'));
     await waitFor('[...document.querySelectorAll(".fido2 .btn")].some(x => x.textContent.trim() === "Remove" && !x.disabled)');
-    await js(`$t('.fido2 .btn', 'Remove').click();`);
+    await click('.fido2 .btn', 'Remove');
     check('credential deletion asks confirmation', await waitFor('document.querySelector(".scrim") && /Remove credential/.test(document.querySelector(".scrim").textContent)'));
-    await js(`document.querySelector('.scrim .btn.danger').click();`);
+    await click('.scrim .btn.danger');
     check('credential removed after confirmation', await waitFor('/No credentials registered/.test(document.querySelector(".fido2")?.textContent || "")'));
     await call('POST', '/api/_dev/fido2', { available: false });
   }
@@ -809,51 +837,53 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     await call('POST', '/api/evilportal/templates/reload', {});
     await go('#app=evilportal');
     check('custom SD template appears in portal picker', await waitFor('[...document.querySelectorAll(".evilportal select[aria-label=\'Portal template\'] option")].some(o => /uitest · SD/.test(o.textContent))'));
-    await js(`$t('.evilportal .btn', 'Start portal').click();`);
+    await click('.evilportal .btn', 'Start portal');
     check('portal start requires consent dialog', await waitFor('document.querySelector(".scrim") && /credential-capture portal/.test(document.querySelector(".scrim").textContent)'));
-    await js(`$t('.scrim .btn', 'I am authorized — start').click();`);
+    await click('.scrim .btn', 'I am authorized — start');
     check('portal reports active state', await waitFor('/ACTIVE/.test(document.querySelector(".evilportal")?.textContent || "")'));
-    await js(`$t('.evilportal .btn', 'Stop').click();`);
+    await click('.evilportal .btn', 'Stop');
     check('portal stops', await waitFor('/Portal stopped/.test(document.querySelector(".evilportal")?.textContent || "")'));
     if (has('evil.portal.clone')) {
-      await js(`$type(document.querySelector('.evilportal input[aria-label="Portal SSID"]'), 'UI Open Lab'); $t('.evilportal .btn', 'Clone current SSID').click();`);
+      await click('.evilportal .btn', 'Clone current SSID', `$type(document.querySelector('.evilportal input[aria-label="Portal SSID"]'), 'UI Open Lab');`);
       check('page cloning asks authorization', await waitFor('document.querySelector(".scrim") && /Clone an authorized lab portal/.test(document.querySelector(".scrim").textContent)'));
-      await js(`$t('.scrim .btn', 'I am authorized — clone').click();`);
+      await click('.scrim .btn', 'I am authorized — clone');
       check('desktop shows asynchronous cloning state', await waitFor('/Joining the open lab AP/.test(document.querySelector(".evilportal")?.textContent || "")'));
       await call('POST', '/api/_dev/evilportal', { action: 'clone', ok: true });
       check('cloned SD page appears in template catalog', await waitFor('/Saved cloned.html/.test(document.querySelector(".evilportal")?.textContent || "") && [...document.querySelectorAll(".evilportal select[aria-label=\'Portal template\'] option")].some(o => /cloned · SD/.test(o.textContent))'));
     }
     if (has('evil.portal.coherentTwin') && has('evil.portal.verify')) {
       await call('PUT', '/api/evilportal/settings', { verify: true, pwdMode: 2 });
-      await js(`$t('.evilportal .tab', 'Evil Twin').click();
+      await click('.evilportal .btn', 'Start portal', `$t('.evilportal .tab', 'Evil Twin').click();
         $type(document.querySelector('.evilportal input[aria-label="Target AP BSSID"]'), '02:00:00:00:00:60');
         document.querySelector('.evilportal input[aria-label="Start WPA2-coherent twin"]').click();
-        $type(document.querySelector('.evilportal input[aria-label="Authorized lab AP PSK"]'), 'lab-password');
-        $t('.evilportal .btn', 'Start portal').click();`);
+        $type(document.querySelector('.evilportal input[aria-label="Authorized lab AP PSK"]'), 'lab-password');`);
       await waitFor('document.querySelector(".scrim")');
-      await js(`$t('.scrim .btn', 'I am authorized — start').click();`);
+      await click('.scrim .btn', 'I am authorized — start');
       check('desktop starts WPA2-coherent twin', await waitFor('/WPA2-coherent twin · UI Open Lab/.test(document.querySelector(".evilportal")?.textContent || "")'));
       await call('POST', '/api/_dev/evilportal', { action: 'creds', username: 'lab-user', password: 'lab-password' });
       check('desktop shows pending PSK verification', await waitFor('/PSK checking/.test(document.querySelector(".evilportal")?.textContent || "")'));
       await call('POST', '/api/_dev/evilportal', { action: 'verify', valid: true });
       check('desktop shows valid PSK result without exposing password', await waitFor('[...document.querySelectorAll(".evilportal .list")].some(x => x.textContent.includes("lab-user") && /PSK valid/.test(x.textContent) && !x.textContent.includes("lab-password"))'));
-      await js(`$t('.evilportal .btn', 'Stop').click();`);
+      await click('.evilportal .btn', 'Stop');
       await waitFor('/Portal stopped/.test(document.querySelector(".evilportal")?.textContent || "")');
     }
     if (has('evil.portal.karma')) {
-      await js(`$t('.evilportal .tab', 'KARMA').click(); $t('.evilportal .btn', 'Scan probes').click();`);
+      await click('.evilportal .tab', 'KARMA');
+      await click('.evilportal .btn', 'Scan probes');
       check('probe scan asks authorization', await waitFor('document.querySelector(".scrim") && /Scan nearby probe requests/.test(document.querySelector(".scrim").textContent)'));
-      await js(`$t('.scrim .btn', 'I am authorized — scan').click();`);
+      await click('.scrim .btn', 'I am authorized — scan');
       await waitFor('/Discovering nearby probe requests/.test(document.querySelector(".evilportal")?.textContent || "")');
       await call('POST', '/api/_dev/evilportal', { action: 'probe', ssid: 'UI Hidden', mac: '02:00:00:00:00:31', hits: 2 });
       check('discovered probe and client metadata render', await waitFor('[...document.querySelectorAll(".evilportal .list button.note")].some(x => /UI Hidden/.test(x.textContent) && /2 hits · 1 clients/.test(x.textContent))'));
-      await js(`$t('.evilportal .btn', 'Stop').click();`);
+      await click('.evilportal .btn', 'Stop');
       await waitFor('/Portal stopped/.test(document.querySelector(".evilportal")?.textContent || "")');
-      await js(`[...document.querySelectorAll('.evilportal .list button.note')].find(x => /UI Hidden/.test(x.textContent)).click(); $t('.evilportal .btn', 'Start portal').click();`);
+      await click('.evilportal .btn', 'Start portal', `[...document.querySelectorAll('.evilportal .list button.note')].find(x => /UI Hidden/.test(x.textContent)).click();`);
       await waitFor('document.querySelector(".scrim")');
-      await js(`$t('.scrim .btn', 'I am authorized — start').click();`);
+      await click('.scrim .btn', 'I am authorized — start');
       check('KARMA UI starts selected discovered SSID', await waitFor('/KARMA core · UI Hidden/.test(document.querySelector(".evilportal")?.textContent || "")'));
-      await js(`$t('.evilportal .btn', 'Stop').click();`);
+      await click('.evilportal .btn', 'Stop');
+      // While the portal is open, it answers for the desktop too: the next page would be its login.
+      await waitFor('/Portal stopped/.test(document.querySelector(".evilportal")?.textContent || "")');
     }
     await call('DELETE', '/api/files?path=%2Fsd%2Fdata%2Fevilportal%2Fportals%2Fuitest.html&recursive=1');
     await call('DELETE', '/api/files?path=%2Fsd%2Fdata%2Fevilportal%2Fportals%2Fcloned.html&recursive=1');
@@ -863,20 +893,20 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('P9 deauth flood');
     await call('POST', '/api/deauthflood/stop', {});
     await go('#app=deauthflood');
-    await js(`$t('.deauthflood .btn', 'Scan APs').click();`);
+    await click('.deauthflood .btn', 'Scan APs');
     check('deauth scan lists targets', await waitFor('document.querySelectorAll(".deauthflood .list button.note").length > 0', 20000));
-    await js(`document.querySelector('.deauthflood .list button.note').click(); $t('.deauthflood .btn', 'Start test').click();`);
+    await click('.deauthflood .list button.note');
+    await click('.deauthflood .btn', 'Start test');
     check('deauth start asks consent', await waitFor('document.querySelector(".scrim") && /deauthentication test/.test(document.querySelector(".scrim").textContent)'));
-    await js(`$t('.scrim .btn', 'Start test').click();`);
+    await click('.scrim .btn', 'Start test');
     check('deauth reports injecting', await waitFor('/INJECTING/.test(document.querySelector(".deauthflood")?.textContent || "")'));
     await call('POST', '/api/deauthflood/stop', {});
     if (has('deauth.campaign')) {
       await waitFor('/STOPPED/.test(document.querySelector(".deauthflood")?.textContent || "") && !$t(\'.deauthflood .btn\', \'Start selected campaign\').disabled');
-      await js(`document.querySelectorAll('.deauthflood .list button.note')[2].click();
-        $type(document.querySelector('.deauthflood input[aria-label="Frames per campaign target"]'), '2');
-        $t('.deauthflood .btn', 'Start selected campaign').click();`);
+      await click('.deauthflood .btn', 'Start selected campaign', `document.querySelectorAll('.deauthflood .list button.note')[2].click();
+        $type(document.querySelector('.deauthflood input[aria-label="Frames per campaign target"]'), '2');`);
       check('deauth campaign asks authorization for all selected targets', await waitFor('document.querySelector(".scrim") && /multi-target deauthentication campaign/.test(document.querySelector(".scrim").textContent)'));
-      await js(`$t('.scrim .btn', 'Start campaign').click();`);
+      await click('.scrim .btn', 'Start campaign');
       check('deauth campaign renders independent target progress', await waitFor('/2\\/2 complete/.test(document.querySelector(".deauthflood")?.textContent || "") && [...document.querySelectorAll(".deauthflood .list .note")].some(x => /2\\/2 accepted/.test(x.textContent))'));
       check('deauth campaign completion renders reconnect health', await waitFor('/connected · \\d+ ms · 1 attempt/.test(document.querySelector(".deauthflood")?.textContent || "")'));
     }
@@ -885,18 +915,17 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     console.log('P9 beacon spam');
     await call('POST', '/api/beaconspam/stop', {});
     await go('#app=beaconspam');
-    await js(`$t('.beaconspam .btn', 'Start test').click();`);
+    await click('.beaconspam .btn', 'Start test');
     check('beacon start asks consent', await waitFor('document.querySelector(".scrim") && /beacon injection/.test(document.querySelector(".scrim").textContent)'));
-    await js(`$t('.scrim .btn', 'Start test').click();`);
+    await click('.scrim .btn', 'Start test');
     check('beacon reports injecting', await waitFor('/INJECTING/.test(document.querySelector(".beaconspam")?.textContent || "")'));
     await call('POST', '/api/beaconspam/stop', {});
     if (has('beacon.campaign')) {
       await waitFor('/STOPPED/.test(document.querySelector(".beaconspam")?.textContent || "")');
-      await js(`$type(document.querySelector('.beaconspam input[aria-label="Generated SSID count"]'), '3');
-        $type(document.querySelector('.beaconspam input[aria-label="Beacon frames per SSID"]'), '2');
-        $t('.beaconspam .btn', 'Run finite campaign').click();`);
+      await click('.beaconspam .btn', 'Run finite campaign', `$type(document.querySelector('.beaconspam input[aria-label="Generated SSID count"]'), '3');
+        $type(document.querySelector('.beaconspam input[aria-label="Beacon frames per SSID"]'), '2');`);
       check('beacon campaign asks controlled-environment consent', await waitFor('document.querySelector(".scrim") && /finite beacon campaign/.test(document.querySelector(".scrim").textContent)'));
-      await js(`$t('.scrim .btn', 'Start campaign').click();`);
+      await click('.scrim .btn', 'Start campaign');
       check('beacon campaign renders per-SSID completion', await waitFor('/3\\/3 complete/.test(document.querySelector(".beaconspam")?.textContent || "") && [...document.querySelectorAll(".beaconspam .list .note")].filter(x => /2\\/2 accepted/.test(x.textContent)).length === 3'));
       check('beacon campaign renders reconnect health', await waitFor('/connected · \\d+ ms · 1 attempt/.test(document.querySelector(".beaconspam")?.textContent || "")'));
     }
@@ -933,7 +962,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   check('app is full screen on a phone', await js(`const r = document.querySelector('.win').getBoundingClientRect(); return r.width >= 389 && r.left === 0;`));
   check('no sideways scroll', await js('return document.documentElement.scrollWidth <= 390;'));
   await shot('6-phone-files');
-  await js(`document.querySelector('.win .back').click();`);
+  await click('.win .back');
   check('back returns to the launcher', await waitFor('!document.querySelector(".win") && document.querySelector(".tile")'));
   await shot('7-phone-launcher');
   if (has('lora')) {

@@ -8,7 +8,8 @@
 
 typedef struct _lv_obj_t lv_obj_t;
 
-/* Does nothing when it is on the top layer already. */
+/* Does nothing when it is on the top layer already, or is being deleted with its parent. */
 void ui_lift(lv_obj_t *widget);
+bool ui_is_lifted(lv_obj_t *widget);
 /* To its parent again, as the last child. false: it is not lifted. */
 bool ui_put_back(lv_obj_t *widget);

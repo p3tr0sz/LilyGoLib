@@ -6,14 +6,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another checkout may run its tests at the same time.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/display_speed_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+"$ROOT/tools/build_host_program.py" --out "$OUT" -- \
+    -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -DDISPLAY_SPEED_HOST_TEST -I"$ROOT" \
-    "$ROOT/display_speed.cpp" "$ROOT/tools/display_speed_host_test.cpp" -o "$OUT"
+    -DDISPLAY_SPEED_HOST_TEST -I"$ROOT" -- \
+    "$ROOT/display_speed.cpp" "$ROOT/tools/display_speed_host_test.cpp"
 
-"$OUT"
+run_tests "$OUT"
+REACHED_THE_END=yes

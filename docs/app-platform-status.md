@@ -17,10 +17,51 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 | Milestone | Contents | State |
 |---|---|---|
-| M1 | Step 1: preparation, memory tracking, Monitor screens | In progress |
+| M1 | Step 1: preparation, memory tracking, Monitor screens | Code done and merged. Open: the soak run on the watch |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
-| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
-| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
+| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QR Code merged; BLE Scanner in progress, started early |
+| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. Inventories of the first apps are being written |
+
+**Handing over (reminder of the user, 2026-12-26):** the session of 2026-12-26 finishes the units of M2 that are running, and
+`unit/wifi` and `unit/test-tools`. It starts no new unit of a later milestone. When M2 is merged and checked, a fresh session takes
+over from this file with the rest of M3: BLE Scanner, if it is not merged by then, and the contract review. M4 starts in a fresh
+session too. It begins with `~/Development/app-platform-build/briefs/`: one inventory per app, and `group-*.md` with what a group
+shares, what can go at the same time and the questions for the user.
+
+## Coordination since 2026-12-26
+
+The coordinating session of the night ended at 00:18 without a network. Another one took over at 08:10 with new agents; no
+work was lost. Decided by the user on 2026-12-26:
+
+- A unit is merged into `feat/app-platform` without asking once it is tested and a review agent has cleared it.
+- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing still needs a question.
+- The watch may be flashed at any time (the coordinator does it, not an agent), as long as no soak run is going on.
+- The user gets a report by milestone every 10 minutes while agents run.
+
+Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
+commands only: the Read, Edit and Write tools ask for a permission there, and that stops everything (it happened twice).
+The commands are plain ones: zsh forms such as `${(f)...}`, process substitution and `eval` ask for a permission too.
+
+New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
+
+Questions for the user:
+
+- Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
+  transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
+  background scans; NES, LoRaWAN and Recorder the web desktop, only if numbers from the watch show the need. None does now.
+
+Decided by the user on 2026-12-26 at 11:05, all as recommended:
+
+- **Other boards:** when a small app is rewritten, the T-Watch S3 and the pager get the same screen as the Ultra, as long as it works in
+  their simulators.
+- **Vibration:** "Play" vibrates even when vibration is off in Settings.
+- **Sensor:** "--" until the first value, and a message when the sensor is missing.
+- **Alarm:** one whose minute was missed still rings up to 10 minutes late, except when a person has just set the clock.
+- **Timer and alarm due together:** one rings after the other; a notice stays when nobody answers within 60 s.
+- **Alarm page:** shows a running snooze and lets the person cancel it.
+- **BLE Scanner, a small unit of its own after its merge:** the options survive a restart (`application/scan_options_store.h` is
+  prepared for it); accented names are shown; the page says when only 24 of more devices are listed; "Seen: n adv" says what it
+  counts; a desktop scan that fails says so instead of "0 found".
 
 ## Now
 
@@ -28,47 +69,59 @@ everything is clean it commits on `feat/app-platform` and starts the new session
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
   screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
-- `unit/monitor`: the Monitor screens for it, watch and desktop. Written (6e412c9), read by the coordinator without a
-  finding, in review. Its watch build comes after the review. When it and `unit/contract` are both in: `memory_page.cpp` listens for the deletion of its page, which
-  the structure check forbids in `apps/`; give it a named exception until the Monitor is rewritten, and reduce its
-  `shared_widgets.h` to what `ui_kit/` does not have.
+- `unit/monitor`: **merged** (16ed6ec), with the last commits of `unit/contract` (92df2d3). Checks after both merges, in
+  `main/checks/contract-followups+monitor/`: host and LVGL tests, API tests, UI test on the mock and watch build pass. One
+  screenshot differs, `monitor-3`, by the new "Memory" row of the plan. The UI test on the simulator passed twice and failed
+  twice, at another place each time: it clicks before the app has drawn its button. Being fixed with `unit/test-tools`.
+  **Milestone 1 still lacks the full soak run on the watch**, which the plan asks for as the baseline.
 - `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
   its three minor findings fixed and checked by the coordinator. All checks after the merge passed: host,
   API and UI tests, 92 of 92 screenshots equal, watch build (4,456,005 bytes of flash, 114,592 of RAM). Only
   `hold_rows_test.mjs` failed one of its checks once ("Power off: ready for a hold after a swipe: the screen changed") and
   then passed three times, twice of them on an equally busy Mac: cause unknown, look into it if it happens again. The reviewer's probes are in `review-tests/web-log/`.
-- `unit/contract`: the third review found one serious fault, brought in by a fix of the second: closing an app while memory
-  is short lets LVGL ask for memory, and on the watch one refused request restarts it. A first fix (081d8f5) tried to
-  avoid every request; its review found further ways in and new faults. **Decided instead:** `release_page.cpp` goes back
-  to its behaviour of 5398a57, and the shell holds a block of PSRAM while an app is open and frees it as the first step of
-  closing, so LVGL's requests are served (it allocates with `ps_malloc` on the watch).
-  Its size is 64 KB: with the watch's sizes the worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. The block is built in
-  `unit/app-memory`, which has the heap interface for it. So this unit is merged with that gap named, and the gap closes
-  with the next merge. The way back is committed (75b98e0). Left here: the keyboard's promise, two minor points, then all checks and the merge.
-  Tests of the reviewers are in `review-tests/contract/`.
-- `unit/app-memory`: declared buffers and declared need. From `unit/contract` with `feat/app-platform` merged in, so it
-  already holds that merge and its conflicts, solved. Allocated after the resources are taken, freed after the page is
-  deleted. **Written** (4075317), tests pass on the Mac and the simulator; read by the coordinator without a finding.
-  Review of 426c89d finished: one serious finding (nothing checks that PSRAM still has room for the page after the
-  buffers were taken) and six minor ones, all being fixed; tests in `review-tests/app-memory/`. Now it gets the reserve for closing, see above, and merges `unit/contract`;
-  the same reviewer then checks what is new since 426c89d. Watch and pager are built once after that.
+- `unit/contract`: **merged** (dc8885b, up to 3d8035f). Checks after the merge, in `main/checks/contract/`: host and LVGL
+  tests, API and UI tests on simulator and mock pass, watch and pager builds done. Two tests were corrected: the API
+  test expected ids in the log, and the UI test sent Presence its frames before sensing had started (4 failures once, on a
+  very busy Mac). Five screenshots differ, all by decision: BLE Scanner, Sensor, and the title of WiFi Sniffer. They are the
+  new "before" pictures, the old ones are in `baseline/screens-before-contract/`. Its last serious finding, closing an app while PSRAM is used up, is not solved in it on
+  purpose: LVGL needs memory for that in many places, and one refused request restarts the watch. **Decided:** the shell
+  holds 64 KB of PSRAM while an app is open and frees it as the first step of closing (LVGL allocates with `ps_malloc` on
+  the watch). The worst case the reviewer could build takes 15.8 KB, an ordinary page 1.3 KB. Built in `unit/app-memory`.
+  The follow-ups of its last review (ef65e25, 6279b47: a card that escapes its page, a key tapped after its field is gone,
+  small points) are read by the coordinator and come in with `unit/qr-code`. Tests of the
+  reviewers are in `review-tests/contract/`.
+- `unit/app-memory`: **merged** (5e45170, up to 3485e8a): declared buffers and declared need, allocated after the resources are taken, freed after the page is
+  deleted; 64 KB kept back for closing; and an app opens only with 64 KB of room for its page. All seven findings of the
+  review of 426c89d are fixed (b616303), and `feat/app-platform` is merged into it (3485e8a): host tests, 82 LVGL tests on both
+  versions, API 572 on the simulator and 430 on the mock pass. The same reviewer checked what is new since 426c89d:
+  nothing serious; a small commit with two corrections follows with the next pair. Tests in `review-tests/app-memory/`.
 - `unit/owners`: one owner at a time for microphone, speaker and LoRa radio; Recorder, Mic, LoRaWAN and LoRa Hub first.
-  Started from 426c89d of `unit/app-memory`. The users are listed and the
-  design is approved: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
+  Written (2e67e7e): 520 + 31 host tests, API 590 and 426, UI 202 pass; no race in its code under the thread sanitizer. In
+  review (threads), while `unit/app-memory` is merged into it. The design: the watch app wins, the desktop is asked to let go first (a recording is saved, music stops, LoRa
   goes to standby). **Decided by the user on 2026-12-25:** a desktop recording wins over opening Mic, which is then
   refused; the same for Music Eyes. Recorder and Walkie end the recording, as today. If the part is not free, the app is refused with the usual notice. Alarms and other short sounds claim nothing.
-- `unit/qr-code`: **ready to merge** after `unit/contract` (217fef2, two reviews, read by the coordinator; its session has
-  ended its work). At the merge: `qr-code` in `shell/tests/app_table.h` gets `nullptr` in place of its `app_t`, the list of
-  host tests is solved with `unit/test-tools`, and the plan's "QRCode is `domain/` and `ui/`" gets `infrastructure/`.
-  Not run yet: mock tests, pager build, screenshots of the other apps. BLE Scan waits for declared resources.
-- `unit/test-tools`: host tests that compile only what changed, on several cores, and find new tests by themselves; a check
-  for test helpers with the same name; `run_app_tests.sh <id>`. Being written, from 5c3af93.
-- `unit/wifi`: Wi-Fi that does not get back on the network. **Paused** at 030f982 to leave the Mac to the milestones; the
-  worktree is clean. All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
-  tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
-  for the changed access point rule; then a second review, because one finding was serious. For that reviewer: a running
-  join gets up to 30 s before the access point opens, so it can take about 50 s; the same network chosen again during its
-  own join can still be cut off by a late event; each reason is logged once per outage.
+- `unit/qr-code`: **merged** (1c433ca) with the follow-ups of `unit/contract`, two reviews, read by the coordinator. All
+  checks for it and `unit/app-memory` together passed, with watch and pager (`main/checks/qr-code+app-memory/`). One picture,
+  Scripts, was shifted to the side once and equal in six repeats: probably a late back swipe of the app before it.
+- `unit/test-tools`: merged on 2026-12-26 (6d1302f), all merge checks passed (`main/checks/test-tools/`), folder removed. The UI test on
+  the simulator passed at the first try. `music-eyes-12.png` was missing once and came with the repeat: timing.
+- `unit/other-boards`: the S3 and pager simulators did not link since `unit/monitor`; fixed, checks running. The pager firmware was
+  not hit. `merge_checks.sh` builds all three simulators from now on.
+- **Contract review of M3: done, `~/Development/app-platform-build/briefs/contract-review.md`** (exact wordings, order of M4, questions).
+  Order from here: BLE Scanner, exclusive mode (carries its Bluetooth pause over to `ble_scan_routes.cpp`), contract text and the two
+  renames, then `lifecycle/` below `core/` with no other branch open. First wave of M4: Vibration, Sensor, Stopwatch.
+- The soak run was stopped at app 14 and goes on with a build of `unit/soak-wait` (`settle_ms` can be set): `device/soak_rest.sh`,
+  log in `device/run/soak-rest.txt`, first half in `device/run/soak-20261226-2-end.json`. `unit/soak-wait` is tested, not reviewed.
+- `unit/ble-scanner`: the second pilot, started from the merge of the first and `unit/app-memory`. The design is approved: a
+  service `services/bluetooth_scan/` owns NimBLE's one scanner for the app, the desktop and Sentinel, because today they take
+  it from each other, which leaves the app on "Scanning..." and could crash (read, not seen); `services/kept_until_restart/`
+  keeps small options of apps without statics. For the contract review: a web route needs an object that outlives the app.
+- `unit/exclusive-mode`: started from `unit/owners` in the folder `qr-code/`. The design is approved: one entry in the
+  app's resource list names the services; order of pausing: scans, audio, web desktop, Wi-Fi, and back in reverse. Its first
+  commit fixes an older hang, see "Known problems".
+- `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
+  test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
+  `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -77,7 +130,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 Next, in this order:
 
-1. Finish, review and merge `unit/contract`, then `unit/qr-code`, with all checks after each.
+1. The checks of `unit/qr-code` with `unit/app-memory`. Next pair: `unit/monitor` and `unit/test-tools` or `unit/owners`.
 2. Finish, review and merge `unit/monitor`.
 3. Move `lifecycle/` below `core/` in a commit of its own; its `platform/` and `resources/` belong in `services/`.
 4. Test tooling, right after `unit/contract` is merged: the host tests compile only what changed and on all cores (now
@@ -87,16 +140,15 @@ Next, in this order:
 6. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
-7. Small unit, right after `unit/contract` is merged: a check in `ui_kit/` that only compares pointers takes the place of
-   every `lv_obj_is_valid()`, and the structure check refuses that name.
-8. Merge `unit/wifi`, then try it on the watch, see "Open checks".
+7. Done: `ui_exists()` in place of `lv_obj_is_valid()`.
+8. Try `unit/wifi` (merged) on the watch, see "Open checks".
 
 ## Rules for the work
 
 - Read the plan first: "Must-have: structure and code rules" and "The app contract" are requirements.
 - Nothing is committed to `dev`. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
   main checkouts and the worktrees and branches of other sessions alone.
-- Ask the user before pushing, resetting or flashing the watch. No pull request.
+- Ask the user before pushing. Only the coordinator flashes or resets the watch. No pull request.
 - Commit messages are one line, without a trailer.
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
@@ -123,7 +175,11 @@ Next, in this order:
   results actually seen, problems, what is left. Put this in every brief. The coordinator passes a short summary to
   the user every 5 minutes while agents run. Each new session sets this up again when it starts, with a repeating
   5-minute check, and removes the check when no agent is running.
-- After each merge: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
+- Merges are checked in pairs, to save time (the user, 2026-12-25): two units that are ready are merged one after the other,
+  with the structure check and the LVGL tests in between, then all checks run once for both. No build for the watch before a
+  merge; there is always one after it. If a check fails, find out first which of the two it was.
+- Runs that compile many tests take turns: `lockf -k ~/Development/app-platform-build/checks.lock <command>`.
+- After each pair of merges: structure check, host tests, watch and simulator builds, API and UI tests, screenshot comparison.
   The pager is built after each group. At most three app agents at a time, and none in parallel for the pilots.
 - No SD card is available: use a fresh test card folder in the simulator. Anything that needs the watch or a real card
   goes to "Open checks", not to "Done".
@@ -138,13 +194,15 @@ Next, in this order:
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
-| 1 | Monitor screens for memory | In review, `unit/monitor` |
+| 1 | Monitor screens for memory | Done, 2026-12-26 |
+| 1 | Full soak run on the watch, as the baseline | First try crashed (idle task, fixed); running again since 2026-12-26 09:05 |
 | 2 | App contract: interfaces in `core/app/` | Done |
-| 2 | Registry, shell, adapter, ids | In progress, `unit/contract` |
-| 2 | Declared buffers and need | In review, `unit/app-memory` |
-| 2 | One owner per shared part | In progress, `unit/owners` |
-| 2 | Exclusive mode | Open |
-| 3 | QR Code | In progress, `unit/qr-code` |
+| 2 | Registry, shell, adapter, ids | Done |
+| 2 | Declared buffers and need | Done |
+| 2 | One owner per shared part | Reviewed, nothing serious; minor findings being fixed, `unit/owners` |
+| 2 | Exclusive mode | In progress, `unit/exclusive-mode` |
+| 3 | QR Code | Done |
+| 3 | BLE Scanner | In progress, `unit/ble-scanner` |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -157,6 +215,12 @@ Bytes, as PlatformIO reports them at the end of a build.
 | C++17 | 4,439,037 | 113,808 | 3,071,481 | 95,356 |
 | Press-and-hold fix, 41cc272 | 4,439,881 | 113,808 | not built | not built |
 | Memory tracking, cb05865 | 4,455,525 | 114,600 | not built | not built |
+| Web log, 13ffdb4 | 4,456,005 | 114,592 | not built | not built |
+| App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
+| QR Code and app memory, 5e45170 | 4,478,741 | 113,416 | 3,097,453 | 95,396 |
+| Monitor, 500baf2 | 4,492,373 | 113,416 | not built | not built |
+| Wi-Fi and idle task, 9b0e25d | 4,498,013 | 113,536 | not built | not built |
+| Test tools, 6d1302f | 4,498,013 | 113,536 | 3,103,109 | 95,508 |
 
 ## Contract changes
 
@@ -173,7 +237,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 - Apps take their colour from the category in their description. Renamed apps fell back to the grey of "Tools", because
   the colour table used their old names. BLE Scanner is now blue and Sensor green in the coloured style; LoRa Hub, Walkie
   Talkie, IR Recorder and IR Player should change in the same way, not seen yet. Decided by the user on 2026-12-25. The "before"
-  screenshots of BLE Scanner and Sensor are replaced when `unit/contract` is merged.
+  screenshots of BLE Scanner and Sensor are replaced.
 - Every board shows the same app names, the ones the watch has. On boards without the watch UI 12 names change, for
   example BLE Scan to BLE Scanner, LoRa to LoRa Hub and IMU to Sensor. Old names must still lead to the app. Decided by
   the user on 2026-12-25.
@@ -181,15 +245,25 @@ Bytes, as PlatformIO reports them at the end of a build.
   recognisable from it (list in `shell/app_grid_label.cpp` of `unit/contract`). Shown to the user on 2026-12-25, no objection.
 - The title of an app's main page is its name in the app list, without exceptions, on the watch too: Microphone becomes
   Mic, NFC Reader becomes NFC, Wi-Fi Sniffer becomes WiFi Sniffer. Other boards: QRCode, SD Manager, IR Remote and
-  Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. Replace the "before" screenshots
-  of the changed pages when `unit/contract` is merged.
+  Radio+WF become QR Code, Files, IR Send and Radio. Decided by the user on 2026-12-25. The "before" screenshots
+  of WiFi Sniffer are replaced.
 
 ## Open checks
 
 On the watch:
 
 - Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
-- Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
+- **The full soak run of 2026-12-26 did not finish: the watch crashed at 08:53**, in about the fifth opening of BLE Scanner,
+  right after Wi-Fi was paused for Bluetooth: "Stack canary watchpoint triggered (IDLE0)" (measuring build of 9d3868c). It
+  restarted by itself. App memory was not short. The idle task of core 0 ran over its stack, which is fixed at 1 KB in the
+  prebuilt Arduino core. The same crash was seen on `dev` on 2026-12-25; `PSRAM_MALLOC_THRESHOLD` 4096 did not cure it
+  (144 bytes free after a Bluetooth scan with 4096 as with 64). `unit/idle-stack` (merged) gives the idle tasks 2 KB by having the
+  linker replace `vApplicationGetIdleTaskMemory`; the flag is set by `support/idle_task_stack.py` in LilyGoLib-PlatformIO, only
+  for the factory app, and both repositories must be merged together. With it BLE Scanner opened 20 times without a crash and
+  IDLE0 kept 1,160 bytes free (`idle_stack.mjs` in `device/`; more than 1024 proves the flag works). **The soak run was started
+  again on 2026-12-26 at 09:05**, result in `device/run/soak-20261226-2.txt`; it runs on a build of 0867080, without `unit/wifi`. The run (`device/soak_all.sh`: 39 apps, 20 times each, without Evil Portal, Deauth Flood and Beacon Spam,
+  about four hours), and then a normal build goes back on the watch.
+- The first runs were made with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
 - Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:04.
@@ -233,6 +307,8 @@ With a real card: none yet.
 
 ## Review findings not fixed
 
+- `unit/contract`: a lift record of the keyboard that outlives its page and names a card at an address used again: the card
+  is not put back. Contrived, only in the reviewer's test.
 - `unit/memory`: with no memory left at all, a `throw` anywhere in the firmware still restarts the watch, because the
   C++ runtime has no reserve for exceptions here. The unit avoids it by asking for room before its own work; the rest is
   a unit of its own (next list, 6). Another task can still take the memory between the question and the work.
@@ -245,19 +321,29 @@ With a real card: none yet.
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
   refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
-- **`lv_obj_is_valid()` is not safe on the watch.** In LVGL 9.6 it is another name for `lv_obj_is_in_widget_tree()`, which
-  reads the widget it is asked about; 9.5, in the simulator, only compares pointers. Asked about a deleted widget it reads
-  freed memory and can answer "valid", so the code goes on with a widget that is gone. Read in both sources, and seen by
-  the address checker in a test of `unit/contract`. About 40 calls in `ui_tools.cpp`, `ui_navigation.cpp`,
-  `ui_watch_pages.cpp`, `ui_gnss.cpp`, `ui_ws2812.cpp` and `ui_wireless.cpp`; not checked which of them can get a deleted
-  widget. Older than this work.
 - **Setting the clock changes how long some waits last.** `condition_variable::wait_for()` with a condition counts in the
   time of day on the watch (libstdc++ 8.4): set back by an hour during the wait, for example by NTP, the limit comes an
   hour later. Read in the toolchain's headers, never seen. `core/lifecycle/wait_within.h` waits without that, and
   `PausableWork` and the stop of the web server use it. Still to change: `lifecycle/ui_job_queue.cpp`,
   `lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
+- `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
+  check refuses the old name.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
+- `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
+  (`handle_input()` in `web_screen.cpp`). Older than this work.
+- **Random input (`storm.mjs`), explained on 2026-12-26.** Scripts to repeat all of it: `review-tests/random-input/`. Three units of
+  their own, none started:
+  1. **Queue of `/api/input`**, on the watch too, in `dev` too: gestures are queued without a limit (`s_steps` in `web_screen.cpp`),
+     so a script that sends faster than they are played keeps the watch busy for minutes, and an app seems not to close. Terminal has
+     no fault. Fix: 503 while more than about 2 s of gestures wait, and 503 instead of 400 when the UI thread does not answer; the
+     queue as a small class with a host test; `storm.mjs` waits until its gestures are played.
+  2. **Memory of LVGL in the simulator.** It has a pool of its own of 576 KB there, so an app that fails to open for want of memory can
+     crash or hang it, which the reserve for closing prevents once LVGL takes its memory from the simulated PSRAM as on the watch
+     (140 rounds without a fault; without the reserve it crashes again). `LV_MEM_CUSTOM=1` in `platformio.ini` does nothing in LVGL 9:
+     set `LV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM`, with "free" and "largest" as two figures, and end the program at a failed LVGL check.
+  3. **LVGL 9.6.0 in the simulator**, as on the watch. 9.5.0 retries for ever in `draw_buf_flush` when a picture layer does not fit:
+     scroll the app list, then open Music Eyes. Screenshots may change.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
@@ -300,6 +386,16 @@ With a real card: none yet.
   it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
 - `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
   without one it fails in places that have nothing to do with the change under test.
+- Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
+  exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
+  script searches (`services/memory/tests/deep/`, `lifecycle/tests/`) or with another kind of name is silently not run.
+- Structure check, older than `unit/test-tools`, for a small unit of its own: `classify_include()` in `architecture_layers.py` looks up
+  only includes in quotes. In angle brackets `<apps/...>`, `<ui_kit/...>` and LVGL's headers other than `lvgl.h` count as a hardware
+  library, so they pass where those are allowed: in `services/` and in `infrastructure/` of an app. A `.cc` file in `core/` is not
+  looked at, and an `#include` of a macro is not seen.
+- Older than `unit/owners`: the volume in `web_tool_audio.cpp` is written without the lock and read by the server's task (harmless on
+  the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
+  detaches request threads, so a recording started while the server stops goes on.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took

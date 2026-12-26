@@ -11,13 +11,12 @@
 # except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
 # FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue, web_requests,
-# web_server_stop and EventOutbox, also runs under the thread sanitizer.
+# web_server_stop and EventOutbox, also runs under the thread sanitizer. Only what changed is compiled again
+# (build_host_program.py).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another checkout may run its tests at the same time.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
@@ -29,20 +28,25 @@ TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
 # The shell and the services include headers of several parts at once: two of them must not define the same name.
 for header in "$ROOT"/core/*/*.h "$ROOT"/services/*/*.h; do
     echo "#include \"${header#"$ROOT"/}\""
-done > "$BUILD/all_headers.cpp"
-"${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror -I"$ROOT" -fsyntax-only "$BUILD/all_headers.cpp"
+done | "$ROOT/tools/build_host_program.py" --stdin-as all_headers.cpp -- -std=c++17 -Wall -Wextra -Werror -I"$ROOT" --
 echo "  ok   headers_of_core_and_services_fit_together"
 
-# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here.
-OLD_APPS="$OUT.old_apps.cpp"
-"$ROOT/tools/old_app_stubs.sh" > "$OLD_APPS"
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OLD_APPS" )
+# The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
+# its description, and has its empty screens in tests/no_screens.cpp.
+BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
+    if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
+done
+for SCREENS in "$ROOT"/apps/*/tests/no_screens.cpp; do
+    if [ -f "$SCREENS" ]; then BLOCKS+=( "${SCREENS%/tests/no_screens.cpp}"/*_app.cpp ); fi
+done
 TESTS+=( "$ROOT"/shell/tests/*.cpp )
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+"$ROOT/tools/old_app_stubs.sh" | "$ROOT/tools/build_host_program.py" --out "$OUT" --stdin-as old_apps.cpp -- \
+    -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" \
-    "${BLOCKS[@]}" "${TESTS[@]}" -o "$OUT"
+    -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" -- \
+    "${BLOCKS[@]}" "${TESTS[@]}"
 
 # The harness itself: a deliberately failing check must make the binary exit non-zero.
 if "$OUT" --deliberate-failure > /dev/null; then
@@ -59,9 +63,10 @@ if [ "$hang" -ne 142 ]; then
 fi
 echo "  ok   harness_ends_a_test_that_hangs"
 
-"$OUT"
+run_tests "$OUT"
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" \
+"$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- \
+    -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" -- \
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
     "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
     "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
@@ -74,7 +79,7 @@ echo "  ok   harness_ends_a_test_that_hangs"
     "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
     "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
     "$ROOT/web_server_stop.cpp" "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
-    "$ROOT/web_event_outbox.cpp" "$ROOT/tools/lifecycle_test_web_event_outbox.cpp" \
-    -o "$OUT.threads"
+    "$ROOT/web_event_outbox.cpp" "$ROOT/tools/lifecycle_test_web_event_outbox.cpp"
 echo "What several tasks use at once, under the thread sanitizer:"
-"$OUT.threads"
+run_tests "$OUT.threads"
+REACHED_THE_END=yes

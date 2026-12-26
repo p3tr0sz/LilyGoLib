@@ -87,6 +87,24 @@ TEST(closing_while_typing_below_a_message_of_the_shell)
     lv_group_delete(message_group);
 }
 
+/* Nothing on the page is in the group of the app then, only what is on the card. */
+TEST(closing_below_a_message_with_only_the_card_in_the_group_of_the_app)
+{
+    TypingApp open;
+    lv_group_t *group = open.stage.screen.group;
+    lv_obj_t *beside_it = lv_switch_create(s_card);
+    s_app->listen_to(beside_it);
+    lv_group_remove_all_objs(group);
+    lv_group_add_obj(group, s_app->field);
+    lv_group_add_obj(group, beside_it);
+    lv_group_focus_obj(beside_it);
+    show();
+    lv_group_t *message_group = lv_group_create();
+    lv_group_set_default(message_group);
+    open.close();
+    lv_group_delete(message_group);
+}
+
 TEST(closing_while_typing_with_a_finger_on_the_field)
 {
     TypingApp open;

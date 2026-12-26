@@ -9,6 +9,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "ui_kit/widget_life.h"
 #include <math.h>
 
 #if defined(ARDUINO_T_LORA_PAGER)
@@ -651,7 +652,7 @@ static lv_opa_t expression_battery_cheek_opa(void)
 
 static void apply_expression_battery_style(void)
 {
-    if (!expression_overlay || !lv_obj_is_valid(expression_overlay)) {
+    if (!expression_overlay || !ui_exists(expression_overlay)) {
         return;
     }
 
@@ -869,7 +870,7 @@ static void play_expression_shake_sound(void)
 
 static void trigger_expression_interaction(ExpressionInteraction interaction)
 {
-    if (!expression_overlay || !lv_obj_is_valid(expression_overlay)) {
+    if (!expression_overlay || !ui_exists(expression_overlay)) {
         return;
     }
 
@@ -1024,7 +1025,7 @@ static void detect_expression_imu_touch(bool warmup, bool *touch,
 static void expression_imu_timer_cb(lv_timer_t *t)
 {
     (void)t;
-    if (!expression_overlay || !lv_obj_is_valid(expression_overlay)) {
+    if (!expression_overlay || !ui_exists(expression_overlay)) {
         return;
     }
 
@@ -1135,7 +1136,7 @@ static void destroy_expression_overlay(void)
         expression_anim_timer = NULL;
     }
 
-    if (!expression_overlay || !lv_obj_is_valid(expression_overlay)) {
+    if (!expression_overlay || !ui_exists(expression_overlay)) {
         expression_overlay = NULL;
         expression_interaction = EXPRESSION_INTERACTION_NONE;
         reset_expression_motion_tracking();
@@ -1151,7 +1152,7 @@ static void destroy_expression_overlay(void)
     ignore_encoder_activity = true;
     if (group) {
         lv_group_remove_obj(overlay);
-        if (expression_previous_focus && lv_obj_is_valid(expression_previous_focus) &&
+        if (expression_previous_focus && ui_exists(expression_previous_focus) &&
                 lv_obj_get_group(expression_previous_focus) == group) {
             lv_group_focus_obj(expression_previous_focus);
         }
@@ -1768,12 +1769,12 @@ static void expression_battery_timer_cb(lv_timer_t *t)
 
 static void show_expression_overlay(void)
 {
-    if (expression_overlay || !page_container || !lv_obj_is_valid(page_container)) {
+    if (expression_overlay || !page_container || !ui_exists(page_container)) {
         return;
     }
 
     lv_obj_t *root = (lv_obj_t *)lv_obj_get_user_data(page_container);
-    if (!root || !lv_obj_is_valid(root)) {
+    if (!root || !ui_exists(root)) {
         return;
     }
 
@@ -1919,7 +1920,7 @@ static void stop_expression_idle_timer(void)
         expression_timer = NULL;
     }
     destroy_expression_overlay();
-    if (page_container && lv_obj_is_valid(page_container)) {
+    if (page_container && ui_exists(page_container)) {
         lv_obj_remove_event_cb(page_container, page_encoder_activity_cb);
     }
 }

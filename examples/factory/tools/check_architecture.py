@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from architecture_layers import ALLOWED, classify_include, layer_of
+from cpp_text import A_TEST, without_comments_and_strings
 
 ROOT = Path(__file__).resolve().parent.parent
 EXCEPTIONS = ROOT / "tools" / "architecture_exceptions.txt"
@@ -30,22 +31,33 @@ MAX_FUNCTION_LINES = 60
 VAGUE_NAMES = {"utils", "util", "helpers", "helper", "common", "manager", "misc"}
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
-# A number comes first, or the separators of two numbers would look like a character between them.
-NUMBER_COMMENT_OR_STRING = re.compile(r"\b(?P<number>\d[\w.]*(?:'\w+)+)|"
-                                      r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
 MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
 LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
+NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
 # What LVGL still does with a page after its app is destroyed (core/app/app_instance.h, "Closing").
 CALLED_AFTER_THE_END = re.compile(r"\b(LV_EVENT_DELETE|LV_EVENT_ALL|lv_obj_null_on_delete|lv_anim_set_deleted_cb)\b")
 ADDS_A_CALLBACK = re.compile(r"\blv_obj_add_event_cb\s*\(")
 # What may stand in an event filter and names no event. A filter of only this is LV_EVENT_ALL.
 NAMES_NO_EVENT = re.compile(r"\b(?:static_cast|lv_event_code_t|LV_EVENT_PREPROCESS|0[xX0uU]*)\b|\W")
 
+# With LVGL 9.6 both read the widget they are asked about, also a deleted one.
+READS_A_DELETED_WIDGET = re.compile(r"\b(lv_obj_is_valid|lv_obj_is_in_widget_tree)\b")
 
-def without_comments_and_strings(text):
-    """The code only, with every line still at its own number."""
-    return NUMBER_COMMENT_OR_STRING.sub(lambda m: m["number"] or re.sub(r"[^\n]", " ", m.group()), text)
+
+def without_disabled_lines(code):
+    """Without what is behind #if 0; an #else of it counts."""
+    lines, depth = [], 0               # depth: how many #if are open since the #if 0, with it
+    for line in code.splitlines():
+        directive = re.match(r"\s*#\s*(if|else|elif|endif)", line)
+        if not depth:
+            depth = 1 if re.match(r"\s*#\s*if\s+(0|false)\s*$", line) else 0
+            lines.append(line)
+        elif directive:
+            depth += {"if": 1, "endif": -1}.get(directive[1], 0)
+            if depth == 1 and directive[1] in ("else", "elif"):
+                depth = 0
+    return "\n".join(lines)
 
 
 def source_files():
@@ -129,17 +141,40 @@ def check_app_code(name, code):
                "use a destroyed app; register for the single events the app needs, and clean up in the destructor")
 
 
+def check_has_test(name):
+    """name.cpp needs tests/name_test.cpp with a TEST(): the name is easy to look for, and says what to write.
+
+    Whether it runs, or a macro leaves it out, is seen when it should: run_tests in test_folder.sh.
+    """
+    parts = Path(name).parts
+    in_layer = layer_of(name).kind in ("core", "app_domain", "app_application")
+    in_service = layer_of(name).kind == "services" and not NEEDS_THE_WATCH.intersection(parts)
+    if not (in_layer or in_service) or Path(name).suffix != ".cpp":
+        return
+    test = Path(*parts[:min(2, len(parts) - 1)], "tests", f"{Path(name).stem}_test.cpp")
+    code = without_comments_and_strings((ROOT / test).read_text()) if (ROOT / test).is_file() else ""
+    if not A_TEST.search(without_disabled_lines(code)):
+        yield f"untested {name} needs {test.as_posix()} with a TEST()"
+
+
+def check_lvgl(name, code):
+    for word in sorted(set(READS_A_DELETED_WIDGET.findall(code))):
+        yield f"reads-a-deleted-widget {name} {word}: ask ui_exists() of ui_kit/widget_life.h"
+
+
 def findings():
     for name, text in source_files():
         yield from check_size(name, text)
         if Path(name).suffix not in FIRMWARE_SUFFIXES:
             continue
         yield from check_includes(name, text)
+        code = without_comments_and_strings(text)
+        yield from check_lvgl(name, code)
         layer = layer_of(name)
         if layer.kind == "legacy":
             continue
-        code = without_comments_and_strings(text)
         yield from check_name(name)
+        yield from check_has_test(name)
         yield from check_functions(name, code)
         if layer.app and layer.kind not in ("app_tests", "app_tests/lvgl"):
             yield from check_app_code(name, code)
