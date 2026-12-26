@@ -94,7 +94,8 @@ class Watch {
     this.mustRun();                                    // or something else answered
   }
 
-  openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
+  resources = async () => (await this.call('GET', '/api/_dev/resources')).json();
+  openApp = async () => (await this.resources()).app;
   launch = (name) => this.call('POST', '/api/_dev/launch', { name });
   wake = () => this.call('POST', '/api/input', { type: 'button', name: 'wake' });
   tap = (x, y) => this.call('POST', '/api/input', { type: 'tap', x, y });
