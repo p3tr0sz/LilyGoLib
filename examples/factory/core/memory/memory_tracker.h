@@ -63,6 +63,7 @@ public:
 
     /* The closed app's change has been taken: opening one now is counted. */
     bool at_rest() const { return ledger_.at_rest(); }
+    uint32_t settle_ms() const { return ledger_.settle_ms(); }
     void set_settle_ms(uint32_t settle_ms) { ledger_.set_settle_ms(settle_ms); }
 
     AppRamRow app_row(const char *app) const { return ledger_.row_of(app); }

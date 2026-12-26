@@ -99,6 +99,11 @@ AppRamRow app_row(const char *app)
     return s_tracker.app_row(app);
 }
 
+uint32_t settle_ms()
+{
+    return s_tracker.settle_ms();
+}
+
 void set_settle_ms(uint32_t settle_ms)
 {
     s_tracker.set_settle_ms(settle_ms);

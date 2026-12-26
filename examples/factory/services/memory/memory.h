@@ -36,7 +36,8 @@ bool at_rest();
 /* What is known of one app since the watch started. */
 AppRamRow app_row(const char *app);
 
-/* For tests, UI thread: how long after a close an app's change is taken, 15 s unless set. */
+/* How long after a close an app's change is taken: 15 s, unless a test sets another time. */
+uint32_t settle_ms();
 void set_settle_ms(uint32_t settle_ms);
 
 #ifndef ARDUINO

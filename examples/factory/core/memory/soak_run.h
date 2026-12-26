@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +30,9 @@ public:
     virtual bool memory_at_rest() = 0;
     /* RamLedger::row_of() */
     virtual AppRamRow ledger_row(const char *app) = 0;
+    /* How long after a close its change is taken. */
+    virtual uint32_t settle_ms() = 0;
+    virtual void set_settle_ms(uint32_t settle_ms) = 0;
 
 protected:
     ~SoakActions() = default;
@@ -38,6 +42,7 @@ struct SoakPlan {
     std::vector<std::string> apps;
     uint32_t times;               /* rounds per app */
     uint32_t open_ms;             /* how long each stays open */
+    std::optional<uint32_t> settle_ms = std::nullopt;     /* SoakActions::settle_ms() during the run; as it is, if left out */
 };
 
 enum class SoakState {
@@ -63,6 +68,7 @@ public:
     bool start(const SoakPlan &plan);
     /* Closes the app that is open, then ends. */
     void stop();
+    /* When the run ends, memory settles as before it. */
     void poll(uint32_t now_ms);
 
     SoakState state() const { return state_; }
@@ -71,6 +77,7 @@ public:
     const char *app() const;
     uint32_t rounds_done() const { return round_; }
     size_t apps_done() const { return app_; }
+    /* With its settle_ms, also when it was left out. */
     const SoakPlan &plan() const { return plan_; }
     /* Rounds in which the app did not open: refused, or gone by the time it was looked at. */
     uint32_t not_opened() const { return not_opened_; }
@@ -78,6 +85,7 @@ public:
     const std::vector<AppRamRow> &results() const { return results_.rows(); }
 
 private:
+    void step(uint32_t now_ms);
     void open_when_ready(uint32_t now_ms);
     void close_when_due(uint32_t now_ms);
     void begin_closing(uint32_t now_ms);
@@ -93,6 +101,7 @@ private:
     uint32_t round_ = 0;
     uint32_t not_opened_ = 0;
     unsigned close_attempt_ = 0;
+    uint32_t usual_settle_ms_ = 0;
     bool stopping_ = false;
     Stopwatch held_;
     Stopwatch since_close_;        /* the last close attempt */

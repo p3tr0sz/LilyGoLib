@@ -4,13 +4,12 @@
 // so there it only shows that every app opens and closes.
 //
 //   node soak_test.mjs --url http://<watch> --pin 123456 [--apps "NFC,BLE Scanner"] [--skip "Mic"]
-//                      [--times 20] [--open-ms 2000] [--settle-ms 15000]
-//                      [--threshold 1024]
+//                      [--times 20] [--open-ms 2000] [--settle-ms 15000] [--threshold 1024]
 //                      [--result | --stop]
 //   --dev-pin      read the PIN from the simulator
-//   --settle-ms    how long after a close memory is compared. 15 s suits every app: sound ends its task 10 s after the
-//                  last sound, and Wi-Fi rejoins a few seconds after Bluetooth. 5000 is enough for the others.
-//                  Stays as set until the watch restarts.
+//   --settle-ms    how long after a close memory is compared, in this run. 15 s suits every app: sound ends its task
+//                  10 s after the last sound, and Wi-Fi rejoins a few seconds after Bluetooth. 5000 is enough for the
+//                  others.
 //   --threshold    bytes an app may leave behind at worst
 //   --result       show the run started last and start none: for a run that ended while nobody was looking
 //   --stop         end the run going on

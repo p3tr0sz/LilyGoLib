@@ -137,16 +137,18 @@ export async function testSoak({ call, check, until }) {
   const soak = async (body) => (await call('POST', '/api/_dev/soak', body)).status;
   const statuses = [await soak({}), await soak({ apps: [], times: 1, open_ms: 0 }), await soak({ apps: 'Timer', times: 1, open_ms: 0 }),
     await soak({ apps: ['Timer'], times: 0, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1 }),
-    await soak({ apps: [5], times: 1, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1, open_ms: 0, settle_ms: -1 }),
-    await soak({ apps: ['Timer'], times: 1, open_ms: 0, settle_ms: 'soon' })];
+    await soak({ apps: [5], times: 1, open_ms: 0 })];
+  for (const settle_ms of [-1, 60001, 'soon', null]) statuses.push(await soak({ apps: ['Timer'], times: 1, open_ms: 0, settle_ms }));
+  statuses.push((await call('POST', '/api/_dev/soak', '{"apps":["Timer"],"times":-nan,"open_ms":0}', { raw: true })).status);
   check('soak: missing or bad fields 400', statuses.every((status) => status === 400), statuses);
-  check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0 })) === 404);
+  check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0, settle_ms: 60000 })) === 404);
 
   const state = async () => (await call('GET', '/api/_dev/soak')).json ?? {};
   check('soak starts', (await soak({ apps: ['Timer', LEAKED], times: 2, open_ms: 300 })) === 200);
   check('soak: a second start is refused', (await soak({ apps: ['Timer'], times: 1, open_ms: 0 })) === 409);
-  const { plan, times } = await state();
+  const { plan, times, settle_ms: usual } = await state();
   check('soak: which run is going on can be seen, to rejoin it', plan?.join() === `Timer,${LEAKED}` && times === 2, { plan, times });
+  check('soak: memory settles as usual, also after a start that was refused', usual === SETTLE_MS, usual);
   const end = await until(state, (s) => s.state === 'done' || s.state === 'stuck', 40000);
   check('soak opens and closes every app by itself', end.state === 'done' && end.apps_done === 2 && end.not_opened === 0,
     { ...end, known: undefined });
@@ -155,8 +157,12 @@ export async function testSoak({ call, check, until }) {
     results.every((a) => a.opens === 2 && a.counted === 2 && a.worst_free === 0 && a.last_free === 0),
     results.length ? results : 'no results: the run opened nothing');
 
-  await soak({ apps: ['Timer'], times: 50, open_ms: 60000 });
-  await until(state, (s) => s.state === 'holding');
+  await soak({ apps: ['Timer'], times: 50, open_ms: 60000, settle_ms: 0 });
+  const { settle_ms: own } = await until(state, (s) => s.state === 'holding');
+  check('soak: how long memory settles can be set', own === 0, own);
   await soak({ stop: true });
   check('soak stops halfway and closes the app', (await until(state, (s) => s.state === 'stopped', 15000)).state === 'stopped');
+  await soak({ apps: ['Timer'], times: 1, open_ms: 0 });
+  const { settle_ms: next } = await until(state, (s) => s.state === 'done');
+  check('soak: the next run settles as usual again', next === SETTLE_MS, next);
 }

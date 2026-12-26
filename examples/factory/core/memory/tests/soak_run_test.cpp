@@ -24,6 +24,7 @@ struct FakeWatch final : SoakActions {
     std::map<std::string, AppRamRow> ledger;
     int32_t leaves = 0;
     std::string settling_app;
+    uint32_t settles_after = 15000;       /* only noted: settle_polls says how long it takes */
 
     AppRamRow ledger_row(const char *app) override
     {
@@ -31,6 +32,8 @@ struct FakeWatch final : SoakActions {
         snprintf(row.app, sizeof(row.app), "%s", app);
         return row;
     }
+    uint32_t settle_ms() override { return settles_after; }
+    void set_settle_ms(uint32_t settle_ms) override { settles_after = settle_ms; }
     bool ready_for_tap() override { return awake; }
     void open(const std::string &app) override
     {
@@ -235,6 +238,56 @@ TEST(soak_started_after_a_stopped_run_goes_to_its_end_and_counts_anew)
     b.poll_for(1000);
     EXPECT_TRUE(b.run.state() == SoakState::kDone);
     EXPECT_EQ(b.run.not_opened(), 0u);
+}
+
+TEST(soak_sets_how_long_memory_settles_for_the_run_only)
+{
+    Bench b;
+    b.run.start({ { "NFC" }, 1, 1000, 5000 });
+    EXPECT_EQ(b.watch.settles_after, 5000u);
+    b.poll_for(500);
+    EXPECT_EQ(b.watch.settles_after, 5000u);
+    b.poll_for(3000);
+    EXPECT_TRUE(b.run.state() == SoakState::kDone);
+    EXPECT_EQ(b.watch.settles_after, 15000u);
+}
+
+TEST(soak_that_is_stopped_or_stuck_gives_the_usual_settling_back)
+{
+    Bench stopped;
+    stopped.run.start({ { "NFC" }, 5, 60000, 0 });
+    stopped.poll_for(500);
+    EXPECT_EQ(stopped.watch.settles_after, 0u);
+    stopped.run.stop();
+    stopped.poll_for(500);
+    EXPECT_TRUE(stopped.run.state() == SoakState::kStopped);
+    EXPECT_EQ(stopped.watch.settles_after, 15000u);
+
+    Bench stuck;
+    stuck.watch.closes_on = 1000;
+    stuck.run.start({ { "Mic" }, 1, 0, 5000 });
+    stuck.poll_for(SoakRun::kCloseRetryMs * (SoakRun::kCloseAttempts + 1));
+    EXPECT_TRUE(stuck.run.state() == SoakState::kStuck);
+    EXPECT_EQ(stuck.watch.settles_after, 15000u);
+}
+
+TEST(soak_that_opens_nothing_leaves_the_settling_as_it_is)
+{
+    Bench b;
+    b.run.start({ { "NFC" }, 0, 0, 5000 });
+    EXPECT_EQ(b.watch.settles_after, 15000u);
+    b.poll_for(500);
+    EXPECT_EQ(b.watch.settles_after, 15000u);
+}
+
+TEST(soak_that_has_ended_no_longer_touches_the_settling)
+{
+    Bench b;
+    b.run.start({ { "NFC" }, 1, 0, 5000 });
+    b.poll_for(1000);
+    b.watch.settles_after = 300;
+    b.poll_for(1000);
+    EXPECT_EQ(b.watch.settles_after, 300u);
 }
 
 TEST(soak_results_are_of_this_run_alone)

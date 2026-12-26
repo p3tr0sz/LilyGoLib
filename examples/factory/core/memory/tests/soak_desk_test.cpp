@@ -12,6 +12,7 @@ namespace {
 struct FakeWatch final : SoakActions, SoakWatch {
     std::string open_app;
     int polling = 0;
+    uint32_t settles_after = 15000;
 
     bool ready_for_tap() override { return true; }
     void open(const std::string &app) override { open_app = app; }
@@ -19,6 +20,8 @@ struct FakeWatch final : SoakActions, SoakWatch {
     void close(unsigned) override { open_app.clear(); }
     bool memory_at_rest() override { return true; }
     AppRamRow ledger_row(const char *) override { return { "Timer", 3, 0, 0, 3, 0, -500, 0, 0 }; }
+    uint32_t settle_ms() override { return settles_after; }
+    void set_settle_ms(uint32_t settle_ms) override { settles_after = settle_ms; }
     std::vector<std::string> app_names() override { return { "NFC", "Timer" }; }
     void keep_polling() override { polling++; }
 };
@@ -110,6 +113,27 @@ TEST(soak_desk_does_not_start_a_plan_with_an_unknown_app)
     EXPECT_TRUE(b.desk.start({ { "Timer", "Tmier" }, 1, 0 }, b.status) == SoakReply::kUnknownApp);
     EXPECT_FALSE(b.run.running());
     EXPECT_EQ(b.watch.polling, 0);
+}
+
+TEST(soak_desk_tells_how_long_memory_settles_in_the_run)
+{
+    Bench b;
+    b.desk.start({ { "Timer" }, 1, 0, 5000 }, b.status);
+    EXPECT_EQ(b.status.plan.settle_ms.value(), 5000u);
+    for (uint32_t ms = 0; ms < 1000; ms += 50) b.run.poll(ms);
+    b.desk.start({ { "Timer" }, 1, 0 }, b.status);
+    EXPECT_EQ(b.status.plan.settle_ms.value(), 15000u);
+}
+
+TEST(soak_desk_that_starts_nothing_leaves_the_settling_as_it_is)
+{
+    Bench b;
+    b.desk.start({ { "Tmier" }, 1, 0, 5000 }, b.status);
+    EXPECT_EQ(b.watch.settles_after, 15000u);
+    b.desk.start({ { "Timer" }, 1, 0, 5000 }, b.status);
+    EXPECT_TRUE(b.desk.start({ { "Timer" }, 1, 0, 200 }, b.status) == SoakReply::kRunning);
+    EXPECT_EQ(b.watch.settles_after, 5000u);
+    EXPECT_EQ(b.status.plan.settle_ms.value(), 5000u);
 }
 
 TEST(soak_desk_before_any_run_is_idle)
