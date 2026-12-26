@@ -27,9 +27,8 @@ static bool player_left(void)
 bool audio_pause(void)
 {
     audio_worker_pause();                           /* first: another task may ask for a sound right now */
-    if (!audio_worker_running()) return true;
-    hw_set_play_stop();                             /* waits up to 300 ms for the end of the sound */
-    if (player_left()) return true;
+    if (audio_worker_running()) hw_set_play_stop(); /* waits up to 300 ms for the end of the sound */
+    if (player_left()) return true;                 /* also asked when none runs: it may be on its way out right now */
     audio_worker_resume();
     return false;
 }

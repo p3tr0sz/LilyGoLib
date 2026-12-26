@@ -10,8 +10,9 @@ HOST="$ROOT/tools/audio_player_host"            # before ROOT: its hal_interface
 
 SOURCES=( "$HOST"/*.cpp "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/services/board/esp/board_lock.cpp"
           "$ROOT/core/lifecycle/lock_break.cpp" "$ROOT"/lifecycle/platform/audio_{worker,pause}_esp.cpp
-          "$ROOT"/lifecycle/{app_lease,app_resource,one_owner_part,owner_claim,part_hold,refusal_switch}.cpp
-          "$ROOT"/lifecycle/{resource_chain,resource_counter,watch_parts,worker_state}.cpp )
+          "$ROOT"/lifecycle/{announced_pause,app_lease,app_resource,one_owner_part,owner_claim,part_hold}.cpp
+          "$ROOT"/lifecycle/{refusal_switch,resource_chain,resource_counter,resource_gate,watch_parts,worker_state}.cpp
+          "$ROOT/lifecycle/resources/service_pauses.cpp" )
 for SANITIZERS in address,undefined thread; do
     echo "with the sanitizers: $SANITIZERS"
     "$ROOT/tools/build_host_program.py" --out "$BUILD/$SANITIZERS" -- \

@@ -13,6 +13,7 @@
 #include "lifecycle/part_hold.h"
 #include "lifecycle/platform/audio_pause.h"
 #include "lifecycle/platform/audio_worker.h"
+#include "lifecycle/resources/service_pauses.h"
 #include "lifecycle/watch_parts.h"
 #include "services/board/board_lock.h"
 
@@ -26,6 +27,7 @@ void lifecycle_log(const char *) {}
 namespace {
 
 constexpr uint32_t STOP_LIMIT_MS = 300;             /* AUDIO_STOP_WAIT_TIMEOUT_MS */
+constexpr uint32_t STACK_FREED_MS = 20;
 
 std::atomic<bool> s_has_to_end{false};              /* PLAYER_END */
 std::atomic<bool> s_plays{false};
@@ -164,6 +166,43 @@ TEST(pause_of_all_sound_does_not_wait_for_the_limit_of_a_stop)
     const audio_params_t beep = { APP_EVENT_PLAY };
     EXPECT_FALSE(audio_worker_send(&beep));
     audio_resume();
+}
+
+/* No task may play any more, but the last one can still be on its way out, on the stack the app wants. */
+TEST(pause_of_all_sound_gives_a_player_that_has_already_decided_to_leave_the_time_to_free_its_stack)
+{
+    UiThread ui;
+    const uint32_t before = millis();
+    EXPECT_FALSE(audio_worker_running());
+    EXPECT_TRUE(audio_pause());
+    EXPECT_TRUE(millis() - before >= STACK_FREED_MS);
+    audio_resume();
+}
+
+TEST(app_that_pauses_audio_ends_the_music_of_the_desktop_and_has_the_speaker)
+{
+    UiThread ui;
+    resource_error_t error = {};
+    EXPECT_TRUE(s_desktop.take(&error));
+    ui.play();
+    EXPECT_TRUE(audio_paused.acquire(&audio_paused, &error));
+    EXPECT_FALSE(audio_worker_running());
+    EXPECT_FALSE(s_desktop.take(&error));
+    audio_paused.release(&audio_paused);
+    EXPECT_TRUE(s_desktop.take(&error));
+    ui.play();
+}
+
+/* The speaker is asked for before the player's task: only its owner knows whose music it is. */
+TEST(app_that_pauses_audio_is_told_whose_music_does_not_end)
+{
+    UiThread ui;
+    resource_error_t error = {};
+    EXPECT_TRUE(s_desktop.take(&error));
+    ui.play();
+    s_is_stuck = true;
+    EXPECT_FALSE(audio_paused.acquire(&audio_paused, &error));
+    EXPECT_STREQ(error.message, "Speaker is in use by the web desktop.");
 }
 
 TEST(stop_when_nothing_plays_waits_for_nothing)
