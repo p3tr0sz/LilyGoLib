@@ -21,6 +21,7 @@
 // 2: the watch did not answer, refused, or has no run to show.
 // Not in run_checks.sh: needs a watch or a simulator.
 import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
+import { addressFrom } from './watch_address.mjs';
 import { WatchClient } from './watch_client.mjs';
 
 const args = process.argv.slice(2);
@@ -55,7 +56,7 @@ async function soak(watch) {
 }
 
 async function main() {
-  const watch = new WatchClient(option('--url', 'http://localhost:8080'));
+  const watch = new WatchClient(addressFrom(args));
   await watch.get('/api/caps');
   const pin = args.includes('--dev-pin') ? (await watch.get('/api/_dev/pin')).pin : option('--pin');
   if (!pin) throw new Error('pass --pin <pin from the watch> or --dev-pin (simulator)');

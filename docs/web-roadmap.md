@@ -203,7 +203,7 @@ Two tests in `examples/factory/tools/`: `web_api_test.mjs` checks the API, `web_
 
 | Target | What runs | How |
 |---|---|---|
-| PC, no simulator | `web_mock_device.mjs --dev` (serves `web/` live, no build step) | `node web_api_test.mjs --dev-pin`, `node web_ui_test.mjs` |
+| PC, no simulator | `web_mock_device.mjs --dev` (serves `web/` live, no build step) | `node web_api_test.mjs --url http://localhost:5620 --dev-pin`, `node web_ui_test.mjs --url http://localhost:5620` |
 | LVGL simulator (`emulator_watch_ultra`) | the real web code, built for the desktop | **from the `LilyGoLib-PlatformIO` repo** `pio run -e emulator_watch_ultra -t execute`, then `node web_api_test.mjs --url http://localhost:8080 --dev-pin` and `node web_ui_test.mjs --url http://localhost:8080`. Put the desktop on the simulated card with `python3 web_build.py --install <platformio-repo>/sim_sd`, or install it through `/rescue` |
 | Watch | the same code on `esp_http_server` | `node web_api_test.mjs --url http://<watch-ip> --pin <pin>` |
 
