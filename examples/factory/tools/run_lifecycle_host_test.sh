@@ -56,6 +56,7 @@ run_tests "$OUT"
 "$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- \
     -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" -- \
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
+    "$ROOT"/services/memory/sim_psram*.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp \
     "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
     "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
     "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
