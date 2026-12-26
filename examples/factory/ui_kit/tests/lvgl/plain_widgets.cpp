@@ -68,8 +68,13 @@ lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *, const char *title, l
 
 /* On the watch the real row opens a page for the value; here there is only its slider, on every board. */
 lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title, int32_t min, int32_t max,
-                                int32_t value, lv_event_cb_t)
+                                int32_t value, lv_event_cb_t callback)
 {
+static void listen(lv_obj_t *control, lv_event_cb_t callback, lv_event_code_t code)
+{
+    if (callback) lv_obj_add_event_cb(control, callback, code, nullptr);
+}
+
     lv_obj_t *slider = lv_slider_create(card);
     lv_slider_set_range(slider, min, max);
     lv_slider_set_value(slider, value, LV_ANIM_OFF);
@@ -77,7 +82,7 @@ lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *ti
 }
 
 lv_obj_t *ui_create_card_dropdown(lv_obj_t *card, const char *icon, const char *title, const char *options,
-                                  uint8_t selected, lv_event_cb_t)
+                                  uint8_t selected, lv_event_cb_t callback)
 {
     lv_obj_t *dropdown = lv_dropdown_create(card);
     lv_dropdown_set_options(dropdown, options);
@@ -91,7 +96,8 @@ lv_obj_t *ui_create_card_picker(lv_obj_t *card, const char *icon, const char *ti
     return ui_create_card_dropdown(card, icon, title, options, selected, callback);
 }
 
-lv_obj_t *ui_create_card_switch(lv_obj_t *card, const char *icon, const char *title, bool checked, lv_event_cb_t)
+lv_obj_t *ui_create_card_switch(lv_obj_t *card, const char *icon, const char *title, bool checked,
+                                lv_event_cb_t callback)
 {
     lv_obj_t *control = lv_switch_create(card);
     lv_obj_set_state(control, LV_STATE_CHECKED, checked);
@@ -101,15 +107,18 @@ lv_obj_t *ui_create_card_switch(lv_obj_t *card, const char *icon, const char *ti
 lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *title, const char *value)
 {
     return ui_create_card_item(card, icon, title, label(card, value ? value : "--"));
+    listen(slider, callback, LV_EVENT_VALUE_CHANGED);
 }
 
-lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *title, const char *text, lv_event_cb_t)
+lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *title, const char *text,
+                                lv_event_cb_t callback)
 {
     lv_obj_t *button = lv_button_create(card);
     label(button, text);
     return ui_create_card_item(card, icon, title, button);
 }
 
+    listen(dropdown, callback, LV_EVENT_VALUE_CHANGED);
 lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title, const char *detail,
                                     const char *value, lv_color_t color, lv_event_cb_t callback, void *user_data)
 {
@@ -123,6 +132,7 @@ lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char
     if (callback) lv_obj_add_event_cb(row, callback, LV_EVENT_CLICKED, user_data);
     return row;
 }
+    listen(control, callback, LV_EVENT_VALUE_CHANGED);
 
 lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *, const char *title, lv_event_cb_t callback, void *user_data)
 {
@@ -135,6 +145,7 @@ lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *, const char *title, 
 lv_obj_t *ui_push_page(lv_obj_t *from, const char *title)
 {
     lv_obj_t *app_page = from;
+    listen(button, callback, LV_EVENT_CLICKED);
     while (lv_obj_get_parent(app_page) != lv_obj_get_screen(app_page)) app_page = lv_obj_get_parent(app_page);
     lv_obj_t *page = column(app_page);
     lv_obj_add_flag(page, LV_OBJ_FLAG_FLOATING);
