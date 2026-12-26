@@ -289,18 +289,34 @@ describes the part.
 |---|---|
 | `core/time/` (6) | The clock is handed in as a function pointer, as in `apps/ble-scan/application/scanner.h`. A timed wait uses `wait_within()` of `core/lifecycle/wait_within.h` |
 | `core/app/app_code.h`, `core/app/typed_buffer.h` (6) | As `qr_code_app.cpp` leaves itself out of a build, and as `ble_scan_app.cpp` casts its buffers, with its `static_assert` |
-| `services/background_task/` (6) | An app that needs a task waits for it. `BackgroundWork` of `apps/sample/` is not to be copied: 2,048 bytes of stack on the watch, and it keeps the board lock while it waits |
-| `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
-| A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h` |
-| `services/board_lock/` (3) | The header is `services/board/board_lock.h`; only services include it |
+| `services/background_task/` (6) | An app that needs a task is not rewritten before this exists. `BackgroundWork` of `apps/sample/` is not to be copied: 2,048 bytes of stack on the watch, and it keeps the board lock while it waits |
+| `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). Only the Ultra has that function: an app with sub-pages for all boards is not rewritten before `SubPage` exists. Callbacks: see below the table. A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
+| A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
+| A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
+| `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
 | The log line for a closing over 0.5 s (2) | Nothing measures it |
 | `installed` in `AppContext`; button events, `services/display/`, ending the watch through the shell (9) | Help, Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
 | New checks in `check_architecture.py` (13) | The reviewer looks by hand: static state, `extern` resources, names, clocks, waits, threads, the closing test, and services that include inner headers of others |
 
-Two apps do not follow a rule yet. BLE Scanner keeps the desktop's scan in a static object in its `web/`; it moves to
-`services/bluetooth_scan/` together with change 6. The sample app has no namespace.
+**Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
+`std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
+a page that was only half built is removed with `ui_pop_page()`: `slide_in()` and `open_memory_page()` in
+`apps/monitor/ui/memory_page.cpp`. This does not cover the memory of LVGL: when it gets none for a widget, the watch
+restarts before `ui_push_page()` returns. So before a large page the app asks for room with `memory_has_room_for()`
+(`core/memory/memory_room.h`), as `application/memory_page_data.cpp` does there.
+
+**What in the rewritten apps is no example,** because it does not follow a rule yet:
+
+- BLE Scanner: the scan of the desktop is a static object in `web/ble_scan_routes.cpp`; it moves to `services/bluetooth_scan/`
+  together with change 6. The functions of that file are outside the namespace.
+- BLE Scanner: `infrastructure/this_watch.cpp` includes `hw_config.h`, because no service offers the settings files yet. Its two
+  static objects are no fault: they hold no state.
+- BLE Scanner: its clock, its cast buffers, its list with `extern` and its sub-pages are as the table says, and the sub-pages
+  are opened without `ui_made()`.
+- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace.
+- The sample app has no namespace, and does its work on a `std::thread` that waits with `wait_for()`.
 
 ### Folders
 
@@ -386,8 +402,8 @@ timer that calls the app is its last member, so it stops first.
   sources only.
 - Ownership is visible: `std::unique_ptr` or a value. No owning raw pointers, no `new` or `malloc` in app code outside
   `create()` and declared buffers.
-- Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. Add small wrappers
-  in `core/` and `ui_kit/`.
+- Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. The wrappers for this
+  are in `core/` and `ui_kit/`; for those that do not exist yet see "Not built yet".
 - Time comes from a `Clock` (`core/time/clock.h`) that is handed in. `domain/` and `application/` never read a clock. A timed wait uses
   `steady_wait()`: `wait_for()` of this compiler jumps when the time of the watch is set.
 - A task is a `BackgroundTask` with a name and a stack size. A `std::thread` gets 2,048 bytes on the watch.
@@ -451,7 +467,8 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
   coordinator adds it in a separate commit.
 - The shared lists make small conflicts. The coordinator solves them and merges one app at a time.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
-  examples, the "before" screenshots, and the app's list of behaviours to keep.
+  examples (what in them is no example is listed under "Not built yet"), the "before" screenshots, and the app's list of
+  behaviours to keep.
 - **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
   `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
   has); screenshots match (for a small app that gets the watch's screen on other boards too, those of the Ultra); flash and
@@ -656,6 +673,8 @@ Then the resource rules:
 
        static constexpr PausedServices quiet(Service::WebDesktop | Service::BackgroundScans);
        const app_resource_t *const scanner_app_resources[] = { &quiet.while_open, &bluetooth_resource, NULL };
+
+   No app can include `bluetooth_resource` yet, so a list like this one waits for the public header ("Not built yet").
 
    The order is fixed: scans, audio, web desktop, Wi-Fi, and back in reverse, because each uses only those after it. All
    questions come before the first pause. When one refuses, the app does not open and what was paused comes back. Wi-Fi
