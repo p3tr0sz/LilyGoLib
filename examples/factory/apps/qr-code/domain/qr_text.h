@@ -10,6 +10,8 @@
 
 #include <stddef.h>
 
+namespace qr_code {
+
 class QrText {
 public:
     static constexpr size_t MAX_LENGTH = 255;       /* bytes; what does not fit is cut off */
@@ -34,3 +36,5 @@ private:
 QrText device_text(const WatchInfo &watch);
 QrText wifi_text(const WatchInfo &watch);           /* joins the network if it is open, or says there is none */
 QrText position_text(const WatchInfo &watch);       /* opens a map, or says why it cannot */
+
+}   // namespace qr_code

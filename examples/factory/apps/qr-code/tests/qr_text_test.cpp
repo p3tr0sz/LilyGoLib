@@ -6,6 +6,8 @@
 
 #include <string>
 
+using namespace qr_code;
+
 namespace {
 
 std::string letters(size_t count)

@@ -30,6 +30,7 @@ static constexpr IsAvailable IS_AVAILABLE = never;
 
 static AppInstance create(const AppContext &)
 {
+    using namespace qr_code;
     AppInstance instance;
 #if FACTORY_WATCH_UI
     instance.screen = create_picker_screen(this_watch());

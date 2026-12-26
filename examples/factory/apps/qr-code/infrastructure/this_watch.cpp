@@ -3,6 +3,8 @@
 #include "hal_interface.h"
 #include "services/board/board.h"
 
+namespace qr_code {
+
 namespace {
 
 class ThisWatch final : public WatchInfo {
@@ -48,3 +50,5 @@ const WatchInfo &this_watch()
 {
     return THIS_WATCH;
 }
+
+}   // namespace qr_code

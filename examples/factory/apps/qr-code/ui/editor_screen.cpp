@@ -6,6 +6,8 @@
 #include "ui_kit/made.h"
 #include "ui_kit/theme.h"
 
+namespace qr_code {
+
 static constexpr int32_t SMALL_SCREEN = 240;
 static constexpr uint32_t ERROR_COLOR = 0xFF4444;
 
@@ -171,3 +173,5 @@ void EditorScreen::field_clicked()
         lv_obj_remove_flag(touch_keyboard_.get(), LV_OBJ_FLAG_HIDDEN);
     }
 }
+
+}   // namespace qr_code

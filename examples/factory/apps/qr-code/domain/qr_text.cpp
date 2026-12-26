@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 
+namespace qr_code {
+
 void QrText::append(const char *text)
 {
     if (!text) return;
@@ -59,3 +61,5 @@ QrText position_text(const WatchInfo &watch)
     snprintf(text, sizeof(text), "geo:%.6f,%.6f", position.latitude, position.longitude);
     return QrText(text);
 }
+
+}   // namespace qr_code

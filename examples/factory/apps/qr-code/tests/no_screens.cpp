@@ -6,6 +6,8 @@
 
 #include <stdlib.h>
 
+namespace qr_code {
+
 const WatchInfo &this_watch()
 {
     abort();
@@ -20,4 +22,6 @@ std::unique_ptr<AppScreen> create_editor_screen(const WatchInfo &)
 {
     return nullptr;
 }
+
+}   // namespace qr_code
 #endif

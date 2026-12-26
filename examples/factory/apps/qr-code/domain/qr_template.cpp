@@ -1,5 +1,7 @@
 #include "qr_template.h"
 
+namespace qr_code {
+
 QrTemplate template_in_row(uint32_t row)
 {
     switch (row) {
@@ -29,3 +31,5 @@ QrText template_text(QrTemplate kind, const WatchInfo &watch, const QrText &curr
     }
     return current.is_empty() ? QrText("https://www.lilygo.cc") : current;
 }
+
+}   // namespace qr_code

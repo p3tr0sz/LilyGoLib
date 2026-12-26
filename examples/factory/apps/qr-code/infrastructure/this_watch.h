@@ -7,4 +7,8 @@
 
 #include "apps/qr-code/domain/watch_info.h"
 
+namespace qr_code {
+
 const WatchInfo &this_watch();      /* has no state; always valid */
+
+}   // namespace qr_code

@@ -7,6 +7,8 @@
 #include <array>
 #include <stdint.h>
 
+namespace qr_code {
+
 typedef std::array<uint8_t, 6> MacAddress;
 
 struct WiFiNetwork {
@@ -30,3 +32,5 @@ public:
 protected:
     ~WatchInfo() = default;
 };
+
+}   // namespace qr_code

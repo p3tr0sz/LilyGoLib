@@ -10,6 +10,8 @@
 #include <stdio.h>
 #include <string>
 
+namespace qr_code {
+
 class FakeWatch final : public WatchInfo {
 public:
     void connect_to(const char *name, const char *ip)
@@ -59,3 +61,5 @@ inline std::string shown(const QrText &text)
 {
     return text.c_str();
 }
+
+}   // namespace qr_code
