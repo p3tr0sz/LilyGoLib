@@ -7,13 +7,13 @@ import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
 const plan = { apps: ['Timer', 'NFC'], times: 2, open_ms: 0 };
 const status = (code) => Object.assign(new Error(`status ${code}`), { status: code });
 
-// `going`: the plan of a run that is going on already.
-function fakeWatch({ going, states = [] } = {}) {
+// `going`: the plan of a run that is going on already. `answer`: to a start.
+function fakeWatch({ going, states = [], answer = {} } = {}) {
   const started = [];
   return {
     started,
-    async post(path, body) { if (going) throw status(409); started.push(body); },
-    async get() { return going ? { state: 'holding', times: going.times, plan: going.apps } : states.shift(); },
+    async post(path, body) { if (going) throw status(409); started.push(body); return answer; },
+    async get() { return going ? { state: 'holding', ...going, plan: going.apps } : states.shift(); },
   };
 }
 
@@ -22,6 +22,14 @@ test('a run is started with the plan', async () => {
   await startOrRejoin(watch, plan, (line) => said.push(line));
   assert.deepEqual(watch.started, [plan]);
   assert.deepEqual(said, ['2 apps, 2 times each']);
+});
+
+test('how long the watch waits is told as the watch says it, not as it was asked for', async () => {
+  const said = [], say = (line) => said.push(line);
+  await startOrRejoin(fakeWatch({ answer: { settle_ms: 15000 } }), plan, say);
+  await startOrRejoin(fakeWatch({ going: { ...plan, settle_ms: 15000 } }), { ...plan, settle_ms: 5000 }, say);
+  assert.deepEqual(said, ['2 apps, 2 times each, memory compared 15 s after each close',
+    'rejoined the run going on: 2 apps, 2 times each, memory compared 15 s after each close']);
 });
 
 test('a run going on for the same apps is rejoined, in whatever order, and its rounds are told', async () => {

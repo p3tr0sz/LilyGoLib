@@ -36,6 +36,10 @@ bool at_rest();
 /* What is known of one app since the watch started. */
 AppRamRow app_row(const char *app);
 
+/* How long after a close an app's change is taken: 15 s, unless a test sets another time. */
+uint32_t settle_ms();
+void set_settle_ms(uint32_t settle_ms);
+
 #ifndef ARDUINO
 /* The simulator's memory is made up; these set it for a test. What the shell holds for an open app is taken off it
  * and comes back when the app closes. */
@@ -44,7 +48,6 @@ void sim_set_ram(internal_ram_t ram);
 void sim_set_psram(uint32_t free, uint32_t largest);
 /* How many blocks the shell holds for the open app: its buffers, and the reserve for closing. */
 int sim_app_blocks();
-void sim_set_settle_ms(uint32_t settle_ms);
 /* Any thread, as on the watch. */
 void sim_fail_allocation(size_t size, uint32_t caps);
 #endif

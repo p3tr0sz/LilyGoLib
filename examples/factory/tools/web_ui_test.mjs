@@ -3,7 +3,7 @@
 // or the simulator: pairing, Files (open a folder, preview, rename, new folder, upload, delete, live
 // refresh), Settings (brightness), SD removal, the rescue page installing a desktop, and the phone layout.
 //
-// Usage: node web_ui_test.mjs [--url http://localhost:5620] [--png-dir <dir>]
+// Usage: node web_ui_test.mjs --url http://localhost:<port> [--png-dir <dir>]
 // Needs Node 22+ and Google Chrome, and a server with the /api/_dev hooks (mock or simulator).
 // It creates and removes /sd/ui-test on the server.
 // Not in run_checks.sh: needs the mock watch or a simulator, and Google Chrome.
@@ -16,11 +16,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fetchWithin, NoAnswer } from './fetch_within.mjs';
 import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
+import { addressFrom } from './watch_address.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const BASE = opt('--url', 'http://localhost:5620').replace(/\/$/, '');
+const BASE = addressFrom(args);
 const SHOTS = opt('--png-dir');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0, failed = 0;

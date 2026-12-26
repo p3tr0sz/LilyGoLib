@@ -29,9 +29,12 @@ minute, ends `web_ui_test.mjs` with an error.
 
 | Target | Serves | Port | Run it |
 |---|---|---|---|
-| **Mock** (fastest — no build) | `web/` live from disk | 5620 | `node web_mock_device.mjs --dev &` then `node web_api_test.mjs --dev-pin` / `node web_ui_test.mjs` |
+| **Mock** (fastest — no build) | `web/` live from disk | 5620, or `--port` | `node web_mock_device.mjs --dev --port 8285 &` then `node web_api_test.mjs --url http://localhost:8285 --dev-pin` / `node web_ui_test.mjs --url http://localhost:8285` |
 | **Simulator** (real firmware) | the built web code | 8080 | build + run (below), then `node web_api_test.mjs --url http://localhost:8080 --dev-pin` / `node web_ui_test.mjs --url http://localhost:8080` |
 | **Watch** (real hardware) | the same code on `esp_http_server` | — | see `web-device-bringup.md` |
+
+Every script that talks to a watch wants `--url` and ends without it: the tests change the card and the settings, and what
+listens on a usual port may belong to another session. Give the mock a port of its own too.
 
 The `--dev` mock and the simulator expose `/api/_dev/*` hooks (the PIN, SD insert/removal, fake packets)
 that the watch never has; `web_ui_test.mjs` needs them, so it runs against the first two only.
@@ -42,9 +45,9 @@ Use the **mock** — no build, edits to `web/` are picked up on reload:
 
 ```bash
 cd examples/factory/tools
-node web_mock_device.mjs --dev &          # http://localhost:5620
-node web_ui_test.mjs                       # desktop UI
-node web_api_test.mjs --dev-pin            # API
+node web_mock_device.mjs --dev --port 8285 &
+node web_ui_test.mjs  --url http://localhost:8285              # desktop UI
+node web_api_test.mjs --url http://localhost:8285 --dev-pin    # API
 ```
 
 ### The simulator loop (firmware, or final check)
@@ -74,9 +77,9 @@ Needs the mock acting as the release server and the simulator on a non-default p
 collide:
 
 ```bash
-node web_mock_device.mjs --dev --dl /tmp/dl &
-TWATCH_SIM_WEB_PORT=8090 TWATCH_SIM_DESKTOP_URL=http://localhost:5620/dl ./.pio/build/emulator_watch_ultra/program &
-node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost:5620 --dl /tmp/dl
+node web_mock_device.mjs --dev --port 8286 --dl /tmp/dl &
+TWATCH_SIM_WEB_PORT=8285 TWATCH_SIM_DESKTOP_URL=http://localhost:8286/dl ./.pio/build/emulator_watch_ultra/program &
+node web_desktop_test.mjs --url http://localhost:8285 --release http://localhost:8286 --dl /tmp/dl
 ```
 
 ## Before every commit

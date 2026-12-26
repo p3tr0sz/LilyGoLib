@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <cmath>
 #include <vector>
 
 void web_json_str(std::string &out, const char *s)
@@ -174,7 +175,7 @@ bool web_json_get_num(const std::string &json, const char *key, double *out)
     std::string v = json.substr(a, b - a);
     char *end = NULL;
     double d = strtod(v.c_str(), &end);
-    if (!end || *end) return false;
+    if (!end || *end || !std::isfinite(d)) return false;      /* -nan is inside every range */
     *out = d;
     return true;
 }

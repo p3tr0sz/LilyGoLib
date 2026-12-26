@@ -5,7 +5,7 @@
 // watch (web_mock_device.mjs).
 //
 // Usage:
-//   node web_boot_probe.mjs --url http://localhost:5620 --dev-pin        (mock watch: reads /api/_dev/pin)
+//   node web_boot_probe.mjs --url http://localhost:<port> --dev-pin     (mock watch: reads /api/_dev/pin)
 //   node web_boot_probe.mjs --url http://192.168.1.50 --pin 123456      (watch: PIN from its screen)
 // Options: --wait <ms> per phase (default 15000), --app <id> (repeatable) also open that app (/#app=<id>),
 //          --png-dir <dir> a screenshot per phase,
@@ -16,11 +16,12 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { addressFrom } from './watch_address.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : dflt; };
 const flag = (name) => args.includes(name);
-const BASE = (opt('--url', 'http://localhost:5620')).replace(/\/$/, '');
+const BASE = addressFrom(args);
 const WAIT = Number(opt('--wait', 15000));
 const CHROME = opt('--chrome', [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',

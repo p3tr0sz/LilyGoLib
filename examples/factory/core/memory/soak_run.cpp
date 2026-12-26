@@ -11,11 +11,14 @@ bool SoakRun::start(const SoakPlan &plan)
     if (running()) return false;
     stopping_ = false;
     plan_ = plan;
+    usual_settle_ms_ = actions_.settle_ms();
+    if (!plan_.settle_ms) plan_.settle_ms = usual_settle_ms_;
     results_.begin(plan.apps.size());
     app_ = 0;
     round_ = 0;
     not_opened_ = 0;
     state_ = plan_.apps.empty() || plan_.times == 0 ? SoakState::kDone : SoakState::kWaiting;
+    if (running()) actions_.set_settle_ms(*plan_.settle_ms);
     return true;
 }
 
@@ -37,6 +40,13 @@ const char *SoakRun::app() const
 }
 
 void SoakRun::poll(uint32_t now_ms)
+{
+    if (!running()) return;
+    step(now_ms);
+    if (!running()) actions_.set_settle_ms(usual_settle_ms_);
+}
+
+void SoakRun::step(uint32_t now_ms)
 {
     switch (state_) {
     case SoakState::kWaiting: open_when_ready(now_ms); break;

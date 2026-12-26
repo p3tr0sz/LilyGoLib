@@ -4,20 +4,24 @@
 // so there it only shows that every app opens and closes.
 //
 //   node soak_test.mjs --url http://<watch> --pin 123456 [--apps "NFC,BLE Scanner"] [--skip "Mic"]
-//                      [--times 20] [--open-ms 2000] [--threshold 1024]
+//                      [--times 20] [--open-ms 2000] [--settle-ms 15000] [--threshold 1024]
 //                      [--result | --stop]
 //   --dev-pin      read the PIN from the simulator
+//   --settle-ms    how long after a close memory is compared, in this run. 15 s suits every app: sound ends its task
+//                  10 s after the last sound, and Wi-Fi rejoins a few seconds after Bluetooth. 5000 is enough for the
+//                  others.
 //   --threshold    bytes an app may leave behind at worst
 //   --result       show the run started last and start none: for a run that ended while nobody was looking
 //   --stop         end the run going on
 //
 // The run goes on by itself on the watch: Bluetooth apps take Wi-Fi down, so no answer for a while is normal.
-// Each round waits 15 s for memory to settle; all apps 20 times takes hours. Ctrl-C leaves it running: start the
+// Each round waits for memory to settle; all apps 20 times takes hours. Ctrl-C leaves it running: start the
 // script again for the same apps to rejoin it. Once the run has ended, that would start a new one: see --result.
 // Exit code 1: an app is over the threshold, the run did not finish, or the build on the watch is too old to judge it;
 // 2: the watch did not answer, refused, or has no run to show.
 // Not in run_checks.sh: needs a watch or a simulator.
 import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
+import { addressFrom } from './watch_address.mjs';
 import { WatchClient } from './watch_client.mjs';
 
 const args = process.argv.slice(2);
@@ -44,14 +48,15 @@ async function soak(watch) {
   const { known } = await watch.get('/api/_dev/soak');
   const skipped = names(option('--skip', ''));
   const apps = (args.includes('--apps') ? names(option('--apps')) : known).filter((name) => !skipped.includes(name));
-  await startOrRejoin(watch, { apps, times: Number(option('--times', 20)), open_ms: Number(option('--open-ms', 2000)) });
+  const settle = args.includes('--settle-ms') ? { settle_ms: Number(option('--settle-ms')) } : {};
+  await startOrRejoin(watch, { apps, times: Number(option('--times', 20)), open_ms: Number(option('--open-ms', 2000)), ...settle });
   return report(await follow(watch).catch((error) => {
     throw new Error(`${error.message}\nThe run goes on by itself: --result shows it later.`);
   }));
 }
 
 async function main() {
-  const watch = new WatchClient(option('--url', 'http://localhost:8080'));
+  const watch = new WatchClient(addressFrom(args));
   await watch.get('/api/caps');
   const pin = args.includes('--dev-pin') ? (await watch.get('/api/_dev/pin')).pin : option('--pin');
   if (!pin) throw new Error('pass --pin <pin from the watch> or --dev-pin (simulator)');
