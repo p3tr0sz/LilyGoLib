@@ -1,7 +1,7 @@
 #include "sample_screen.h"
 
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
-#include "ui_kit/page.h"
 
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
 
@@ -29,7 +29,7 @@ void SampleScreen::build(lv_obj_t *root)
     lv_textarea_set_one_line(field_, true);
     lv_obj_add_event_cb(field_, field_left_cb, LV_EVENT_DEFOCUSED, this);
     show_picture();
-    refresh_.reset(ui_made(lv_timer_create(refresh_cb, REFRESH_MS, this)));
+    refresh_ = ui_start_timer(refresh_cb, REFRESH_MS, this);
 }
 
 /* The canvas points into the buffer until the shell deletes the page, which it does before it frees the buffer. */
@@ -78,13 +78,13 @@ void SampleScreen::close_cb(lv_event_t *event)
 void SampleScreen::refresh_cb(lv_timer_t *timer)
 {
     SampleScreen &self = *static_cast<SampleScreen *>(lv_timer_get_user_data(timer));
-    lv_label_set_text(self.status_, self.work_state());
+    ui_label_set_text_if_changed(self.status_, self.work_state());
     self.take_reading();
 }
 
 void SampleScreen::push_page()
 {
-    ui_push_page(page_, "Sample page");
+    sub_page_.open(page_, "Sample page", [](lv_obj_t *content) { ui_made(ui_create_caption(content, "Go back")); });
 }
 
 void SampleScreen::enter_field()

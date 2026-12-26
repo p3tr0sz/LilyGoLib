@@ -8,6 +8,8 @@
 #include "apps/sample/application/sample_probe.h"
 #include "core/app/app_closer.h"
 #include "core/app/app_instance.h"
+#include "ui_kit/owned.h"
+#include "ui_kit/sub_page.h"
 
 #include <lvgl.h>
 
@@ -45,10 +47,6 @@ private:
     static void close_cb(lv_event_t *event);
     static void refresh_cb(lv_timer_t *timer);
 
-    struct TimerDeleter {
-        void operator()(lv_timer_t *timer) const { lv_timer_delete(timer); }
-    };
-
     AppCloser &closer_;
     SampleProbe &probe_;
     const SampleMemory memory_;
@@ -60,5 +58,6 @@ private:
     lv_obj_t *field_ = nullptr;
     bool is_in_mode_ = true;                    /* as if a mode were open: the first back leaves it */
     BackgroundWork work_{ std::chrono::milliseconds(500) };
-    std::unique_ptr<lv_timer_t, TimerDeleter> refresh_;     /* last, so it goes before what it reads */
+    SubPage sub_page_{ [this] { probe_.note("page left"); } };
+    OwnedTimer refresh_;                        /* last, so it goes before what it reads */
 };
