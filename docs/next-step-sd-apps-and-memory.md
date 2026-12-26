@@ -477,14 +477,12 @@ Then the resource rules:
    - The desktop leaves the LoRa radio before the app opens. It used to do so up to a second later, and then set
      the radio back to its default frequency under the app.
    - Opening an app can take up to 1 s longer while the desktop records or plays, normally a few hundredths.
-   - On other boards the desktop does not play while I2S Test, NES or FM Radio is open, nor record while FM Radio is.
    - An app that is refused for its memory has already ended the recording or the music (item 2, the order of opening).
 
    Not covered, on purpose. Short sounds (Presence, GNSS, LED Strip, the start of the watch) claim nothing. Recordings of
    the desktop still end for Player and Net Radio, which hold no microphone, and its LoRa still rests while Walkie Talkie
    is open, which talks over ESP-NOW: these are the last lists of app names in `web_tool_recorder.cpp` and
-   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts, so an app
-   and the desktop can still disturb each other there.
+   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts.
 
 Done when every app that uses a radio, audio or a large buffer declares it, and the soak test shows no app
 that keeps internal RAM after closing.

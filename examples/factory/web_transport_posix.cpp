@@ -786,7 +786,19 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
     return -1;
 }
 
-void web_plat_io_lock(void) {}
+static std::atomic<int> s_card_ms { 0 };
+
+void web_plat_sim_slow_card(int ms)
+{
+    s_card_ms = ms;
+}
+
+/* Nothing shares a bus here. A card that a test made slow takes its time. */
+void web_plat_io_lock(void)
+{
+    if (s_card_ms > 0) std::this_thread::sleep_for(std::chrono::milliseconds(s_card_ms));
+}
+
 void web_plat_io_unlock(void) {}
 
 #endif /* FACTORY_WEB && !ARDUINO */

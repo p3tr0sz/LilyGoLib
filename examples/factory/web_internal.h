@@ -129,9 +129,13 @@ std::string web_plat_desktop_url(const char *version, const char *zip_name);
  * network error. Runs on the desktop task. */
 int web_plat_download(const char *url, const char *path, std::function<void(long long, long long)> progress);
 
-/* Serialise access to the SD/SPI bus around one file I/O step (no-op in the simulator). */
+/* Serialise access to the SD/SPI bus around one file I/O step (the simulator has no bus to share). */
 void web_plat_io_lock(void);
 void web_plat_io_unlock(void);
+#ifndef ARDUINO
+/* Each such step takes this long from now on (/api/_dev/parts). */
+void web_plat_sim_slow_card(int ms);
+#endif
 
 /* ---------------------------------------------------------------- background jobs (web_workers.cpp) */
 /* Run fn(arg) on a worker task, off the caller's thread. At most a few workers exist at once: a

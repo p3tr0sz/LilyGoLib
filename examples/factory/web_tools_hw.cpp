@@ -20,6 +20,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <atomic>
 #include <mutex>
 #include <deque>
 #include <chrono>
@@ -341,6 +342,20 @@ static std::mutex s_sim_lora_mx;
 static std::deque<sim_lora_packet_t> s_sim_air;
 static bool s_sim_listen = false;
 static uint32_t s_sim_tx_until = 0;
+static int s_sim_sent = 0;
+static int s_sim_send_ms = 100;
+
+web_hw_sim_radio_t web_hw_sim_radio(void)
+{
+    std::lock_guard<std::mutex> lk(s_sim_lora_mx);
+    return { s_sim_listen, s_sim_sent };
+}
+
+void web_hw_sim_send_ms(int ms)
+{
+    std::lock_guard<std::mutex> lk(s_sim_lora_mx);
+    s_sim_send_ms = ms;
+}
 
 bool web_hw_lora_apply(const web_hw_lora_cfg_t &c)
 {
@@ -353,7 +368,8 @@ bool web_hw_lora_send(const uint8_t *data, size_t len)
 {
     std::lock_guard<std::mutex> lk(s_sim_lora_mx);
     uint32_t now = lv_tick_get();
-    s_sim_tx_until = now + 100;
+    s_sim_tx_until = now + s_sim_send_ms;
+    s_sim_sent++;
     s_sim_air.push_back({ now + 1000, "ack: " + std::string((const char *)data, len), -61, 9 });
     return true;
 }
@@ -612,6 +628,12 @@ void web_hw_audio_set_volume(int pct)
 #else   /* simulator: "plays" for as long as the WAV lasts (3 s for anything else) */
 
 static uint32_t s_sim_play_until = 0;
+static std::atomic<int> s_sim_stop_ms { 0 };
+
+void web_hw_sim_player_stop_ms(int ms)
+{
+    s_sim_stop_ms = ms;
+}
 static int s_sim_volume = 70;
 
 static uint32_t wav_ms(const char *host)
@@ -640,7 +662,7 @@ bool web_hw_audio_play(const char *root, const char *fs_path, const char *host)
 
 void web_hw_audio_stop(void)
 {
-    s_sim_play_until = 0;
+    s_sim_play_until = s_sim_stop_ms > 0 && web_hw_audio_playing() ? lv_tick_get() + s_sim_stop_ms : 0;
     s_play_started = 0;
 }
 

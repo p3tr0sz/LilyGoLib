@@ -88,6 +88,7 @@ int  wardrive_export(std::string &path_out, int *skipped);
  * (web_tool_lifecycle_dev.cpp). */
 bool web_lifecycle_dev_handle(web_req_t *r);
 bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
+bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif
@@ -666,6 +667,10 @@ void web_hw_fido2_status(web_hw_fido2_t *out);
 #ifndef ARDUINO
 /* Simulator test hooks. */
 void web_hw_sim_lora_inject(const std::string &data, int rssi, int snr);    /* /api/_dev/lora */
+typedef struct { bool receiving; int sent; } web_hw_sim_radio_t;            /* sent: packets since the start */
+web_hw_sim_radio_t web_hw_sim_radio(void);                                  /* /api/_dev/parts, any thread */
+void web_hw_sim_send_ms(int ms);                                            /* a packet is on air for so long */
+void web_hw_sim_player_stop_ms(int ms);                                     /* music plays on for so long */
 void web_hw_sim_link_peer(const char *name);                                /* /api/_dev/link {peer} */
 void web_hw_sim_link_rx(const char *name, uint32_t size);                   /* /api/_dev/link {rx} */
 void web_hw_sim_hid_available(bool on);                                     /* /api/_dev/hid */
