@@ -38,6 +38,7 @@ private:
     lv_obj_t *named_count_ = nullptr;
     lv_obj_t *strongest_ = nullptr;
     lv_obj_t *scan_line_ = nullptr;
+    OwnedTimer timer_;
 };
 
 }   // namespace ble_scan

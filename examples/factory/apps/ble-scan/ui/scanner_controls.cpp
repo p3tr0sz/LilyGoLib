@@ -1,7 +1,6 @@
 #include "scanner_controls.h"
 
 #include "ui_kit/cards.h"
-#include "ui_kit/made.h"
 
 namespace ble_scan {
 
@@ -17,10 +16,7 @@ void ScannerControls::add_clear_button(lv_obj_t *parent, const char *text)
     lv_obj_add_event_cb(lv_obj_get_child(row, -1), clear_cb, LV_EVENT_CLICKED, this);
 }
 
-void ScannerControls::start_timer()
-{
-    timer_.reset(ui_made(lv_timer_create(tick_cb, Scanner::TICK_MS, this)));
-}
+OwnedTimer ScannerControls::start_timer() { return ui_start_timer(tick_cb, Scanner::TICK_MS, this); }
 
 void ScannerControls::tick_cb(lv_timer_t *timer)
 {

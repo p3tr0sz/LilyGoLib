@@ -25,7 +25,8 @@ void ui_release_app_page(lv_obj_t *content);
  * itself is hidden. For what makes a page; an app gets a page that has it. */
 void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn);
 
-/* Watch only: slides a sub-page, laid out like an app's page, over the page that holds `from`, and
- * returns its content. Swiping right pops it. */
+/* For the apps that are not rewritten yet; the others have SubPage (sub_page.h), which also asks for memory and says when
+ * the page was left. Slides a page, laid out like an app's, over the page that holds `from`, and returns its content.
+ * Every way back pops it. */
 lv_obj_t *ui_push_page(lv_obj_t *from, const char *title);
 void ui_pop_page(lv_obj_t *content);

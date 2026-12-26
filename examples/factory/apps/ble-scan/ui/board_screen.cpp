@@ -3,7 +3,9 @@
 #include "apps/ble-scan/domain/device_text.h"
 #include "look.h"
 #include "ui_kit/cards.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
+#include "ui_kit/pressed.h"
 
 #include <cstdio>
 
@@ -29,18 +31,18 @@ void BoardScreen::build(lv_obj_t *root)
     scanner_.open();
     table_.draw(scanner_);
     refresh();
-    if (scanner_.can_scan()) controls_.start_timer();
+    if (scanner_.can_scan()) timer_ = controls_.start_timer();
 }
 
 void BoardScreen::build_overview(lv_obj_t *root)
 {
     lv_obj_t *card = ui_made(ui_create_card(root, "Overview"));
-    status_ = ui_made(create_caption(card, ""));
+    status_ = ui_made(ui_create_caption(card, ""));
     shown_count_ = create_value_row(card, LV_SYMBOL_LIST, "Shown", "0");
     all_count_ = create_value_row(card, LV_SYMBOL_BLUETOOTH, "All Seen", "0");
     named_count_ = create_value_row(card, LV_SYMBOL_LIST, "Named", "0");
     strongest_ = create_value_row(card, LV_SYMBOL_WARNING, "Strongest", "--");
-    scan_line_ = ui_made(create_caption(card, ""));
+    scan_line_ = ui_made(ui_create_caption(card, ""));
 }
 
 void BoardScreen::build_controls(lv_obj_t *root)
@@ -56,7 +58,7 @@ void BoardScreen::refresh()
     show_status();
     show_overview();
     show_selected();
-    if (scanner_.is_list_due() && !is_something_pressed()) draw_list();
+    if (scanner_.is_list_due() && !ui_is_something_pressed()) draw_list();
 }
 
 void BoardScreen::draw_list()
@@ -79,18 +81,18 @@ void BoardScreen::show_status()
         text = "NimBLE observer role unavailable.";
         tone = Tone::Error;
     }
-    show_text(status_, text);
+    ui_label_set_text_if_changed(status_, text);
     lv_obj_set_style_text_color(status_, color_of(tone), 0);
 
     const char *scan_line = scanner_.scan_line()[0] ? scanner_.scan_line() : "No scan yet.";
-    show_text(scan_line_, scanner_.can_scan() ? scan_line : "This build cannot scan BLE devices.");
+    ui_label_set_text_if_changed(scan_line_, scanner_.can_scan() ? scan_line : "This build cannot scan BLE devices.");
 }
 
 static void show_number(lv_obj_t *label, size_t number)
 {
     char text[12];
     snprintf(text, sizeof(text), "%u", static_cast<unsigned>(number));
-    show_text(label, text);
+    ui_label_set_text_if_changed(label, text);
 }
 
 void BoardScreen::show_overview()
@@ -99,11 +101,11 @@ void BoardScreen::show_overview()
     show_number(shown_count_, shown.count);
     show_number(all_count_, shown.all_count);
     show_number(named_count_, shown.named_count);
-    if (!shown.count) return show_text(strongest_, "--");
+    if (!shown.count) return ui_label_set_text_if_changed(strongest_, "--");
     const RowTexts first = watch_row(shown.devices[0], scanner_.now_ms());
     char text[sizeof(first.title) + sizeof(first.signal) + 2];
     snprintf(text, sizeof(text), "%s  %s", first.title, first.signal);
-    show_text(strongest_, text);
+    ui_label_set_text_if_changed(strongest_, text);
 }
 
 void BoardScreen::show_selected()

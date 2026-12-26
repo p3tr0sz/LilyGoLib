@@ -3,6 +3,7 @@
 #include "apps/ble-scan/domain/device_text.h"
 #include "look.h"
 #include "ui_kit/cards.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
 #include "ui_kit/theme.h"
 
@@ -31,7 +32,7 @@ void DeviceRows::draw(const Scanner &scanner)
 {
     lv_obj_clean(list_);
     const ShownDevices &shown = scanner.shown();
-    if (!shown.count) create_note(list_, scanner.empty_list_text());
+    if (!shown.count) ui_create_note(list_, scanner.empty_list_text());
     const uint32_t now = scanner.now_ms();
     for (size_t i = 0; i < std::min(shown.count, rows_.size()); i++) {
         const FoundDevice &device = shown.devices[i];
@@ -42,7 +43,7 @@ void DeviceRows::draw(const Scanner &scanner)
     }
     MoreText more;
     write_more(shown, rows_.size(), more);
-    if (more[0]) create_note(list_, more);
+    if (more[0]) ui_create_note(list_, more);
 }
 
 void DeviceRows::tapped_cb(lv_event_t *event)

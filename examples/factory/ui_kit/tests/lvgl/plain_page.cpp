@@ -2,6 +2,7 @@
 #include "plain_page.h"
 
 #include "scripted_screen.h"      /* brings LVGL */
+#include "ui_kit/page_slide.h"
 
 lv_obj_t *s_back_button = nullptr;
 bool s_has_touch = true;
@@ -22,6 +23,9 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, nullptr);
     lv_label_set_text(lv_label_create(bar), title);
     lv_obj_t *content = full_size(page);
+    /* A sub-page has the column of the real page, so that a finger finds every widget. The tests of the app host put
+     * their widgets on the first page by hand. */
+    if (ui_page_of(parent)) lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_user_data(content, page);
     ui_enable_page_back(page, back);
     return content;

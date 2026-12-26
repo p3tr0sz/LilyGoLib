@@ -9,6 +9,7 @@
 #include "device_rows.h"
 #include "scanner_controls.h"
 #include "screens.h"
+#include "ui_kit/sub_page.h"
 
 namespace ble_scan {
 
@@ -33,6 +34,8 @@ private:
     DetailRows details_;
     lv_obj_t *status_ = nullptr;
     lv_obj_t *scan_line_ = nullptr;
+    SubPage sub_page_;              /* the options or a device */
+    OwnedTimer timer_;
 };
 
 }   // namespace ble_scan

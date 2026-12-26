@@ -1,12 +1,13 @@
 #include "watch_screen.h"
 
-/* The only board whose shared widgets have pages over pages, and the tests. */
+/* Laid out for the screen of this board. */
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(LVGL_HOST_TEST)
 
 #include "look.h"
 #include "ui_kit/cards.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
-#include "ui_kit/page.h"
+#include "ui_kit/pressed.h"
 
 namespace ble_scan {
 
@@ -29,7 +30,7 @@ void WatchScreen::build(lv_obj_t *root)
     scanner_.open();
     refresh();
     if (scanner_.can_scan()) {
-        controls_.start_timer();
+        timer_ = controls_.start_timer();
     } else {
         rows_.hide();
         lv_obj_add_flag(scan_line_, LV_OBJ_FLAG_HIDDEN);
@@ -39,19 +40,19 @@ void WatchScreen::build(lv_obj_t *root)
 void WatchScreen::build_list(lv_obj_t *root)
 {
     lv_obj_t *card = ui_made(ui_create_card(root, "Nearby"));
-    status_ = ui_made(create_note(card, ""));
+    status_ = ui_made(ui_create_note(card, ""));
     rows_.build(card);
-    scan_line_ = ui_made(create_caption(card, ""));
+    scan_line_ = ui_made(ui_create_caption(card, ""));
 }
 
 void WatchScreen::refresh()
 {
     const StatusLine status = scanner_.status();
-    show_text(status_, status.text);
+    ui_label_set_text_if_changed(status_, status.text);
     lv_obj_set_style_text_color(status_, color_of(status.tone), 0);
-    show_text(scan_line_, scanner_.scan_line());
+    ui_label_set_text_if_changed(scan_line_, scanner_.scan_line());
     show_details();
-    if (!scanner_.is_list_due() || is_something_pressed()) return;
+    if (!scanner_.is_list_due() || ui_is_something_pressed()) return;
     rows_.draw(scanner_);
     scanner_.list_drawn();
 }
@@ -69,9 +70,10 @@ void WatchScreen::options_cb(lv_event_t *event)
 
 void WatchScreen::open_options(lv_obj_t *from)
 {
-    lv_obj_t *page = ui_push_page(from, "Options");
-    controls_.add_options(ui_create_card(page, nullptr), TITLES);
-    controls_.add_clear_button(page, "Clear list");
+    sub_page_.open(from, "Options", [this](lv_obj_t *page) {
+        controls_.add_options(ui_made(ui_create_card(page, nullptr)), TITLES);
+        controls_.add_clear_button(page, "Clear list");
+    });
 }
 
 /* Does nothing for a device that has gone since the list was drawn. */
@@ -83,7 +85,8 @@ void WatchScreen::device_picked(const DeviceId &id, lv_obj_t *row)
     show_details();
     NameText title;                                                 /* the font of the titles has no accents */
     write_readable_name(device->name, Letters::Ascii, title);
-    details_.build(ui_create_card(ui_push_page(row, title[0] ? title : "Device"), nullptr));
+    sub_page_.open(row, title[0] ? title : "Device",
+                   [this](lv_obj_t *page) { details_.build(ui_made(ui_create_card(page, nullptr))); });
 }
 
 }   // namespace ble_scan

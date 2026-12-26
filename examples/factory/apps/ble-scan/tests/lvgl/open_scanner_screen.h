@@ -45,7 +45,7 @@ public:
     }
 
     void click(lv_obj_t *widget) { lv_obj_send_event(widget, LV_EVENT_CLICKED, nullptr); }
-    lv_obj_t *text(const char *text) { return find_text(page(), text); }
+    lv_obj_t *text(const char *text) { return find_text(whole_page(), text); }
     bool shows(const char *text) { return this->text(text) != nullptr; }
 
     /* The control of the row with this title. */

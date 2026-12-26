@@ -3,102 +3,30 @@
  * @license   MIT
  * @date      2026-11-03
  *
- * Nested pages for watch apps. ui_push_page() slides a sub-page in from the
- * right over the current page; swiping right slides it away again. Pickers
- * use a pushed list with a check mark instead of a dropdown popup, which is
- * cramped on a watch. Other boards keep the dropdown.
+ * What a tap on a watch row opens. Pickers use a pushed page (ui_kit/page_slide.h)
+ * with a list and a check mark instead of a dropdown popup, which is cramped on a
+ * watch. Other boards keep the dropdown.
  *
  * One-gesture controls: level rows open a full-screen −/+ page instead of an
  * inline slider, and ui_require_hold() turns a tap into press-and-hold for
  * actions that can't be undone.
  */
 #include "ui_define.h"
-#include "ui_kit/feedback.h"
 #include "word_list.h"
+#include "ui_kit/feedback.h"
 #include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/page_slide.h"
 #include "ui_kit/pills.h"
 #include "ui_kit/widget_life.h"
 
 #if FACTORY_WATCH_UI
 
-#define PAGE_PUSH_MS            200
-#define PAGE_POP_MS             180
 #define PICKER_POP_DELAY_MS     200     /* Long enough to see the check mark move */
 #define LIST_ROW_H              88
 #define LIST_ICON_DISC          52
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-
-static void page_set_x(void *obj, int32_t x)
-{
-    lv_obj_set_x((lv_obj_t *)obj, x);
-}
-
-static void page_slide(lv_obj_t *root, int32_t from, int32_t to, uint32_t duration,
-                       uint32_t delay, lv_anim_completed_cb_t completed_cb)
-{
-    lv_anim_delete(root, page_set_x);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, root);
-    lv_anim_set_values(&a, from, to);
-    lv_anim_set_duration(&a, duration);
-    lv_anim_set_delay(&a, delay);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, page_set_x);
-    if (completed_cb) {
-        lv_anim_set_completed_cb(&a, completed_cb);
-    }
-    lv_anim_start(&a);
-}
-
-static void page_pop_root(lv_obj_t *root, uint32_t delay)
-{
-    if (!root) return;
-    /* ui_create_app_page(): nav is child 0 and the back button is its child 0. */
-    lv_obj_t *nav = lv_obj_get_child(root, 0);
-    lv_obj_t *back = nav ? lv_obj_get_child(nav, 0) : NULL;
-    /* A disabled back button marks a page that is already closing; swipe-back ignores it too. */
-    if (!back || lv_obj_has_state(back, LV_STATE_DISABLED)) return;
-    lv_obj_add_state(back, LV_STATE_DISABLED);
-
-    /* Swallow taps while the page waits and slides away. */
-    lv_obj_t *blocker = lv_obj_create(root);
-    lv_obj_remove_style_all(blocker);
-    lv_obj_set_size(blocker, LV_PCT(100), LV_PCT(100));
-
-    /* From its style x: the back swipe has just slid the page out, and the
-     * laid-out x is still a frame behind, where the page would hop back to. */
-    page_slide(root, lv_obj_get_style_x(root, LV_PART_MAIN), lv_display_get_horizontal_resolution(NULL),
-               PAGE_POP_MS, delay, lv_obj_delete_anim_completed_cb);
-}
-
-static void page_back_cb(lv_event_t *e)
-{
-    lv_obj_t *back = lv_event_get_target_obj(e);
-    page_pop_root(lv_obj_get_parent(lv_obj_get_parent(back)), 0);
-}
-
-lv_obj_t *ui_push_page(lv_obj_t *from, const char *title)
-{
-    lv_obj_t *parent = ui_swipe_back_root(from);
-    if (!parent) parent = lv_obj_get_screen(from);
-
-    lv_obj_t *content = ui_create_app_page(parent, title, page_back_cb);
-    lv_obj_t *root = (lv_obj_t *)lv_obj_get_user_data(content);
-    int32_t width = lv_display_get_horizontal_resolution(NULL);
-    lv_obj_set_x(root, width);
-    page_slide(root, width, 0, PAGE_PUSH_MS, 0, NULL);
-    /* No buzz: the slide shows it, and taps buzz sparingly (8.2). */
-    return content;
-}
-
-void ui_pop_page(lv_obj_t *content)
-{
-    if (!content) return;
-    page_pop_root((lv_obj_t *)lv_obj_get_user_data(content), 0);
-}
 
 /* Pill-shaped row like the app list's. */
 static lv_obj_t *list_row_create(lv_obj_t *parent)
@@ -183,7 +111,7 @@ static void picker_option_click_cb(lv_event_t *e)
         lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, NULL);
     }
     hw_feedback();
-    page_pop_root((lv_obj_t *)lv_obj_get_user_data(list), PICKER_POP_DELAY_MS);
+    ui_slide_page_out((lv_obj_t *)lv_obj_get_user_data(list), PICKER_POP_DELAY_MS);
 }
 
 static void picker_open_cb(lv_event_t *e)
