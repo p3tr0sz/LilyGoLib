@@ -24,7 +24,7 @@
 
 #ifdef ARDUINO
 
-#include "../../hal_interface.h"   /* audio_params_t */
+#include "hal_interface.h"         /* audio_params_t */
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -65,5 +65,9 @@ bool audio_worker_running(void);
 
 /* It has taken a request and is not done with it, also while it still opens the file. */
 bool audio_worker_is_working(void);
+
+/* After a stop: waits until it is done with its request. false: it still works after `limit_ms`. UI thread, with the
+ * board lock held: the lock is given back meanwhile, as the player closes the sound chip with it. */
+bool audio_worker_wait_until_done(uint32_t limit_ms);
 
 #endif /* ARDUINO */

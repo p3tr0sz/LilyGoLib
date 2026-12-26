@@ -16,6 +16,7 @@
 #include "../lifecycle_log.h"
 #include "../../core/memory/memory_probe.h"
 #include "../worker_state.h"
+#include "services/board/board_lock.h"
 
 #include <freertos/semphr.h>
 #include <stdarg.h>
@@ -178,6 +179,18 @@ bool audio_worker_running(void)
 bool audio_worker_is_working(void)
 {
     return s_decisions && worker_is_working(&s_worker);
+}
+
+bool audio_worker_wait_until_done(uint32_t limit_ms)
+{
+    if (!audio_worker_is_working()) return true;
+    const LockBreak unlocked(board_lock);
+    const uint32_t started = millis();
+    while (audio_worker_is_working()) {
+        if (millis() - started >= limit_ms) return false;
+        delay(2);
+    }
+    return true;
 }
 
 #endif /* ARDUINO */
