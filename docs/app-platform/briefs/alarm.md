@@ -1,7 +1,8 @@
 # Inventory: Alarm (`alarm`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: engine, ring page and
-wake-up are described there. `WC` = `ui_watch_clock.cpp`.
+wake-up are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Now the pages are `ui_watch_alarm.cpp`, on `services/clock/`;
+what they share with the other two apps on the screen is in `ui_watch_clock_parts.*`.
 
 ## 1. Files
 
@@ -66,7 +67,7 @@ Stopwatch, no resources, no buffers, needed memory 0. `img_clock` is shared with
 
 | Part | Content |
 |---|---|
-| Service | The list of alarms with its rules (next ring, what is due), the saved copy, snooze, ringing, wake-up time. It must work without the app |
+| Service, built | `clock_service().alarms` of `services/clock/clock.h`: read, write and remove by slot, `rings_in_s(slot)`, `snoozed()` (slot, time of its alarm, time left) and `cancel_snooze()`. Ringing and the wake-up are the shell's |
 | `domain/` | `repeat_words` (names, order of days), `rings_in` (text), row text |
 | `application/` | `AlarmEditing`: list, add, switch, time, repeat, delete, on the service's header; answers with what to say |
 | `infrastructure/` | None |
@@ -74,7 +75,9 @@ Stopwatch, no resources, no buffers, needed memory 0. `img_clock` is shared with
 | `web/` | None today |
 
 - Four slots, their order and the index are part of the saved form: keep them. The app should name an alarm by its slot.
-- `next ring` and `due` belong together in one tested class. Today two pieces of code decide it (WC:303-316 and :509-519) and must agree.
+- Changing, switching off or deleting an alarm does not end its snooze, as before. If the page is to do so, it compares the slot and calls `cancel_snooze()`.
+- `write()` and `remove()` are false when nothing was saved: the alarm then holds until the next restart. The old page does not say so.
+- An alarm written in its own minute rings the next day.
 - Missing: a sub-page that tells its owner it is gone (three pages set pointers to nullptr with `LV_EVENT_DELETE`: WC:937, :1070, :1125; plus the list :1224); in `ui_kit`
   wheels, icon pill, toast, a hold with the usual hint and vibration, a tappable info row with a chevron, the 48 px pill row.
 
@@ -90,13 +93,11 @@ Corner cases:
 - Closed from each sub-page; deleted while its time page is open
 
 Faults of today (details of 1 to 3 in `group-clock.md`):
-1. Of two alarms in the same minute only the first rings (WC:518). If the second is "Once", it stays on and rings a day later.
-2. An alarm can be missed after a long sleep: when the watch wakes a minute late, or a whole day after the last look.
-3. When a snooze and an alarm, or the timer and an alarm, are due together, the later ring page replaces the earlier one.
+1. to 3. are gone with the service: the second alarm of a minute that stayed on, an alarm missed after a long sleep, and a ring page that
+   replaced another one.
 4. A "Once" alarm that rings while the list or its page is open still shows "On" there, until opened again (WC:513-516 does not refresh).
 5. Picking a time turns the alarm on, but the switch on the "Alarm" page below still shows off (WC:965-971).
-6. An alarm whose minute has just begun when the display goes off is taken for passed, although the engine has not looked yet (WC:309, 250 ms
-   window; read in the code, rare).
+6. Gone with the service: an alarm whose minute had just begun when the display went off was taken for passed.
 
 ## 8. Screenshots
 
