@@ -13,7 +13,7 @@
 #include "core/lifecycle/ram_watch.h"
 #include "core/lifecycle/lifecycle_log.h"
 #include "ui_resource_notice.h"
-#include "feedback_wiring.h"
+#include "shell/feedback_wiring.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
