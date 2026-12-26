@@ -10,8 +10,8 @@
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
 # except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue, web_requests and
-# web_server_stop, also runs under the thread sanitizer.
+# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue, web_requests,
+# web_server_stop and EventOutbox, also runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +21,7 @@ trap 'rm -rf "$BUILD"' EXIT
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop}.cpp
+         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop,event_outbox}.cpp
          "$ROOT/lifecycle/resources/wifi_yields_to_bluetooth.cpp" )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
@@ -74,6 +74,7 @@ echo "  ok   harness_ends_a_test_that_hangs"
     "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
     "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
     "$ROOT/web_server_stop.cpp" "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
+    "$ROOT/web_event_outbox.cpp" "$ROOT/tools/lifecycle_test_web_event_outbox.cpp" \
     -o "$OUT.threads"
 echo "What several tasks use at once, under the thread sanitizer:"
 "$OUT.threads"
