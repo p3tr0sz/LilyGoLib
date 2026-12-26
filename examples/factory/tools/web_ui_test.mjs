@@ -712,7 +712,16 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('upload accepts a valid image', up.status === 200, up.status);
     check('state becomes ready (via event)', await waitFor('$t(".ota .btn", "Reboot into new firmware")?.disabled === false', 4000));
     await shot('21-ota');
-    await call('POST', '/api/ota/commit', {});                         // reset mock to idle; no reboot
+    check('says that the watch keeps its firmware until the restart', await waitFor('/keeps the firmware it runs/.test(document.querySelector(".ota")?.textContent)'));
+    check('no roll-back to a slot that holds the upload', await waitFor('$t(".ota .btn", "Roll back")?.disabled === true'));
+    if ((await call('POST', '/api/_dev/refuse', { resource: 'Firmware slot' })).ok) {
+      await call('POST', '/api/ota/commit', {});
+      check('a commit the flash refuses is shown, and can be tried again',
+        await waitFor('/could not be chosen/.test(document.querySelector(".ota")?.textContent) && $t(".ota .btn", "Reboot into new firmware")?.disabled === false', 4000));
+      await shot('21-ota-refused');
+    }
+    await call('POST', '/api/ota/commit', {});                         // no reboot here: the slots change places
+    check('after the commit the other slot runs', await waitFor('[...document.querySelectorAll(".ota .srow .mono")][0]?.textContent === "app1"', 4000));
   }
 
   // ---- P9 security apps ----

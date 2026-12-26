@@ -11,6 +11,7 @@
 
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
+import { testFirmwareUpdate } from './web_api_test_ota.mjs';
 import { testParts } from './web_api_test_parts.mjs';
 import { testPauses } from './web_api_test_pauses.mjs';
 import { testQuietApp } from './web_api_test_quiet_app.mjs';
@@ -693,28 +694,7 @@ if (caps.includes('wifi.tools')) {
     Array.isArray(r.json.aps), r.json);
 }
 
-if (caps.includes('ota')) {
-  console.log('ota');
-  r = await call('GET', '/api/ota');
-  check('GET /api/ota', r.status === 200 && typeof r.json?.slot === 'string' && typeof r.json.other_slot === 'string' &&
-    r.json.state === 'idle' && typeof r.json.can_rollback === 'boolean' && r.json.progress, r.json);
-  r = await call('POST', '/api/ota/commit', {});
-  check('ota commit with nothing uploaded: 409', r.status === 409, r.status);
-  const fw = Buffer.alloc(4096, 0xA5);
-  r = await call('POST', '/api/ota/upload', fw, { raw: true });
-  check('POST /api/ota/upload', r.status === 200 && r.json?.size === 4096, r.json);
-  r = await call('GET', '/api/ota');
-  check('ota ready after upload', r.json?.state === 'ready', r.json);
-  r = await call('POST', '/api/ota/upload', Buffer.alloc(3), { raw: true });
-  check('ota upload a too-small image: 400 bad_image', r.status === 400 && r.json?.error === 'bad_image', r.json);
-  // commit: the mock/sim must not reboot; it logs and resets to idle
-  r = await call('POST', '/api/ota/upload', fw, { raw: true });
-  check('ota re-upload to ready', r.status === 200, r.json);
-  r = await call('POST', '/api/ota/commit', {});
-  check('POST /api/ota/commit', r.status === 200 && r.json?.ok, r.json);
-  r = await call('POST', '/api/ota/rollback', {});
-  check('POST /api/ota/rollback', r.status === 200 || r.status === 409, r.status);
-}
+if (caps.includes('ota')) await testFirmwareUpdate({ call, check, isWatch: !DEV });
 
 // ---- scripting engine (web_tool_script.cpp; shares term_exec and the /sd sandbox) ----
 console.log('scripting');

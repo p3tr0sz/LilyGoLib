@@ -425,10 +425,6 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
-- **A firmware upload from the desktop takes effect without "commit".** Seen on the watch on 2026-12-26; code of 2026-11-05, so `dev` has it
-  too. `web_hw_ota_end()` in `web_tools_hw2.cpp` calls `Update.end()`, which already sets the boot slot. An upload that nobody commits starts
-  at the next restart, and flashing over USB then seems to do nothing. Fix: set the slot back after `Update.end()`, and set the new one
-  in `web_hw_ota_commit()`.
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or

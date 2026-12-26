@@ -42,8 +42,8 @@ export function mount(el, ctx) {
       progress.hidden = st.state !== 'ready';
       if (st.state === 'ready') bar.style.width = '100%';
     }
-    if (st.state === 'ready') status.textContent = 'Uploaded. Reboot to apply, or roll back.';
-    else if (st.state === 'error') status.textContent = `Error: ${st.error || 'failed'}`;
+    if (st.error || st.state === 'error') status.textContent = `Error: ${st.error || 'failed'}`;
+    else if (st.state === 'ready') status.textContent = 'Uploaded. Reboot to start it. Until then the watch keeps the firmware it runs.';
   }
 
   async function refresh() { try { st = await api.ota(); if (alive) render(); } catch (e) { if (alive) status.textContent = errorText(e, 'Update'); } }
@@ -65,8 +65,7 @@ export function mount(el, ctx) {
       status.textContent = `Uploaded ${(r.size / 1024).toFixed(0)} KB.`;
       await refresh();
     } catch (e) {
-      status.textContent = e.code === 'bad_image' ? 'That file is not a firmware image.'
-        : e.code === 'too_large' ? 'That file is too large for the slot.' : errorText(e, 'the upload');
+      status.textContent = errorText(e, 'the upload');
       await refresh();
     }
   }
@@ -81,7 +80,7 @@ export function mount(el, ctx) {
   async function rollback() {
     if (!await confirmDialog('Roll back to the other slot?', 'The watch reboots into the previously installed firmware.', 'Roll back', true)) return;
     try { await api.otaRollback(); toast('Rolling back…'); }
-    catch (e) { toast(errorText(e, 'the rollback'), 'error'); }
+    catch (e) { toast(errorText(e, 'the rollback'), 'error'); await refresh(); }
   }
 
   const off = events.on('ota', (d) => { if (alive) { st = d; render(); } });

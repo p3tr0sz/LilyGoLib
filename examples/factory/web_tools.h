@@ -312,21 +312,6 @@ int web_hw_net_resolve(const char *host, char *ip, size_t ip_len, int *ms);
 /* TCP connect test: 1 open, 0 refused/timeout (ms), -1 offline. */
 int web_hw_net_tcp(const char *host, int port, int *ms);
 
-/* Firmware update into the spare OTA slot. */
-typedef struct {
-    const char *slot, *other_slot;      /* "app0" / "app1" */
-    const char *state;                  /* "idle", "writing", "ready", "error" */
-    const char *error;
-    uint32_t done, total;
-    bool can_rollback;
-} web_hw_ota_t;
-void web_hw_ota_status(web_hw_ota_t *out);
-bool web_hw_ota_begin(long long total);                     /* open the spare slot; false too large / no room */
-bool web_hw_ota_write(const uint8_t *data, size_t len);     /* stream */
-int  web_hw_ota_end(void);                                  /* finish + verify: 0 ok, else set state error */
-bool web_hw_ota_commit(void);                               /* boot the new slot, reboot after ~1 s */
-bool web_hw_ota_rollback(void);                             /* boot the other slot, reboot */
-
 /* ---------------------------------------------------------------- P9 — NucleoOS parity (web_tools_hw3.cpp)
  *
  * Wi-Fi sniffer — passive promiscuous capture → .pcap on the SD

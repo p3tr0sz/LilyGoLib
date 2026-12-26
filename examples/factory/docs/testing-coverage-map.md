@@ -41,7 +41,8 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `audio.play`, `recorder` | `web_tool_audio.cpp`, `web_tool_recorder.cpp` | playback/record state; file written |
 | `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
 | `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
-| `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
+| `ota` | `web_tool_ota.cpp`, `services/firmware_update/` | host tests: which slot starts after a restart, for every way an upload, a commit or a roll-back can end; API: 409 without an upload, refused commit answers 500 and does not restart, slots change places after a commit. Only on the watch: `esp/firmware_slots_esp.cpp` |
+| `monitor`, `notify`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
 
 \* The presence **Faro frame-counter / alarm-zone** checks and a few evilportal/link checks are
 **known-flaky** (async-settle races, shift between runs) — not regressions. Restart the mock between

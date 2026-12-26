@@ -295,10 +295,10 @@ Replace the firmware over the air, into the spare app slot, with a roll-back to 
 
 | Route | Auth | Body → answer |
 |---|---|---|
-| `GET /api/ota` | paired | `{slot, other_slot, state: "idle"|"writing"|"ready"|"error", progress:{done,total}, error, can_rollback}`. `slot` the running partition (`"app0"`/`"app1"`), `can_rollback` whether the other slot holds a known-good build |
-| `POST /api/ota/upload` | paired | body = the firmware `.bin` (raw bytes, `Content-Length` required) → `{ok, size}`. Streams into the spare slot and verifies the image; a bad or too-large image → `400 bad_image`/`413 too_large` and the slot is left untouched. Publishes `ota` as it writes |
-| `POST /api/ota/commit` | paired | → `{ok}`, then the watch reboots into the new slot after about a second. Only after a good upload, else `409` |
-| `POST /api/ota/rollback` | paired | → `{ok}`, reboots into the other slot. `409` when there is nothing good to roll back to |
+| `GET /api/ota` | paired | `{slot, other_slot, state: "idle"|"writing"|"ready"|"error", progress:{done,total}, error, can_rollback}`. `slot` the running partition (`"app0"`/`"app1"`), `can_rollback` whether the other slot holds a build that has worked: `false` from the start of an upload on, also after a restart, until a commit. `error` is a text or `null`; with `idle` or `ready` it says why the last step was refused |
+| `POST /api/ota/upload` | paired | body = the firmware `.bin` (raw bytes, `Content-Length` required) → `{ok, size}`. Streams into the spare slot and verifies the image; a file that is no firmware image or is too large → `400 bad_image`/`413 too_large` and the slot is left untouched; one that is cut short or does not verify → `400 bad_image` (`state` `error`), and what the slot held is lost. `500 internal` when the flash refuses, `503 busy` while another upload runs or the UI is busy. The watch goes on starting the slot it runs, also after a restart, until `commit`. Publishes `ota` as it writes |
+| `POST /api/ota/commit` | paired | chooses the new slot → `{ok}`, then the watch reboots into it after about a second. Only after a good upload, else `409`. When the slot cannot be chosen → `500 internal` with the reason in `message`, no reboot, and `state` stays `ready` |
+| `POST /api/ota/rollback` | paired | → `{ok}`, reboots into the other slot. `409` when `can_rollback` is `false`; `500 internal` as for `commit` |
 
 After a reboot into a new build, the watch marks it good once it reaches the UI; a build that crashes first is rolled back by the bootloader on the next power-up. Events: `ota` on each state and progress change.
 
@@ -590,6 +590,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
 | `POST /api/_dev/wifi-scan` | `{outcome, empty?}`: how the desktop's next Wi-Fi scan ends, `complete` or `failed`, in the mock also `stopped`; in the simulator an app that pauses the scans does that (`POST /api/_dev/pauses`). `empty:true` lets a complete one find nothing. In the simulator it holds for the next scan of any tool |
 | `POST /api/_dev/ble-scan` | `{outcome, empty?}`: how the desktop's next Bluetooth scan ends, `complete`, `failed` or `stopped`; `empty:true` lets a complete one hear nothing (mock only) |
+| `POST /api/_dev/refuse` | `{resource}`: the next time that resource is taken it is refused. `Firmware slot`: the next commit or roll-back of the firmware (the mock knows only this one) |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
@@ -613,6 +614,6 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/pauses` | `{services:[…], open_ms, bluetooth?}`: the sample app opens a moment after the answer, pauses these services while it is open (`background_scans`, `audio`, `web_desktop`, `wifi`), holds Bluetooth too with `bluetooth:true`, and closes after `open_ms` (1–10000). Of the apps, only WiFi and WiFi Analyzer pause something, the background scans. `GET /api/_dev/resources` has the open app's in `paused` and, in `list_problems`, the apps whose list contradicts itself; the rest is in `GET /api/logs`: `paused for`, `back after`, `refused`. The mock has no apps: it only sends the event for `web_desktop` or `wifi`, drops every connection and answers nothing for `open_ms` |
 | `POST /api/_dev/slow` | `{ms}` 1–10000: answers after that time and does not notice a cut connection, like a request that does not end when the network link goes down (simulator only) |
 
-The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots.
+The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots: a commit or a roll-back changes the names of the two slots.
 
 The mock can also act as the release server for the simulator (`--dl <dir>`): it serves `<dir>/<file>` at `/dl/<file>` with `Range`, and with `--dev` adds `POST /api/_dev/dl {cut_after?, status?}` (cut the next download off, or answer a status) and `GET /api/_dev/dl-log`. The simulator downloads only when `TWATCH_SIM_DESKTOP_URL` is set (plain HTTP).
