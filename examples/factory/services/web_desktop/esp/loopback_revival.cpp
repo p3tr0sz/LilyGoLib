@@ -60,7 +60,7 @@ void LoopbackRevival::on_timer(void *revival)
 }
 
 /* What waits now need not be forgotten: lwIP's own question can be in the box behind this look. A second look comes
- * behind it. If there is no place for that one, the message is delivered now, which does no harm either way. */
+ * behind it. If there is no place for that one, the message is delivered now, uncounted, which does no harm either way. */
 void LoopbackRevival::look(void *revival)
 {
     LoopbackRevival &self = *static_cast<LoopbackRevival *>(revival);

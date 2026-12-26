@@ -380,15 +380,18 @@ bool web_transport_start(uint16_t port)
                      (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
     }
 
-    s_sockets.allow();
-    esp_err_t _hs = ESP_ERR_NO_MEM;
-    if (s_loopback_revival.start()) {
-        start_on_a_control_port([&](uint16_t control_port) {
-            cfg.ctrl_port = control_port;
-            _hs = httpd_start(&s_server, &cfg);
-            return _hs == ESP_FAIL;         /* a socket did not open or bind; every other error has a code of its own */
-        });
+    if (!s_loopback_revival.start()) {
+        if (!is_failing) web_plat_log("[web] no timer for the loopback, so the server does not start");
+        is_failing = true;
+        return false;
     }
+    s_sockets.allow();
+    esp_err_t _hs = ESP_FAIL;
+    start_on_a_control_port([&](uint16_t control_port) {
+        cfg.ctrl_port = control_port;
+        _hs = httpd_start(&s_server, &cfg);
+        return _hs == ESP_FAIL;             /* a socket did not open or bind; every other error has a code of its own */
+    });
     if (_hs != ESP_OK) {
         s_loopback_revival.stop();
         if (!is_failing) {
@@ -426,7 +429,7 @@ bool web_transport_start(uint16_t port)
 static void log_revived_messages(void)
 {
     const int times = s_loopback_revival.worth_telling();
-    if (times) web_plat_log("[web] lwIP had forgotten a message to the server: revived, %d since the watch started", times);
+    if (times) web_plat_log("[web] lwIP had forgotten a message to the server: revived, about %d since the watch started", times);
 }
 
 bool web_transport_stop(StopTimes &times)
