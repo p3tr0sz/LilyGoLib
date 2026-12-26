@@ -7,8 +7,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/tools/test_folder.sh"
 HOST="$ROOT/tools/wifi_station_host"
-# The links stay where they are, unlike BUILD, so that only what changed is compiled again.
-LINKS="${HOST_TEST_BUILD:-$ROOT/../../build/host_tests}/wifi_station"
+# The links stay where they are, unlike BUILD, so that only what changed is compiled again. They lead to this worktree,
+# so they are not in HOST_TEST_BUILD, which another worktree may use at the same time.
+LINKS="$ROOT/../../build/wifi_station"
 
 link_to() {         # <file> <link>; untouched when it is right, as another run may be reading it
     [ "$(readlink "$2")" = "$1" ] || ln -sf "$1" "$2"
