@@ -62,10 +62,12 @@ public:
     void ended(ScanEnd how) noexcept override
     {
         log += how == ScanEnd::Finished ? "finished " : how == ScanEnd::TakenOver ? "taken over " : "lost ";
+        if (during_ended) during_ended();
     }
 
     std::string log;
     std::function<void()> during_heard;
+    std::function<void()> during_ended;
 };
 
 inline BluetoothScanSettings for_the_app()

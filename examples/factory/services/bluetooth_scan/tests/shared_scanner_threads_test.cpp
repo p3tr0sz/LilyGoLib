@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <list>
 #include <memory>
 #include <thread>
 
@@ -234,5 +235,42 @@ TEST(shared_scanner_does_not_hang_when_the_listener_takes_a_mutex_of_its_own)
     }
     radio.switch_off();
     EXPECT_EQ(copies, 2000);
+}
+
+/* Rule 3 of bluetooth_scan.h. During every call another task asks the scanner something, which takes its lock. */
+TEST(shared_scanner_calls_listeners_and_the_radio_without_its_lock)
+{
+    struct Visitor {
+        Gate got_in;
+        std::thread task;
+    };
+    std::list<Visitor> visitors;
+    FakeRadio radio;
+    SharedScanner scanner(radio);
+    FakeListener app, background;
+    int kept_out = 0;
+    const auto visit = [&] {
+        Visitor &visitor = visitors.emplace_back();
+        visitor.task = std::thread([&] {
+            scanner.wait_until_free(std::chrono::milliseconds(0));
+            visitor.got_in.open();
+        });
+        if (!visitor.got_in.wait(std::chrono::seconds(2))) kept_out++;
+    };
+    radio.during_start = radio.during_cancel = visit;
+    app.during_heard = app.during_ended = background.during_ended = visit;
+
+    scanner.start(BluetoothScanSettings(), background);
+    scanner.start(for_the_app(), app);
+    radio.hear(1);
+    radio.end();
+    scanner.start(for_the_app(), app);
+    scanner.stop(app);
+    for (Visitor &visitor : visitors) visitor.task.join();
+    EXPECT_EQ(background.log, "taken over ");
+    EXPECT_EQ(app.log, "1 finished ");
+    EXPECT_EQ(radio.log, "start cancel start start cancel ");
+    EXPECT_EQ(visitors.size(), 8u);
+    EXPECT_EQ(kept_out, 0);
 }
 #endif
