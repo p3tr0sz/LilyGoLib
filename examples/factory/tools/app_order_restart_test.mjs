@@ -4,6 +4,7 @@
 // simulator itself, each time on the same card.
 //
 //   node tools/app_order_restart_test.mjs <simulator binary> <port>
+// Not in run_checks.sh: needs a simulator.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Checks, makeCard, sleep, withWatchOn } from './fresh_watch.mjs';

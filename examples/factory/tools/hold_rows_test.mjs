@@ -5,6 +5,7 @@
 // action is seen by its last screen ("Restarting...").
 //
 //   node tools/hold_rows_test.mjs <simulator binary> <port> [<folder for pictures>]
+// Not in run_checks.sh: needs a simulator.
 import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);

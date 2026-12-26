@@ -3,6 +3,7 @@
 // closing the app many times leaves nothing behind.
 //
 //   node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port> [<folder for pictures>]
+// Not in run_checks.sh: needs a simulator.
 import { Checks, looksLike, sleep, withFreshWatch } from '../../../tools/fresh_watch.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
