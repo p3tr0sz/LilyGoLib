@@ -23,7 +23,7 @@
 #include <mutex>
 #include <stdio.h>
 #include <string>
-#include <string_view>
+#include <string.h>
 
 /* ---------------------------------------------------------------- station */
 
@@ -51,8 +51,7 @@ static void log_disconnect(const wifi_event_sta_disconnected_t &event)
 static void station_disconnected(const wifi_event_sta_disconnected_t &event)
 {
     log_disconnect(event);
-    const std::string_view network((const char *)event.ssid, event.ssid_len);
-    const StationDisconnect disconnect = { event.reason, network, WiFi.isConnected() };
+    const StationDisconnect disconnect = { event.reason, WiFi.isConnected() };
     if (disconnect.core_says_connected) WiFi._setStatus(WL_DISCONNECTED);    /* so that no one believes it */
     std::lock_guard<std::mutex> lock(s_station_mx);
     s_recovery.disconnected(millis(), disconnect);
@@ -77,6 +76,37 @@ static void station_left(void)
     s_recovery.left(millis());
 }
 
+/* ---- the mark between the results of two joins
+ *
+ * esp_wifi_disconnect() returns only after the Wi-Fi task has posted the disconnect event, if there
+ * is one: read in the disassembly of libnet80211.a of Arduino 2.0.17 (ieee80211_ioctl() waits for
+ * wifi_disconnect_process(), and ieee80211_sta_new_state() in it posts). The event then passes two
+ * queues in order, the system's and the core's. So an event of our own, posted after our disconnect
+ * and before the connect, arrives after everything that belongs to the join before. Check this again
+ * when the core is updated.
+ *
+ * It borrows the event of a failed WPS join, which the core passes on with its number and otherwise
+ * ignores. WPS is not used here. */
+static void results_are_in(uint32_t join)
+{
+    std::lock_guard<std::mutex> lock(s_station_mx);
+    s_recovery.earlier_results_are_in(join);
+}
+
+static void mark_received(const wifi_event_sta_wps_fail_reason_t &number)
+{
+    uint32_t join;
+    static_assert(sizeof(join) == sizeof(number), "the event carries the number of a join");
+    memcpy(&join, &number, sizeof(join));
+    results_are_in(join);
+}
+
+/* Does not wait for room in the queue. Without the mark the order of the calls has to do. */
+static void mark_the_results_before(uint32_t join)
+{
+    if (esp_event_post(WIFI_EVENT, WIFI_EVENT_STA_WPS_ER_FAILED, &join, sizeof(join), 0) != ESP_OK) results_are_in(join);
+}
+
 /* Runs on the core's event task, after the core has handled the event itself. */
 static void station_event(arduino_event_t *event)
 {
@@ -91,6 +121,9 @@ static void station_event(arduino_event_t *event)
         case ARDUINO_EVENT_WIFI_STA_STOP:
             station_left();
             break;
+        case ARDUINO_EVENT_WPS_ER_FAILED:
+            mark_received(event->event_info.wps_fail_reason);
+            break;
         default:
             break;
     }
@@ -102,7 +135,8 @@ static void listen_to_the_station(void)
     if (listening) return;
     listening = true;
     for (WiFiEvent_t event : { ARDUINO_EVENT_WIFI_STA_DISCONNECTED, ARDUINO_EVENT_WIFI_STA_GOT_IP,
-                               ARDUINO_EVENT_WIFI_STA_LOST_IP, ARDUINO_EVENT_WIFI_STA_STOP }) {
+                               ARDUINO_EVENT_WIFI_STA_LOST_IP, ARDUINO_EVENT_WIFI_STA_STOP,
+                               ARDUINO_EVENT_WPS_ER_FAILED }) {
         WiFi.onEvent(station_event, event);
     }
 }
@@ -116,23 +150,47 @@ static bool worth_telling_join(const char *ssid)
     return s_log.tell_join();
 }
 
-/* In two steps, so that the result of a join that is cut off here comes before the new join counts:
- * begin() without connecting ends the old one and sets the network, reconnect() starts the new one
- * and says whether it could. */
+/* begin() takes nothing else. It would keep the settings of the network before, and reconnect()
+ * would join that one. */
+static bool core_takes(const char *ssid, const char *password)
+{
+    const size_t name = strlen(ssid);
+    return name > 0 && name <= 32 && strlen(password) <= 64;
+}
+
+static void log_refusal(const char *why)
+{
+    if (worth_telling(StationLog::refused)) lifecycle_log(why);
+}
+
+/* begin() without connecting ends the link or join before and sets the network. What cannot be
+ * joined ends it too: it looks like any other join that failed, so no screen takes the network
+ * before for the new one. The status is set here because the event that would do it comes late. */
+static bool leave_for(const char *ssid, const char *password)
+{
+    const bool possible = core_takes(ssid, password);
+    if (possible) WiFi.begin(ssid, password, 0, NULL, false);
+    else WiFi.disconnect(false);
+    WiFi._setStatus(possible ? WL_DISCONNECTED : WL_CONNECT_FAILED);
+    return possible;
+}
+
+/* reconnect() starts the join that leave_for() prepared, and says whether it could. */
 void wifi_station_join(const char *ssid, const char *password)
 {
     listen_to_the_station();
     if (worth_telling_join(ssid)) lifecycle_log("wifi: joining");
-    WiFi.begin(ssid, password, 0, NULL, false);
+    const bool possible = leave_for(ssid, password);
+    uint32_t join;
     {
         std::lock_guard<std::mutex> lock(s_station_mx);
-        s_recovery.join_started(millis(), ssid);
+        join = s_recovery.join_started(millis());
     }
-    if (WiFi.reconnect()) return;
-    const bool radio_on = WiFi.getMode() & WIFI_MODE_STA;
-    if (worth_telling(StationLog::refused)) {
-        lifecycle_log(radio_on ? "wifi: the join was refused" : "wifi: the join was refused, the radio did not start");
-    }
+    mark_the_results_before(join);
+    if (possible && WiFi.reconnect()) return;
+    if (!possible) log_refusal("wifi: not joined, the name or the password has an impossible length");
+    else if (WiFi.getMode() & WIFI_MODE_STA) log_refusal("wifi: the join was refused");
+    else log_refusal("wifi: the join was refused, the radio did not start");
     std::lock_guard<std::mutex> lock(s_station_mx);
     s_recovery.join_refused(millis());
 }

@@ -11,18 +11,19 @@
  *   - The first disconnect since start-up whose reason is not ASSOC_LEAVE makes the core call
  *     begin() once by itself, whatever setAutoReconnect() says. That starts a join only if the
  *     core does not say it is connected; for AUTH_EXPIRE it goes on saying so.
- *   - A disconnect event names the network the driver was set to when the join or link ended.
+ *   - Events come late, so the end of the link or join before can be reported after the next join
+ *     started, and nothing in it says which one it means: the reasons are the same, also for a
+ *     router that lets go with ASSOC_LEAVE. So every join has a number, and whoever starts it tells
+ *     when all that was reported before it is in.
  *
  *   StationRecovery recovery;
- *   recovery.join_started(now, "home");  recovery.got_address();   // what happens
+ *   const uint32_t join = recovery.join_started(now);             // what happens
+ *   recovery.earlier_results_are_in(join);  recovery.got_address();
  *   if (recovery.next_join(now) != NextJoin::Wait) join();       // what to do
  */
 #pragma once
 
 #include <stdint.h>
-
-#include <string>
-#include <string_view>
 
 struct StationTimes {
     uint32_t after_loss_ms = 5000;           /* from a loss or a failed join to the next join, at least */
@@ -31,14 +32,15 @@ struct StationTimes {
     uint32_t access_point_after_ms = 20000;  /* on no network for this long: open the access point */
     uint32_t join_first_ms = 30000;          /* but a running join gets this long before it opens */
     uint32_t asleep_after_ms = 10000;        /* not asked for this long: the watch slept */
+    uint32_t earlier_results_ms = 1000;      /* they are in after this long, told or not: normally
+                                              * they take milliseconds, a join seldom under a second */
 };
 
 /* What the core reports at the end of a link or a join. */
 struct StationDisconnect {
-    static constexpr uint8_t assoc_leave = 8;    /* reason: the watch itself left */
+    static constexpr uint8_t assoc_leave = 8;    /* reason: the watch itself left, or the router says so */
 
     uint8_t reason;
-    std::string_view network;                /* may be empty: not known */
     bool core_says_connected;                /* it did not notice */
 };
 
@@ -51,7 +53,8 @@ public:
     explicit StationRecovery(const StationTimes &times = StationTimes()) : times_(times) {}
 
     /* What happens. */
-    void join_started(uint32_t now_ms, std::string_view network);   /* the user, a rejoin, next_join() */
+    uint32_t join_started(uint32_t now_ms);  /* the user, a rejoin, next_join(); returns its number */
+    void earlier_results_are_in(uint32_t join);  /* what is reported from now on is of this join */
     void join_refused(uint32_t now_ms);      /* it could not start, so it will have no result */
     void got_address();
     void disconnected(uint32_t now_ms, const StationDisconnect &event);
@@ -68,6 +71,7 @@ public:
 
 private:
     bool join_is_running(uint32_t now_ms) const;
+    bool is_of_the_join_before(uint32_t now_ms);
     void run_join(uint32_t now_ms);
     void join_failed(uint32_t now_ms);
     void plan_join(uint32_t now_ms, uint32_t wait_ms);
@@ -78,7 +82,8 @@ private:
     bool connected_ = false;
     bool joining_ = false;
     uint32_t join_started_ms_ = 0;
-    std::string network_;                    /* of the last join */
+    uint32_t join_ = 0;                      /* the number of the last join */
+    bool earlier_results_due_ = false;       /* of the join or link before it */
     bool planned_ = false;                   /* the next join: this long after that moment */
     uint32_t planned_from_ms_ = 0;
     uint32_t planned_wait_ms_ = 0;

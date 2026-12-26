@@ -25,13 +25,13 @@ struct Station {
     }
 
     /* The network let go, or the running join failed. */
-    void lose() { recovery.disconnected(now, { 200, "", false }); }
+    void lose() { recovery.disconnected(now, { 200, false }); }
 
     void join()
     {
         joins++;
         last_join = now;
-        recovery.join_started(now, "home");
+        recovery.earlier_results_are_in(recovery.join_started(now));
     }
 
     void ask_for_a_join()

@@ -6,6 +6,8 @@
 #include "host_test.h"
 #include "lifecycle_test_station_fixture.h"
 
+#include <initializer_list>
+
 TEST(recovery_leaves_a_connected_station_alone)
 {
     Station s = connected_station();
@@ -104,10 +106,10 @@ TEST(recovery_joins_after_the_station_was_made_to_leave)
 TEST(recovery_lets_the_core_finish_its_own_second_join)
 {
     StationRecovery fresh;
-    fresh.join_started(1000, "home");
-    fresh.disconnected(4000, { 200, "home", false });                         /* the core joins again here, once */
+    fresh.join_started(1000);
+    fresh.disconnected(4000, { 200, false });                         /* the core joins again here, once */
     for (uint32_t t = 5000; t < 49000; t += 1000) EXPECT_TRUE(fresh.next_join(t) == NextJoin::Wait);
-    fresh.disconnected(49000, { 200, "home", false });
+    fresh.disconnected(49000, { 200, false });
     EXPECT_TRUE(fresh.next_join(53999) == NextJoin::Wait);
     EXPECT_TRUE(fresh.next_join(54000) == NextJoin::Join);
 }
@@ -158,28 +160,121 @@ TEST(recovery_does_not_join_while_wifi_is_switched_off)
 TEST(recovery_joins_soon_after_a_loss_the_core_did_not_notice)
 {
     StationRecovery fresh;                       /* the first loss since start-up */
-    fresh.join_started(1000, "home");
+    fresh.join_started(1000);
     fresh.got_address();
-    fresh.disconnected(50000, { 2, "home", true });              /* the core's own join does nothing then */
+    fresh.disconnected(50000, { 2, true });              /* the core's own join does nothing then */
     EXPECT_TRUE(fresh.next_join(54999) == NextJoin::Wait);
     EXPECT_TRUE(fresh.next_join(55000) == NextJoin::Join);
-    fresh.join_started(55000, "home");
-    fresh.disconnected(58000, { 200, "home", false });                        /* and there will not be another one */
+    fresh.join_started(55000);
+    fresh.disconnected(58000, { 200, false });                        /* and there will not be another one */
     EXPECT_TRUE(fresh.next_join(70000) == NextJoin::Join);
 }
 
-TEST(recovery_a_late_failure_of_the_join_before_does_not_end_the_new_one)
+TEST(recovery_a_join_the_router_ends_with_reason_8_is_over)
+{
+    Station s = connected_station();
+    s.lose();
+    s.run(8);                                    /* the join began after 5 s */
+    s.recovery.disconnected(s.now, { StationDisconnect::assoc_leave, false });
+    s.run(11);
+    EXPECT_EQ(s.joins, 1);
+    s.run(1);
+    EXPECT_EQ(s.joins, 2);
+}
+
+TEST(recovery_leaving_a_network_does_not_use_up_the_cores_own_join)
+{
+    StationRecovery fresh;
+    fresh.earlier_results_are_in(fresh.join_started(1000));
+    fresh.got_address();
+    fresh.disconnected(5000, { StationDisconnect::assoc_leave, false });
+    fresh.earlier_results_are_in(fresh.join_started(10000));
+    fresh.disconnected(13000, { 200, false });   /* the core joins again here */
+    for (uint32_t t = 14000; t < 58000; t += 1000) EXPECT_TRUE(fresh.next_join(t) == NextJoin::Wait);
+}
+
+/* ---------------------------------------------------------------- results of the join before */
+
+TEST(recovery_a_late_result_of_the_join_before_does_not_end_the_new_one)
+{
+    for (uint8_t reason : { uint8_t(202), StationDisconnect::assoc_leave }) {
+        Station s;
+        s.join();
+        s.run(9);
+        const uint32_t join = s.recovery.join_started(s.now);     /* the user picks a network */
+        s.recovery.disconnected(s.now, { reason, false });
+        s.recovery.earlier_results_are_in(join);
+        s.run(40);
+        EXPECT_EQ(s.joins, 1);
+        s.recovery.disconnected(s.now, { reason, false });
+        s.run(5);
+        EXPECT_EQ(s.joins, 2);
+    }
+}
+
+TEST(recovery_a_failure_right_after_the_mark_is_of_the_new_join)
 {
     Station s;
     s.join();
-    s.run(9);
-    s.recovery.join_started(s.now, "other");     /* the user picks another network */
-    s.recovery.disconnected(s.now, { 202, "home", false });
-    s.run(40);
-    EXPECT_EQ(s.joins, 1);
-    s.recovery.disconnected(s.now, { 202, "other", false });
-    s.run(5);
+    s.lose();
+    s.run(15);
     EXPECT_EQ(s.joins, 2);
+}
+
+TEST(recovery_two_joins_in_a_row_do_not_mix_their_marks)
+{
+    Station s;
+    const uint32_t first = s.recovery.join_started(s.now);
+    const uint32_t second = s.recovery.join_started(s.now);
+    s.recovery.earlier_results_are_in(first);
+    s.lose();                                    /* the end of the first */
+    s.recovery.earlier_results_are_in(second);
+    s.run(44);
+    EXPECT_EQ(s.joins, 0);
+    s.lose();
+    s.run(5);
+    EXPECT_EQ(s.joins, 1);
+}
+
+/* A join without a mark that fails after so long: when is the next one? */
+static uint32_t next_join_after_a_failure_without_a_mark(uint32_t start, uint32_t failed_after_ms)
+{
+    StationRecovery recovery;
+    recovery.disconnected(start, { 200, false });                 /* the core's own join is used up */
+    recovery.join_started(start);
+    recovery.disconnected(start + failed_after_ms, { 201, false });
+    uint32_t after = 2000;
+    while (recovery.next_join(start + after) == NextJoin::Wait) after += 1000;
+    return after;
+}
+
+TEST(recovery_a_lost_mark_is_waited_for_a_second)
+{
+    EXPECT_EQ(next_join_after_a_failure_without_a_mark(100000, 999), 45000u);
+    EXPECT_EQ(next_join_after_a_failure_without_a_mark(100000, 1000), 15000u);
+    EXPECT_EQ(next_join_after_a_failure_without_a_mark(100000, 1001), 15000u);
+}
+
+TEST(recovery_a_lost_mark_is_waited_for_a_second_across_the_clock_wrap)
+{
+    for (uint32_t before = 1; before < 1200; before += 100) {
+        EXPECT_EQ(next_join_after_a_failure_without_a_mark(0u - before, 500), 45000u);
+        EXPECT_EQ(next_join_after_a_failure_without_a_mark(0u - before, 999), 45000u);
+        EXPECT_EQ(next_join_after_a_failure_without_a_mark(0u - before, 1000), 15000u);
+    }
+}
+
+TEST(recovery_a_mark_that_arrives_after_a_pause_changes_nothing)
+{
+    Station s = connected_station();
+    const uint32_t before = s.recovery.join_started(s.now);
+    s.pause(5);
+    const uint32_t after = s.recovery.join_started(s.now);
+    s.recovery.earlier_results_are_in(before);
+    s.lose();                                    /* the radio going off, reported late */
+    s.recovery.earlier_results_are_in(after);
+    s.run(44);
+    EXPECT_EQ(s.joins, 0);
 }
 
 TEST(recovery_a_cancelled_join_is_no_longer_waited_for)

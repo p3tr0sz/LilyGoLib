@@ -25,10 +25,23 @@ void StationRecovery::run_join(uint32_t now_ms)
     planned_ = false;
 }
 
-void StationRecovery::join_started(uint32_t now_ms, std::string_view network)
+uint32_t StationRecovery::join_started(uint32_t now_ms)
 {
-    network_ = network;
+    connected_ = false;
     run_join(now_ms);
+    earlier_results_due_ = true;
+    return ++join_;
+}
+
+void StationRecovery::earlier_results_are_in(uint32_t join)
+{
+    if (join == join_) earlier_results_due_ = false;
+}
+
+bool StationRecovery::is_of_the_join_before(uint32_t now_ms)
+{
+    if (now_ms - join_started_ms_ >= times_.earlier_results_ms) earlier_results_due_ = false;
+    return earlier_results_due_;
 }
 
 void StationRecovery::join_refused(uint32_t now_ms)
@@ -47,12 +60,12 @@ void StationRecovery::got_address()
 
 void StationRecovery::disconnected(uint32_t now_ms, const StationDisconnect &event)
 {
-    const bool by_us = event.reason == StationDisconnect::assoc_leave;
-    const bool core_joins = !by_us && !core_has_retried_ && !event.core_says_connected;
-    if (!by_us) core_has_retried_ = true;
+    const bool core_may_join = event.reason != StationDisconnect::assoc_leave;
+    const bool core_joins = core_may_join && !core_has_retried_ && !event.core_says_connected;
+    if (core_may_join) core_has_retried_ = true;
 
-    const bool of_the_join_before = !event.network.empty() && !network_.empty() && event.network != network_;
-    if (by_us || of_the_join_before) {
+    if (is_of_the_join_before(now_ms)) return;
+    if (!core_may_join && !joining_) {
         left(now_ms);
         return;
     }

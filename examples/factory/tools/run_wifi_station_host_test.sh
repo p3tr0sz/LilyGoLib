@@ -25,6 +25,6 @@ done
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DARDUINO -DWIFI_STATION_HOST_TEST -I"$OUT" -I"$HOST" \
     "${LIFECYCLE[@]}" "$OUT"/lifecycle/resources/wifi_resource{,_esp}.cpp \
-    "$HOST"/{fake_wifi,wifi_station_host_test}.cpp -o "$OUT/test"
+    "$HOST"/*.cpp -o "$OUT/test"
 
 "$OUT/test"

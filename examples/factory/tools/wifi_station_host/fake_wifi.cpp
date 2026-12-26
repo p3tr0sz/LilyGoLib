@@ -10,7 +10,8 @@
  *   - after the first failure since start-up the core disconnects and joins once more by itself
  *   - the status does not change for AUTH_EXPIRE
  *   - cutting off a join reports AUTH_FAIL once it authenticates, and nothing while it scans
- *   - a disconnect event names the network the driver was set to when it happened
+ *   - a disconnect posts its event before it returns, and every event passes one queue in order
+ *   - begin() refuses a name or a password that is too long and keeps the network before
  */
 #include "WiFi.h"
 
@@ -18,6 +19,7 @@
 
 #include <deque>
 #include <map>
+#include <vector>
 
 FakeWiFi WiFi;
 FakeRadio fake_radio;
@@ -47,10 +49,23 @@ static void post(WiFiEvent_t id, uint8_t reason = 0)
     s_events.push_back(event);
 }
 
-/* On the watch the event task runs before the main loop goes on. */
+/* On the watch the event task mostly runs before the main loop goes on, but on the other core, so
+ * not always: events_late. */
 static void end_of_driver_call()
 {
     if (!fake_radio.events_late) fake_deliver_events();
+}
+
+int esp_event_post(esp_event_base_t, int32_t id, void *data, size_t size, uint32_t)
+{
+    if (id != WIFI_EVENT_STA_WPS_ER_FAILED || fake_radio.marks_refused) return ESP_ERR_TIMEOUT;
+    if (fake_radio.marks_lost) return ESP_OK;
+    arduino_event_t event = {};
+    event.event_id = ARDUINO_EVENT_WPS_ER_FAILED;
+    memcpy(&event.event_info.wps_fail_reason, data, size);
+    s_events.push_back(event);
+    end_of_driver_call();
+    return ESP_OK;
 }
 
 static void end_link(uint8_t reason)
@@ -97,7 +112,7 @@ static void driver_works()
 /* ---------------------------------------------------------------- the core */
 
 static wl_status_t s_status = WL_DISCONNECTED;
-static void (*s_callback)(arduino_event_t *);
+static std::vector<std::pair<WiFiEvent_t, void (*)(arduino_event_t *)>> s_listeners;
 
 static void join_as_the_core_does()
 {
@@ -120,7 +135,7 @@ static void core_disconnected(uint8_t reason)
 void fake_deliver_events()
 {
     static bool delivering = false;
-    if (delivering) return;
+    if (delivering || fake_radio.events_held) return;
     delivering = true;
     while (!s_events.empty()) {
         arduino_event_t event = s_events.front();
@@ -129,13 +144,17 @@ void fake_deliver_events()
             core_disconnected(event.event_info.wifi_sta_disconnected.reason);
         } else if (event.event_id == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
             s_status = WL_CONNECTED;
+        } else if (event.event_id != ARDUINO_EVENT_WPS_ER_FAILED) {
+            s_status = WL_DISCONNECTED;
         }
-        if (s_callback) s_callback(&event);
+        for (const auto &listener : s_listeners) {
+            if (listener.first == event.event_id) listener.second(&event);
+        }
     }
     delivering = false;
 }
 
-void FakeWiFi::onEvent(void (*callback)(arduino_event_t *), WiFiEvent_t) { s_callback = callback; }
+void FakeWiFi::onEvent(void (*callback)(arduino_event_t *), WiFiEvent_t event) { s_listeners.push_back({ event, callback }); }
 wifi_mode_t FakeWiFi::getMode() { return s_mode; }
 wl_status_t FakeWiFi::status() { return s_status; }
 void FakeWiFi::_setStatus(wl_status_t status) { s_status = status; }
@@ -157,9 +176,10 @@ bool FakeWiFi::mode(wifi_mode_t mode)
     return true;
 }
 
-wl_status_t FakeWiFi::begin(const char *ssid, const char *, int32_t, const uint8_t *, bool connect)
+wl_status_t FakeWiFi::begin(const char *ssid, const char *password, int32_t, const uint8_t *, bool connect)
 {
     if (!mode(WIFI_MODE_STA)) return WL_CONNECT_FAILED;
+    if (!*ssid || strlen(ssid) > 32 || strlen(password) > 64) return WL_CONNECT_FAILED;
     driver_disconnect();
     s_ssid = ssid;
     if (connect) driver_connect();
@@ -181,6 +201,20 @@ void fake_time_passes(uint32_t ms)
 void fake_loss(uint8_t reason)
 {
     end_link(reason);
+    fake_deliver_events();
+}
+
+void fake_address_lost()
+{
+    post(ARDUINO_EVENT_WIFI_STA_LOST_IP);
+    fake_deliver_events();
+}
+
+void fake_radio_stops()
+{
+    s_radio = Radio::Idle;
+    s_mode = WIFI_MODE_NULL;
+    post(ARDUINO_EVENT_WIFI_STA_STOP);
     fake_deliver_events();
 }
 #endif /* WIFI_STATION_HOST_TEST */
