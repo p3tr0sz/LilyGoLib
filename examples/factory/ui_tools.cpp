@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
+#include "ui_kit/page_slide.h"
 #include "ui_kit/screen_size.h"
 #include "ui_kit/widget_life.h"
 
@@ -34,11 +35,15 @@ typedef struct {
 
 #if defined(ARDUINO_T_LORA_PAGER)
 typedef struct {
+    lv_obj_t *root;
     lv_obj_t *back_button;
     lv_obj_t *top_layer;
     lv_indev_t *keyboard;
     bool back_pending;
 } ui_keyboard_navigation_t;
+
+/* A page may lie over another one; the keys are for the upper one, and for the lower one again after that. */
+static int ui_pages_with_keyboard = 0;
 
 static lv_key_t ui_app_page_keyboard_remap_cb(lv_indev_t *indev, lv_key_t key)
 {
@@ -67,7 +72,7 @@ static void ui_app_page_keyboard_event_cb(lv_event_t *e)
             !state->back_button || !ui_exists(state->back_button)) {
         return;
     }
-    if (lv_event_get_key(e) != LV_KEY_ESC) {
+    if (lv_event_get_key(e) != LV_KEY_ESC || ui_is_page_covered(state->root)) {
         return;
     }
 
@@ -106,7 +111,7 @@ static void ui_app_page_keyboard_delete_cb(lv_event_t *e)
         lv_async_call_cancel(ui_app_page_keyboard_back_async_cb, state);
         state->back_pending = false;
     }
-    if (state->keyboard) {
+    if (--ui_pages_with_keyboard == 0) {
         lv_indev_set_key_remap_cb(state->keyboard, NULL);
     }
     if (state->top_layer && ui_exists(state->top_layer)) {
@@ -127,6 +132,8 @@ static void ui_app_page_enable_keyboard_navigation(lv_obj_t *root, lv_obj_t *bac
         (ui_keyboard_navigation_t *)lv_malloc(sizeof(ui_keyboard_navigation_t));
     if (!state) return;
 
+    ui_pages_with_keyboard++;
+    state->root = root;
     state->back_button = back_button;
     state->top_layer = lv_layer_top();
     state->keyboard = keyboard;
