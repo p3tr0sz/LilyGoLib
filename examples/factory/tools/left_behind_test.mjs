@@ -39,6 +39,14 @@ for (const leaves of [[0, 1, 0], [0, 0, 1]]) {
   });
 }
 
+test('a block left behind is found when the app gives back what it kept from its first opening', async () => {
+  assert.equal(await faultOfApp(watchWith([8, -8, 1]), 'Timer'), 'blocks of LVGL after each time: 1004, 996, 997');
+});
+
+test('an app that gives back what it kept has no fault', async () => {
+  assert.equal(await faultOfApp(watchWith([8, -8, 0]), 'Timer'), '');
+});
+
 test('an app that does not open is a fault', async () => {
   assert.equal(await faultOfApp(watchWith([], { opens: false }), 'Timer'), 'it does not open');
 });

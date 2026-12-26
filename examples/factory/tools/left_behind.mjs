@@ -31,6 +31,9 @@ async function goBack({ state, swipe, sleep }) {
   return false;
 }
 
+// More than at any time before, and not only than after the first: blocks kept once and freed later would hide new ones.
+const grows = (blocks) => blocks.some((now, i) => now > Math.min(...blocks.slice(0, i)));
+
 // Opens the app a few times like a tap and goes back each time. The fault, or '' for none: whatever it keeps from its
 // first opening it may keep, as it does so once.
 export async function faultOfApp(watch, name) {
@@ -43,6 +46,5 @@ export async function faultOfApp(watch, name) {
     if (!await goBack(watch)) throw new Error(`${name} does not close, so the apps after it were not tried`);
     blocks.push(await blocksAtRest(state, sleep));
   }
-  const [first, ...later] = blocks;
-  return Number.isInteger(first) && later.every((now) => now <= first) ? '' : `blocks of LVGL after each time: ${blocks.join(', ')}`;
+  return blocks.every(Number.isInteger) && !grows(blocks) ? '' : `blocks of LVGL after each time: ${blocks.join(', ')}`;
 }
