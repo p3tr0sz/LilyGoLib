@@ -8,6 +8,7 @@
 #include "apps/qr-code/domain/qr_template.h"
 #include "code_card.h"
 #include "core/app/app_instance.h"
+#include "ui_kit/owned.h"
 
 namespace qr_code {
 
@@ -19,10 +20,6 @@ public:
     void build(lv_obj_t *root) override;
 
 private:
-    struct ObjectDeleter {
-        void operator()(lv_obj_t *object) const { lv_obj_delete(object); }
-    };
-
     static void picked_cb(lv_event_t *event);
     static void update_cb(lv_event_t *event);
     static void field_cb(lv_event_t *event);
@@ -41,7 +38,7 @@ private:
     QrText content_;
     CodeCard card_;
     lv_obj_t *field_ = nullptr;
-    std::unique_ptr<lv_obj_t, ObjectDeleter> touch_keyboard_;   /* on the screen, not on the page */
+    OwnedObject touch_keyboard_;        /* on the screen, not on the page */
 };
 
 }   // namespace qr_code
