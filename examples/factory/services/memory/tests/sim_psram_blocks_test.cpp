@@ -9,14 +9,16 @@
 #include <cstring>
 #include <vector>
 
-/* One figure for all of it, and what LVGL would take of it. */
+namespace {
+
+/* All of it in one piece, and what LVGL would take of it. */
 struct Fixture {
     explicit Fixture(uint32_t free) : psram(free, free) {}
     SimPsram psram;
     SimPsramBlocks blocks{psram};
 };
 
-static bool is_all(const void *block, unsigned char value, size_t bytes)
+bool is_all(const void *block, unsigned char value, size_t bytes)
 {
     const unsigned char *const at = static_cast<const unsigned char *>(block);
     for (size_t i = 0; i < bytes; i++) {
@@ -24,6 +26,8 @@ static bool is_all(const void *block, unsigned char value, size_t bytes)
     }
     return true;
 }
+
+}   // namespace
 
 TEST(sim_blocks_can_be_filled_and_are_taken_off_the_psram)
 {
