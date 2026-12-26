@@ -1339,30 +1339,6 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title)
     return card;
 }
 
-lv_obj_t *ui_create_grid(lv_obj_t *parent, int32_t gap)
-{
-    lv_obj_t *grid = lv_obj_create(parent);
-    lv_obj_remove_style_all(grid);
-    lv_obj_set_size(grid, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(grid, gap, 0);
-    lv_obj_set_style_pad_row(grid, gap, 0);
-    lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
-    return grid;
-}
-
-int32_t ui_grid_cell_size(lv_obj_t *grid, uint8_t cols, int32_t max_cell)
-{
-    if (cols == 0) cols = 1;
-    /* The grid's width comes from its parents' layout: settle it first. */
-    lv_obj_update_layout(grid);
-    const int32_t gap = lv_obj_get_style_pad_column(grid, LV_PART_MAIN);
-    int32_t cell = (lv_obj_get_content_width(grid) - (cols - 1) * gap) / cols;
-    if (max_cell > 0 && cell > max_cell) cell = max_cell;
-    return cell > 1 ? cell : 1;
-}
-
 /* Active theme colors — default to Mint preset */
 uint32_t ui_active_accent = 0x00D4AA;
 uint32_t ui_active_accent_dim = 0x009977;
@@ -1734,37 +1710,6 @@ lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *titl
     lv_obj_set_style_radius(div, 0, 0);
 
     return row;
-}
-
-void ui_card_row_set_hidden(lv_obj_t *row, bool hidden)
-{
-    if (!row) return;
-    if (hidden) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
-
-    /* A divider shows only between two visible rows. Dividers this function
-     * hides carry USER_1; others that are hidden (under pills) stay hidden. */
-    lv_obj_t *card = lv_obj_get_parent(row);
-    uint32_t count = lv_obj_get_child_count(card);
-    for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *div = lv_obj_get_child(card, i);
-        if (!lv_obj_has_flag(div, LV_OBJ_FLAG_USER_2)) continue;
-        bool ours = lv_obj_has_flag(div, LV_OBJ_FLAG_USER_1);
-        if (lv_obj_has_flag(div, LV_OBJ_FLAG_HIDDEN) && !ours) continue;
-        lv_obj_t *prev = i > 0 ? lv_obj_get_child(card, i - 1) : NULL;
-        bool show = prev && !lv_obj_has_flag(prev, LV_OBJ_FLAG_HIDDEN);
-        bool row_after = false;
-        for (uint32_t k = i + 1; k < count && show; k++) {
-            lv_obj_t *next = lv_obj_get_child(card, k);
-            if (!lv_obj_has_flag(next, LV_OBJ_FLAG_USER_2) && !lv_obj_has_flag(next, LV_OBJ_FLAG_HIDDEN)) {
-                row_after = true;
-                break;
-            }
-        }
-        show = show && row_after;
-        if (show) lv_obj_remove_flag(div, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_1));
-        else lv_obj_add_flag(div, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_1));
-    }
 }
 
 lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title,
