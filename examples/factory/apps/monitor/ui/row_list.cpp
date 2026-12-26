@@ -5,6 +5,7 @@
 #include "row_list.h"
 
 #include "shared_widgets.h"
+#include "ui_kit/cards.h"
 #include "ui_kit/made.h"
 
 void RowList::show(size_t i, const RowText &text)
