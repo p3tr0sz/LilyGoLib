@@ -21,7 +21,6 @@ std::unique_ptr<AppScreen> create_board_screen(const ScannerParts &parts)
 
 void BoardScreen::build(lv_obj_t *root)
 {
-    start_with_usual_interval();
     build_overview(root);
     build_controls(root);
     table_.build(ui_made(ui_create_card(root, "Nearby Devices")));
@@ -31,14 +30,6 @@ void BoardScreen::build(lv_obj_t *root)
     table_.draw(scanner_);
     refresh();
     if (scanner_.can_scan()) controls_.start_timer();
-}
-
-/* These boards keep every option but this one. */
-void BoardScreen::start_with_usual_interval()
-{
-    ScanOptions options = scanner_.options();
-    options.every = ScanEvery::Seconds30;
-    scanner_.change_options(options);
 }
 
 void BoardScreen::build_overview(lv_obj_t *root)

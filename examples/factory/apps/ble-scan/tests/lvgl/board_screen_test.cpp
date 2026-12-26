@@ -43,17 +43,27 @@ TEST(ble_board_screen_starts_with_a_scan)
     EXPECT_EQ(board.selected("Name"), "--");
 }
 
-TEST(ble_board_screen_starts_every_time_with_30_seconds)
+TEST(ble_board_screen_shows_and_uses_the_saved_options)
 {
     Scene scene;
     scene.options.every = ScanEvery::Seconds60;
     scene.options.is_active = false;
     OpenBoard board(scene);
-    EXPECT_TRUE(board.shows("4s passive scan / 30s period"));
-    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 1u);
+    EXPECT_TRUE(board.shows("4s passive scan / 60s period"));
+    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 2u);
     EXPECT_FALSE(lv_obj_has_state(board.control("Active Scan"), LV_STATE_CHECKED));
+}
+
+TEST(ble_board_screen_keeps_the_interval_that_was_picked)
+{
+    OpenBoard board;
     board.pick("Interval", 0);
     EXPECT_TRUE(board.shows("Scan interval updated."));
+    EXPECT_TRUE(board.store.options.every == ScanEvery::Seconds15);
+    board.close();
+    board.open_again();
+    EXPECT_TRUE(board.shows("4s active scan / 15s period"));
+    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 0u);
 }
 
 TEST(ble_board_screen_counts_the_devices)

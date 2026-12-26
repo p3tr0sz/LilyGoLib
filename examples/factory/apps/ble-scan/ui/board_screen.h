@@ -19,7 +19,6 @@ public:
     void build(lv_obj_t *root) override;
 
 private:
-    void start_with_usual_interval();
     void build_overview(lv_obj_t *root);
     void build_controls(lv_obj_t *root);
     void device_picked(const DeviceId &id, lv_obj_t *row) override;
