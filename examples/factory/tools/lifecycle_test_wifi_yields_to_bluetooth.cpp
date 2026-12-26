@@ -2,7 +2,8 @@
 /**
  * @file  lifecycle_test_wifi_yields_to_bluetooth.cpp
  * @brief Host tests for the chain a Bluetooth app takes, with the real chain and gate and fakes behind them: "question"
- *        and "requests" for the web server's, "told" for the message to the desktop, "wifi" for the radio.
+ *        and "requests" for the web server (it ends them and stops), "told" for the message to the desktop, "wifi" for
+ *        the radio.
  */
 #include "host_test.h"
 #include "lifecycle_test_fakes.h"
@@ -57,7 +58,7 @@ struct WatchOnWifi {
 
 resource_gate_t wifi_gate;
 const app_resource_t web_link_may_drop = { "Web desktop requests", acquire_fake, release_fake, &s_question };
-const app_resource_t web_link_requests_ended = { "Web desktop requests", acquire_fake, release_fake, &s_requests };
+const app_resource_t web_link_dropped = { "Web desktop requests", acquire_fake, release_fake, &s_requests };
 
 bool web_link_goes_with_wifi(void)
 {

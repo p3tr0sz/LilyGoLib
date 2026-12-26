@@ -17,6 +17,7 @@
 struct FakeFirmware {
     bool wanted = false, phone_setup = false, switched_on = true;
     bool answers_requests = true, is_in_an_update = false;          /* the web server */
+    bool server_stops = true, server_starts = true;
     const char *tool = "";                      /* the Wi-Fi tool that has the radio */
     AccessPoint access_point = AccessPoint::Closed;
     int access_point_opened = 0, log_lines = 0;

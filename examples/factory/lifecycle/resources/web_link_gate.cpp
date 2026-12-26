@@ -51,7 +51,7 @@ static const app_resource_t s_runner = { "Web desktop link", resource_chain_acqu
 
 resource_gate_t web_link_gate = RESOURCE_GATE_INIT(&s_runner);
 
-/* ---------------------------------------------------------------- requests, before a pause */
+/* ---------------------------------------------------------------- before a pause */
 
 static bool ask_requests(const app_resource_t *, resource_error_t *error)
 {
@@ -67,22 +67,24 @@ static void forget_question(const app_resource_t *)
 {
 }
 
-static bool end_requests(const app_resource_t *, resource_error_t *error)
+static bool drop_link(const app_resource_t *, resource_error_t *error)
 {
 #if FACTORY_WEB
-    return web_requests_end(error);
+    return !resource_gate_running(&web_link_gate) || web_server_try_link_down(error);
 #else
     (void)error;
     return true;
 #endif
 }
 
-static void allow_requests(const app_resource_t *)
+/* After a pause the gate has brought the link back already, or goes on trying. It runs with the link down only when the
+ * pause was refused after drop_link(). A server that does not start then becomes the gate's, which tries it again. */
+static void take_link_back(const app_resource_t *)
 {
-#if FACTORY_WEB
-    web_requests_allow();
-#endif
+    static constexpr const char *A_REFUSED_PAUSE = "a refused pause";
+    if (!resource_gate_running(&web_link_gate) || server_link_up()) return;
+    if (resource_gate_hush(&web_link_gate, A_REFUSED_PAUSE, nullptr)) resource_gate_unhush(&web_link_gate, A_REFUSED_PAUSE);
 }
 
 const app_resource_t web_link_may_drop = { "Web desktop requests", ask_requests, forget_question, nullptr };
-const app_resource_t web_link_requests_ended = { "Web desktop requests", end_requests, allow_requests, nullptr };
+const app_resource_t web_link_dropped = { "Web desktop server", drop_link, take_link_back, nullptr };

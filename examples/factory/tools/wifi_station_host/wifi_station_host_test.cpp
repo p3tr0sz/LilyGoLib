@@ -207,23 +207,78 @@ TEST(station_does_not_rejoin_after_a_pause_with_wifi_switched_off)
     run(60);
     EXPECT_EQ(fake_radio.joins, 0);
 }
-/* ---------------------------------------------------------------- the web desktop's requests, before a pause */
 
+/* ---------------------------------------------------------------- the web desktop's link, before and after a pause */
+
+static bool link_drops(resource_error_t *error = nullptr) { return web_link_dropped.acquire(&web_link_dropped, error); }
+static void link_is_released() { web_link_dropped.release(&web_link_dropped); }
+
+/* In the order of announced_pause.h. */
 TEST(web_desktop_answers_no_requests_until_the_pause_is_over)
 {
-    resource_error_t error;
-    EXPECT_TRUE(web_link_requests_ended.acquire(&web_link_requests_ended, &error));
+    start_up();
+    EXPECT_TRUE(link_drops());
     EXPECT_FALSE(firmware.answers_requests);
-    web_link_requests_ended.release(&web_link_requests_ended);
+    bluetooth_opens();
+    run(10);
+    EXPECT_FALSE(firmware.answers_requests);
+    bluetooth_closes();
+    link_is_released();
     EXPECT_TRUE(firmware.answers_requests);
 }
 
 TEST(web_desktop_in_an_update_refuses_the_pause_and_says_why)
 {
+    start_up();
     firmware.is_in_an_update = true;
     resource_error_t error;
-    EXPECT_FALSE(web_link_requests_ended.acquire(&web_link_requests_ended, &error));
+    EXPECT_FALSE(link_drops(&error));
     EXPECT_STREQ(error.message, "An update is being installed.");
     EXPECT_TRUE(firmware.answers_requests);
+}
+
+TEST(web_desktop_whose_server_does_not_stop_refuses_the_pause_and_says_why)
+{
+    start_up();
+    firmware.server_stops = false;
+    resource_error_t error;
+    EXPECT_FALSE(link_drops(&error));
+    EXPECT_STREQ(error.message, "The web desktop does not stop.");
+    EXPECT_TRUE(firmware.answers_requests);
+    EXPECT_TRUE(resource_gate_running(&web_link_gate));
+}
+
+TEST(web_desktop_is_back_after_a_pause_that_was_refused_once_its_server_had_stopped)
+{
+    start_up();
+    EXPECT_TRUE(link_drops());
+    link_is_released();
+    EXPECT_TRUE(firmware.answers_requests);
+    EXPECT_TRUE(resource_gate_running(&web_link_gate));
+}
+
+TEST(web_desktop_that_does_not_start_after_a_refused_pause_is_tried_again)
+{
+    start_up();
+    EXPECT_TRUE(link_drops());
+    firmware.server_starts = false;
+    link_is_released();
+    EXPECT_FALSE(resource_gate_running(&web_link_gate));
+    EXPECT_FALSE(resource_gate_hushed_by(&web_link_gate) != nullptr);
+    firmware.server_starts = true;
+    wifi_retry(millis());
+    fake_time_passes(6000);
+    wifi_retry(millis());
+    EXPECT_TRUE(firmware.answers_requests);
+}
+
+TEST(web_desktop_that_is_off_the_network_already_refuses_nothing_and_stays_off)
+{
+    start_up();
+    bluetooth_opens();
+    firmware.server_stops = false;
+    EXPECT_TRUE(link_drops());
+    link_is_released();
+    EXPECT_FALSE(firmware.answers_requests);
 }
 #endif /* WIFI_STATION_HOST_TEST */

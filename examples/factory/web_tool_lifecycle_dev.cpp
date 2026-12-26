@@ -214,11 +214,12 @@ static void network_go_down(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
     resource_error_t why;
-    if (!s_network_unasked && !web_requests_end(&why)) {
+    if (s_network_unasked) {
+        web_server_link_down();
+    } else if (!web_server_try_link_down(&why)) {
         web_plat_log("[dev] the network link stays up: %s", why.message);
         return;
     }
-    web_server_link_down();
     if (!s_network_emit.empty()) web_events_publish(s_network_emit.c_str(), "{}");
     lv_timer_set_repeat_count(lv_timer_create(network_back_up, s_network_down_ms, NULL), 1);
 }

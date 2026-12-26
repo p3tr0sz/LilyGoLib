@@ -31,14 +31,14 @@ static const app_resource_t *const s_questions[] = { &s_tools_stopped, &web_link
 
 const app_resource_t wifi_may_pause = { "Wi-Fi", resource_chain_acquire, resource_chain_release, (void *)s_questions };
 
-static bool end_requests(const app_resource_t *, resource_error_t *error)
+static bool drop_web_link(const app_resource_t *, resource_error_t *error)
 {
-    return !web_link_goes_with_wifi() || web_link_requests_ended.acquire(&web_link_requests_ended, error);
+    return !web_link_goes_with_wifi() || web_link_dropped.acquire(&web_link_dropped, error);
 }
 
-static void allow_requests(const app_resource_t *)
+static void take_web_link_back(const app_resource_t *)
 {
-    if (web_link_goes_with_wifi()) web_link_requests_ended.release(&web_link_requests_ended);
+    if (web_link_goes_with_wifi()) web_link_dropped.release(&web_link_dropped);
 }
 
-const app_resource_t wifi_requests_ended = { "Web desktop requests", end_requests, allow_requests, nullptr };
+const app_resource_t wifi_web_link_dropped = { "Web desktop server", drop_web_link, take_web_link_back, nullptr };

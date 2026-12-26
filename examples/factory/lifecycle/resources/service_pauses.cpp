@@ -63,9 +63,9 @@ const app_resource_t audio_paused = { "Audio paused", resource_chain_acquire, re
 static constexpr const char *HOLDER = "the open app";
 
 static constexpr AnnouncedPause s_web_desktop(&web_link_gate, HOLDER, &web_link_may_drop, tell_desktop_it_pauses,
-                                              &web_link_requests_ended);
+                                              &web_link_dropped);
 static constexpr AnnouncedPause s_wifi(&wifi_gate, HOLDER, &wifi_may_pause, tell_desktop_wifi_pauses,
-                                       &wifi_requests_ended);
+                                       &wifi_web_link_dropped);
 
 const app_resource_t web_desktop_paused = s_web_desktop.as_resource("Web desktop paused");
 const app_resource_t wifi_paused = s_wifi.as_resource("Wi-Fi paused");

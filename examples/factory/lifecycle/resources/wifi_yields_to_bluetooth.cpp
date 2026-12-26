@@ -15,6 +15,6 @@
 #include "../announced_pause.h"
 
 static constexpr AnnouncedPause s_pause(&wifi_gate, "Bluetooth", &wifi_may_pause, tell_desktop_wifi_pauses,
-                                        &wifi_requests_ended);
+                                        &wifi_web_link_dropped);
 
 const app_resource_t wifi_yields_to_bluetooth = s_pause.as_resource("Wi-Fi");

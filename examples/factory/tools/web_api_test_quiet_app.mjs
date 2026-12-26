@@ -41,6 +41,7 @@ export async function testQuietApp({ base, cookie, call, check, waitFor, folder 
   await testWifi(watch);
   await testEverythingWithBluetooth(watch);
   await testRequestThatDoesNotEnd(watch);
+  await testServerThatDoesNotStop(watch);
   await testFirmwareUpdate(watch);
   await testToolWithTheRadio(watch);
   await testRefusalHalfWay(watch);
@@ -135,7 +136,7 @@ async function testDesktopDuringDownload({ check, open, seat, start, state, big 
     desk.heard('system.desktop.pausing')?.app === 'Sample' && !desk.heard('system.wifi.pausing') && desk.isClosed, desk);
   check('...the download ends early', (await get.ended).status === 'cut');
   check('...the server stops for the app and comes back after it, and Wi-Fi stays on',
-    areInOrder(lines, DESKTOP_PAUSED, '[web] network link down', '[web] network link up', DESKTOP_BACK) && !lines.includes(WIFI_PAUSED), lines);
+    areInOrder(lines, '[web] network link down', DESKTOP_PAUSED, '[web] network link up', DESKTOP_BACK) && !lines.includes(WIFI_PAUSED), lines);
   check('...with nothing left paused, and the browser still paired', isAllBack(await state()), await state());
 }
 
@@ -156,7 +157,7 @@ async function testWifi({ check, seat, start, isOpen, state }) {
 async function testEverythingWithBluetooth({ check, run, state }) {
   const lines = await run(ALL, { bluetooth: true });
   check('a Bluetooth app that pauses everything: the desktop goes before Wi-Fi and comes back after it',
-    areInOrder(lines, DESKTOP_PAUSED, '[web] network link down', "wifi: paused for 'Sample' (the open app)", 'ble: started (simulator)',
+    areInOrder(lines, '[web] network link down', DESKTOP_PAUSED, WIFI_PAUSED, 'ble: started (simulator)',
       'ble: stopped (simulator)', WIFI_BACK, '[web] network link up', DESKTOP_BACK), lines);
   check('...with nothing left paused', isAllBack(await state()), await state());
 }
@@ -177,6 +178,25 @@ async function testRequestThatDoesNotEnd(watch) {
   await pause(2500);
   const again = await run(['background_scans', 'web_desktop']);
   check('...its late end changes nothing: the next time the app opens', areInOrder(again, DESKTOP_PAUSED, DESKTOP_BACK) && isAllBack(await state()), again);
+}
+
+// Scans and music were paused before it, Wi-Fi would come after it.
+async function testServerThatDoesNotStop(watch) {
+  const { call, check, run, seat, state, scan, play } = watch;
+  const desk = await seat();
+  await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
+  const lines = await run(ALL, { bluetooth: true });
+  check('a server that does not stop: the app is refused before Wi-Fi goes, and says why',
+    lines.includes("refused 'Sample': The web desktop does not stop. Try again.") && !lines.includes('[web] network link down') &&
+      !lines.includes(DESKTOP_PAUSED) && !lines.includes(WIFI_PAUSED) && !lines.includes('ble: started (simulator)'), lines);
+  check('...what was paused before is back', isAllBack(await state()), await state());
+  const again = [await scan(), await play()];
+  check('...so the desktop scans and plays', again[0].status === 202 && again[1].status === 200, again.map((r) => r.json));
+  await call('POST', '/api/audio/stop', {});
+  check('...it lost its connection and can connect again', desk.isClosed && (await seat()).leave() === undefined);
+  await closeMessage(watch);
+  const next = await run(ALL, { bluetooth: true });
+  check('...the next time the app opens', areInOrder(next, DESKTOP_PAUSED, WIFI_PAUSED, WIFI_BACK, DESKTOP_BACK) && isAllBack(await state()), next);
 }
 
 async function testFirmwareUpdate(watch) {

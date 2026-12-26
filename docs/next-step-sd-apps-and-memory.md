@@ -484,9 +484,9 @@ Then the resource rules:
      for 2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`. When the server has let go,
      mDNS and `httpd_stop()` come on top. They have no limit. `httpd_stop()` has nothing left to wait for by then; how
      long mDNS takes was never measured. The log shows both.
-   - When a Bluetooth app opens, the server can refuse it only for its requests, before anything has changed. If its task
-     does not let go after that, Wi-Fi is already on its way down: the app opens, no notice comes, only the log says
-     "[web] the server runs on without a network", and the server's RAM stays taken while the app is open.
+   - When a Bluetooth app opens, or one that pauses the web desktop, the server stops before Wi-Fi goes down, so it can
+     still refuse, for a request and for its own task: the app does not open, a notice says why, and what was paused before
+     comes back. Only the browsers have lost their connections; they connect again by themselves.
    - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
      server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
      held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By
@@ -524,7 +524,8 @@ Then the resource rules:
    *Web desktop* means its connection: the server with its task, mDNS and the watch's own access point. Tools, automation
    rules, the PIN and the paired browsers stay, and Wi-Fi stays for the app. *Wi-Fi* takes the desktop with it. Both
    pauses ask first (a Wi-Fi tool holds the radio, a firmware update is written), then tell the desktop
-   (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, and only then stop anything. A server that does
+   (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, stop its server, which can still refuse, and
+   only then turn anything else off. A server that does
    not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back
    within about 5 s after it has closed (`web/js/link.js`, `web/js/api.js`).
 

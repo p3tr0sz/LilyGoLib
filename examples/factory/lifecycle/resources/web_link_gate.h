@@ -14,6 +14,7 @@
 extern resource_gate_t web_link_gate;
 
 /* For whoever pauses the link: a part that only asks, refused while the server is in a request that must not be cut (a
- * firmware update); and one that ends the running requests, refused when one does not end in time (web_requests.h). */
+ * firmware update); and one that ends the requests, stops the server and takes the link down, refused when one of them
+ * does not end in time (web_server_try_link_down()). The gate cannot refuse any more, so this comes before its hush. */
 extern const app_resource_t web_link_may_drop;
-extern const app_resource_t web_link_requests_ended;
+extern const app_resource_t web_link_dropped;

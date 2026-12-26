@@ -10,5 +10,5 @@
  * access point would be cut off, and while a firmware update is written. */
 extern const app_resource_t wifi_may_pause;
 
-/* The requests of the web desktop end, where its link goes with Wi-Fi (wifi_runner.h). */
-extern const app_resource_t wifi_requests_ended;
+/* The link of the web desktop goes first, where it goes with Wi-Fi (wifi_runner.h): its server can still refuse then. */
+extern const app_resource_t wifi_web_link_dropped;

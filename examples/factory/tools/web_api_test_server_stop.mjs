@@ -175,13 +175,16 @@ async function testFirmwareUpdate({ check, open, linkStaysUp, linkWentDownAndUp 
 }
 
 // As when its thread does not let go of a connection. Nothing known makes it do that (web_server_stop.h).
-async function testServerThatDoesNotStop({ call, check, count, events, lines, small, url, linkWentDownAndUp }) {
+async function testServerThatDoesNotStop({ call, check, count, events, lines, small, url, linkStaysUp, linkWentDownAndUp }) {
   const times = async (how) => (await lines()).filter((line) => how.test(line)).length;
   const RUNS_ON = '[web] the server runs on without a network: The web desktop does not stop. Try again.';
-  const before = await count(RUNS_ON), desktop = await events();
+  const before = await count(RUNS_ON);
+  await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
+  check('a server that does not stop keeps the link up when it is asked', await linkStaysUp('The web desktop does not stop. Try again.'));
+  const desktop = await events();
   await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
   check('a server that does not stop runs on, and the log says so', await linkWentDownAndUp({ unasked: true }) && await count(RUNS_ON) === before + 1);
-  check('...and how long each part took', await times(/^\[web\] the server did not stop after \d+ ms: requests \d+, server \d+ \(limit\)$/) === 1);
+  check('...and how long each part took', await times(/^\[web\] the server did not stop after \d+ ms: requests \d+, server \d+ \(limit\)$/) === 2);
   check('...it has lost its connections', await desktop.wasClosed());
   const again = await events();
   await call('PUT', url(small), 'new', { raw: true });
