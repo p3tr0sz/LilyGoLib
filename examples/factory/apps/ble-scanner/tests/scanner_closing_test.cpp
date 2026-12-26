@@ -1,8 +1,8 @@
 #if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  scanner_closing_test.cpp
- * @brief The scanner is closed in every state it can be in, also while the Bluetooth task works. It and its memory are
- *        on the heap, so the sanitizers see every use after that.
+ * @brief The scanner is closed in every state it can be in, and works while the Bluetooth task does. It and its memory
+ *        are on the heap, so the sanitizers see every use after that.
  */
 #include "scanner_fixture.h"
 
@@ -128,6 +128,32 @@ private:
 };
 
 }   // namespace
+
+/* The last device and the end come in the middle of a tick: as soon as it has looked at the clock. */
+TEST(ble_scanner_status_counts_a_device_heard_just_before_the_end)
+{
+    static std::atomic<bool> is_tick_running;
+    for (int round = 0; round < 300; round++) {
+        is_tick_running = false;
+        FakeMemory memory;
+        FakeBluetooth bluetooth;
+        FakeStore store;
+        store.options = all_devices();
+        Scanner scanner({ bluetooth, store, [] { return is_tick_running = true, uint32_t(1000); }, memory.get() });
+        scanner.open();
+        for (uint8_t i = 0; i < 40; i++) bluetooth.hear(i);
+        is_tick_running = false;
+        std::thread bluetooth_task([&bluetooth] {
+            while (!is_tick_running) {}
+            bluetooth.hear(40);
+            bluetooth.end();
+        });
+        while (scanner.is_scanning()) scanner.tick();
+        bluetooth_task.join();
+        scanner.tick();
+        EXPECT_EQ(std::string(scanner.status().text), std::to_string(scanner.shown().all_count) + " found, 0 named");
+    }
+}
 
 TEST(ble_scanner_works_and_closes_while_the_bluetooth_task_reports)
 {

@@ -91,6 +91,7 @@ private:
     void say_not_started(ScanStart why);
     BluetoothScanSettings settings() const;
     void scan_again_in(uint32_t from_ms, uint32_t delay_ms);
+    std::optional<End> end_of_scan();
     std::optional<End> take_end();
     void finish(const End &end);
     void fetch_devices();

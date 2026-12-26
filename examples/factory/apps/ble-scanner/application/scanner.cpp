@@ -95,16 +95,20 @@ void Scanner::tick()
 {
     if (!can_scan()) return;
     if (plan_.is_due(now_())) start();
+    /* The end before the devices: then the devices are all of the scan's, and the status counts every one. */
+    const std::optional<End> end = is_scanning_ ? end_of_scan() : std::nullopt;
     fetch_devices();
-    if (is_scanning_) {
-        if (const std::optional<End> end = take_end()) {
-            finish(*end);
-        } else if (now_() - started_ms_ > LATEST_END_MS) {
-            bluetooth_.stop(*this);
-            finish({ ScanEnd::Finished, now_() });
-        }
-    }
+    if (end) finish(*end);
     if (!is_scanning_) write_waiting(options_, plan_, now_(), scan_line_);
+}
+
+/* Also of a scan whose end never came. */
+std::optional<Scanner::End> Scanner::end_of_scan()
+{
+    const std::optional<End> end = take_end();
+    if (end || now_() - started_ms_ <= LATEST_END_MS) return end;
+    bluetooth_.stop(*this);
+    return End{ ScanEnd::Finished, now_() };
 }
 
 std::optional<Scanner::End> Scanner::take_end()
