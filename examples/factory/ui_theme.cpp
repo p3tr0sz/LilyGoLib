@@ -17,6 +17,8 @@
 
 ui_styles_t ui_styles;
 
+const lv_font_t *ui_caption_font() { return UI_FONT_CAPTION; }
+
 /* Static per-object-type styles (shared, updated on theme change) */
 static lv_style_t s_btn;
 static lv_style_t s_btn_pressed;

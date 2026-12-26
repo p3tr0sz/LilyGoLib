@@ -29,6 +29,12 @@ lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *ti
                                  const char *btn_text, lv_event_cb_t cb);
 lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *title,
                                const char *value);
+/* A row without a control, for a found network or device or anything else with two lines. Its children: the icon in
+ * `color` if there is one, a column with the name over a grey detail line, and the value ("-52 dBm") in `color`. A
+ * tap anywhere on it runs cb with user_data. */
+lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title,
+                                    const char *detail, const char *value, lv_color_t color,
+                                    lv_event_cb_t cb, void *user_data);
 /* Hides or shows a card row together with the divider under it. */
 void ui_card_row_set_hidden(lv_obj_t *row, bool hidden);
 
