@@ -128,7 +128,13 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(needs("core/app/order.cpp"), ["core/app/tests/order_test.cpp"])
         self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", "// TEST(later)\n"),
                          ["core/app/tests/order_test.cpp"])
-        self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp"), [])
+        for text in ("/*\nTEST(later) {}\n*/\n", "#if 0\nTEST(later) {}\n#endif\n",
+                     "#if 0\n#if A\n#else\nTEST(later) {}\n#endif\nTEST(later) {}\n#endif\n"):
+            self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", text),
+                             ["core/app/tests/order_test.cpp"], text)
+        for text in ("#if 0\n#else\nTEST(now) {}\n#endif\n", "#if 0\n#endif\nTEST(now) {}\n",
+                     "#if A\nTEST(now) {}\n#endif\n", "TEST(it_works) {}\n"):
+            self.assertEqual(needs("core/app/order.cpp", "core/app/tests/order_test.cpp", text), [], text)
         self.assertEqual(needs("services/radio/radio.cpp"), ["services/radio/tests/radio_test.cpp"])
         for folder in ("domain", "application"):
             self.assertEqual(needs(f"apps/qr/{folder}/{folder}.cpp"), [f"apps/qr/tests/{folder}_test.cpp"])

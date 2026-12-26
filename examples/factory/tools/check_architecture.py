@@ -53,6 +53,21 @@ def without_comments_and_strings(text):
     return NUMBER_COMMENT_OR_STRING.sub(lambda m: m["number"] or re.sub(r"[^\n]", " ", m.group()), text)
 
 
+def without_disabled_lines(code):
+    """Without what is behind #if 0; an #else of it counts."""
+    lines, depth = [], 0               # depth: how many #if are open since the #if 0, with it
+    for line in code.splitlines():
+        directive = re.match(r"\s*#\s*(if|else|elif|endif)", line)
+        if not depth:
+            depth = 1 if re.match(r"\s*#\s*if\s+(0|false)\s*$", line) else 0
+            lines.append(line)
+        elif directive:
+            depth += {"if": 1, "endif": -1}.get(directive[1], 0)
+            if depth == 1 and directive[1] in ("else", "elif"):
+                depth = 0
+    return "\n".join(lines)
+
+
 def source_files():
     for path in sorted(ROOT.rglob("*")):
         name = path.relative_to(ROOT).as_posix()
@@ -142,7 +157,8 @@ def check_has_test(name):
     if not (in_layer or in_service) or Path(name).suffix != ".cpp":
         return
     test = Path(*parts[:min(2, len(parts) - 1)], "tests", f"{Path(name).stem}_test.cpp")
-    if not (ROOT / test).is_file() or not A_TEST.search((ROOT / test).read_text()):
+    code = without_comments_and_strings((ROOT / test).read_text()) if (ROOT / test).is_file() else ""
+    if not A_TEST.search(without_disabled_lines(code)):
         yield f"untested {name} needs {test.as_posix()} with a TEST()"
 
 
