@@ -125,13 +125,25 @@ static std::string status_json_locked(bool with_list)
     return j + "}";
 }
 
+static void finish_scan(void)
+{
+    std::unique_lock<std::mutex> lk(s_mx);
+    s_scanning = false;
+    const std::string status = status_json_locked(false);
+    lk.unlock();
+    web_events_publish("wardrive", status.c_str());
+}
+
 /* The scan task: one Wi-Fi scan, read the current GNSS fix, then merge both into the catalogue. */
 static void wardrive_task(void *arg)
 {
     (void)arg;
 
     std::vector<web_hw_wifi_t> nets;
-    web_hw_wifi_scan(nets);
+    if (!web_hw_wifi_scan(nets)) {              /* an app has paused it, for example: nothing was looked at */
+        web_plat_log("[web] wardrive scan ended early");
+        return finish_scan();
+    }
 
     web_hw_gnss_t g;
     memset(&g, 0, sizeof(g));
@@ -173,17 +185,10 @@ static void wardrive_task(void *arg)
             }
             s_ts = now;
         }
-        s_scanning = false;
     }
 
     web_plat_log("[web] wardrive scan: %u seen, %d new, fix=%d", (unsigned)nets.size(), added, (int)fix);
-
-    std::string ev;
-    {
-        std::lock_guard<std::mutex> lk(s_mx);
-        ev = status_json_locked(false);
-    }
-    web_events_publish("wardrive", ev.c_str());
+    finish_scan();
 }
 
 /* Write the catalogue (networks with a fix) as a WiGLE-1.6 CSV at host. Returns rows written, or
