@@ -1,7 +1,11 @@
 /**
  * @file  background_work.h
- * @brief Work the sample app does on a thread of its own, and how it stops: an example of what the
- *        closing specification asks of every app.
+ * @brief Work the sample app does on a thread of its own, so that the tests can close an app in the middle of work.
+ *        Not a pattern for other apps.
+ *
+ * A std::thread has 2,048 bytes of stack on the watch, wait_for() jumps when the time of the watch is set, and stop()
+ * waits on the UI thread, which keeps the board lock meanwhile. Apps get services/background_task/ for this; it does not
+ * exist yet.
  *
  * The thread shares only `Shared` with the app, never the app itself, so one that does not stop in
  * time can be left behind: it touches nothing that is gone, and its result is dropped.

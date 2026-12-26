@@ -5,6 +5,8 @@
  *        declares. Later apps can copy how it closes: every member gives back what it took, so there is no
  *        cleanup function, and closing is the same whatever the app was doing, half built too. Nothing of it
  *        outlives it: what it needs from outside comes in through the constructor of its screen.
+ *
+ * Not to be copied: the thread (application/background_work.h says why).
  */
 #include "sample_app.h"
 
