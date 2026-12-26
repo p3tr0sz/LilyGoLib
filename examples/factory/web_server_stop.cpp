@@ -4,7 +4,7 @@
  */
 #include "web_server_stop.h"
 
-#include "core/lifecycle/wait_within.h"
+#include "core/time/steady_wait.h"
 
 #include <sys/socket.h>
 
@@ -48,7 +48,7 @@ void OpenSockets::shut_down_all()
 bool OpenSockets::are_closed_within(milliseconds limit)
 {
     std::unique_lock<std::mutex> lock(mutex_);
-    return wait_within(limit, closed_, lock, [this] { return closing_.empty(); });
+    return steady_wait(closed_, lock, limit, [this] { return closing_.empty(); });
 }
 
 void OpenSockets::allow()
@@ -65,7 +65,7 @@ bool ServerQueue::is_worked_off_within(milliseconds limit)
         const uintptr_t message = ++last_sent_;
         send_(message);
         std::unique_lock<std::mutex> lock(mutex_);
-        if (wait_within(UNTIL_SENT_AGAIN, taken_, lock, [&] { return last_taken_ == message; })) return true;
+        if (steady_wait(taken_, lock, UNTIL_SENT_AGAIN, [&] { return last_taken_ == message; })) return true;
     }
     return false;
 }

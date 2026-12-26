@@ -4,6 +4,8 @@
  */
 #include "recallable_part.h"
 
+#include "core/time/steady_wait.h"
+
 void RecallablePart::opened()
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -20,7 +22,7 @@ bool RecallablePart::take_back(std::chrono::milliseconds limit)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     call_back_locked();
-    return closed_.wait_for(lock, limit, [this] { return state_ == State::Closed; });
+    return steady_wait(closed_, lock, limit, [this] { return state_ == State::Closed; });
 }
 
 bool RecallablePart::is_closed()
