@@ -58,6 +58,6 @@ private:
     lv_obj_t *field_ = nullptr;
     bool is_in_mode_ = true;                    /* as if a mode were open: the first back leaves it */
     BackgroundWork work_{ std::chrono::milliseconds(500) };
-    SubPage sub_page_{ [this] { probe_.note("page left"); } };
+    SubPage sub_page_;
     OwnedTimer refresh_;                        /* last, so it goes before what it reads */
 };
