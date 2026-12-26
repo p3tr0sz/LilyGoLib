@@ -8,13 +8,14 @@
 // It creates and removes /sd/ui-test on the server.
 // Not in run_checks.sh: needs the mock watch or a simulator, and Google Chrome.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fetchWithin, NoAnswer } from './fetch_within.mjs';
+import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
 import { testPauses } from './web_ui_test_pauses.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
@@ -22,8 +23,6 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const BASE = opt('--url', 'http://localhost:5620').replace(/\/$/, '');
 const SHOTS = opt('--png-dir');
-const CHROME = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
-  .find((p) => existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0, failed = 0;
 const check = (name, ok, detail) => {
@@ -31,18 +30,21 @@ const check = (name, ok, detail) => {
   else { failed++; console.log(`  FAIL  ${name}${detail !== undefined ? `  -> ${JSON.stringify(detail)}` : ''}`); }
 };
 
+const STARTS_MS = 30000, ANSWERS_MS = 30000;       // an answer takes up to 50 ms; the rest is for a busy computer
+const ask = (path, options) => fetchWithin(ANSWERS_MS, BASE + path, options);
+
 // ---- wait for the server (the simulator takes a few seconds to start)
-for (let i = 0; ; i++) {
-  try { if ((await fetch(`${BASE}/api/caps`)).ok) break; } catch {}
-  if (i >= 60) { console.log(`no server at ${BASE}`); process.exit(2); }
-  await sleep(500);
+for (const end = Date.now() + STARTS_MS; ; await sleep(500)) {
+  const left = end - Date.now();
+  if (left <= 0) { console.log(`no server at ${BASE}`); process.exit(2); }
+  try { if ((await fetchWithin(left, `${BASE}/api/caps`)).ok) break; } catch {}
 }
 
 // ---- a session for direct API calls (seeding and outside changes)
-const pin = (await (await fetch(`${BASE}/api/_dev/pin`)).json()).pin;
-const pr = await fetch(`${BASE}/api/auth/pair`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) });
+const pin = (await (await ask('/api/_dev/pin')).json()).pin;
+const pr = await ask('/api/auth/pair', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin }) });
 const cookie = (pr.headers.get('set-cookie') || '').split(';')[0];
-const call = (method, path, body, raw) => fetch(BASE + path, {
+const call = (method, path, body, raw) => ask(path, {
   method, headers: { cookie, ...(raw ? {} : { 'content-type': 'application/json' }) }, body: raw ? body : body && JSON.stringify(body),
 });
 await call('POST', '/api/_dev/sd', { present: true });
@@ -50,36 +52,18 @@ await call('DELETE', '/api/files?path=%2Fsd%2Fui-test&recursive=1');
 await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fnotes%2Ftodo.txt', 'Shopping: milk, bread', true);
 await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fsettings.json', '{"a":1,"b":[1,2]}', true);
 
+const hadDesktop = (await call('GET', '/api/files/content?path=%2Fsd%2Fweb%2Fmanifest.json')).ok;
+const hadData = (await call('GET', '/api/files?path=%2Fsd%2Fdata')).ok;
+const made = [];          // files the P4 checks leave on the card, removed at the end
+
 // ---- Chrome
-const profile = mkdtempSync(join(tmpdir(), 'web-ui-test-'));
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-  '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
-let wsUrl;
-for (let i = 0; i < 300 && !wsUrl; i++) {
-  await sleep(100);
-  try {
-    const [port, path] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    if (port && path) wsUrl = `ws://127.0.0.1:${port}${path}`;
-  } catch {}
-}
-if (!wsUrl) { chrome.kill(); console.log('Chrome did not start'); process.exit(2); }
-const ws = new WebSocket(wsUrl);
-await new Promise((r) => { ws.onopen = r; });
-let id = 0;
-const pending = new Map();
 const errors = [];
-ws.onmessage = (e) => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-  else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description?.split('\n')[0]);
-  else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+const onEvent = ({ method, params }) => {
+  if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description?.split('\n')[0]);
+  else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description).join(' '));
 };
-const send = (method, params = {}, sessionId) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
-const { result: { targetId } } = await send('Target.createTarget', { url: 'about:blank' });
-const { result: { sessionId } } = await send('Target.attachToTarget', { targetId, flatten: true });
-const S = (m, p) => send(m, p, sessionId);
-await S('Runtime.enable');
-await S('Page.enable');
+const chrome = await HeadlessChrome.start({ onEvent }).catch((e) => { console.log(e.message); process.exit(2); });
+const S = (method, params) => chrome.send(method, params);
 
 const js = async (expr) => {
   const r = await S('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
@@ -89,7 +73,7 @@ const js = async (expr) => {
 const waitFor = async (expr, ms = 4000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    try { if (await js(`return !!(${expr});`)) return true; } catch {}
+    try { if (await js(`return !!(${expr});`)) return true; } catch (e) { if (e instanceof ChromeIsGone) throw e; }
     await sleep(100);
   }
   return false;
@@ -141,9 +125,6 @@ const go = async (hash = '') => {
   await js(PAGE);
 };
 
-const hadDesktop = (await call('GET', '/api/files/content?path=%2Fsd%2Fweb%2Fmanifest.json')).ok;
-const hadData = (await call('GET', '/api/files?path=%2Fsd%2Fdata')).ok;
-const made = [];          // files the P4 checks leave on the card, removed at the end
 try {
   console.log(`web desktop UI test: ${BASE}`);
 
@@ -183,7 +164,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   await click('#pairBtn', '', `document.getElementById('pin').value = ${JSON.stringify(pin)};`);
   check('rescue page pairs and shows the installer', await waitFor('!document.getElementById("install").hidden && !document.getElementById("pickBtn").disabled'));
 
-  const watchInstalls = (await (await fetch(`${BASE}/api/caps`)).json()).caps.includes('desktop.install');
+  const watchInstalls = (await (await ask('/api/caps')).json()).caps.includes('desktop.install');
   if (watchInstalls) {
     check('rescue page offers the watch\'s own installer', await waitFor('!document.getElementById("auto").hidden && /Download and install \\d/.test(document.getElementById("dlBtn").textContent)', 5000));
   }
@@ -474,7 +455,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
 
 
   // ---- tools (P4): each app against the fake hardware
-  const capsNow = (await (await fetch(`${BASE}/api/caps`)).json()).caps;
+  const capsNow = (await (await ask('/api/caps')).json()).caps;
   const has = (c) => capsNow.includes(c);
   const listNames = async (dir) => ((await (await call('GET', `/api/files?path=${encodeURIComponent(dir)}`)).json().catch(() => ({}))).entries || []).map((e) => e.name);
   await call('POST', '/api/_dev/app', { name: '' });
@@ -721,7 +702,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('commit is disabled before an upload', await waitFor('$t(".ota .btn", "Reboot into new firmware")?.disabled === true'));
     // Upload a fake image straight through the API (a DataTransfer file is awkward in CDP).
     const img = Buffer.concat([Buffer.from([0xe9]), Buffer.alloc(2048)]);
-    const up = await fetch(`${BASE}/api/ota/upload`, { method: 'POST', headers: { cookie }, body: img });
+    const up = await ask('/api/ota/upload', { method: 'POST', headers: { cookie }, body: img });
     check('upload accepts a valid image', up.status === 200, up.status);
     check('state becomes ready (via event)', await waitFor('$t(".ota .btn", "Reboot into new firmware")?.disabled === false', 4000));
     await shot('21-ota');
@@ -957,21 +938,25 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   failed++;
   console.log(`  FAIL  ${e.message}`);
 } finally {
-  await call('DELETE', '/api/files?path=%2Fsd%2Fui-test&recursive=1').catch(() => {});
-  for (const p of made) await call('DELETE', `/api/files?path=${encodeURIComponent(p)}&recursive=1`).catch(() => {});
-  await call('POST', '/api/_dev/app', { name: '' }).catch(() => {});
-  await call('POST', '/api/_dev/hid', { available: false }).catch(() => {});
-  await call('POST', '/api/link/enable', { on: false }).catch(() => {});
-  // Leave the card as it was: remove only what the test put there.
-  if (!hadDesktop) await call('DELETE', '/api/files?path=%2Fsd%2Fweb&recursive=1').catch(() => {});
-  if (!hadData) await call('DELETE', '/api/files?path=%2Fsd%2Fdata&recursive=1').catch(() => {});
-  await call('PATCH', '/api/settings', { brightness: 60 }).catch(() => {});
-  await call('POST', '/api/_dev/theme', { preset: 0 }).catch(() => {});
-  await call('POST', '/api/auth/logout', {}).catch(() => {});
-  ws.close();
-  chrome.kill();
-  await sleep(300);
-  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  await chrome.stop();                     // first, as a watch that hangs holds up the rest
+  const remove = (path) => ['DELETE', `/api/files?path=${encodeURIComponent(path)}&recursive=1`];
+  const tidyUp = [
+    ...['/sd/ui-test', ...made].map(remove),
+    ['POST', '/api/_dev/app', { name: '' }],
+    ['POST', '/api/_dev/hid', { available: false }],
+    ['POST', '/api/link/enable', { on: false }],
+    // Leave the card as it was: remove only what the test put there.
+    ...[...(hadDesktop ? [] : ['/sd/web']), ...(hadData ? [] : ['/sd/data'])].map(remove),
+    ['PATCH', '/api/settings', { brightness: 60 }],
+    ['POST', '/api/_dev/theme', { preset: 0 }],
+    ['POST', '/api/auth/logout', {}],
+  ];
+  try {
+    for (const request of tidyUp) await call(...request).catch((e) => { if (e instanceof NoAnswer) throw e; });
+  } catch (e) {                            // it will not answer the next one either
+    failed++;
+    console.log(`  FAIL  what the test changed is still there: ${e.message}`);
+  }
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

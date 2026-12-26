@@ -1,0 +1,89 @@
+# Inventory: Vibration (`vibration`)
+
+Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. `V` = `ui_vibration.cpp` (110 lines).
+
+## 1. Files
+
+| What | Where |
+|---|---|
+| Whole app | V |
+| Chosen effect, saved | `hal_interface.cpp:33-35`, :50, :75, :143-149, :403, :579, :638, :2391-2393 (at start), :4914-4930; `hal_interface.h:1266-1270` |
+| Vibrating, used by the whole firmware | `hal_interface.cpp:2313-2323`, :4868-4912; `hal_interface.h:1250-1280` |
+| Driver | `src/LilyGoWatchUltra.cpp:363-381`; the same functions for the other boards |
+| Row that opens a level page | `ui_watch_pages.cpp:1202-1391` |
+| Switch "Vibration" in Settings (not this app) | `ui_sys.cpp:1089-1106`, `hal_interface.cpp:2586-2596` |
+| Description | `shell/old_apps/hardware_test_apps.cpp:37-46`, `shell/tests/app_table.h:212` |
+
+## 2. What a person notices
+
+Left out without a DRV2605 (`services/board/left_out.h:168`), and not listed when the chip does not answer (`board_has_vibration_motor()`,
+`services/board/hal/board.cpp:40`). Two looks, chosen by `FACTORY_WATCH_UI`:
+
+**Watch** (V:63-77)
+- Card "Tap feel": row "Effect  1 >" and a pill "Play". Under it, small and grey: "Taps use this effect. Settings > Vibration turns them off."
+- The row opens a page "Effect": minus, the number, plus, and a bar. Range 1 to 117. Minus and plus go in steps of 6 (116 / 20,
+  `ui_watch_pages.cpp:1251-1255`), so they do not reach every number; the bar does. Holding repeats.
+- The effect is taken and saved with each change. A tap on minus or plus vibrates with the new one (`ui_watch_pages.cpp:1274`); holding and the bar do not.
+- "Play" plays it once. With Settings > Vibration off it does nothing and says nothing (`hal_interface.cpp:4871-4873`).
+- A failed save is not shown: there is no status line here (V:17-26 finds no label).
+
+**Other boards** (V:79-96), pager and T-Watch S3
+- Card "DRV2605": "Driver  Online" (always, fixed text), "Selected  Effect 1", status "Ready", then "Saved" (accent), "Save failed" (warning) or "Playing" (stays until the next change).
+- Card "Effect": slider "Waveform" 1 to 117, row "Preview" with the button "Play". Card "Library": "Waveforms  1 - 117", "Storage  Persistent".
+
+Both: title "Vibration", back closes. **Saved:** `haptic_effect` in `settings.json`, flash and card; out of range reads as 1. Afterwards every tap
+vibration of the firmware uses it: 74 calls of `hw_feedback()` in 26 files, and the keyboard of the pager (:2363-2372).
+START, STOP, SUCCESS, FAILURE and ALERT have fixed effects 17, 27, 10, 12, 15 (:4892-4898) and do not change.
+
+In the simulator nothing vibrates, and the value is not saved by this app but with the next other setting (:4924-4929).
+
+## 3. What it holds
+
+- Static: 3 pointers, 12 bytes; the effect and the switch in the settings.
+- No timer, task, buffer or file of its own. The motor chip belongs to nobody; its power is switched off in light sleep and on again after (`src/LilyGoWatchUltra.cpp:769`, :831).
+- Each change writes the whole `settings.json` to flash and card on the UI thread, also at each step while the bar is dragged (V:28-34, `hw_config.cpp:139-151`).
+
+## 4. Web and others
+
+- No route of its own. `POST /api/notify` with `vibrate` uses TAP, FAILURE or ALERT by level (`web_tools_hw.cpp:84-90`), so level "info" vibrates with the chosen effect.
+- The effect is not in `GET/PATCH /api/settings` (`web_core.cpp:617-700`).
+
+## 5. Description under the contract
+
+`"vibration", "Vibration", "Test the vibration-motor patterns.", AppCategory::Tools, &img_tools`, `TitledPage`, `is_available = board_has_vibration_motor`, or never
+with `EXCLUDE_DRV2605`. No resources, no buffers, needed memory 0. The boards' two looks: two screens as in `apps/qr-code/qr_code_app.cpp`.
+
+## 6. Proposed split
+
+| Part | Content |
+|---|---|
+| Service `haptics` | `play(kind)`, chosen tap effect (get, set with result), on or off, muted while the display is off. Needed by the clock apps, `ui_kit`'s hold and the notifications too |
+| `domain/` | None. The range 1 to 117 belongs to the service |
+| `application/` | `TapFeel`: effect now, choose, play; says "Saved" or "Save failed" for the boards that show it |
+| `infrastructure/` | None, if the service exists |
+| `ui/` | `watch_screen`, `status_screen` |
+| `web/` | None |
+
+- `hw_feedback()` and `hw_haptic()` stay as thin calls to the service until the old apps are gone; nobody changes 74 places now.
+- Missing: the service; in `ui_kit` the action pill (`ui_create_card_action`), the secondary text colour and caption font (both with
+  `unit/ble-scanner`). `ui_create_card_slider` is in `cards.h` and becomes the level row on the watch by itself.
+
+## 7. Tests and faults
+
+Corner cases:
+- Effects 0, 1, 117, 118, 255; saved value missing or out of range; write refused (value is used, status "Save failed" on boards that show it)
+- Play while the switch is off, while muted, without a chip; two plays at once
+- `play(kind)` leaves the chosen effect as it was; ALERT comes through with the switch off, but not while muted
+- Same value again: no message, no second write. Closed with the level page open; opened again shows the saved value
+- Both looks at 1 and 117
+
+Faults of today:
+1. Dragging the bar or holding plus writes flash and card for each step. Wear, and the UI thread waits for it. How long: not measured.
+2. "Play" does nothing when Settings > Vibration is off; the note under it only hints at that.
+3. A failed save is not shown on the watch.
+4. The summary in the list and in Help says it tests the motor's patterns, the app chooses how a tap feels. "Driver Online" on other boards is fixed text.
+
+## 8. Screenshots
+
+- `vibration-0.png`: the watch's page with effect 1. Equal in both runs.
+- Missing: the level page "Effect", and the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).
