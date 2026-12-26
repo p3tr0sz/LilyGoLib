@@ -110,8 +110,7 @@ static void give_back_microphone(void)
 }
 
 /* UI thread: Recorder or Walkie Talkie opens, or the server stops. It waits for one read of the microphone, which
- * takes 20 ms. The watch's driver gives up after 100 ms, the codec's of other boards never: if the read does not end,
- * the app is refused, and the worker gives the part back when it does. */
+ * takes 20 ms, 100 ms at most by the driver. If it hangs, the app is refused and the worker gives the part back later. */
 static void microphone_let_go(void)
 {
     if (!s_microphone_hold.is_held()) return;
@@ -199,6 +198,28 @@ static bool record_into(FILE *f, uint32_t max_samples)
     return true;
 }
 
+static void make_parents(const std::string &host)
+{
+    web_plat_io_lock();
+    for (size_t i = 1; i < host.size(); i++) {
+        if (host[i] == '/') mkdir(host.substr(0, i).c_str(), 0775);
+    }
+    web_plat_io_unlock();
+}
+
+/* <host>.tmp in its folder, with room for the header. NULL: the card did not take it. */
+static FILE *create_file(const std::string &host)
+{
+    make_parents(host);
+    uint8_t hdr[WAV_HEADER];
+    wav_header(hdr, 0);
+    web_plat_io_lock();
+    FILE *f = fopen((host + ".tmp").c_str(), "wb");
+    if (f) fwrite(hdr, 1, sizeof(hdr), f);          /* a full card shows with the first sound */
+    web_plat_io_unlock();
+    return f;
+}
+
 /* Patch the header and move <host>.tmp into place (keep a partial take if it has sound). */
 static bool finish_file(FILE *f, const std::string &host, uint32_t bytes, bool keep)
 {
@@ -220,9 +241,10 @@ static bool finish_file(FILE *f, const std::string &host, uint32_t bytes, bool k
     return ok;
 }
 
+/* arg: the file to write, or NULL when it could not be created. */
 static void recorder_task(void *arg)
 {
-    (void)arg;
+    FILE *f = (FILE *)arg;
     std::string host, path;
     uint32_t max_samples;
     {
@@ -231,14 +253,7 @@ static void recorder_task(void *arg)
         path = s_rec.path;
         max_samples = s_rec.max_s * RATE;
     }
-    uint8_t hdr[WAV_HEADER];
-    wav_header(hdr, 0);
-    web_plat_io_lock();
-    FILE *f = fopen((host + ".tmp").c_str(), "wb");
-    bool ok = f && fwrite(hdr, 1, sizeof(hdr), f) == sizeof(hdr);
-    web_plat_io_unlock();
-
-    if (ok) ok = record_into(f, max_samples);
+    const bool ok = f && record_into(f, max_samples);
     s_microphone.call_back();
     web_ui_run(give_back_microphone, 0);        /* 0: the UI thread may be busy, and the file does not wait for it */
     uint32_t bytes = s_rec.samples * 2;
@@ -268,15 +283,6 @@ static std::string default_path(void)
     snprintf(b, sizeof(b), "/sd/data/recordings/rec-%04d%02d%02d-%02d%02d%02d.wav",
              t.tm_year + 1900, t.tm_mon + 1, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec);
     return b;
-}
-
-static void make_parents(const std::string &host)
-{
-    web_plat_io_lock();
-    for (size_t i = 1; i < host.size(); i++) {
-        if (host[i] == '/') mkdir(host.substr(0, i).c_str(), 0775);
-    }
-    web_plat_io_unlock();
 }
 
 /* ---------------------------------------------------------------- routes */
@@ -309,6 +315,15 @@ static bool take_microphone(web_req_t *r)
     return is_open;
 }
 
+/* The microphone was called back before anything was recorded. The app that wanted it may be closed again. */
+static void answer_called_back(web_req_t *r)
+{
+    tools_part_refusal_t refusal = {};
+    if (!tools_on_ui(r, [&] { tools_part_is_free(microphone_part, &refusal); })) return;
+    if (tools_part_busy(r, refusal) || tools_busy(r, PLAYERS)) return;
+    web_resp_error(r, 503, "busy", "the watch needed the microphone; try again");
+}
+
 static void start_route(web_req_t *r)
 {
     std::string path, host;
@@ -322,9 +337,15 @@ static void start_route(web_req_t *r)
         set_idle();
         return;
     }
-    make_parents(host);
+    FILE *file = create_file(host);             /* a slow card keeps no app waiting: nothing reads yet */
+    if (s_microphone.is_closed()) {
+        if (file) finish_file(file, host, 0, false);
+        set_idle();
+        answer_called_back(r);
+        return;
+    }
     set_recording(path, host, (uint32_t)max_s);
-    web_spawn(recorder_task, NULL);
+    web_spawn(recorder_task, file);
     web_plat_log("[web] recording to %s", path.c_str());
     web_events_publish("recorder", rec_json().c_str());
     std::string extra = "\"path\":";

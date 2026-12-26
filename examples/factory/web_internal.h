@@ -136,6 +136,10 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
 /* The board lock (services/board/board_lock.h) around one file I/O step. */
 void web_plat_io_lock(void);
 void web_plat_io_unlock(void);
+#ifndef ARDUINO
+/* Each such step takes this long from now on (/api/_dev/parts). */
+void web_plat_sim_slow_card(int ms);
+#endif
 
 /* ---------------------------------------------------------------- background jobs (web_workers.cpp) */
 /* Run fn(arg) on a worker task, off the caller's thread. At most a few workers exist at once: a

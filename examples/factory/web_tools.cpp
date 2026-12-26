@@ -97,6 +97,7 @@ bool web_tools_handle(web_req_t *r)
     }
     if (web_lifecycle_dev_handle(r)) return true;
     if (web_sample_app_dev_handle(r)) return true;
+    if (web_parts_dev_handle(r)) return true;
     if (web_memory_dev_handle(r)) return true;
 #endif
 #if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
