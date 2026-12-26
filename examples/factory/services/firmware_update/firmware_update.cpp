@@ -9,6 +9,7 @@ constexpr char TOO_LARGE[] = "the image does not fit the spare slot";
 constexpr char NOT_OPENED[] = "the spare slot could not be opened";
 constexpr char NOT_WRITTEN[] = "the flash could not be written";
 constexpr char CUT_SHORT[] = "the upload was cut short";
+constexpr char WATCH_BUSY[] = "the watch was busy; upload the image again";
 constexpr char NOT_VERIFIED[] = "the image did not verify";
 constexpr char NOT_CHOSEN[] = "the other firmware could not be chosen; the watch keeps the one it runs";
 constexpr char NOT_CERTAIN[] = "it is not certain which firmware starts next; do not restart the watch, try again";
@@ -66,12 +67,12 @@ bool FirmwareUpdate::finish()
     return true;
 }
 
-void FirmwareUpdate::cut_off()
+void FirmwareUpdate::cut_off(UploadCut why)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (state_ != UpdateState::Writing) return;
     slots_.abort();
-    fail(CUT_SHORT);
+    fail(why == UploadCut::WatchBusy ? WATCH_BUSY : CUT_SHORT);
 }
 
 SlotChange FirmwareUpdate::commit()

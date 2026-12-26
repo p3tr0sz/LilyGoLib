@@ -88,7 +88,7 @@ TEST(firmware_upload_that_is_too_short_or_cut_off_is_closed_and_cannot_be_commit
     Watch cut_off;
     cut_off.begin();
     cut_off.write(SIZE / 2);
-    cut_off.update.cut_off();
+    cut_off.update.cut_off(UploadCut::ConnectionLost);
     for (Watch *watch : { &too_short, &cut_off }) {
         EXPECT_TRUE(watch->state() == UpdateState::Failed);
         EXPECT_EQ(watch->error(), "the upload was cut short");
@@ -98,13 +98,24 @@ TEST(firmware_upload_that_is_too_short_or_cut_off_is_closed_and_cannot_be_commit
     }
 }
 
+TEST(firmware_upload_a_busy_watch_gives_up_says_so_and_can_be_repeated)
+{
+    Watch watch;
+    watch.begin();
+    watch.update.cut_off(UploadCut::WatchBusy);
+    EXPECT_TRUE(watch.state() == UpdateState::Failed);
+    EXPECT_EQ(watch.error(), "the watch was busy; upload the image again");
+    EXPECT_EQ(watch.slots.log, "open abort ");
+    EXPECT_TRUE(watch.upload());
+}
+
 TEST(firmware_upload_that_ends_with_its_connection_is_cut_off_only_once)
 {
     Watch watch;
-    watch.update.cut_off();
+    watch.update.cut_off(UploadCut::ConnectionLost);
     EXPECT_TRUE(watch.state() == UpdateState::Idle);
     watch.upload();
-    watch.update.cut_off();
+    watch.update.cut_off(UploadCut::ConnectionLost);
     EXPECT_TRUE(watch.state() == UpdateState::Ready);
 }
 
@@ -270,7 +281,7 @@ TEST(firmware_does_not_roll_back_to_an_upload_also_after_a_restart)
     Watch watch;
     watch.begin();
     EXPECT_FALSE(watch.can_roll_back());
-    watch.update.cut_off();
+    watch.update.cut_off(UploadCut::ConnectionLost);
     EXPECT_FALSE(watch.can_roll_back());
     watch.upload();
     EXPECT_TRUE(watch.update.roll_back() == SlotChange::NothingThere);

@@ -33,6 +33,8 @@ enum class UpdateStart : uint8_t {
     Refused,        /* by the flash */
 };
 
+enum class UploadCut : uint8_t { ConnectionLost, WatchBusy };
+
 enum class SlotChange : uint8_t { Done, NothingThere, Refused };
 
 struct FirmwareUpdateStatus {
@@ -55,8 +57,8 @@ public:
     bool write(const uint8_t *data, size_t length);
     /* Fewer bytes than announced are a failure too. */
     bool finish();
-    /* The rest does not come. Nothing happens if no upload is being written. */
-    void cut_off();
+    /* The rest does not come, or cannot be written. Nothing happens if no upload is being written. */
+    void cut_off(UploadCut why);
 
     SlotChange commit();
     SlotChange roll_back();

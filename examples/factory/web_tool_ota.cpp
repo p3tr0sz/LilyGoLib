@@ -75,18 +75,20 @@ static bool begin(web_req_t *r, size_t size, uint8_t first_byte)
     return false;
 }
 
-/* The first `length` bytes are in `piece` already. Returns when the body or the update has ended. */
-static void write_body(web_req_t *r, uint8_t *piece, int length)
+/* The first `length` bytes are in `piece` already. Returns when the body or the update has ended; false: the UI thread was
+ * too busy to write. */
+static bool write_body(web_req_t *r, uint8_t *piece, int length)
 {
     uint32_t last_event = tools_now_ms();
     for (; length > 0; length = r->read(r, reinterpret_cast<char *>(piece), PIECE)) {
         bool is_written = false;
-        web_ui_call([&] { is_written = firmware_update().write(piece, static_cast<size_t>(length)); });
-        if (!is_written) return;
+        if (!web_ui_call([&] { is_written = firmware_update().write(piece, static_cast<size_t>(length)); })) return false;
+        if (!is_written) return true;
         if (tools_now_ms() - last_event < EVENT_EVERY_MS) continue;
         last_event = tools_now_ms();
         publish();
     }
+    return true;
 }
 
 static void upload_route(web_req_t *r)
@@ -104,10 +106,13 @@ static void upload_route(web_req_t *r)
     }
     if (!begin(r, static_cast<size_t>(r->content_length), piece[0])) return;
     publish();
-    write_body(r, piece.get(), length);
     bool is_ready = false;
-    web_ui_call([&] { is_ready = firmware_update().finish(); });
-    firmware_update().cut_off();        /* only if it is still open: the UI thread was busy, or the body too short */
+    if (!write_body(r, piece.get(), length) || !web_ui_call([&] { is_ready = firmware_update().finish(); })) {
+        firmware_update().cut_off(UploadCut::WatchBusy);
+        publish();
+        web_resp_error(r, 503, "busy", reason("").c_str());
+        return;
+    }
     publish();
     if (!is_ready) {
         web_resp_error(r, 400, "bad_image", reason("the image did not verify").c_str());

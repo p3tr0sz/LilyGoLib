@@ -694,7 +694,7 @@ if (caps.includes('wifi.tools')) {
     Array.isArray(r.json.aps), r.json);
 }
 
-if (caps.includes('ota')) await testFirmwareUpdate({ call, check, isWatch: !DEV });
+if (caps.includes('ota')) await testFirmwareUpdate({ call, check, base: BASE, cookie, isWatch: !DEV });
 
 // ---- scripting engine (web_tool_script.cpp; shares term_exec and the /sd sandbox) ----
 console.log('scripting');

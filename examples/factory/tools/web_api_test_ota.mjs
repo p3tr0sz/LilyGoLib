@@ -1,6 +1,10 @@
 // The part of web_api_test.mjs about the firmware update. It commits, so against a watch it is skipped: that would start what
 // it uploaded. On the mock and the simulator a restart only changes the names of the two slots.
-export async function testFirmwareUpdate({ call, check, isWatch }) {
+//
+// It ends at once when an update is under way: an upload that waits for its commit is somebody's, and must not be started by a test.
+import { openRequest } from './web_api_test_server_stop.mjs';
+
+export async function testFirmwareUpdate({ call, check, base, cookie, isWatch }) {
   console.log('ota');
   const status = async () => (await call('GET', '/api/ota')).json;
   const upload = (bytes) => call('POST', '/api/ota/upload', bytes, { raw: true });
@@ -10,7 +14,11 @@ export async function testFirmwareUpdate({ call, check, isWatch }) {
 
   const first = await status();
   check('GET /api/ota', typeof first?.slot === 'string' && typeof first.other_slot === 'string' && first.slot !== first.other_slot &&
-    first.state === 'idle' && typeof first.can_rollback === 'boolean' && first.progress, first);
+    ['idle', 'writing', 'ready', 'error'].includes(first.state) && typeof first.can_rollback === 'boolean' && first.progress, first);
+  if (first?.state !== 'idle') {
+    if (!isWatch) check('ota: no update is under way', false, first);
+    return console.log(`ota: an update is under way (${first?.state}) — the rest is skipped, so that nothing is started`);
+  }
   check('ota commit with nothing uploaded: 409', (await post('commit')).status === 409);
   let r = await upload(Buffer.from('PK this is an archive'));
   let s = await status();
@@ -28,6 +36,25 @@ export async function testFirmwareUpdate({ call, check, isWatch }) {
   check('ota upload a too-small image: 400 bad_image', r.status === 400 && r.json?.error === 'bad_image' && s.state === 'error', { r: r.json, s });
   check('...it cannot be committed: 409', (await post('commit')).status === 409);
 
+  const makeBusy = async (ms) => (await call('POST', '/api/_dev/ui-busy', { ms })).status === 200;
+  const uploadToABusyWatch = async () => {
+    const slow = openRequest(base, 'POST', '/api/ota/upload', { cookie, 'content-length': 8192 }, () => {});
+    slow.write(image(4096));
+    await until((now) => now.state === 'writing');
+    await makeBusy(4000);
+    slow.write(Buffer.alloc(4096));
+    slow.end();
+    return slow.ended;
+  };
+  const canBeBusy = await makeBusy(1);
+  if (canBeBusy) {
+    const { status: answer } = await uploadToABusyWatch();
+    s = await status();
+    check('ota upload while the watch is busy: 503, and the image is not called bad',
+      answer === 503 && s.state === 'error' && /busy/.test(s.error), { answer, s });
+    check('...it cannot be committed either: 409', (await post('commit')).status === 409);
+  } else console.log('ota on a busy watch: /api/_dev/ui-busy absent (mock) — skipped');
+
   check('ota re-upload to ready', (await upload(image(4096))).status === 200 && (await status()).state === 'ready');
   if ((await call('POST', '/api/_dev/refuse', { resource: 'Firmware slot' })).status === 200) {
     r = await post('commit');
@@ -35,6 +62,13 @@ export async function testFirmwareUpdate({ call, check, isWatch }) {
     s = await status();
     check('a commit the flash refuses says so, and the watch does not restart',
       r.status === 500 && /keeps the one it runs/.test(r.json?.message) && s.slot === first.slot && s.state === 'ready' && s.error, { r: r.json, s });
+  }
+  if (canBeBusy) {
+    await makeBusy(4000);
+    r = await post('commit');
+    s = await status();
+    check('ota commit while the watch is busy: 503, and it can be tried again',
+      r.status === 503 && r.json?.error === 'busy' && s.state === 'ready' && s.slot === first.slot, { r: r.json, s });
   }
   r = await post('commit');
   s = await until((now) => now.slot === first.other_slot);
