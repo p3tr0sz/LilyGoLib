@@ -296,7 +296,6 @@ describes the part.
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
-| `services/haptics/` (B3 in section 7 there) | Vibration stays an old app |
 | The log line for a closing over 0.5 s (2) | Nothing measures it |
 | `installed` in `AppContext`; button events, `services/display/`, ending the watch through the shell (9) | Help, Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |

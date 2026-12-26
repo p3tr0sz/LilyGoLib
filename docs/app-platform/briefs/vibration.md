@@ -1,6 +1,6 @@
 # Inventory: Vibration (`vibration`)
 
-Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. `V` = `ui_vibration.cpp` (110 lines).
+Read on 2026-12-26, `feat/app-platform` 9d3868c, before `services/haptics/` was built: the lines in `hal_interface.*` have moved since. Paths are below `examples/factory/`. `V` = `ui_vibration.cpp` (110 lines).
 
 ## 1. Files
 
@@ -67,15 +67,19 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
 | `ui/` | One screen, `vibration_screen`: card "Tap feel", row "Effect", pill "Play", the note. It uses the public header of `services/haptics/` itself |
 | `tests/lvgl/` | Works the screen with a service of the test, and closes it with `closes_properly<Screen>()`: just opened, after another effect, after "Play" |
 | `tests/vibration_screen_test.mjs` | For the level page, which `tests/lvgl/` does not have: `emulator_watch_ultra` closes it with back and not the app, the next back closes the app, and the simulator quits cleanly while it is open. As `apps/qr-code/tests/qr_code_screen_test.mjs` does with its list, and `apps/ble-scan/tests/ble_scanner_screen_test.mjs` when it quits |
+| The same test | It also takes over the cases of `review-tests/haptics/haptics_on_the_simulator.mjs`, because nothing tests the way of `services/haptics/` to `settings.json`: an effect is saved and there after a restart, a refused write is used and written along later, the switch in Settings, alert with the switch off. The simulator prints `[haptics] effect <n>`; `withWatchOn()` in `tools/fresh_watch.mjs` needs a way to read that |
 | `tests/no_screens.cpp` | Empty stand-ins for `create_vibration_screen()` and the function that returns the service |
 
 - No `domain/`, `application/`, `infrastructure/` or `web/`: there is nothing to calculate, no state beyond the widgets, and no route.
-- **`services/haptics/` is not built by the agent of this app.** It comes before from a unit of its own (B3 in
-  [`contract-review.md`](contract-review.md), section 7), and the agent starts when B1, B2 and `services/haptics/` are merged. That unit may change the haptics in
-  `hal_interface.cpp`: `hw_feedback()` and `hw_haptic()` then call the service, and stay until the old apps are gone; nobody changes 74 places now.
-- What the service offers: `play(kind)`, the chosen tap effect (get, set with result), on or off, muted while the display is off, and a way
-  to play although vibration is off in Settings. The range 1 to 117 belongs to it. The clock apps, `ui_kit`'s hold and the
-  notifications need it too.
+- **`services/haptics/` is built, by a unit of its own** (B3 in [`contract-review.md`](contract-review.md), section 7). The agent starts when
+  B1 and B2 are merged too. `hw_feedback()` and `hw_haptic()` call the service, and stay until the old apps are gone.
+- What this app uses of `services/haptics/haptics.h`, through a `Haptics &` that `create()` gets from `haptics()`:
+  - `tap_effect()`, and `choose_tap_effect(effect)`: false when it could not be saved; the effect is used all the same, and choosing it again tries again
+  - `FIRST_TAP_EFFECT` and `LAST_TAP_EFFECT`, 1 and 117, for the level row
+  - `play(Haptic::Tap)` for a tap on minus or plus, `play_tap_effect_although_off()` for "Play"; both are silent while the display is off
+- `Haptics` is an interface: the screen's test derives its own from it, which counts what is played and refuses to save.
+- For the test on the simulator: it prints `[haptics] effect 10` on its output for each vibration, and `choose_tap_effect()` writes `settings.json` there too.
+  Writing fails when `config/settings.json.tmp` in its flash folder is a folder.
 - "Play" vibrates even when vibration is off in Settings (decided by the user on 2026-12-26).
 - **The note** is "Taps use this effect. Settings > Vibration turns them off." on the Ultra. The S3 and the pager have no such setting
   (`ui_sys.cpp:1074`), so there it is only "Taps use this effect." `create()` picks the text, once, with `FACTORY_WATCH_UI` of
@@ -87,7 +91,7 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
 
 Corner cases (those of the service are tested in its own unit):
 - Effects 0, 1, 117, 118, 255; saved value missing or out of range; write refused (value is used)
-- Play while the switch is off (it vibrates), while muted, without a chip; two plays at once
+- Play while the switch is off (it vibrates), while muted, without a chip
 - `play(kind)` leaves the chosen effect as it was; ALERT comes through with the switch off, but not while muted
 - Same value again: no message, no second write. Closed with the level page open (only in the simulator, section 6); opened again shows the saved value
 - The screen at 1 and 117, on every board
@@ -101,4 +105,6 @@ Faults of today:
 ## 8. Screenshots
 
 - `vibration-0.png`: the watch's page with effect 1. Equal in both runs.
-- Missing: the level page "Effect", and the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).
+- `vibration-effect.png`, `-effect-plus`, `-effect-dragged`, `-after-effect`, `-played`: the level page, made with the old program and the steps in
+  `tools/app_screens/vibration.json`. Equal in two runs.
+- Missing: the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).

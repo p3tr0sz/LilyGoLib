@@ -75,7 +75,7 @@ done
 
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
         "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
-        "$ROOT"/services/{notifications,bluetooth_scan,background_scans}/tests/*_test.cpp
+        "$ROOT"/services/{notifications,bluetooth_scan,background_scans,haptics}/tests/*_test.cpp
         "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within,recallable_part,worker_state_threads}_test.cpp
         "$ROOT/core/lifecycle/tests/ui_job_queue_test.cpp"
         "$ROOT"/tools/lifecycle_test_web_{requests,server_stop,event_outbox}.cpp )
