@@ -58,7 +58,8 @@ async function testReport(call, check) {
 async function testBadHooks(set, check) {
   const bad = [{}, { free: 1000 }, { largest: 1000 }, { free: 1000, largest: 2000 }, { free: -1, largest: 0 },
     { free: 'x', largest: 1 }, { fail: {} }, { fail: { size: 10 } }, { fail: { size: -1, caps: 0 } }, { fail: 7 },
-    { settle_ms: 'soon' }, { settle_ms: 1e12 }, { psram: -1 }, { psram: 'x' }];
+    { settle_ms: 'soon' }, { settle_ms: 1e12 }, { psram: -1 }, { psram: 'x' }, { psram_largest: 1000 },
+    { psram: 1000, psram_largest: 2000 }, { psram: 1000, psram_largest: 'x' }, { psram: 1000, psram_largest: -1 }];
   const answers = [];
   for (const body of bad) answers.push((await set(body)).status);
   check('memory hook: missing or bad fields 400', answers.every((status) => status === 400), answers);
