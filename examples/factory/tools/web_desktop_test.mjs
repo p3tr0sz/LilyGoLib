@@ -3,9 +3,9 @@
 // from a ZIP on the card, and by downloading the ZIP the firmware pins. Runs against the simulator, with
 // the mock watch as the release server:
 //
-//   node web_mock_device.mjs --dev --dl /tmp/dl &                    (release server on :5620)
-//   TWATCH_SIM_WEB_PORT=8090 TWATCH_SIM_DESKTOP_URL=http://localhost:5620/dl <simulator> &
-//   node web_desktop_test.mjs --url http://localhost:8090 --release http://localhost:5620 --dl /tmp/dl
+//   node web_mock_device.mjs --dev --port 8286 --dl /tmp/dl &        (release server; use free ports of your own)
+//   TWATCH_SIM_WEB_PORT=8285 TWATCH_SIM_DESKTOP_URL=http://localhost:8286/dl <simulator> &
+//   node web_desktop_test.mjs --url http://localhost:8285 --release http://localhost:8286 --dl /tmp/dl
 //
 // It empties the simulated card's web/ and data/ and leaves the current desktop installed at the end.
 // Needs Node 18+ and python3 (it builds the ZIPs with web_build.py).
@@ -16,11 +16,12 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, copyFileSync, mkdirSync
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addressFrom } from './watch_address.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const BASE = opt('--url', 'http://localhost:8090').replace(/\/$/, '');
-const RELEASE = opt('--release', 'http://localhost:5620').replace(/\/$/, '');
+const BASE = addressFrom(args);
+const RELEASE = addressFrom(args, '--release');
 const DL = opt('--dl');
 if (!DL) { console.log('--dl <dir>: the folder the mock serves at /dl'); process.exit(2); }
 const TOOL = join(dirname(fileURLToPath(import.meta.url)), 'web_build.py');

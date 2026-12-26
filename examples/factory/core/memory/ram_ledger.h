@@ -48,6 +48,7 @@ public:
     /* Nothing is open and nothing is coming back: an app opened now is counted. */
     bool at_rest() const { return phase_ == Phase::kRest; }
 
+    uint32_t settle_ms() const { return settle_ms_; }
     void set_settle_ms(uint32_t settle_ms) { settle_ms_ = settle_ms; }
 
     /* In the order the apps were first seen. */

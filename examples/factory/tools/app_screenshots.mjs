@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodePng, encodePng } from './png_rgb.mjs';
+import { addressFrom } from './watch_address.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APPS = ['Airspace', 'Alarm', 'Authenticator', 'Automation', 'BLE HID', 'BLE Scanner', 'Beacon Spam',
@@ -100,8 +101,8 @@ async function runSteps(watch, dir, name, steps) {
 }
 
 async function take(dir) {
+  const watch = connect(addressFrom(process.argv));
   mkdirSync(dir, { recursive: true });
-  const watch = connect(option('--url', 'http://localhost:8191'));
   await watch.pair();
   const only = option('--app');
   for (const name of only ? [only] : APPS) {

@@ -3,10 +3,10 @@
  * @brief     Test hook that opens and closes apps over and over, for tools/soak_test.mjs (docs/web-api.md, Test
  *            hooks). Simulator and measuring builds (-D LILYGO_DISP_PERF) only.
  *
- *            POST /api/_dev/soak {apps: [names], times, open_ms} → starts; the answer is the same as GET's.
+ *            POST /api/_dev/soak {apps: [names], times, open_ms, settle_ms?} → starts; the answer is the same as GET's.
  *                                404 for an unknown name, 409 while one runs
  *                                {stop: true} → closes the open app and ends the run
- *            GET  /api/_dev/soak → {state, app, rounds_done, times, apps_done, apps, not_opened, plan: [names],
+ *            GET  /api/_dev/soak → {state, app, rounds_done, times, settle_ms, apps_done, apps, not_opened, plan: [names],
  *                                results: [as the apps of GET /api/memory, of this run], known: [names]}
  *
  *            It runs from a timer of its own and needs no browser: apps that use Bluetooth take Wi-Fi down.
@@ -40,6 +40,8 @@ public:
     }
     bool memory_at_rest() override { return memory_tracking::at_rest(); }
     AppRamRow ledger_row(const char *app) override { return memory_tracking::app_row(app); }
+    uint32_t settle_ms() override { return memory_tracking::settle_ms(); }
+    void set_settle_ms(uint32_t settle_ms) override { memory_tracking::set_settle_ms(settle_ms); }
 
     std::vector<std::string> app_names() override
     {
@@ -105,6 +107,7 @@ static std::string soak_json(const SoakStatus &soak)
     std::string j = std::string("{\"state\":\"") + state_name(soak.state) + "\",\"app\":";
     web_json_str(j, soak.app.c_str());
     return j + ",\"rounds_done\":" + tools_int(soak.rounds_done) + ",\"times\":" + tools_int(soak.plan.times) +
+           ",\"settle_ms\":" + tools_int(soak.plan.settle_ms.value_or(0)) +
            ",\"apps_done\":" + tools_int((long long)soak.apps_done) +
            ",\"apps\":" + tools_int((long long)soak.plan.apps.size()) +
            ",\"not_opened\":" + tools_int(soak.not_opened) + ",\"plan\":" + names_json(soak.plan.apps) +
@@ -124,10 +127,14 @@ static void answer(web_req_t *r, SoakReply reply, const SoakStatus &status)
 static bool read_plan(const std::string &body, SoakPlan &plan)
 {
     std::string apps;
-    double times = 0, open_ms = 0;
+    double times = 0, open_ms = 0, settle_ms = 0;
     if (!web_json_raw(body, "apps", apps) || !web_json_get_num(body, "times", &times) ||
             !web_json_get_num(body, "open_ms", &open_ms)) return false;
     if (times < 1 || times > 1000 || open_ms < 0 || open_ms > 600000) return false;
+    if (web_json_has(body, "settle_ms")) {
+        if (!web_json_get_num(body, "settle_ms", &settle_ms) || settle_ms < 0 || settle_ms > 60000) return false;
+        plan.settle_ms = (uint32_t)settle_ms;
+    }
     std::vector<std::string> items;
     web_json_array_items(apps, items);
     for (const std::string &item : items) {
@@ -158,7 +165,7 @@ static void post_soak(web_req_t *r)
     } else if (read_plan(body, plan)) {
         answer(r, desk_for(r).start(plan, status), status);
     } else {
-        web_resp_error(r, 400, "bad_request", "apps: names, times: 1-1000, open_ms: 0-600000");
+        web_resp_error(r, 400, "bad_request", "apps: names, times: 1-1000, open_ms: 0-600000, settle_ms: 0-60000 or left out");
     }
 }
 

@@ -6,7 +6,8 @@ tiers and you know *how* to cover it — and which slice only a physical T-Watch
 
 The three planes (see [web-dev.md](web-dev.md) and the dual-plane loop):
 
-- **Mock plane** — `node tools/web_mock_device.mjs --dev` + `node tools/web_api_test.mjs --dev-pin`.
+- **Mock plane** — `node tools/web_mock_device.mjs --dev --port 8285` + `node tools/web_api_test.mjs --url
+  http://localhost:8285 --dev-pin`.
   Fast, deterministic, no firmware build. Hardware is stubbed; everything *around* it is real.
 - **Sim plane** — `emulator_watch_ultra` (real `ui_*.cpp` + LVGL + task scheduler, fake hardware).
   Run the same `web_api_test.mjs --url http://localhost:8080 --dev-pin` against it.

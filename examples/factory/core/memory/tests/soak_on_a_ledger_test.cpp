@@ -35,6 +35,8 @@ struct RealLedgerWatch final : SoakActions {
     }
     bool memory_at_rest() override { return ledger.at_rest(); }
     AppRamRow ledger_row(const char *app) override { return ledger.row_of(app); }
+    uint32_t settle_ms() override { return ledger.settle_ms(); }
+    void set_settle_ms(uint32_t settle_ms) override { ledger.set_settle_ms(settle_ms); }
 };
 
 struct Bench {
@@ -86,6 +88,23 @@ TEST(soak_started_again_at_once_does_all_its_rounds_and_leaves_out_the_one_befor
     EXPECT_TRUE(b.run.state() == SoakState::kDone);
     const AppRamRow nfc = b.run.results()[0];
     EXPECT_TRUE(nfc.opens == 2 && nfc.counted == 2 && nfc.worst_free == 0);
+}
+
+TEST(soak_with_a_shorter_settling_is_done_sooner_and_counts_every_round)
+{
+    Bench b;
+    b.watch.leaks = { { "NFC", 700 } };
+    b.run.start({ { "NFC" }, 5, 100, 200 });
+    b.poll_for(3000);                                    /* with the usual 1000 ms it takes more than 5000 */
+    EXPECT_TRUE(b.run.state() == SoakState::kDone);
+    EXPECT_TRUE(b.run.results()[0].counted == 5 && b.run.results()[0].worst_free == -700);
+
+    b.watch.open("Timer");                               /* a person: settles as long as ever */
+    b.watch.close(0);
+    b.poll_for(900);
+    EXPECT_FALSE(b.watch.ledger.at_rest());
+    b.poll_for(300);
+    EXPECT_TRUE(b.watch.ledger.at_rest());
 }
 
 TEST(soak_with_an_app_twice_in_the_plan_has_one_result_for_it)

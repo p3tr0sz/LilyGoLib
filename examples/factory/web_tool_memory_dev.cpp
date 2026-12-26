@@ -58,7 +58,7 @@ static bool set_settle_ms(const std::string &body)
 {
     uint32_t settle_ms = 0;
     if (!read_count(body, "settle_ms", settle_ms)) return false;
-    web_ui_run([settle_ms] { memory_tracking::sim_set_settle_ms(settle_ms); });
+    web_ui_run([settle_ms] { memory_tracking::set_settle_ms(settle_ms); });
     return true;
 }
 

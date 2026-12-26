@@ -9,12 +9,13 @@ function lazyWatch() {
   let run = null;
   const known = ['Timer', 'Stopwatch'];
   const status = () => ({ state: 'idle', app: '', apps_done: 0, not_opened: 0, known, ...run });
-  const start = ({ apps, times, open_ms, stop }) => {
+  const start = ({ apps, times, open_ms, settle_ms = 300, stop }) => {
     if (stop) { run.state = 'stopped'; return 200; }
     if (!Array.isArray(apps) || !apps.length || !times || open_ms === undefined || typeof apps[0] !== 'string') return 400;
+    if (!(settle_ms >= 0 && settle_ms <= 60000) || settle_ms === null) return 400;
     if (!apps.every((app) => known.includes(app))) return 404;
     if (run?.state === 'waiting') return 409;
-    run = { state: 'waiting', plan: apps, times, app: apps[0], apps_done: 0, not_opened: 0 };
+    run = { state: 'waiting', plan: apps, times, settle_ms, app: apps[0], apps_done: 0, not_opened: 0 };
     return 200;
   };
   return async (method, path, body) => {
@@ -34,5 +35,5 @@ test('a run that opened nothing is one failed check with a reason, and the check
   await testSoak({ call: lazyWatch(), check: (name, ok, detail) => checks.push({ name, ok, detail }), until });
   assert.deepEqual(checks.filter(({ ok }) => !ok), [
     { name: 'soak: every round is counted, and nothing from before the run', ok: false, detail: 'no results: the run opened nothing' }]);
-  assert.equal(checks.at(-1).name, 'soak stops halfway and closes the app');
+  assert.equal(checks.at(-1).name, 'soak: the next run settles as usual again');
 });

@@ -3,7 +3,7 @@
 // or the real watch. Uses its own test folder (/sd/.api-test or /flash/.api-test) and removes it at the end.
 //
 // Usage:
-//   node web_api_test.mjs --url http://localhost:5620 --dev-pin       (mock: reads the PIN from /api/_dev/pin)
+//   node web_api_test.mjs --url http://localhost:<port> --dev-pin     (mock or simulator: reads the PIN from /api/_dev/pin)
 //   node web_api_test.mjs --url http://192.168.1.50 --pin 123456     (watch: PIN from its screen)
 //   --root flash   test file routes on the internal flash instead of the SD card
 // Needs Node 22+ (global WebSocket). Exit code 1 when a check fails.
@@ -16,10 +16,11 @@ import { testPauses } from './web_api_test_pauses.mjs';
 import { testQuietApp } from './web_api_test_quiet_app.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 import { blocksAtRest } from './left_behind.mjs';
+import { addressFrom } from './watch_address.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
-const BASE = opt('--url', 'http://localhost:5620').replace(/\/$/, '');
+const BASE = addressFrom(args);
 const ROOT = '/' + opt('--root', 'sd');
 const T = `${ROOT}/.api-test`;
 let PIN = opt('--pin', '');

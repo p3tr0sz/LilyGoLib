@@ -5,20 +5,23 @@ import { realClock } from './patient_request.mjs';
 const LOOK_EVERY_MS = 3000;
 const ENDED = ['done', 'stuck', 'stopped', 'idle'];
 const together = (apps) => [...apps].sort().join(', ');
+// An older build does not say how long it waits.
+const compared = ({ settle_ms }) => (settle_ms === undefined ? '' : `, memory compared ${settle_ms / 1000} s after each close`);
 
 // A run going on for the same apps is taken up: the answer to an earlier start may not have arrived, or the
 // script was stopped and started again.
 export async function startOrRejoin(watch, plan, say = console.log) {
   try {
-    await watch.post('/api/_dev/soak', plan);
-    say(`${plan.apps.length} apps, ${plan.times} times each`);
+    const started = await watch.post('/api/_dev/soak', plan);
+    say(`${plan.apps.length} apps, ${plan.times} times each${compared(started)}`);
   } catch (error) {
     if (error.status !== 409) throw error;
-    const { plan: going = [], times } = await watch.get('/api/_dev/soak');
+    const run = await watch.get('/api/_dev/soak');
+    const { plan: going = [], times } = run;
     if (together(going) !== together(plan.apps)) {
       throw new Error(`a run for other apps is going on (${together(going)}): wait for it, or end it with --stop`);
     }
-    say(`rejoined the run going on: ${going.length} apps, ${times} times each`);
+    say(`rejoined the run going on: ${going.length} apps, ${times} times each${compared(run)}`);
   }
 }
 
