@@ -175,14 +175,16 @@ static char s_scan_error[96] = "";
 static void scan_task(void *)
 {
     std::vector<web_hw_wifi_t> aps;
-    bool ok = web_hw_wifi_scan(aps);
-    {
-        std::lock_guard<std::mutex> lk(s_scan_mx);
-        if (ok) s_scan_targets = aps;
-        s_scan_running = false;
-        snprintf(s_scan_error, sizeof(s_scan_error), "%s", ok ? "" : "Wi-Fi scan failed; try again");
-    }
+    const bool ok = web_hw_wifi_scan(aps);
     tools_wifi_release(DEAUTH_RADIO_OWNER);
+    std::string error;
+    if (!ok) error = tools_scan_pause_reason();
+    if (!ok && error.empty()) error = "Wi-Fi scan failed; try again";
+
+    std::lock_guard<std::mutex> lk(s_scan_mx);
+    if (ok) s_scan_targets = aps;
+    s_scan_running = false;
+    snprintf(s_scan_error, sizeof(s_scan_error), "%s", error.c_str());
 }
 
 static int begin_scan(std::string &error)
@@ -584,7 +586,7 @@ static void stop_flood(web_req_t *r)
 
 static void scan_targets(web_req_t *r)
 {
-    if (tools_busy(r, APPS)) return;
+    if (tools_busy(r, APPS) || tools_scans_paused(r)) return;
     std::string error;
     int rc = begin_scan(error);
     if (rc) web_resp_error(r, rc, rc == 409 ? "conflict" : "busy", error.c_str());

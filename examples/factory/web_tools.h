@@ -120,6 +120,8 @@ const char *tools_holder(const char *const *ids);
 bool tools_busy(web_req_t *r, const char *const *ids);
 /* The same while the open app has paused the background scans (services/background_scans/). */
 bool tools_scans_paused(web_req_t *r);
+/* For the task of a scan that failed: "Close WiFi on the watch to use it here", or "" when no app has paused it. */
+std::string tools_scan_pause_reason(void);
 
 /* Why the desktop cannot use a part of the watch that one owner at a time uses (lifecycle/watch_parts.h). */
 typedef struct {
