@@ -14,6 +14,7 @@ import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
 import { testPauses } from './web_api_test_pauses.mjs';
 import { testQuietApp } from './web_api_test_quiet_app.mjs';
+import { testWifiApps } from './web_api_test_wifi_apps.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 import { blocksAtRest } from './left_behind.mjs';
 import { addressFrom } from './watch_address.mjs';
@@ -1568,13 +1569,15 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('closing Sentinel gives Bluetooth back', s?.app === '' && s.holders?.Bluetooth === 0 && wifiOf(s)?.hushes === 0, s);
 
   // Wi-Fi watch apps require Wi-Fi while open (wifi_app_resources): it runs, nothing pauses it.
-  for (const name of ['WiFi', 'WiFi Sniffer']) {
+  for (const [name, held] of [['WiFi', 'Paused services,Wi-Fi'], ['WiFi Sniffer', 'Wi-Fi']]) {
     r = await call('POST', '/api/_dev/launch', { name });
     check(`${name} opens requiring Wi-Fi`,
-      r.json?.app === name && r.json.held?.join() === 'Wi-Fi' && wifiOf(r.json)?.required === 1 && wifiOf(r.json).running === true, r.json);
+      r.json?.app === name && r.json.held?.join() === held && wifiOf(r.json)?.required === 1 && wifiOf(r.json).running === true, r.json);
     s = await closeApp();
     check(`closing ${name} gives the requirement back`, s?.app === '' && wifiOf(s)?.required === 0 && wifiOf(s).running === true, s);
   }
+
+  await testWifiApps({ call, check, waitFor, closeApp });
 
   // NFC: NFC and NFC Card hold the NFC front-end while open, the web reader while it scans. One
   // owner at a time, and the watch wins: an NFC app opening stops the desktop's scan. The last

@@ -19,9 +19,13 @@ extern resource_gate_t wifi_gate;
  * pauses it meanwhile. */
 extern const app_resource_t wifi_required;
 
-/* The list a Wi-Fi watch app puts in AppDescription::resources (WiFi, the Wi-Fi tools, Wardrive, the
- * Wi-Fi Security apps). */
+/* The list a Wi-Fi watch app puts in AppDescription::resources (the Wi-Fi tools, Wardrive, the Wi-Fi Security apps). */
 extern const app_resource_t *const wifi_app_resources[];
+
+/* The list of WiFi and WiFi Analyzer, which scan with the driver itself: it runs one scan at a time and keeps one result,
+ * and a scan for the web desktop would take theirs away. Not for an app that scans through services/background_scans/,
+ * as Wardrive does: it would pause itself. wifi_list_app_resources.cpp. */
+extern const app_resource_t *const wifi_list_app_resources[];
 
 /* The list of Net Radio: Wi-Fi and the speaker (watch_parts.h). net_radio_resources.cpp. */
 extern const app_resource_t *const net_radio_app_resources[];

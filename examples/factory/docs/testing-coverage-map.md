@@ -64,7 +64,8 @@ full runs. See the `web-testing-gotchas` memory.
   is logged). Covers light apps, BLE Scanner, Sentinel, the web BLE scan sharing the stack, busy
   refusals by the names the watch shows.
   `POST /api/_dev/pauses` opens the sample app so that it pauses services: the web desktop really leaves the network then,
-  and the test reads in the log what happened meanwhile (`web_api_test_quiet_app.mjs`).
+  and the test reads in the log what happened meanwhile (`web_api_test_quiet_app.mjs`). `web_api_test_wifi_apps.mjs` does it with
+  WiFi and WiFi Analyzer, which pause the background scans, and `wifi_apps_screen_test.mjs` looks whether they still list networks.
   **Caveat (2026-11-30):** `closeApp()` drives the back-swipe via `/api/input`; in a **headless SDL
   session** (cloud) the LVGL gesture detector doesn't fire, so the swipe never closes the app and
   this whole block fails as one cascade (~36). It's environmental, not a regression — needs a

@@ -11,6 +11,7 @@
 #include "../announced_pause.h"
 #include "../paused_services.h"
 #include "../platform/audio_pause.h"
+#include "../refusal_switch.h"
 #include "../resource_chain.h"
 #include "../watch_parts.h"
 #include "services/background_scans/background_scans.h"
@@ -19,8 +20,7 @@
 
 static bool pause_scans(const app_resource_t *self, resource_error_t *error)
 {
-    (void)self;
-    if (background_scans_pause()) return true;
+    if (!refusal_switch_take(self->name) && background_scans_pause()) return true;
     resource_error_set(error, "A scan for the web desktop is running. Try again.");
     return false;
 }
