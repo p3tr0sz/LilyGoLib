@@ -61,6 +61,7 @@ TEST(wifi_scan_whose_result_never_comes_has_failed_soon)
     EXPECT_TRUE(bench.scan() == WifiScanEnd::Failed);
     EXPECT_TRUE(bench.radio.time < milliseconds(10000));
     EXPECT_TRUE(bench.found.empty());
+    EXPECT_FALSE(bench.radio.is_scanning());                /* the next scan must not meet a busy driver */
 }
 
 TEST(wifi_scan_that_never_ends_has_failed_after_15_s_and_the_driver_is_stopped)
@@ -98,7 +99,7 @@ TEST(wifi_scan_the_driver_cuts_off_has_failed_and_is_not_one_without_networks)
     bench.radio.how = RadioScan::Interrupted;
     EXPECT_TRUE(bench.scan() == WifiScanEnd::Failed);
     EXPECT_TRUE(bench.found.empty());
-    EXPECT_EQ(bench.radio.log, "start forget ");
+    EXPECT_EQ(bench.radio.log, "start stop forget ");
 }
 
 TEST(wifi_scan_that_finds_nothing_is_complete)
@@ -134,6 +135,30 @@ TEST(wifi_scan_that_has_to_end_in_the_moment_of_its_end_is_stopped)
     bench.end_it_after(bench.radio.takes);
     EXPECT_TRUE(bench.scan() == WifiScanEnd::Stopped);
     EXPECT_TRUE(bench.found.empty());
+}
+
+/* Arduino has given the scan up, so no bit says that the driver goes on. */
+TEST(wifi_scan_that_arduino_gave_up_is_still_stopped_when_it_has_to_end)
+{
+    Bench bench;
+    bench.radio.takes = milliseconds(8000);
+    bench.radio.on_sleep = [&] { bench.radio.somebody_asks_for_the_result(); };
+    bench.end_it_after(milliseconds(6500));
+    EXPECT_TRUE(bench.scan() == WifiScanEnd::Stopped);
+    EXPECT_FALSE(bench.radio.is_scanning());
+}
+
+/* The end of a scan that was stopped may come after a few ms. Forgotten before it, it would pass for that of the next. */
+TEST(wifi_scan_that_arduino_gave_up_waits_for_the_driver_to_end_before_it_forgets)
+{
+    Bench bench;
+    bench.radio.takes = milliseconds(6550);
+    bench.radio.answers_to_stop = false;
+    bench.radio.on_sleep = [&] { bench.radio.somebody_asks_for_the_result(); };
+    bench.end_it_after(milliseconds(6500));
+    EXPECT_TRUE(bench.scan() == WifiScanEnd::Stopped);
+    EXPECT_FALSE(bench.radio.is_scanning());
+    EXPECT_TRUE(bench.radio.time < milliseconds(6700));
 }
 
 TEST(wifi_scan_joins_one_that_runs_and_leaves_its_result_to_whoever_started_it)

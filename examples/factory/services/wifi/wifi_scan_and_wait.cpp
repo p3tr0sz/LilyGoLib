@@ -29,12 +29,17 @@ WifiScanEnd wait_for_the_end(WifiScanRadio &radio, WifiScanClock &clock, const W
     return WifiScanEnd::Stopped;
 }
 
+bool is_over(RadioScan scan)
+{
+    return scan == RadioScan::Ended || scan == RadioScan::Interrupted;
+}
+
+/* Whatever look() says: after Arduino gave the scan up it is Unknown, and the driver goes on. */
 void stop(WifiScanRadio &radio, WifiScanClock &clock)
 {
-    if (radio.look() != RadioScan::Running) return;
     radio.stop();
     const milliseconds began = clock.now();
-    while (radio.look() == RadioScan::Running && clock.now() - began < LONGEST_STOP) clock.sleep(LOOK_AT_STOP_EVERY);
+    while (!is_over(radio.look()) && clock.now() - began < LONGEST_STOP) clock.sleep(LOOK_AT_STOP_EVERY);
 }
 
 }   // namespace

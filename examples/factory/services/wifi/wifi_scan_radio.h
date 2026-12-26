@@ -23,7 +23,7 @@ public:
     virtual RadioScan look() = 0;
     /* false: the driver refused. */
     virtual bool start() = 0;
-    /* Tells the driver to end the scan; look() says when it has. */
+    /* Tells the driver to end the scan, if one runs; look() says when it has. */
     virtual void stop() = 0;
     /* Adds the networks of a scan that has ended. */
     virtual void take(std::vector<WifiNetwork> &found) = 0;
