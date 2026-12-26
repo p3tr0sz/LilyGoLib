@@ -6,7 +6,8 @@ warning for it. The compiler does write every type, its scope and its place into
 read here: types in an unnamed namespace or in a function are known as such, and are free to have any name.
 
 Not found, though the linker mixes them up as well: two inline functions or variables of one name, two specialisations
-of a template of std::, and one header whose macros give a type another content in each file.
+of a template of std::, a typedef of an unnamed struct that is only used in containers, and one header whose macros give a
+type another content in each file.
 """
 import os
 import re
@@ -23,14 +24,24 @@ ENTRY = re.compile(rf"^(0x[0-9a-f]+):( +)DW_TAG_(compile_unit|namespace|subprogr
 ATTRIBUTE = re.compile(r'^ +DW_AT_(name|decl_file|decl_line|declaration|type)\s+\("?(.*?)"?\)$', re.M)
 
 
+def names_from_typedefs(entries):
+    """{address of a type: name}. typedef struct { ... } Name;  the struct has no name of its own, but the linker uses
+    this one. The value_type of a container of them is none: every container has one."""
+    names, namespaces = {}, []         # namespaces: (depth, name) of those the entry is in
+    for _, depth, tag, attributes in entries:
+        while namespaces and namespaces[-1][0] >= depth:
+            namespaces.pop()
+        if tag == "namespace":
+            namespaces.append((depth, attributes.get("name")))
+        elif tag == "typedef" and "type" in attributes and "std" not in (name for _, name in namespaces):
+            names.setdefault(attributes["type"].split()[0], attributes["name"])
+    return names
+
+
 def types_in(dump):
     """{"ns::Name": "file:line"} of the types other files can see."""
     entries = [(entry[1], len(entry[2]), entry[3], dict(ATTRIBUTE.findall(entry[4]))) for entry in ENTRY.finditer(dump)]
-    # typedef struct { ... } Name;  the struct has no name of its own, but the linker uses this one.
-    typedefs = {}
-    for _, _, tag, attributes in entries:
-        if tag == "typedef" and "type" in attributes:
-            typedefs.setdefault(attributes["type"].split()[0], attributes["name"])
+    typedefs = names_from_typedefs(entries)
     found, scopes = {}, []             # scopes: (depth, name) of what the entry is in; None: nobody else sees it
     for address, depth, tag, attributes in entries:
         while scopes and scopes[-1][0] >= depth:
