@@ -1411,7 +1411,8 @@ void hw_set_watch_lock_mode(uint8_t mode);
 watch_slot_setting_t hw_get_watch_face_slot(uint8_t index);
 void hw_set_watch_face_slot(uint8_t index, const watch_slot_setting_t &slot);
 
-/* Alarms of the watch Clock app, kept in spare settings bytes. */
+/* Alarms and lengths of the timer, as they are saved. Only services/clock/ uses these: ask clock_service().
+ * Setting one always writes settings.json; false: it was refused, or not written and holds until the restart. */
 #define WATCH_ALARM_COUNT       4
 
 typedef struct {
@@ -1423,7 +1424,7 @@ typedef struct {
 } watch_alarm_t;
 
 watch_alarm_t hw_get_watch_alarm(uint8_t index);
-void hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm);
+bool hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm);
 
 /* Custom timer lengths used last, newest first; 0 marks an empty slot. */
 #define WATCH_TIMER_RECENT_COUNT    3
@@ -1437,7 +1438,7 @@ void hw_set_watch_keyboard_accents(uint8_t language);
 bool hw_get_watch_haptics(void);
 void hw_set_watch_haptics(bool on);
 /* Puts `seconds` first; an equal entry further down moves up instead of repeating. */
-void hw_add_watch_timer_recent(uint32_t seconds);
+bool hw_add_watch_timer_recent(uint32_t seconds);
 
 /* Pedometer: the BHI260AP step counter on boards with USING_BHI260_SENSOR,
  * a fixed count on desktop. It runs only while enabled, to save power. */

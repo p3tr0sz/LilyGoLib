@@ -12,6 +12,7 @@
 #include "web_server.h"
 #include "services/board/board_lock.h"
 #include "core/lifecycle/refusal_switch.h"
+#include "services/clock/clock.h"
 #include "services/haptics/haptics.h"
 #include "services/wifi/wifi_station.h"
 #include <math.h>
@@ -2536,9 +2537,9 @@ watch_alarm_t hw_get_watch_alarm(uint8_t index)
     return alarm;
 }
 
-void hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm)
+bool hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm)
 {
-    if (index >= WATCH_ALARM_COUNT || alarm.hour > 23 || alarm.minute > 59) return;
+    if (index >= WATCH_ALARM_COUNT || alarm.hour > 23 || alarm.minute > 59) return false;
     uint8_t stored[4] = {0, 0, 0, 0};
     if (alarm.used) {
         stored[0] = WATCH_ALARM_USED | (alarm.enabled ? WATCH_ALARM_ENABLED : 0);
@@ -2546,9 +2547,8 @@ void hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm)
         stored[2] = alarm.minute;
         stored[3] = alarm.days & 0x7F;
     }
-    if (memcmp(app_settings.watch_alarms[index], stored, sizeof(stored)) == 0) return;
     memcpy(app_settings.watch_alarms[index], stored, sizeof(stored));
-    save_app_settings();
+    return save_app_settings();
 }
 
 uint8_t hw_get_watch_keyboard_accents(void)
@@ -2587,9 +2587,9 @@ uint32_t hw_get_watch_timer_recent(uint8_t index)
     return seconds <= WATCH_TIMER_MAX_SECONDS ? seconds : 0;
 }
 
-void hw_add_watch_timer_recent(uint32_t seconds)
+bool hw_add_watch_timer_recent(uint32_t seconds)
 {
-    if (seconds == 0 || seconds > WATCH_TIMER_MAX_SECONDS) return;
+    if (seconds == 0 || seconds > WATCH_TIMER_MAX_SECONDS) return false;
     uint32_t list[WATCH_TIMER_RECENT_COUNT];
     uint8_t count = 0;
     list[count++] = seconds;
@@ -2603,9 +2603,8 @@ void hw_add_watch_timer_recent(uint32_t seconds)
         stored[i][1] = (uint8_t)(list[i] >> 8);
         stored[i][2] = (uint8_t)(list[i] >> 16);
     }
-    if (memcmp(app_settings.watch_timer_recent, stored, sizeof(stored)) == 0) return;
     memcpy(app_settings.watch_timer_recent, stored, sizeof(stored));
-    save_app_settings();
+    return save_app_settings();
 }
 
 uint32_t hw_get_disp_timeout_ms()
@@ -2749,6 +2748,7 @@ bool hw_set_date_time(const struct tm &timeinfo)
     if (hw_get_device_online() & HW_RTC_ONLINE) {
         instance.rtc.setDateTime(next);
         instance.rtc.hwClockRead();
+        time_of_day_was_set();
         return true;
     }
 #endif
@@ -2756,9 +2756,12 @@ bool hw_set_date_time(const struct tm &timeinfo)
     struct timeval tv;
     tv.tv_sec = epoch;
     tv.tv_usec = 0;
-    return settimeofday(&tv, NULL) == 0;
+    if (settimeofday(&tv, NULL) != 0) return false;
+    time_of_day_was_set();
+    return true;
 #else
     desktop_clock_offset = epoch - time(NULL);
+    time_of_day_was_set();
     return true;
 #endif
 }
@@ -2771,6 +2774,7 @@ bool hw_write_rtc_from_system_time()
         return false;
     }
     instance.rtc.hwClockWrite();
+    time_of_day_was_set();
     return true;
 #else
     return false;
@@ -3041,6 +3045,7 @@ bool hw_get_gps_info(gps_params_t &param)
                 tv.tv_sec = utc_timestamp;
                 tv.tv_usec = 0;
                 bool system_clock_set = settimeofday(&tv, NULL) == 0;
+                time_of_day_was_set();
 #if FACTORY_HAS_RTC
                 /* Keep retrying RTC writes if the chip was temporarily offline. */
                 synced = rtc_online && system_clock_set;

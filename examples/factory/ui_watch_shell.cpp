@@ -12,6 +12,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "ring_wiring.h"
 #include "web_server.h"
 #include "shell/app_host.h"
 
@@ -351,7 +352,7 @@ static void screen_off(void)
 #ifdef ARDUINO
     hw_dec_brightness(0);
     /* A due alarm or timer wakes the watch so it can ring. */
-    hw_low_power_loop(watch_clock_next_wake_ms());
+    hw_low_power_loop(ring_next_wake_ms());
 #ifdef NO_ENTER_LIGHT_SLEEP
     pinMode(0, INPUT_PULLUP);
     while (digitalRead(0) == HIGH) {
@@ -556,7 +557,7 @@ void watch_shell_setup(lv_obj_t *tile)
     update_timer = lv_timer_create(update_timer_cb, WATCH_UPDATE_PERIOD_MS, NULL);
     view = WATCH_VIEW_FACE;
     watch_face_update();
-    watch_clock_init();
+    ring_page_start();
 }
 
 #endif /* FACTORY_WATCH_UI */

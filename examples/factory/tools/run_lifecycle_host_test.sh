@@ -30,7 +30,10 @@ echo "  ok   headers_of_core_and_services_fit_together"
 
 # The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
 # its description, and has its empty screens in tests/no_screens.cpp.
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+BLOCKS+=( "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+for SOURCE in "$ROOT"/shell/*.cpp; do       # the ring page draws with LVGL itself: run_lvgl_host_test.sh has it
+    if [ "$SOURCE" != "$ROOT/shell/ring_page.cpp" ]; then BLOCKS+=( "$SOURCE" ); fi
+done
 for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
     if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
 done
@@ -75,7 +78,7 @@ done
 
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
         "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
-        "$ROOT"/services/{notifications,bluetooth_scan,background_scans,haptics}/tests/*_test.cpp
+        "$ROOT"/services/{notifications,bluetooth_scan,background_scans,haptics,clock}/tests/*_test.cpp
         "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within,recallable_part,worker_state_threads}_test.cpp
         "$ROOT/core/lifecycle/tests/ui_job_queue_test.cpp"
         "$ROOT"/tools/lifecycle_test_web_{requests,server_stop,event_outbox}.cpp )

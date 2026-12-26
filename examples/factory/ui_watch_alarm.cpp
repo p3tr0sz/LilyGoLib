@@ -3,7 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * Alarm: the pages. The engine (ui_watch_clock.cpp) rings, also while the app is closed.
+ * Alarm: the pages. services/clock/ keeps the alarms and says when they ring, also while the app is closed.
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
@@ -14,6 +14,8 @@
 #define COLOR_DANGER            lv_color_hex(0xE5484D)
 
 using namespace watch_clock;
+
+static Alarms &alarms(void) { return clock_service().alarms; }
 
 /* ── Pages: NULL while not open ── */
 
@@ -59,6 +61,20 @@ static void repeat_name(char *out, size_t size, uint8_t days)
     }
 }
 
+static void toast_rings_in(size_t slot)
+{
+    const std::optional<uint32_t> seconds = alarms().rings_in_s(slot);
+    if (!seconds) return;
+    const uint32_t minutes = (*seconds + 59) / 60;
+    char buf[40];
+    if (minutes >= 60) {
+        lv_snprintf(buf, sizeof(buf), "Rings in %" LV_PRIu32 " h %" LV_PRIu32 " min", minutes / 60, minutes % 60);
+    } else {
+        lv_snprintf(buf, sizeof(buf), "Rings in %" LV_PRIu32 " min", minutes);
+    }
+    ui_toast(buf);
+}
+
 /* ── Alarm pages ── */
 
 static void alarm_list_refresh(void);
@@ -71,8 +87,8 @@ static void alarm_time_delete_cb(lv_event_t *e)
 
 static int free_alarm_slot(void)
 {
-    for (uint8_t i = 0; i < WATCH_ALARM_COUNT; ++i) {
-        if (!hw_get_watch_alarm(i).used) return i;
+    for (size_t i = 0; i < Alarms::SLOTS; ++i) {
+        if (!alarms().read(i)) return (int)i;
     }
     return -1;
 }
@@ -81,39 +97,39 @@ static void alarm_time_set_cb(lv_event_t *e)
 {
     if (!alarm_ui.wheel[0]) return;
     int index = alarm_ui.wheel_target;
-    watch_alarm_t a;
+    std::optional<Alarm> a;
     if (index < 0) {
         index = free_alarm_slot();
         if (index < 0) return;
-        a = {true, true, 7, 0, 0};
+        a = Alarm{};
     } else {
-        a = hw_get_watch_alarm(index);
+        a = alarms().read(index);
+        if (!a) return;
     }
-    a.hour = (uint8_t)lv_roller_get_selected(alarm_ui.wheel[0]);
-    a.minute = (uint8_t)lv_roller_get_selected(alarm_ui.wheel[1]);
-    a.enabled = true;   /* Picking a time means it should ring */
-    hw_set_watch_alarm(index, a);
+    a->hour = (uint8_t)lv_roller_get_selected(alarm_ui.wheel[0]);
+    a->minute = (uint8_t)lv_roller_get_selected(alarm_ui.wheel[1]);
+    a->is_on = true;    /* Picking a time means it should ring */
+    alarms().write(index, *a);
 
     if (alarm_ui.edit_time) {
-        lv_label_set_text_fmt(alarm_ui.edit_time, "%02d:%02d  " LV_SYMBOL_RIGHT, a.hour, a.minute);
+        lv_label_set_text_fmt(alarm_ui.edit_time, "%02d:%02d  " LV_SYMBOL_RIGHT, a->hour, a->minute);
     }
     alarm_list_refresh();
-    struct tm now;
-    hw_get_date_time(now);
-    toast_rings_in(alarm_seconds_until(a, now));
+    toast_rings_in(index);
     ui_pop_page(lv_obj_get_parent(lv_obj_get_parent(lv_event_get_current_target_obj(e))));
 }
 
 static void open_alarm_time_page(lv_obj_t *from, int index)
 {
     build_wheel_options();
-    watch_alarm_t a;
+    Alarm a;
     if (index >= 0) {
-        a = hw_get_watch_alarm(index);
+        a = alarms().read(index).value_or(a);
     } else {
         struct tm now;
         hw_get_date_time(now);
-        a = {false, true, (uint8_t)now.tm_hour, (uint8_t)now.tm_min, 0};
+        a.hour = (uint8_t)now.tm_hour;
+        a.minute = (uint8_t)now.tm_min;
     }
     alarm_ui.wheel_target = index;
     lv_obj_t *row;
@@ -134,15 +150,18 @@ static void alarm_add_cb(lv_event_t *e)
 static void edit_switch_cb(lv_event_t *e)
 {
     lv_obj_t *sw_obj = lv_event_get_target_obj(e);
-    watch_alarm_t a = hw_get_watch_alarm(alarm_ui.edit_index);
-    a.enabled = lv_obj_has_state(sw_obj, LV_STATE_CHECKED);
-    hw_set_watch_alarm(alarm_ui.edit_index, a);
+    std::optional<Alarm> a = alarms().read(alarm_ui.edit_index);
+    if (!a) return;
+    a->is_on = lv_obj_has_state(sw_obj, LV_STATE_CHECKED);
+    alarms().write(alarm_ui.edit_index, *a);
     alarm_list_refresh();
-    if (a.enabled) {
-        struct tm now;
-        hw_get_date_time(now);
-        toast_rings_in(alarm_seconds_until(a, now));
-    }
+    toast_rings_in(alarm_ui.edit_index);
+}
+
+static uint8_t edited_days(void)
+{
+    const std::optional<Alarm> a = alarms().read(alarm_ui.edit_index);
+    return a ? a->days : 0;
 }
 
 /* Repeat page: the presets as a radio list, then one switch per day. */
@@ -172,11 +191,12 @@ static void repeat_sync(uint8_t days)
 
 static void repeat_save(uint8_t days)
 {
-    watch_alarm_t a = hw_get_watch_alarm(alarm_ui.edit_index);
-    a.days = days & 0x7F;
-    hw_set_watch_alarm(alarm_ui.edit_index, a);
-    repeat_sync(a.days);
-    edit_repeat_label_update(a.days);
+    std::optional<Alarm> a = alarms().read(alarm_ui.edit_index);
+    if (!a) return;
+    a->days = days & 0x7F;
+    alarms().write(alarm_ui.edit_index, *a);
+    repeat_sync(a->days);
+    edit_repeat_label_update(a->days);
     alarm_list_refresh();
 }
 
@@ -190,7 +210,7 @@ static void repeat_day_cb(lv_event_t *e)
 {
     lv_obj_t *sw_obj = lv_event_get_target_obj(e);
     int d = (int)(intptr_t)lv_obj_get_user_data(sw_obj);
-    uint8_t days = hw_get_watch_alarm(alarm_ui.edit_index).days;
+    uint8_t days = edited_days();
     if (lv_obj_has_state(sw_obj, LV_STATE_CHECKED)) days |= (uint8_t)(1 << d);
     else days &= (uint8_t)~(1 << d);
     repeat_save(days);
@@ -215,7 +235,7 @@ static lv_obj_t *tappable_info_row(lv_obj_t *card, const char *icon, const char 
 
 static void edit_repeat_cb(lv_event_t *e)
 {
-    uint8_t days = hw_get_watch_alarm(alarm_ui.edit_index).days;
+    uint8_t days = edited_days();
     lv_obj_t *content = ui_push_page(lv_event_get_current_target_obj(e), "Repeat");
     lv_obj_add_event_cb(content, repeat_page_delete_cb, LV_EVENT_DELETE, NULL);
 
@@ -244,8 +264,7 @@ static void edit_time_cb(lv_event_t *e)
 
 static void edit_delete_cb(lv_event_t *e)
 {
-    watch_alarm_t empty = {false, false, 0, 0, 0};
-    hw_set_watch_alarm(alarm_ui.edit_index, empty);
+    alarms().remove(alarm_ui.edit_index);
     alarm_list_refresh();
     ui_toast("Alarm deleted");
     ui_pop_page(lv_obj_get_parent(lv_obj_get_parent(lv_event_get_current_target_obj(e))));
@@ -261,14 +280,14 @@ static void edit_page_delete_cb(lv_event_t *e)
 static void open_alarm_edit_cb(lv_event_t *e)
 {
     alarm_ui.edit_index = (int)(intptr_t)lv_event_get_user_data(e);
-    watch_alarm_t a = hw_get_watch_alarm(alarm_ui.edit_index);
+    const Alarm a = alarms().read(alarm_ui.edit_index).value_or(Alarm{});
     char title[12];
     lv_snprintf(title, sizeof(title), "%02d:%02d", a.hour, a.minute);
     lv_obj_t *content = ui_push_page(lv_event_get_current_target_obj(e), "Alarm");
     lv_obj_add_event_cb(content, edit_page_delete_cb, LV_EVENT_DELETE, NULL);
 
     lv_obj_t *card = ui_create_card(content, NULL);
-    ui_create_card_switch(card, LV_SYMBOL_BELL, "Alarm", a.enabled, edit_switch_cb);
+    ui_create_card_switch(card, LV_SYMBOL_BELL, "Alarm", a.is_on, edit_switch_cb);
     lv_obj_t *row = ui_create_card_info(card, LV_SYMBOL_EDIT, "Time", title);
     lv_obj_set_style_bg_color(row, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
@@ -292,7 +311,7 @@ static void open_alarm_edit_cb(lv_event_t *e)
 }
 
 /* "07:30   Weekdays    On" */
-static void alarm_row_create(lv_obj_t *parent, uint8_t index, const watch_alarm_t &a)
+static void alarm_row_create(lv_obj_t *parent, size_t index, const Alarm &a)
 {
     lv_obj_t *row = lv_obj_create(parent);
     lv_obj_add_style(row, &ui_styles.card, 0);
@@ -310,7 +329,7 @@ static void alarm_row_create(lv_obj_t *parent, uint8_t index, const watch_alarm_
     lv_obj_t *time = lv_label_create(row);
     lv_label_set_text_fmt(time, "%02d:%02d", a.hour, a.minute);
     lv_obj_set_style_text_font(time, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(time, a.enabled ? UI_COLOR_TEXT_PRIMARY : UI_COLOR_TEXT_SECONDARY, 0);
+    lv_obj_set_style_text_color(time, a.is_on ? UI_COLOR_TEXT_PRIMARY : UI_COLOR_TEXT_SECONDARY, 0);
 
     lv_obj_t *days = lv_label_create(row);
     char repeat[32];
@@ -322,9 +341,9 @@ static void alarm_row_create(lv_obj_t *parent, uint8_t index, const watch_alarm_
     lv_obj_set_flex_grow(days, 1);
 
     lv_obj_t *state = lv_label_create(row);
-    lv_label_set_text(state, a.enabled ? "On" : "Off");
+    lv_label_set_text(state, a.is_on ? "On" : "Off");
     lv_obj_set_style_text_font(state, &lv_font_montserrat_20, 0);
-    if (a.enabled) lv_obj_add_style(state, &ui_styles.accent_text, 0);
+    if (a.is_on) lv_obj_add_style(state, &ui_styles.accent_text, 0);
     else lv_obj_set_style_text_color(state, UI_COLOR_TEXT_SECONDARY, 0);
 }
 
@@ -333,10 +352,10 @@ static void alarm_list_refresh(void)
     if (!alarm_ui.list) return;
     lv_obj_clean(alarm_ui.list);
     int count = 0;
-    for (uint8_t i = 0; i < WATCH_ALARM_COUNT; ++i) {
-        watch_alarm_t a = hw_get_watch_alarm(i);
-        if (!a.used) continue;
-        alarm_row_create(alarm_ui.list, i, a);
+    for (size_t i = 0; i < Alarms::SLOTS; ++i) {
+        const std::optional<Alarm> a = alarms().read(i);
+        if (!a) continue;
+        alarm_row_create(alarm_ui.list, i, *a);
         ++count;
     }
     if (count == 0) {
@@ -346,7 +365,7 @@ static void alarm_list_refresh(void)
         lv_obj_set_style_text_color(empty, UI_COLOR_TEXT_SECONDARY, 0);
         lv_obj_set_style_pad_ver(empty, 48, 0);
     }
-    if (count >= WATCH_ALARM_COUNT) lv_obj_add_flag(alarm_ui.add_row, LV_OBJ_FLAG_HIDDEN);
+    if (count >= (int)Alarms::SLOTS) lv_obj_add_flag(alarm_ui.add_row, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(alarm_ui.add_row, LV_OBJ_FLAG_HIDDEN);
 }
 

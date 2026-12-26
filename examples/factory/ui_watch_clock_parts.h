@@ -3,10 +3,12 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * What Stopwatch, Timer and Alarm share: digits, buttons and wheels, opening and closing, and what the
- * engine (ui_watch_clock.cpp) and the pages know of each other. Include after ui_define.h.
+ * What the pages of Stopwatch, Timer and Alarm share: digits, buttons and wheels, opening and closing.
+ * What counts and rings is services/clock/. Include after ui_define.h.
  */
 #pragma once
+
+#include "services/clock/clock.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -52,24 +54,6 @@ lv_obj_t *wheel_colon(lv_obj_t *row);
 
 void clock_app_open(lv_obj_t *parent, void (*build)(lv_obj_t *));
 void clock_app_exit(lv_obj_t *parent);
-
-/* ── Engine and pages ── */
-
-typedef enum { TIMER_IDLE, TIMER_RUNNING, TIMER_PAUSED } timer_state_t;
-
-struct countdown_t {
-    timer_state_t state;
-    uint32_t duration_ms;   /* Length it was started with */
-    uint32_t end_tick;      /* TIMER_RUNNING: lv_tick when it ends */
-    uint32_t left_ms;       /* TIMER_PAUSED: time left */
-};
-extern countdown_t tmr;
-uint32_t timer_left_ms(void);
-void tmr_ui_show(void);     /* the page follows tmr, if it is open */
-
-/* Seconds from `now` until the alarm next rings, or -1 if it is off. */
-int32_t alarm_seconds_until(const watch_alarm_t &a, const struct tm &now);
-void toast_rings_in(int32_t seconds);
 
 }   // namespace watch_clock
 

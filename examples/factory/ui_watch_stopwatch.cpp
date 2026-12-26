@@ -3,7 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * Stopwatch: it runs on while the app is closed.
+ * Stopwatch: the page. It runs on in services/clock/ while the app is closed.
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
@@ -14,20 +14,11 @@ LV_FONT_DECLARE(font_alibaba_100);
 LV_IMAGE_DECLARE(img_watch_reset);
 LV_IMAGE_DECLARE(img_watch_lap);
 
-#define STOPWATCH_LAP_MAX       30
 #define STOPWATCH_REFRESH_MS    50
 
 using namespace watch_clock;
 
-/* ── Engine state: kept while the app is closed ── */
-
-static struct {
-    bool running;
-    uint32_t start_tick;    /* lv_tick when started or resumed */
-    uint32_t banked_ms;     /* Time counted before the last start */
-    uint8_t lap_count;
-    uint32_t laps[STOPWATCH_LAP_MAX];   /* Total time at each lap */
-} sw;
+static LapStopwatch &stopwatch(void) { return clock_service().stopwatch; }
 
 /* ── Pages: NULL while not open ── */
 
@@ -38,40 +29,15 @@ static struct {
     lv_obj_t *left_icon;    /* Lap flag or reset arrow */
     lv_obj_t *main_icon;    /* Play or pause */
     lv_obj_t *laps;         /* Card of lap rows */
-    uint8_t laps_shown;
+    size_t laps_shown;
     lv_timer_t *refresh;
 } sw_ui;
 
-static void format_stopwatch(char *out, size_t size, uint32_t ms)
+static void format_stopwatch(char *out, size_t size, uint64_t ms)
 {
     char hms[16];
-    format_hms(hms, sizeof(hms), ms / 1000);
-    lv_snprintf(out, size, "%s.%02" LV_PRIu32, hms, (ms / 10) % 100);
-}
-
-/* ── Stopwatch engine ── */
-
-static uint32_t stopwatch_ms(void)
-{
-    return sw.banked_ms + (sw.running ? lv_tick_elaps(sw.start_tick) : 0);
-}
-
-static void stopwatch_toggle(void)
-{
-    if (sw.running) {
-        sw.banked_ms = stopwatch_ms();
-        sw.running = false;
-    } else {
-        sw.start_tick = lv_tick_get();
-        sw.running = true;
-    }
-}
-
-static void stopwatch_reset(void)
-{
-    sw.running = false;
-    sw.banked_ms = 0;
-    sw.lap_count = 0;
+    format_hms(hms, sizeof(hms), (uint32_t)(ms / 1000));
+    lv_snprintf(out, size, "%s.%02" LV_PRIu32, hms, (uint32_t)(ms / 10 % 100));
 }
 
 /* ── Stopwatch page ── */
@@ -79,28 +45,31 @@ static void stopwatch_reset(void)
 static void sw_ui_update(void)
 {
     if (!sw_ui.time.box) return;
-    uint32_t ms = stopwatch_ms();
-    digits_set(&sw_ui.time, ms / 1000);
-    uint32_t cs = (ms / 10) % 100;
+    const uint64_t ms = stopwatch().elapsed_ms();
+    const bool running = stopwatch().is_running();
+    digits_set(&sw_ui.time, (uint32_t)(ms / 1000));
+    uint32_t cs = (uint32_t)(ms / 10 % 100);
     char tens[2] = {(char)('0' + cs / 10), 0};
     char ones[2] = {(char)('0' + cs % 10), 0};
     lv_label_set_text(sw_ui.hundredths[0], tens);
     lv_label_set_text(sw_ui.hundredths[1], ones);
-    lv_label_set_text(sw_ui.main_icon, sw.running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
-    lv_image_set_src(sw_ui.left_icon, sw.running || ms == 0 ? &img_watch_lap : &img_watch_reset);
+    lv_label_set_text(sw_ui.main_icon, running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    lv_image_set_src(sw_ui.left_icon, running || ms == 0 ? &img_watch_lap : &img_watch_reset);
     /* Nothing to lap or reset at zero; the icon dims with its button. */
-    lv_obj_set_state(sw_ui.left_btn, LV_STATE_DISABLED, !(sw.running || ms));
-    lv_obj_set_state(sw_ui.left_icon, LV_STATE_DISABLED, !(sw.running || ms));
+    lv_obj_set_state(sw_ui.left_btn, LV_STATE_DISABLED, !(running || ms));
+    lv_obj_set_state(sw_ui.left_icon, LV_STATE_DISABLED, !(running || ms));
 
-    if (sw_ui.laps_shown != sw.lap_count) {
-        sw_ui.laps_shown = sw.lap_count;
+    const size_t lap_count = stopwatch().lap_count();
+    if (sw_ui.laps_shown != lap_count) {
+        sw_ui.laps_shown = lap_count;
         lv_obj_clean(sw_ui.laps);
-        if (sw.lap_count) lv_obj_remove_flag(sw_ui.laps, LV_OBJ_FLAG_HIDDEN);
+        if (lap_count) lv_obj_remove_flag(sw_ui.laps, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(sw_ui.laps, LV_OBJ_FLAG_HIDDEN);
-        for (int i = sw.lap_count - 1; i >= 0; --i) {   /* Newest first */
-            uint32_t split = sw.laps[i] - (i ? sw.laps[i - 1] : 0);
+        for (size_t i = lap_count; i-- > 0;) {      /* Newest first */
+            const uint64_t before = i ? stopwatch().elapsed_at_lap_ms(i - 1) : 0;
+            const uint64_t split = stopwatch().elapsed_at_lap_ms(i) - before;
             char title[12], value[20];
-            lv_snprintf(title, sizeof(title), "Lap %d", i + 1);
+            lv_snprintf(title, sizeof(title), "Lap %d", (int)i + 1);
             format_stopwatch(value, sizeof(value), split);
             ui_create_card_info(sw_ui.laps, NULL, title, value);
         }
@@ -116,22 +85,19 @@ static void sw_refresh_cb(lv_timer_t *t)
 static void sw_main_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    stopwatch_toggle();
-    hw_haptic(sw.running ? HW_HAPTIC_START : HW_HAPTIC_STOP);
+    if (stopwatch().is_running()) stopwatch().pause();
+    else stopwatch().start();
+    hw_haptic(stopwatch().is_running() ? HW_HAPTIC_START : HW_HAPTIC_STOP);
     sw_ui_update();
 }
 
 static void sw_left_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    if (sw.running) {
-        if (sw.lap_count < STOPWATCH_LAP_MAX) {
-            sw.laps[sw.lap_count++] = stopwatch_ms();
-        } else {
-            ui_toast("Lap list is full");
-        }
-    } else {
-        stopwatch_reset();
+    switch (stopwatch().lap()) {
+    case LapResult::Added:      break;
+    case LapResult::Full:       ui_toast("Lap list is full"); break;
+    case LapResult::NotRunning: stopwatch().reset(); break;
     }
     hw_feedback();
     sw_ui_update();
@@ -175,7 +141,7 @@ static void stopwatch_build(lv_obj_t *content)
     sw_ui.main_icon = lv_obj_get_child(main_btn, 0);
 
     sw_ui.laps = ui_create_card(content, NULL);
-    sw_ui.laps_shown = 0xFF;    /* Build on the first update */
+    sw_ui.laps_shown = SIZE_MAX;    /* Build on the first update */
 
     sw_ui_update();
     sw_ui.refresh = lv_timer_create(sw_refresh_cb, STOPWATCH_REFRESH_MS, NULL);

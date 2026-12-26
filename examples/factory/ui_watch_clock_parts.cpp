@@ -7,7 +7,6 @@
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
-#include "ui_watch_shell.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -174,7 +173,6 @@ static void clock_app_back_cb(lv_event_t *e)
 
 void clock_app_open(lv_obj_t *parent, void (*build)(lv_obj_t *))
 {
-    watch_clock_init();
     clock_app_page = ui_create_main_page(parent, clock_app_back_cb);
     build(clock_app_page);
 }

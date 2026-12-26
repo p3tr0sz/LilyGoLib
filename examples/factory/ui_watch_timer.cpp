@@ -3,7 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * Timer: it counts down while the app is closed, and the engine (ui_watch_clock.cpp) rings at its end.
+ * Timer: the page. It counts down in services/clock/ while the app is closed.
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
@@ -17,9 +17,7 @@
 
 using namespace watch_clock;
 
-/* ── Engine state: kept while the app is closed ── */
-
-namespace watch_clock { countdown_t tmr; }
+static Countdown &countdown(void) { return clock_service().countdown; }
 
 /* ── Page: NULL while not open ── */
 
@@ -37,34 +35,6 @@ static struct {
 
 static lv_obj_t *custom_wheel[3];   /* Hours, minutes, seconds */
 
-/* ── Timer engine ── */
-
-uint32_t watch_clock::timer_left_ms(void)
-{
-    if (tmr.state == TIMER_PAUSED) return tmr.left_ms;
-    if (tmr.state != TIMER_RUNNING) return 0;
-    int32_t left = (int32_t)(tmr.end_tick - lv_tick_get());
-    return left > 0 ? (uint32_t)left : 0;
-}
-
-static void timer_start(uint32_t duration_ms)
-{
-    tmr.duration_ms = duration_ms;
-    tmr.end_tick = lv_tick_get() + duration_ms;
-    tmr.state = TIMER_RUNNING;
-}
-
-static void timer_toggle_pause(void)
-{
-    if (tmr.state == TIMER_RUNNING) {
-        tmr.left_ms = timer_left_ms();
-        tmr.state = TIMER_PAUSED;
-    } else if (tmr.state == TIMER_PAUSED) {
-        tmr.end_tick = lv_tick_get() + tmr.left_ms;
-        tmr.state = TIMER_RUNNING;
-    }
-}
-
 /* ── Timer page ── */
 
 static const uint16_t timer_presets_min[] = {1, 3, 5, 10, 15, 30};
@@ -79,10 +49,12 @@ static bool is_timer_preset(uint32_t seconds)
 
 static void tmr_custom_start(uint32_t seconds)
 {
-    if (!is_timer_preset(seconds)) hw_add_watch_timer_recent(seconds);
-    timer_start(seconds * 1000U);
+    if (!is_timer_preset(seconds)) countdown().remember_length(seconds);
+    countdown().start(seconds);
     hw_haptic(HW_HAPTIC_START);
 }
+
+static void tmr_ui_show(void);
 
 static void tmr_recent_cb(lv_event_t *e)
 {
@@ -90,7 +62,6 @@ static void tmr_recent_cb(lv_event_t *e)
     tmr_ui_show();
 }
 
-/* Grey pills for the last custom lengths, above the Custom pill. */
 /* Text for a round button, like the presets' "5\nmin": "5 min\n2 s", "1 h\n30 min",
  * or "1:05:10" when all three units are there. */
 static void format_duration_round(char *out, size_t size, uint32_t seconds)
@@ -126,8 +97,8 @@ static void tmr_recents_build(void)
 {
     lv_obj_clean(tmr_ui.recents);
     bool any = false;
-    for (uint8_t i = 0; i < WATCH_TIMER_RECENT_COUNT; ++i) {
-        uint32_t seconds = hw_get_watch_timer_recent(i);
+    for (size_t i = 0; i < Countdown::MOST_RECENT; ++i) {
+        uint32_t seconds = countdown().recent_length_s(i);
         if (!seconds) continue;
         if (!any) {
             lv_obj_t *caption = lv_label_create(tmr_ui.recents);
@@ -145,10 +116,10 @@ static void tmr_recents_build(void)
     lv_obj_set_flag(tmr_ui.recents, LV_OBJ_FLAG_HIDDEN, !any);
 }
 
-void watch_clock::tmr_ui_show(void)
+static void tmr_ui_show(void)
 {
     if (!tmr_ui.presets) return;
-    bool idle = tmr.state == TIMER_IDLE;
+    bool idle = countdown().state() == CountdownState::Idle;
     if (idle) {
         if (!tmr_ui.idle_shown) {
             tmr_ui.idle_shown = true;
@@ -163,11 +134,10 @@ void watch_clock::tmr_ui_show(void)
     lv_obj_add_flag(tmr_ui.presets, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(tmr_ui.running, LV_OBJ_FLAG_HIDDEN);
 
-    uint32_t left = timer_left_ms();
+    uint32_t left = countdown().left_ms();
     digits_set(&tmr_ui.left, (left + 999) / 1000);
-    int32_t permille = tmr.duration_ms ? (int32_t)((uint64_t)left * 1000 / tmr.duration_ms) : 0;
-    lv_arc_set_value(tmr_ui.arc, permille);
-    lv_label_set_text(tmr_ui.main_icon, tmr.state == TIMER_RUNNING ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    lv_arc_set_value(tmr_ui.arc, (int32_t)(left / countdown().length_s()));     /* of 1000 */
+    lv_label_set_text(tmr_ui.main_icon, countdown().state() == CountdownState::Running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
 
 static void tmr_refresh_cb(lv_timer_t *t)
@@ -179,7 +149,7 @@ static void tmr_refresh_cb(lv_timer_t *t)
 static void tmr_preset_cb(lv_event_t *e)
 {
     uint32_t minutes = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    timer_start(minutes * 60000U);
+    countdown().start(minutes * 60U);
     hw_haptic(HW_HAPTIC_START);
     tmr_ui_show();
 }
@@ -187,15 +157,16 @@ static void tmr_preset_cb(lv_event_t *e)
 static void tmr_pause_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    timer_toggle_pause();
-    hw_haptic(tmr.state == TIMER_RUNNING ? HW_HAPTIC_START : HW_HAPTIC_STOP);
+    if (countdown().state() == CountdownState::Running) countdown().pause();
+    else countdown().resume();
+    hw_haptic(countdown().state() == CountdownState::Running ? HW_HAPTIC_START : HW_HAPTIC_STOP);
     tmr_ui_show();
 }
 
 static void tmr_cancel_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    tmr.state = TIMER_IDLE;
+    countdown().cancel();
     hw_haptic(HW_HAPTIC_STOP);
     tmr_ui_show();
 }
@@ -227,7 +198,7 @@ static void tmr_custom_cb(lv_event_t *e)
     lv_obj_t *row;
     lv_obj_t *content = ui_push_wheel_page(lv_event_get_current_target_obj(e), "Custom timer", &row);
     lv_obj_add_event_cb(content, custom_delete_cb, LV_EVENT_DELETE, NULL);
-    uint32_t last = hw_get_watch_timer_recent(0);
+    uint32_t last = countdown().recent_length_s(0);
     if (!last) last = 5 * 60;
     custom_wheel[0] = ui_create_wheel(row, hour_options, (last / 3600) % 24, 110, true);
     wheel_colon(row);
