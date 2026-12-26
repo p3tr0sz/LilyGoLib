@@ -15,6 +15,7 @@
 #include "ui_define.h"
 #include "word_list.h"
 #include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/pills.h"
 #include "ui_kit/widget_life.h"
 
 #if FACTORY_WATCH_UI
@@ -27,7 +28,6 @@
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-#define ACTION_PILL_H           82
 
 static void page_set_x(void *obj, int32_t x)
 {
@@ -309,50 +309,18 @@ lv_obj_t *ui_create_card_picker(lv_obj_t *card, const char *icon, const char *ti
     return ui_create_card_item(card, icon, title, dd);
 }
 
-/* ── Action pills ──
- * One verb on a full-width pill; the row's last child is the button and the
- * button's first child its label, as with ui_create_card_button(). */
+/* ── Action pills ── (ui_kit/pills.h) */
 
 lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *label,
                                 lv_event_cb_t cb)
 {
     LV_UNUSED(icon);    /* The verb says it; an icon would only crowd the pill. */
-    ui_styles_init();
-    lv_obj_t *btn = lv_button_create(lv_obj_create(card));  /* temp parent, re-parented */
-    lv_obj_add_style(btn, &ui_styles.accent_btn, 0);
-    lv_obj_set_size(btn, LV_PCT(100), ACTION_PILL_H);
-    lv_obj_set_flex_grow(btn, 1);
-    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(btn, 0, 0);
-    lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_pad_hor(btn, 24, 0);
-    /* Dark text reads on every accent, including Mono's white. */
-    lv_obj_set_style_text_color(btn, lv_color_black(), 0);
-    lv_obj_set_style_text_color(btn, lv_color_black(), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(btn, UI_COLOR_ACCENT_DIM, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(btn, UI_COLOR_CARD_FOCUS, LV_STATE_DISABLED);
-    lv_obj_set_style_text_color(btn, UI_COLOR_TEXT_SECONDARY, LV_STATE_DISABLED);
+    return lv_obj_get_parent(ui_create_action_pill(card, label ? label : "", cb, NULL));
+}
 
-    lv_obj_t *text = lv_label_create(btn);
-    lv_label_set_text(text, label ? label : "");
-    lv_obj_set_style_text_font(text, UI_FONT_BODY, 0);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_max_width(text, LV_PCT(100), 0);
-    lv_obj_center(text);
-
-    if (cb) {
-        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
-    }
-    lv_obj_t *row = ui_create_card_item(card, NULL, NULL, btn);
-    /* Touch only: a focused pill would keep the theme's focus ring after a tap. */
-    lv_group_remove_obj(btn);
-    /* Pills sit between other rows; the divider under them is noise. */
-    lv_obj_t *divider = lv_obj_get_child(card, -1);
-    if (divider) {
-        lv_obj_add_flag(divider, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(divider, LV_OBJ_FLAG_USER_3);   /* Stays hidden when a row follows */
-    }
-    return row;
+lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb)
+{
+    return lv_obj_get_parent(ui_create_icon_pill(card, symbol, cb, NULL));
 }
 
 /* ── Text fields ──
@@ -1135,14 +1103,6 @@ void ui_wheel_number_options(char *out, size_t out_size, int count, int first)
     for (int i = first; i < first + count && len + 4 <= out_size; ++i) {
         len += (size_t)lv_snprintf(out + len, out_size - len, "%s%02d", i == first ? "" : "\n", i);
     }
-}
-
-lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb)
-{
-    lv_obj_t *row = ui_create_card_action(card, symbol, symbol, cb);
-    lv_obj_t *label = lv_obj_get_child(lv_obj_get_child(row, -1), 0);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0);
-    return row;
 }
 
 /* ── Level rows ──

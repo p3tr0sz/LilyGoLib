@@ -32,3 +32,7 @@ extern const uint32_t ui_secondary_text;
 #define UI_COLOR_DIVIDER      lv_color_hex(0x333333)
 #define UI_COLOR_TRACK        lv_color_hex(ui_active_track)
 #define UI_COLOR_KNOB         lv_color_white()
+
+/* A card, and a button filled with the accent. What has one follows a change of theme on its own. */
+lv_style_t *ui_card_style();
+lv_style_t *ui_accent_button_style();
