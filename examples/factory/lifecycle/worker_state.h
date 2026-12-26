@@ -13,10 +13,18 @@
  * The worker task's loop:
  *
  *   for (;;) {
- *       if (receive(&message, idle_timeout)) { run(&message); continue; }
- *       if (worker_idle_exit(&worker)) break;      // nothing came: no worker runs from now on
+ *       if (wait_for_a_message(idle_timeout)) {     // it stays in the queue
+ *           if (!worker_take(&worker, &message)) continue;      // dropped since then
+ *           run(&message);
+ *           worker_finished(&worker);
+ *       } else if (worker_idle_exit(&worker)) {
+ *           break;                                  // nothing came: no worker runs from now on
+ *       }
  *   }
  *   // delete this task
+ *
+ * So a message is in the queue, or worker_is_working() says true, until its work is done: whoever empties
+ * the queue and then asks knows whether anything is still going on.
  */
 #pragma once
 
@@ -30,6 +38,7 @@ typedef struct {
     bool (*start_task)(void *context);                  /* lock held. Create the worker task; false: it couldn't */
     void (*delete_task)(void *context);                 /* lock held. Delete the worker task wherever it is */
     bool (*post)(void *context, const void *message);   /* lock held. Queue one message, no waiting; false: full */
+    bool (*take)(void *context, void *message);         /* lock held. The oldest message, no waiting; false: none */
     size_t (*queued)(void *context);                    /* lock held. Messages queued and not taken yet */
     void (*drop_queued)(void *context);                 /* lock held. Empty the queue */
     void *context;
@@ -38,10 +47,11 @@ typedef struct {
 typedef struct {
     const worker_platform_t *platform;
     bool running;   /* a worker task exists and looks at the queue again before it exits */
+    bool working;   /* it has taken a message and is not done with it */
 } worker_state_t;
 
 /* static worker_state_t player = WORKER_STATE_STOPPED(&player_platform); */
-#define WORKER_STATE_STOPPED(platform) { (platform), false }
+#define WORKER_STATE_STOPPED(platform) { (platform), false, false }
 
 typedef enum {
     WORKER_POSTED,          /* queued for the worker that runs */
@@ -52,6 +62,12 @@ typedef enum {
 
 /* Any thread: starts a worker if none runs, then queues the message. */
 worker_request_result_t worker_request(worker_state_t *worker, const void *message);
+
+/* The worker: takes the oldest message and works from here on. false: there is none any more. */
+bool worker_take(worker_state_t *worker, void *message);
+
+/* The worker, when it is done with the message it took. */
+void worker_finished(worker_state_t *worker);
 
 /* The worker, when its wait for a message timed out. true: exit now; from here on no worker runs,
  * so the next request starts a new one. false: a message came while it decided; take it. */
@@ -64,3 +80,6 @@ bool worker_stop(worker_state_t *worker);
 
 /* A worker runs, busy or waiting for a message. */
 bool worker_running(const worker_state_t *worker);
+
+/* The worker has taken a message and is not done with it. */
+bool worker_is_working(const worker_state_t *worker);

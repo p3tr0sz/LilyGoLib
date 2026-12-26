@@ -1373,6 +1373,13 @@ uint32_t ui_active_accent_dim = 0x009977;
 uint32_t ui_active_card_bg = 0x1A1A1A;
 uint32_t ui_active_track = 0x333333;
 
+#if FACTORY_WATCH_UI
+/* At least 5.5 : 1 on every preset's card (0x888888 was 4.0 on Mono). */
+const uint32_t ui_secondary_text = 0xA0A0A0;
+#else
+const uint32_t ui_secondary_text = 0x888888;
+#endif
+
 /* The theme's own accent, kept so a per-app category accent can be restored. */
 static uint32_t ui_theme_base_accent = 0x00D4AA;
 static uint32_t ui_theme_base_accent_dim = 0x009977;

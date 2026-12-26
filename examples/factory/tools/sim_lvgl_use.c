@@ -1,8 +1,8 @@
 /**
  * @file  sim_lvgl_use.c
- * @brief Tells a test how much LVGL holds: bytes and blocks of its own memory, and its timers, about ten times a
- *        second, in the file named by SIM_LVGL_USE_FILE (tools/simulator_faults.mjs loads it into the unchanged
- *        simulator binary). LVGL's memory is one block of the program, so `heap` and `leaks` do not see into it.
+ * @brief Tells a test how much LVGL holds: bytes and blocks of its memory (sim_lvgl_memory.cpp), and its timers,
+ *        about ten times a second, in the file named by SIM_LVGL_USE_FILE (tools/simulator_faults.mjs loads it into
+ *        the unchanged simulator binary).
  *
  * macOS only: the dynamic loader replaces SDL_PollEvent(), which LVGL calls from a timer of its own.
  */

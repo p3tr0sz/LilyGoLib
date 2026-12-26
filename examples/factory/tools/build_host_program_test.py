@@ -5,6 +5,7 @@ Each test builds a small program in a folder of its own. The compiler is a scrip
 What went into the program is read from its file, as macOS takes most of a second to start a new program. The
 tests mostly wait for compilers, so several run at once.
 """
+import contextlib
 import os
 import signal
 import subprocess
@@ -303,16 +304,17 @@ class BuildHostProgram(unittest.TestCase):
         self.assertEqual([run.returncode for run in runs], [0, 0, 0])
         self.assertEqual(sorted(self.log.read_text().split()), sorted(ALL * 2))
 
-    def start_and_wait_for_a_compiler(self):
-        run = self.start()
-        while not self.log.exists() or not self.log.read_text():
-            self.assertIsNone(run.poll(), "ended before it compiled anything")
+    def start_and_wait_for_all_compilers(self):
+        """All, as one that notes its file only after the builder is killed would count as one of the next run."""
+        run = self.start(environment={"HOST_TEST_JOBS": str(len(ALL))})
+        while not self.log.exists() or sorted(self.log.read_text().split()) != ALL:
+            self.assertIsNone(run.poll(), "ended before it compiled everything")
             time.sleep(0.01)
         return run
 
     def test_what_a_stopped_run_left(self):
         self.use_compiler(meanwhile="exec sleep 60")
-        run = self.start_and_wait_for_a_compiler()
+        run = self.start_and_wait_for_all_compilers()
         os.killpg(run.pid, signal.SIGKILL)
         run.communicate()
         self.use_compiler()
@@ -323,7 +325,7 @@ class BuildHostProgram(unittest.TestCase):
         busy = self.write("busy", "")
         self.use_compiler(meanwhile=f"""cd "{self.folder}/build/objects"
             while [ -e "{busy}" ]; do touch $$.{{1..300}}.tmp; rm -f $$.*.tmp; done; exit 1""")
-        run = self.start_and_wait_for_a_compiler()
+        run = self.start_and_wait_for_all_compilers()
         os.kill(run.pid, signal.SIGKILL)
         run.wait()
         try:
@@ -333,7 +335,8 @@ class BuildHostProgram(unittest.TestCase):
                 self.assert_builds([])
         finally:
             busy.unlink()
-            run.communicate()                          # until those compilers have ended too
+            run.communicate()
+            wait_for_the_compilers_of(run)
 
     def test_files_gone_before_they_are_looked_at(self):
         gone = [self.folder / name for name in ("a.1.tmp", "a.1.uses", "a.o")]
@@ -342,6 +345,14 @@ class BuildHostProgram(unittest.TestCase):
         with mock.patch.object(Path, "iterdir", return_value=[*gone, old, new]):
             build_host_program.remove_unused(self.folder)
         self.assertEqual((old.exists(), new.exists()), (False, True))
+
+
+def wait_for_the_compilers_of(killed):
+    """They write to the builder, not to the test, so its output ends before they do. They are in its process group."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):     # macOS: the second when all of them have ended
+        while True:
+            os.killpg(killed.pid, 0)
+            time.sleep(0.01)
 
 
 def run(test):

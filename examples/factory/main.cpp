@@ -23,6 +23,7 @@
 #include "hal_interface.h"
 #include "lifecycle/boot_marks.h"
 #include "memory_wiring.h"
+#include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include "lifecycle/resources/wifi_resource.h"
 #if FACTORY_WEB
@@ -63,15 +64,6 @@ static int sdl_power_key_watch(void *userdata, SDL_Event *event)
 }
 #endif
 
-#if LV_USE_LOG != 0
-static void lv_log_print_g_cb(lv_log_level_t level, const char * buf)
-{
-    LV_UNUSED(level);
-    LV_UNUSED(buf);
-    LILYGO_LOG_PRINTF("%s", buf);
-}
-#endif
-
 
 void hal_setup(void)
 {
@@ -79,10 +71,6 @@ void hal_setup(void)
     // https://bugs.launchpad.net/ubuntu/+source/libsdl2/+bug/1775067/comments/7
 #ifndef WIN32
     setenv("DBUS_FATAL_WARNINGS", "0", 1);
-#endif
-
-#if LV_USE_LOG != 0
-    lv_log_register_print_cb(lv_log_print_g_cb);
 #endif
 
     /* Add a display
@@ -107,8 +95,10 @@ void hal_loop(void)
         Uint32 current = SDL_GetTicks();
         lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
         lastTick = current;
+        board_lock_take();      // as in the watch's loop()
         lv_timer_handler(); // Update the UI-
         memory_tracking::poll(current);
+        board_lock_give();
     }
 }
 

@@ -3,24 +3,33 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
+ *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open,
+ *                                               lvgl_blocks}:
  *                                              the open app, what its lease holds, the holders of
  *                                              each shared resource, the state of each gate (Wi-Fi)
- *                                              and of the user's Wi-Fi switch, and whether a pop-up
- *                                              message is on the screen
+ *                                              and of the user's Wi-Fi switch, whether a pop-up
+ *                                              message is on the screen, and how many blocks of
+ *                                              memory LVGL holds: what an app leaves behind of its
+ *                                              widgets, styles and timers shows there
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
- *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
+ *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails, or for
+ *                                              "Web server" its next stop
  *            POST /api/_dev/wifi-switch {on}  → the user's Wi-Fi switch (the quick-settings tile)
  *                                              turned on or off, saved; answers as resources
- *            POST /api/_dev/network {down_ms, emit?} → after this answer the web desktop's
+ *            POST /api/_dev/network {down_ms, emit?, unasked?} → after this answer the web desktop's
  *                                              network link goes down (web_server_link_down),
  *                                              `emit` is published while it is down, and the
- *                                              link comes back after down_ms
+ *                                              link comes back after down_ms. Like for an app, the
+ *                                              running requests end first; when one does not, the
+ *                                              link stays up and the log says why, unless
+ *                                              `unasked`: then the server runs on without it
+ *            POST /api/_dev/slow {ms}        → answers after ms, without using its connection
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
 #include "web_dev_tap.h"
+#include "web_requests.h"
 #include "web_tools.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
@@ -33,6 +42,7 @@
 #include "lifecycle/resources/bluetooth_resource.h"
 #include "lifecycle/resources/nfc_resource.h"
 #include "lifecycle/resources/wifi_resource.h"
+#include "lifecycle/watch_parts.h"
 
 #include <chrono>
 #include <memory>
@@ -45,6 +55,9 @@ static const app_resource_t *const COUNTED_RESOURCES[] = {
 #if FACTORY_HAS_NFC
     &nfc_resource,
 #endif
+    &microphone_part.counted,
+    &speaker_part.counted,
+    &lora_radio_part.counted,
     NULL,
 };
 
@@ -71,6 +84,13 @@ static void gate_json(std::string &j, const resource_gate_t *gate)
     j += ",\"required\":" + tools_int(gate->required);
     j += ",\"hushes\":" + tools_int(resource_gate_hushes(gate));
     j += "}";
+}
+
+static size_t lvgl_blocks(void)
+{
+    lv_mem_monitor_t memory;
+    lv_mem_monitor(&memory);
+    return memory.used_cnt;
 }
 
 /* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},
@@ -101,6 +121,7 @@ static std::string lifecycle_json(void)
         j += wifi_switch_is_on() ? "true" : "false";
         j += ",\"message_open\":";
         j += ui_msg_is_open() ? "true" : "false";
+        j += ",\"lvgl_blocks\":" + tools_int(lvgl_blocks());
     });
     std::string j = "{\"app\":";
     web_json_str(j, web_hw_current_app());
@@ -166,6 +187,7 @@ static void dev_refuse(web_req_t *r)
 /* The network link drop, on the UI thread: the timers run once each. */
 static uint32_t s_network_down_ms;
 static std::string s_network_emit;
+static bool s_network_unasked;          /* as when nobody wants Wi-Fi any more */
 
 static void network_back_up(lv_timer_t *timer)
 {
@@ -176,24 +198,46 @@ static void network_back_up(lv_timer_t *timer)
 static void network_go_down(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
+    resource_error_t why;
+    if (!s_network_unasked && !web_requests_end(&why)) {
+        web_plat_log("[dev] the network link stays up: %s", why.message);
+        return;
+    }
     web_server_link_down();
     if (!s_network_emit.empty()) web_events_publish(s_network_emit.c_str(), "{}");
     lv_timer_set_repeat_count(lv_timer_create(network_back_up, s_network_down_ms, NULL), 1);
+}
+
+/* A request that neither reads nor writes for a while, like one that copies a large folder. */
+static void dev_slow(web_req_t *r)
+{
+    std::string body;
+    double ms = 0;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_num(body, "ms", &ms) || ms < 1 || ms > 10000) {
+        web_resp_error(r, 400, "bad_request", "ms: 1-10000");
+        return;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds((int)ms));
+    web_resp_ok(r);
 }
 
 static void dev_network(web_req_t *r)
 {
     std::string body, emit;
     double down_ms = 0;
+    bool unasked = false;
     if (!tools_read_json(r, body, 256)) return;
     if (!web_json_get_num(body, "down_ms", &down_ms) || down_ms < 100 || down_ms > 10000) {
         web_resp_error(r, 400, "bad_request", "down_ms: 100-10000");
         return;
     }
     web_json_get_str(body, "emit", emit);
-    web_ui_run([down_ms, emit] {        /* by value: a late run must not touch this frame */
+    web_json_get_bool(body, "unasked", &unasked);
+    web_ui_run([down_ms, emit, unasked] {       /* by value: a late run must not touch this frame */
         s_network_down_ms = (uint32_t)down_ms;
         s_network_emit = emit;
+        s_network_unasked = unasked;
         /* After this answer has gone out: the drop closes every connection. */
         lv_timer_set_repeat_count(lv_timer_create(network_go_down, 50, NULL), 1);
     });
@@ -207,6 +251,7 @@ bool web_lifecycle_dev_handle(web_req_t *r)
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
     if (tools_is(r, "POST", "/api/_dev/wifi-switch")) return dev_wifi_switch(r), true;
     if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
+    if (tools_is(r, "POST", "/api/_dev/slow")) return dev_slow(r), true;
     return false;
 }
 

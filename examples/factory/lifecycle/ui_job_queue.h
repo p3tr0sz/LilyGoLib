@@ -11,6 +11,9 @@
  *
  * The UI thread runs the queue with ui_job_drain() (web_core.cpp's timer, every 10 ms). Neither
  * wait may be used on the UI thread itself: its job could only run after the wait gives up.
+ *
+ * When the UI thread has to wait for another thread itself, it holds a UiJobWaitersLetGo for that
+ * time: the other thread may be waiting for a job, and the two would wait for each other.
  */
 #pragma once
 
@@ -26,3 +29,13 @@ bool ui_job_call(std::function<void()> fn, uint32_t timeout_ms);
 
 /* The UI thread: runs every queued job, oldest first. */
 void ui_job_drain(void);
+
+/* While one exists, both waits above end at once, as if their time were up. Only the caller of a job
+ * the UI thread is in the middle of goes on waiting. UI thread. */
+class UiJobWaitersLetGo {
+public:
+    UiJobWaitersLetGo();
+    ~UiJobWaitersLetGo();
+    UiJobWaitersLetGo(const UiJobWaitersLetGo &) = delete;
+    UiJobWaitersLetGo &operator=(const UiJobWaitersLetGo &) = delete;
+};

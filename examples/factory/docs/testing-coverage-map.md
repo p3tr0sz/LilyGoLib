@@ -26,7 +26,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 
 | Cap / area | Tool file | What the contract test proves (hardware-independent) |
 |---|---|---|
-| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
+| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp`, `apps/ble-scanner/web/` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
 | `wardrive` | `web_tool_wardrive.cpp` | start/stop gating; logs networks w/ GNSS fix; dedupe by BSSID |
 | `wifi.sniffer` | `web_tool_sniffer.cpp` | capture lifecycle; PCAP written; `max_bytes` stop reason |
 | `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
@@ -37,7 +37,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `link.espnow` | `web_tool_link.cpp` | enable/peers/transfer; incoming-file event |
 | `usb.hid` | `web_tool_hid.cpp` | host-availability gating; type/script line counters |
 | `sensors.imu`, `gnss.fix` | `web_tool_sensors.cpp` | reading shape + event stream |
-| `audio.play`, `recorder` | `web_tool_audio.cpp` | playback/record state; file written |
+| `audio.play`, `recorder` | `web_tool_audio.cpp`, `web_tool_recorder.cpp` | playback/record state; file written |
 | `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
 | `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
 | `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
@@ -104,6 +104,31 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
   with memory really used up.
 
+### The simulator's PSRAM and LVGL's memory in it (`services/memory/sim_psram*`, `sim_lvgl_memory.cpp`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the large piece and the small ones to the byte, blocks that are refused,
+  grow in place, move or shrink, no bytes, no block, and everything free again after it is given back; tasks that take at
+  once, also under the thread sanitizer.
+- **Simulator:** `tools/lvgl_memory_test.mjs <simulator binary> <port>`: an app without memory for its page while a finger is on
+  the watch face, Music Eyes after the app list was scrolled, and the end of the simulator when a check of LVGL fails. Whether
+  the UI thread hangs shows in `GET /api/_dev/sample`, not in `/api/_dev/resources`, which answers without it.
+- **Only the watch:** how PSRAM really breaks into pieces, and what else takes it there: `malloc()` of more than 4 KB, the
+  picture buffers of the display, statics. Widgets are larger in the simulator, because its pointers are. A block that LVGL
+  does not get is in the list of failed allocations on the watch, not in the simulator. And with `{psram: 0}` set while an app
+  is open, the freed reserve for closing comes back as small pieces there: LVGL gets blocks of up to 4 KB of it, none larger.
+
+### What a closed app leaves behind in LVGL (`lvgl_blocks` of `GET /api/_dev/resources`)
+- **Host (seconds, `node --test`, in `run_checks.sh`):** `tools/left_behind_test.mjs`: which apps are found, on a
+  made-up watch.
+- **Simulator:** `tools/app_leaks_test.mjs <simulator binary> <port>` opens every app three times like a tap and goes
+  back; what it keeps from the first time it may keep. It finds a widget, a style with a property, a timer, a group and
+  an event callback, one of each per opening. About three minutes; it starts the simulator itself. `Mic` is left out by
+  name, with the reason; any other app that does not open or close fails it. `web_api_test.mjs` does the same with the
+  sample app, over 20 openings.
+- **Not found:** what is not LVGL's memory (`new`, `malloc()`; a style without a property), what an app makes only later
+  than about a second after it was opened, as it is closed again by then, what stays behind after a button or a sub-page
+  of the app was used, and the screens of other boards (QR Code has another one there). On the watch,
+  `tools/soak_test.mjs`.
+
 ### The log (`core/log/`, `GET /api/logs`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
   cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.
@@ -146,6 +171,15 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `node apps/qr-code/tests/qr_code_screen_test.mjs <simulator binary> <port>` picks every template on
   the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
 - **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
+
+### BLE Scanner (`apps/ble-scanner/`)
+- **Host (seconds):** `run_checks.sh` tests the device list, the texts, the options, when the next scan comes, closing
+  from every state, and the desktop's report (`tests/`), against a Bluetooth scanner that hears what the test says.
+  `run_lvgl_host_test.sh` tests both screens (`tests/lvgl/`): the one of the watch and the one of other boards.
+- **Simulator:** `node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port>` presses the
+  buttons and opens and closes the app until 20 rounds leave no timer, memory or task behind. macOS only. The simulator
+  has no Bluetooth, so the list of devices is only in the LVGL tests. `web_api_test.mjs` tests the desktop's scan.
+- **Only the watch:** real devices, how long closing takes while a scan runs, and what Bluetooth takes of internal RAM.
 
 ---
 

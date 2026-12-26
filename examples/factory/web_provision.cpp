@@ -43,6 +43,7 @@
 #define PROV_CONNECT_MS    25000      /* give the join this long before calling it failed */
 #define PROV_MIN_FREE_INTERNAL (12 * 1024)   /* below this the setup AP is not attempted */
 #define PROV_SCAN_STALE_MS 20000      /* re-scan if the last results are older than this */
+#define PROV_STOP_AGAIN_MS 5000       /* each try can hold the UI up for a second (web_requests.h) */
 /* A fresh scan allocates result buffers while the SoftAP and the phone's association already draw
  * on internal RAM; WiFi.scanNetworks() aborts the chip (OOM reboot) instead of failing when it runs
  * dry. Below this floor the scan is not kicked, so the page shows "No networks found. Retrying…"
@@ -63,6 +64,7 @@ static uint32_t         s_last_scan_ms;
 static bool             s_scan_kicked;
 static bool             s_started_server;   /* we turned the web transport on just for setup */
 static lv_timer_t      *s_timer;
+static lv_timer_t      *s_stop_timer;       /* while the server we turned on could not be stopped yet */
 static bool             s_starting;         /* inside web_provision_start() */
 
 #ifdef ARDUINO
@@ -285,6 +287,39 @@ static bool ap_bringup(void)
 }
 #endif
 
+static void stop_server_again(lv_timer_t *t)
+{
+    resource_error_t why;           /* logged once, by the first try */
+    /* On for the user, perhaps only since: then it goes off by itself when it is idle. */
+    if (!web_server_enabled() && !web_server_stop(&why)) return;
+    web_plat_log("[prov] done with the server");
+    s_started_server = false;
+    s_stop_timer = NULL;
+    lv_timer_delete(t);
+}
+
+/* A request can keep it running for longer than the UI may wait. */
+static void stop_own_server(void)
+{
+    resource_error_t why;
+    if (!s_started_server || s_stop_timer) return;
+    if (web_server_stop(&why)) {
+        s_started_server = false;
+        return;
+    }
+    web_plat_log("[prov] the server stays on until it is idle: %s", why.message);
+    s_stop_timer = lv_timer_create(stop_server_again, PROV_STOP_AGAIN_MS, NULL);
+}
+
+/* The server of the last setup may still run, and is ours then. */
+static void take_over_own_server(void)
+{
+    if (!s_stop_timer) return;
+    lv_timer_delete(s_stop_timer);
+    s_stop_timer = NULL;
+    s_started_server = !web_server_enabled();
+}
+
 /* Give back everything start took: the AP, the radio, and the server if it was ours. */
 static void release_all(void)
 {
@@ -292,7 +327,7 @@ static void release_all(void)
     WiFi.softAPdisconnect(true);
     tools_wifi_release(PROV_RADIO_OWNER);
 #endif
-    if (s_started_server) { web_server_stop(); s_started_server = false; }
+    stop_own_server();
 #ifdef ARDUINO
     heap_caps_malloc_extmem_enable(DEFAULT_EXTMEM_LIMIT);
 #endif
@@ -334,7 +369,6 @@ bool web_provision_start(void)
     s_result_ip[0] = 0;
     s_last_scan_ms = 0;
     s_scan_kicked = false;
-    s_started_server = false;
 
     /* Busy from here on, so a web server started below does not raise the desktop's
      * fallback AP on its first tick. */
@@ -373,6 +407,7 @@ bool web_provision_start(void)
     /* The captive page is served by the web transport; bring it up if it is off.
      * Quick start: setup has no use for the card's free space, and reading it is a
      * scan of the whole FAT that freezes the watch for ~10 s. */
+    take_over_own_server();
     if (!web_server_running()) {
         if (!web_server_start_quick()) {
             web_plat_log("[prov] web server did not start");

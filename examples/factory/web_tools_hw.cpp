@@ -17,9 +17,11 @@
 #include "lifecycle/resource_scope.h"
 #include "shell/app_catalog.h"
 #include "lifecycle/resources/bluetooth_resource.h"
+#include "services/bluetooth_scan/scan_and_wait.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <atomic>
 #include <mutex>
 #include <deque>
 #include <chrono>
@@ -28,7 +30,6 @@
 #ifdef ARDUINO
 #include <LilyGoLib.h>
 #include <WiFi.h>
-#include <NimBLEDevice.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
@@ -341,6 +342,20 @@ static std::mutex s_sim_lora_mx;
 static std::deque<sim_lora_packet_t> s_sim_air;
 static bool s_sim_listen = false;
 static uint32_t s_sim_tx_until = 0;
+static int s_sim_sent = 0;
+static int s_sim_send_ms = 100;
+
+web_hw_sim_radio_t web_hw_sim_radio(void)
+{
+    std::lock_guard<std::mutex> lk(s_sim_lora_mx);
+    return { s_sim_listen, s_sim_sent };
+}
+
+void web_hw_sim_send_ms(int ms)
+{
+    std::lock_guard<std::mutex> lk(s_sim_lora_mx);
+    s_sim_send_ms = ms;
+}
 
 bool web_hw_lora_apply(const web_hw_lora_cfg_t &c)
 {
@@ -353,7 +368,8 @@ bool web_hw_lora_send(const uint8_t *data, size_t len)
 {
     std::lock_guard<std::mutex> lk(s_sim_lora_mx);
     uint32_t now = lv_tick_get();
-    s_sim_tx_until = now + 100;
+    s_sim_tx_until = now + s_sim_send_ms;
+    s_sim_sent++;
     s_sim_air.push_back({ now + 1000, "ack: " + std::string((const char *)data, len), -61, 9 });
     return true;
 }
@@ -536,9 +552,14 @@ bool web_hw_mic_open(void)
     return true;
 }
 
+/* Waits until they are all there, as the watch's driver does: an app that wants the microphone waits for that. */
 int web_hw_mic_read(int16_t *buf, size_t samples)
 {
     uint32_t due = (lv_tick_get() - s_sim_mic_t0) * 16;
+    if (due < s_sim_mic_sent + samples) {
+        std::this_thread::sleep_for(std::chrono::milliseconds((s_sim_mic_sent + samples - due + 15) / 16));
+        due = (lv_tick_get() - s_sim_mic_t0) * 16;
+    }
     if (due <= s_sim_mic_sent) return 0;
     size_t n = due - s_sim_mic_sent;
     if (n > samples) n = samples;
@@ -583,13 +604,14 @@ bool web_hw_audio_play(const char *root, const char *fs_path, const char *host)
 
 void web_hw_audio_stop(void)
 {
+    hw_set_play_stop_async();           /* a file that only waits in the queue must not start after this */
     hw_set_play_stop();
     s_play_started = 0;
 }
 
 bool web_hw_audio_playing(void)
 {
-    if (hw_player_running()) return true;
+    if (hw_player_is_busy()) return true;
     return s_play_started && lv_tick_get() - s_play_started < 1500;
 }
 
@@ -606,6 +628,12 @@ void web_hw_audio_set_volume(int pct)
 #else   /* simulator: "plays" for as long as the WAV lasts (3 s for anything else) */
 
 static uint32_t s_sim_play_until = 0;
+static std::atomic<int> s_sim_stop_ms { 0 };
+
+void web_hw_sim_player_stop_ms(int ms)
+{
+    s_sim_stop_ms = ms;
+}
 static int s_sim_volume = 70;
 
 static uint32_t wav_ms(const char *host)
@@ -634,7 +662,7 @@ bool web_hw_audio_play(const char *root, const char *fs_path, const char *host)
 
 void web_hw_audio_stop(void)
 {
-    s_sim_play_until = 0;
+    s_sim_play_until = s_sim_stop_ms > 0 && web_hw_audio_playing() ? lv_tick_get() + s_sim_stop_ms : 0;
     s_play_started = 0;
 }
 
@@ -731,15 +759,34 @@ bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out)
 
 #ifdef ARDUINO
 
-static std::string hex(const std::string &s, size_t max)
+static std::string hex(std::string_view bytes, size_t most)
 {
-    static const char D[] = "0123456789abcdef";
-    std::string o;
-    for (size_t i = 0; i < s.size() && i < max; i++) {
-        o += D[(uint8_t)s[i] >> 4];
-        o += D[(uint8_t)s[i] & 15];
+    static const char DIGITS[] = "0123456789abcdef";
+    std::string text;
+    for (uint8_t byte : bytes.substr(0, most)) {
+        text += DIGITS[byte >> 4];
+        text += DIGITS[byte & 15];
     }
-    return o;
+    return text;
+}
+
+static web_hw_ble_t described(const StoredReport &report)
+{
+    const Advertisement advertisement = report.advertisement();
+    const auto &a = report.address;
+    char text[BluetoothUuid::TEXT_SIZE];
+    web_hw_ble_t device;
+    snprintf(text, sizeof(text), "%02x:%02x:%02x:%02x:%02x:%02x", a[0], a[1], a[2], a[3], a[4], a[5]);
+    device.addr = text;
+    device.name = std::string(advertisement.name());
+    device.mfr = hex(advertisement.maker_data(), 32);
+    device.rssi = report.rssi;
+    device.connectable = report.is_connectable;
+    for (size_t i = 0; i < advertisement.service_count() && i < 8; i++) {
+        advertisement.service(i).write_text(text);
+        device.services.push_back(text);
+    }
+    return device;
 }
 
 bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
@@ -752,27 +799,12 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
         web_plat_log("[web] BLE scan: %s", bluetooth.error());
         return false;
     }
-    NimBLEScan *scan = NimBLEDevice::getScan();
-    if (!scan) return false;
-    scan->setScanCallbacks(NULL, false);
-    scan->setActiveScan(active);
-    scan->setInterval(100);
-    scan->setWindow(100);
-    scan->setMaxResults(64);
-    NimBLEScanResults res = scan->getResults((uint32_t)seconds * 1000, false);
-    for (int i = 0; i < res.getCount(); i++) {
-        const NimBLEAdvertisedDevice *d = res.getDevice(i);
-        if (!d) continue;
-        web_hw_ble_t b;
-        b.addr = d->getAddress().toString();
-        b.name = d->haveName() ? d->getName() : "";
-        b.rssi = d->getRSSI();
-        b.connectable = d->isConnectable();
-        b.mfr = d->haveManufacturerData() ? hex(d->getManufacturerData(), 32) : "";
-        for (int k = 0; k < d->getServiceUUIDCount() && k < 8; k++) b.services.push_back(d->getServiceUUID(k).toString());
-        out.push_back(b);
-    }
-    scan->clearResults();
+    BluetoothScanSettings settings;
+    settings.mode = active ? ScanMode::Active : ScanMode::Passive;
+    settings.duration_ms = (uint32_t)seconds * 1000;
+    std::vector<StoredReport> found;
+    if (!scan_and_wait(bluetooth_scanner(), settings, found)) return false;
+    for (const StoredReport &report : found) out.push_back(described(report));
     return true;
 }
 

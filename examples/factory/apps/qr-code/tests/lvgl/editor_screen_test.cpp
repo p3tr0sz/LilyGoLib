@@ -6,7 +6,7 @@
  *        together with a way to operate it.
  */
 #include "open_screen.h"
-#include "plain_widgets.h"
+#include "ui_kit/tests/lvgl/plain_widgets.h"
 
 #include "tools/host_test.h"
 
@@ -37,7 +37,7 @@ public:
     }
 
     lv_obj_t *field() { return part(&lv_textarea_class); }
-    lv_obj_t *touch_keyboard() { return find(lv_screen_active(), &lv_keyboard_class); }
+    lv_obj_t *touch_keyboard() { return find_widget(lv_screen_active(), &lv_keyboard_class); }
     bool is_touch_keyboard_shown() { return !lv_obj_has_flag(touch_keyboard(), LV_OBJ_FLAG_HIDDEN); }
     std::string text() { return lv_textarea_get_text(field()); }
 };

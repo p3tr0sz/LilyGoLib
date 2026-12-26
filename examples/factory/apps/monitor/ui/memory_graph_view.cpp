@@ -6,6 +6,7 @@
 
 #include "apps/monitor/application/memory_words.h"
 #include "shared_widgets.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/made.h"
 
 static constexpr int32_t kColumnWidth = 3;
@@ -29,7 +30,7 @@ lv_obj_t *axis_label(lv_obj_t *parent, const char *text)
 {
     lv_obj_t *label = ui_made(lv_label_create(parent));
     lv_label_set_text(label, text);
-    lv_obj_set_style_text_font(label, look::kCaptionFont, 0);
+    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
     lv_obj_set_style_text_color(label, look::quiet_text(), 0);
     return label;
 }

@@ -37,17 +37,11 @@ struct threaded_worker {
         if (task.joinable()) task.join();
     }
 
-    /* The worker's receive: waits up to the idle time for a message. */
-    bool receive(int *message)
+    /* Waits up to the idle time for a message, which stays in the queue. */
+    bool wait_for_a_message()
     {
         std::unique_lock<std::mutex> lock(queue_mutex);
-        if (!queue_changed.wait_for(lock, std::chrono::microseconds(200),
-                                    [this] { return !queue.empty(); })) {
-            return false;
-        }
-        *message = queue.front();
-        queue.pop_front();
-        return true;
+        return queue_changed.wait_for(lock, std::chrono::microseconds(200), [this] { return !queue.empty(); });
     }
 };
 
@@ -60,11 +54,13 @@ void worker_task(threaded_worker *t)
 {
     int message = 0;
     for (;;) {
-        if (t->receive(&message)) {
+        if (t->wait_for_a_message()) {
+            if (!worker_take(&t->worker, &message)) continue;
             t->taken++;
-            continue;
+            worker_finished(&t->worker);
+        } else if (worker_idle_exit(&t->worker)) {
+            break;
         }
-        if (worker_idle_exit(&t->worker)) break;
     }
     t->exits++;
 }
@@ -95,6 +91,16 @@ bool post(void *context, const void *message)
     return true;
 }
 
+bool take(void *context, void *message)
+{
+    threaded_worker *t = worker_of(context);
+    std::lock_guard<std::mutex> lock(t->queue_mutex);
+    if (t->queue.empty()) return false;
+    *(int *)message = t->queue.front();
+    t->queue.pop_front();
+    return true;
+}
+
 size_t queued(void *context)
 {
     threaded_worker *t = worker_of(context);
@@ -112,7 +118,7 @@ void drop_queued(void *context)
 threaded_worker::threaded_worker()
 {
     platform = { lock_decisions, unlock_decisions, start_task, delete_task,
-                 post, queued, drop_queued, this };
+                 post, take, queued, drop_queued, this };
     worker = WORKER_STATE_STOPPED(&platform);
 }
 

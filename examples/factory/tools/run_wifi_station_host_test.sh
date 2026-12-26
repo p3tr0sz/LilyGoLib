@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build and run the host test of the watch's Wi-Fi station file, lifecycle/resources/wifi_resource_esp.cpp,
-# on a fake Arduino core (tools/wifi_station_host/). The file includes four big firmware headers by
+# on a fake Arduino core (tools/wifi_station_host/). The file includes five firmware headers by
 # path, so it is built where links lead to lifecycle/ and, in their place, to a small stand-in. Run from anywhere.
 set -euo pipefail
 
@@ -20,7 +20,7 @@ for FILE in "$ROOT"/lifecycle/*.{h,cpp} \
             "$ROOT"/lifecycle/resources/wifi_{resource_esp.cpp,resource.cpp,resource.h,runner.h,station.h}; do
     link_to "$FILE" "$LINKS/${FILE#"$ROOT"/}"
 done
-for HEADER in hal_interface web_server web_provision web_tools; do
+for HEADER in hal_interface web_server web_provision web_requests web_tools; do
     link_to "$HOST/firmware_stubs.h" "$LINKS/$HEADER.h"
 done
 

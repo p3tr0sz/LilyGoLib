@@ -13,10 +13,14 @@
 #include "row_list.h"
 #include "shared_widgets.h"
 #include "ui_kit/cards.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/made.h"
 #include "ui_kit/page.h"
 
 #include <memory>
+
+/* Only this board has it. */
+LV_FONT_DECLARE(font_latin_48)
 
 static constexpr uint32_t kRefreshMs = 5000;
 
@@ -28,7 +32,7 @@ lv_obj_t *paragraph(lv_obj_t *card, const char *text)
     lv_label_set_text(label, text);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(label, LV_PCT(100));
-    lv_obj_set_style_text_font(label, look::kCaptionFont, 0);
+    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
     lv_obj_set_style_text_color(label, look::quiet_text(), 0);
     lv_obj_set_style_pad_bottom(label, 8, 0);
     return label;
@@ -66,7 +70,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_t *column = box(parent, LV_PCT(50), LV_FLEX_FLOW_COLUMN);
     lv_obj_t *number = ui_made(lv_label_create(column));
     lv_label_set_text(number, "");
-    lv_obj_set_style_text_font(number, look::kNumberFont, 0);
+    lv_obj_set_style_text_font(number, &font_latin_48, 0);
     lv_obj_set_style_text_color(number, look::text(), 0);
 
     lv_obj_t *key = box(column, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
@@ -78,7 +82,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
     lv_obj_t *label = ui_made(lv_label_create(key));
     lv_label_set_text(label, name);
-    lv_obj_set_style_text_font(label, look::kCaptionFont, 0);
+    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
     lv_obj_set_style_text_color(label, look::quiet_text(), 0);
     return number;
 }
@@ -92,7 +96,7 @@ lv_obj_t *busy_message(lv_obj_t *content)
     lv_label_set_text(message, memory_words::kBusy);
     lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(message, LV_PCT(90));
-    lv_obj_set_style_text_font(message, look::kCaptionFont, 0);
+    lv_obj_set_style_text_font(message, ui_caption_font(), 0);
     lv_obj_set_style_text_color(message, look::text(), 0);
     lv_obj_set_style_text_align(message, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_bg_color(message, look::message(), 0);

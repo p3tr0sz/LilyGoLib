@@ -15,7 +15,7 @@
 //               GET  /api/_dev/input                the last /api/input body
 //               POST /api/_dev/theme {preset}        switch the watch's colour preset
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
-//               POST /api/_dev/memory {free, largest | psram | fail:{size, caps} | settle_ms}  see docs/web-api.md
+//               POST /api/_dev/memory {free, largest | psram, psram_largest? | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -1348,7 +1348,8 @@ function log(text) {
 let watchApp = '';
 const memory = createMockMemory(uptimeMs, () => watchApp);
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
-  audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
+  recorder: ['Recorder', 'Player', 'Net Radio', 'Walkie', 'Mic', 'Music Eyes', 'Radio'],
+  audio: ['Recorder', 'Player', 'Net Radio', 'Walkie', 'Radio', 'I2S Test', 'NES'], ble: ['BLE Scan', 'BLE HID'],
   hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
 // A few apps have another name now than in the lists above (core/app/app_past_names.cpp has them all).
 const REGISTER_NAME = { 'BLE Scanner': 'BLE Scan', 'I2C Scanner': 'I2C Scan', 'SD Card': 'SD Info',
@@ -1695,7 +1696,7 @@ async function toolsRoute(req, res, url, path) {
   if (path === '/api/monitor' && m === 'GET') return json(res, 200, monitor());
   if (path === '/api/memory' && m === 'GET') return json(res, 200, memory.report());
   if (DEV && path === '/api/_dev/memory' && m === 'POST') {
-    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, psram, fail or settle_ms');
+    return memory.change(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'free and largest, psram and psram_largest, fail or settle_ms');
   }
   if (path === '/api/term' && m === 'POST') { const b = await readJSON(req); return json(res, 200, await termExec(typeof b?.cwd === 'string' ? b.cwd : '/sd', typeof b?.line === 'string' ? b.line : '')); }
   if (path === '/api/script/run' && m === 'POST') {
@@ -1872,7 +1873,7 @@ async function toolsRoute(req, res, url, path) {
 
   if (path === '/api/recorder' && m === 'GET') return json(res, 200, recState());
   if (path === '/api/recorder/start' && m === 'POST') {
-    if (busy(res, 'audio')) return;
+    if (busy(res, 'recorder')) return;
     const b = await readJSON(req);
     if (!b || typeof b !== 'object') return fail(res, 400, 'bad_request', 'bad JSON');
     if (rec.state !== 'idle') return fail(res, 409, 'conflict', 'already recording');

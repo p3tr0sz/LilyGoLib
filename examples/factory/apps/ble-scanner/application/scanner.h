@@ -1,0 +1,128 @@
+/**
+ * @file  scanner.h
+ * @brief What a person does with the scanner: it scans when it opens and then again and again, keeps the devices it
+ *        hears, and can be told to scan now, to forget them, or to work in another way.
+ *
+ * Everything here runs on the UI thread, but heard() and ended() on the Bluetooth task: they put what they get
+ * under mutex_, and tick() fetches it. The scanner is never started or stopped while the mutex is held, because
+ * both wait for the Bluetooth task (services/bluetooth_scan/bluetooth_scan.h).
+ */
+#pragma once
+
+#include "apps/ble-scanner/domain/device_list.h"
+#include "apps/ble-scanner/domain/shown_devices.h"
+#include "scan_options_store.h"
+#include "scan_status.h"
+#include "services/bluetooth_scan/bluetooth_scan.h"
+
+#include <mutex>
+#include <optional>
+
+namespace ble_scanner {
+
+/* Each has room for DeviceList::MOST devices. */
+struct ScannerMemory {
+    static constexpr size_t BYTES = DeviceList::MOST * sizeof(FoundDevice);
+
+    FoundDevice *heard;         /* shared with the Bluetooth task */
+    FoundDevice *shown;         /* the screen's copy */
+};
+
+typedef uint32_t (*Clock)();    /* milliseconds, from any task */
+
+/* What the app gets from outside. All of it outlives the Scanner. */
+struct ScannerParts {
+    BluetoothScanner &bluetooth;
+    ScanOptionsStore &store;
+    Clock now;
+    ScannerMemory memory;
+};
+
+class Scanner final : private BluetoothScanListener {
+public:
+    static constexpr uint32_t TICK_MS = 500;
+
+    explicit Scanner(const ScannerParts &parts);
+
+    /* Ends a running scan, from any state; nothing is heard any more. How long: BluetoothScanner::stop(). */
+    ~Scanner();
+    Scanner(const Scanner &) = delete;
+    Scanner &operator=(const Scanner &) = delete;
+
+    /* false: this build has no Bluetooth scan. Then nothing but the status ever changes. */
+    bool can_scan() const { return bluetooth_.is_in_this_build(); }
+
+    void open();                /* the first scan */
+    void scan_now();
+    void clear();               /* and scans */
+    void tick();                /* every TICK_MS */
+
+    const ScanOptions &options() const { return options_; }
+    void change_options(const ScanOptions &wanted);
+
+    StatusLine status() const { return status_line(status_, counted_all_, counted_named_); }
+    ScanStatus last_status() const { return status_; }
+    const char *scan_line() const { return scan_line_; }        /* "": no scan so far */
+    bool is_scanning() const { return is_scanning_; }
+    uint32_t now_ms() const { return now_(); }
+
+    /* As of the last tick. The next one moves the devices, so nobody keeps a pointer to one. */
+    const ShownDevices &shown() const { return shown_; }
+
+    /* Rows that move under a finger are hard to hit, so the list is drawn again only when this is true. */
+    bool is_list_due() const;
+    void list_drawn();
+    const char *empty_list_text() const;                        /* in place of the rows when none is shown */
+
+    void select(const DeviceId &id) { selected_ = id; }
+    const FoundDevice *selected() const;                        /* nullptr: none, or it is not shown */
+    const FoundDevice *selected_or_first();                     /* the first is the selected one from then on */
+
+private:
+    struct End {
+        ScanEnd how;
+        uint32_t at_ms;
+    };
+
+    void heard(const BluetoothReport &report) noexcept override;
+    void ended(ScanEnd how) noexcept override;
+
+    void start();
+    void say_not_started(ScanStart why);
+    BluetoothScanSettings settings() const;
+    void scan_again_in(uint32_t from_ms, uint32_t delay_ms);
+    std::optional<End> end_of_scan();
+    std::optional<End> take_end();
+    void finish(const End &end);
+    void fetch_devices();
+    void show_status(ScanStatus status);
+    void mode_changed();
+    void auto_refresh_changed();
+    void filter_changed();
+    void interval_changed();
+
+    BluetoothScanner &bluetooth_;
+    ScanOptionsStore &store_;
+    const Clock now_;
+
+    std::mutex mutex_;                  /* for these two */
+    DeviceList devices_;
+    std::optional<End> end_;
+
+    FoundDevice *const copy_;
+    ShownDevices shown_;
+    ScanOptions options_;
+    ScanPlan plan_;
+    std::optional<DeviceId> selected_;
+    bool is_scanning_ = false;
+    uint32_t started_ms_ = 0;
+    ScanStatus status_ = ScanStatus::Scanning;
+    size_t counted_all_ = 0;            /* when the status was set */
+    size_t counted_named_ = 0;
+    ScanLine scan_line_ = {};
+    bool has_changed_ = true;           /* the list, since it was drawn */
+    bool is_list_wanted_ = false;
+    uint32_t list_drawn_ms_ = 0;
+};
+
+}   // namespace ble_scanner

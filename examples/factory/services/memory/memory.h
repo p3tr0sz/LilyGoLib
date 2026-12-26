@@ -43,8 +43,8 @@ void set_settle_ms(uint32_t settle_ms);
 /* The simulator's memory is made up; these set it for a test. What the shell holds for an open app is taken off it
  * and comes back when the app closes. */
 void sim_set_ram(internal_ram_t ram);
-/* Free PSRAM, all in one piece. LVGL and malloc() take nothing off it. */
-void sim_set_psram(size_t bytes);
+/* Free PSRAM, and how much of it is in one piece (sim_psram.h). LVGL takes its memory off it as well, malloc() does not. */
+void sim_set_psram(uint32_t free, uint32_t largest);
 /* How many blocks the shell holds for the open app: its buffers, and the reserve for closing. */
 int sim_app_blocks();
 /* Any thread, as on the watch. */

@@ -17,6 +17,15 @@
 
 namespace {
 
+const uint32_t LONG_MS = 20000;          /* far longer than any test takes */
+/* Real time, because nothing tells that a thread has fallen asleep. */
+constexpr std::chrono::milliseconds UNTIL_THEY_SLEEP(50);
+
+bool took_long(std::chrono::steady_clock::time_point since)
+{
+    return std::chrono::steady_clock::now() - since > std::chrono::milliseconds(LONG_MS / 2);
+}
+
 /* A UI thread that drains the queue every millisecond until stopped. */
 class ui_thread {
 public:
@@ -81,6 +90,60 @@ TEST(a_call_already_started_is_waited_for_past_its_timeout)
     }, 20));
     EXPECT_EQ(value, 7);
     EXPECT_TRUE(std::chrono::steady_clock::now() - start >= std::chrono::milliseconds(100));
+}
+
+/* The UI thread is this test, and it does not take jobs while it waits for the other thread. */
+TEST(waiters_are_let_go_when_the_ui_thread_has_to_wait_itself)
+{
+    ui_job_drain();
+    auto called = std::make_shared<std::atomic<bool>>(false), ran = std::make_shared<std::atomic<bool>>(false);
+    std::atomic<int> waiting{0};
+    std::thread calls([&] { waiting++; EXPECT_FALSE(ui_job_call([called] { *called = true; }, LONG_MS)); });
+    std::thread runs([&] { waiting++; EXPECT_FALSE(ui_job_run([ran] { *ran = true; }, LONG_MS)); });
+    while (waiting < 2) std::this_thread::yield();
+    std::this_thread::sleep_for(UNTIL_THEY_SLEEP);
+    const auto start = std::chrono::steady_clock::now();
+    {
+        const UiJobWaitersLetGo wait;
+        calls.join();
+        runs.join();
+    }
+    EXPECT_FALSE(took_long(start));
+    ui_job_drain();
+    EXPECT_FALSE(called->load());
+    EXPECT_TRUE(ran->load());
+}
+
+TEST(nobody_waits_for_the_ui_thread_until_its_own_wait_is_over)
+{
+    ui_job_drain();
+    auto ran = std::make_shared<std::atomic<int>>(0);
+    const auto start = std::chrono::steady_clock::now();
+    {
+        const UiJobWaitersLetGo outer;
+        { const UiJobWaitersLetGo inner; }
+        std::thread([ran] {
+            EXPECT_FALSE(ui_job_call([ran] { *ran += 1; }, LONG_MS));
+            EXPECT_FALSE(ui_job_run([ran] { *ran += 10; }, LONG_MS));
+        }).join();
+    }
+    EXPECT_FALSE(took_long(start));
+    ui_thread ui;
+    EXPECT_TRUE(ui_job_call([ran] { *ran += 100; }, LONG_MS));
+    EXPECT_EQ(ran->load(), 110);
+}
+
+/* It writes to the frame of its caller, who therefore cannot be let go. */
+TEST(caller_of_the_job_that_waits_is_not_let_go)
+{
+    ui_thread ui;
+    int value = 0;
+    EXPECT_TRUE(ui_job_call([&] {
+        const UiJobWaitersLetGo wait;
+        std::this_thread::sleep_for(UNTIL_THEY_SLEEP);
+        value = 7;
+    }, LONG_MS));
+    EXPECT_EQ(value, 7);
 }
 
 TEST(jobs_run_oldest_first_and_only_once)

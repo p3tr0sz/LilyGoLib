@@ -336,8 +336,9 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra` and
-  `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
+  `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
+  has); screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.
@@ -440,8 +441,9 @@ Then the resource rules:
    needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
    up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
    allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
-   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. A refusal at any point gives everything back and
-   uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
+   what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. So Recorder refused for its memory has already
+   ended a recording of the web desktop, which is saved; accepted on 2026-12-25. A refusal at any point gives
+   everything back and uses the same notice as a resource error. A refused buffer or reserve is a real failed allocation, so the failures
    list has it with the app's name, size and kind; an unmet need or a page without room only counts as a refusal. A
    mistake in a declaration (no name, 0 bytes, too large) is found by a test over the app list; at run time such an
    app does not open.
@@ -453,13 +455,84 @@ Then the resource rules:
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
+
+   *Built first: the web server can be stopped while it works.* The UI task holds the board lock while an app opens, and
+   `httpd_stop()` waits for the server's task without a limit. A download that needs the lock for its next piece never
+   got it, so both waited until the watch restarted itself after 20 s (`hw_ui_watchdog_start()`). This was read in the
+   code and never seen on a watch; the simulator, which now has a real board lock, hangs the same way without the fix.
+   How to try it on the watch: start a download of 20 MB from the desktop and open BLE Scanner. It has to open within
+   about 1 s, and the download breaks off. The log, on the serial line and in `/api/logs`, says how long each part of
+   the stop took and which limits it reached, for example: "[web] the server stopped after 440 ms: requests 0,
+   answer 300 (limit), sockets 4, queue 2, mDNS 9, httpd_stop 125".
+
+   - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
+     runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on. The requests that
+     were cut do not come back: the browser sees a broken connection.
+   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (by the
+     code 20 to 30 s for each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the
+     seventh without a word, even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
+     socket, waits until those are closed, and then until the queue is empty (`web_server_stop.h`). The order matters:
+     to close a WebSocket that was shut down, IDF's server sends itself a message in every round until it is closed, and
+     that can fill the queue again. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
+     there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the repository, because it needs seven
+     of IDF's source files; the host tests use a small server that behaves like it.
+   - No request is answered between the shutdown and the end of `httpd_stop()`. The handshake of a WebSocket that comes
+     late would fill the queue again: without this, 54 of 240 tries hung.
+   - Each of the two waits after the shutdown ends after 0.5 s. Nothing known makes them last that long. If it happens,
+     `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
+     events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI waits for the server
+     for 2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`. When the server has let go,
+     mDNS and `httpd_stop()` come on top. They have no limit. `httpd_stop()` has nothing left to wait for by then; how
+     long mDNS takes was never measured. The log shows both.
+   - When a Bluetooth app opens, the server can refuse it only for its requests, before anything has changed. If its task
+     does not let go after that, Wi-Fi is already on its way down: the app opens, no notice comes, only the log says
+     "[web] the server runs on without a network", and the server's RAM stays taken while the app is open.
+   - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
+     server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
+     held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By
+     the code of the watch's lwIP none can come so late; that was read, not measured.
+   - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
+     written. Try again when it is done."
+   - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
+     every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
+     UI task. `services/board/board_lock.h` says so too.
+   - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
+     Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
+     Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate
    restart: it must confirm a pending firmware image first (see the rollback plan). Build it only if step 1
    shows an app that needs it: a restart on a watch interrupts tracking, alarms and Bluetooth.
-5. **One owner per shared part.** Microphone, speaker, NFC and each radio have one owner at a time. Recorder,
-   Mic, LoRaWAN and LoRa Hub declare nothing today; fix those four first.
+5. **One owner per shared part** (built: `lifecycle/one_owner_part.h`, `lifecycle/watch_parts.h`). Microphone, speaker,
+   LoRa radio and NFC have one owner at a time, an open app or the web desktop; Wi-Fi and Bluetooth, which several use
+   at once, keep their gate and their counter. An app declares its parts in its resources and holds them until it
+   closes. It cannot be asked to let go. The desktop can, before the app is built; if it does not let go within the
+   limit, the app is refused: "Microphone is in use by the web desktop." The other way round the desktop answers
+   `503 busy`: "Close Recorder on the watch to use it here".
+
+   | Part | Apps | What the desktop does when one opens |
+   |---|---|---|
+   | Microphone | Recorder, Walkie Talkie | Its recording ends and is saved. The app waits for the microphone, not for the card: one read, 1 s at most |
+   | Microphone, if free | Mic, Music Eyes, FM Radio | It goes on recording, and the app is refused |
+   | Speaker | Recorder, Walkie Talkie, FM Radio, Player, Net Radio, I2S Test, NES | Its music stops, 0.3 s at most |
+   | LoRa radio | LoRa Hub, LoRaWAN, Sub-G | It leaves the radio in standby at the default settings |
+
+   Decided by the user on 2026-12-25: a recording is worth more than opening Mic or Music Eyes, which only show what
+   they hear. So those two take the microphone only if it is free; FM Radio uses it for a picture too and does the same.
+
+   What else is different from before:
+
+   - Recorder, Player, Net Radio and Walkie Talkie really stop the desktop's music. It used to go on under the app.
+   - The desktop leaves the LoRa radio before the app opens. It used to do so up to a second later, and then set
+     the radio back to its default frequency under the app.
+   - Opening an app can take up to 1 s longer while the desktop records or plays, normally a few hundredths.
+   - An app that is refused for its memory has already ended the recording or the music (item 2, the order of opening).
+
+   Not covered, on purpose. Short sounds (Presence, GNSS, LED Strip, the start of the watch) claim nothing. Recordings of
+   the desktop still end for Player and Net Radio, which hold no microphone, and its LoRa still rests while Walkie Talkie
+   is open, which talks over ESP-NOW: these are the last lists of app names in `web_tool_recorder.cpp` and
+   `web_tool_lora.cpp`. On the pager and the T-Deck microphone and speaker are one chip; they stay two parts.
 
 Done when every app that uses a radio, audio or a large buffer declares it, and the soak test shows no app
 that keeps internal RAM after closing.
@@ -472,7 +545,7 @@ merge, so this can pause at any point.
 1. **Two pilots, by hand and in order.** QRCode is the simplest. BLE Scan has a radio, a task, sub-pages and web routes.
    Then review the contract once with what they taught, before any agent copies the pattern.
 2. **Small apps:** Stopwatch, Timer, Alarm, Compass, Vibration, Help, SD Info, DisplayTest, Power, sensors.
-3. **Apps that declare no resources today:** Recorder, Mic, LoRaWAN, LoRa Hub. They come before the other large ones,
+3. **Recorder, Mic, LoRaWAN, LoRa Hub.** They declare their parts since step 2. They come before the other large ones,
    because they are the likeliest memory problems.
 4. **Connected apps:** WiFi, WiFi Analyzer, WiFi Tools, BLE HID, Net Radio, Player, NFC, GNSS, Track Log, Wardrive.
 5. **Security tools**, now together in `ui_nucleo_tools.cpp` and the `web_tool_*` files: one folder each.

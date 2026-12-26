@@ -206,4 +206,23 @@ TEST(station_does_not_rejoin_after_a_pause_with_wifi_switched_off)
     run(60);
     EXPECT_EQ(fake_radio.joins, 0);
 }
+/* ---------------------------------------------------------------- the web desktop's requests, before a pause */
+
+TEST(web_desktop_answers_no_requests_until_the_pause_is_over)
+{
+    resource_error_t error;
+    EXPECT_TRUE(web_requests_ended.acquire(&web_requests_ended, &error));
+    EXPECT_FALSE(firmware.answers_requests);
+    web_requests_ended.release(&web_requests_ended);
+    EXPECT_TRUE(firmware.answers_requests);
+}
+
+TEST(web_desktop_in_an_update_refuses_the_pause_and_says_why)
+{
+    firmware.is_in_an_update = true;
+    resource_error_t error;
+    EXPECT_FALSE(web_requests_ended.acquire(&web_requests_ended, &error));
+    EXPECT_STREQ(error.message, "An update is being installed.");
+    EXPECT_TRUE(firmware.answers_requests);
+}
 #endif /* WIFI_STATION_HOST_TEST */

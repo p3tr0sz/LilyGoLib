@@ -11,6 +11,9 @@ const RESERVE = 64 * KB, PAGE = 64 * KB;
 const INTERNAL = BUFFERS.readings + BUFFERS.filter;
 const JUST_ENOUGH = { free: INTERNAL, largest: BUFFERS.filter };
 const JUST_ENOUGH_PSRAM = RESERVE + BUFFERS.picture + PAGE;
+// The figures for PSRAM are of its one large piece. LVGL takes and gives back small blocks all the time, and has the
+// rest of PSRAM for them, in small pieces. So these stay true to the byte.
+const psramInOnePiece = (largest) => ({ psram: DEFAULT_PSRAM, psram_largest: largest });
 const BLOCKS = 4;        // the three buffers and the reserve
 // What services/memory/esp/app_heap_esp.cpp asks the watch's heap for.
 const INTERNAL_CAPS = 0x80c, LARGE_CAPS = 0x404;
@@ -60,7 +63,7 @@ async function letLowMemoryBeTold(watch) {
 
 async function testOpens({ check, set, memory, sample, closed }) {
   await set(JUST_ENOUGH);
-  await set({ psram: JUST_ENOUGH_PSRAM });
+  await set(psramInOnePiece(JUST_ENOUGH_PSRAM));
   for (const time of ['opens', 'opens again']) {
     const open = await sample('open');
     const whileOpen = await memory();
@@ -82,7 +85,7 @@ async function testRefusal(watch, { when, ram, psram = DEFAULT_PSRAM, isTold = t
   const { call, check, set, memory, sample } = watch;
   const before = countsOf(await memory());
   await set(ram);
-  await set({ psram });
+  await set(psramInOnePiece(psram));
   const refused = await sample('open');
   const isOnScreen = await messageOpen(watch);
   const m = await memory();
@@ -109,7 +112,7 @@ async function testRefusedInTurns(watch) {
   await set(DEFAULT_RAM);
   let rounds = 0;
   for (; rounds < 10; rounds++) {
-    await set({ psram: RESERVE + BUFFERS.picture - 1 });
+    await set(psramInOnePiece(RESERVE + BUFFERS.picture - 1));
     const refused = await sample('open');
     await closeMessage(watch);
     await set({ psram: DEFAULT_PSRAM });
