@@ -92,6 +92,28 @@ TEST(ble_board_screen_selects_the_first_device_and_then_the_tapped_one)
     EXPECT_TRUE(board.is_marked("Lamp"));
 }
 
+TEST(ble_board_screen_does_not_draw_the_list_under_a_finger)
+{
+    OpenBoard board;
+    board.bluetooth.hear(1, "Lamp", -60);
+    board.bluetooth.hear(2, "Fan", -50);
+    board.finish_scan();
+    lv_obj_t *row = board.row_of("Lamp");
+    lv_obj_scroll_to_view_recursive(row, LV_ANIM_OFF);
+    board.run(50);
+    lv_area_t area;
+    lv_obj_get_coords(row, &area);
+    ScriptedInput &finger = ScriptedScreen::get().finger;
+    ScriptedScreen::get().press(finger, (area.x1 + area.x2) / 2, area.y1 + 4);
+    board.run(6000);
+    EXPECT_TRUE(board.row_of("Lamp") == row);
+    ScriptedScreen::get().lift(finger);
+    board.run(50);
+    EXPECT_EQ(board.selected("Name"), "Lamp");
+    board.run(3600);
+    EXPECT_TRUE(board.row_of("Lamp") != row);
+}
+
 /* LVGL gives the focus of a deleted row to the next one, so the old list moved the encoder with every drawing. */
 TEST(ble_board_screen_keeps_the_encoder_on_its_device)
 {

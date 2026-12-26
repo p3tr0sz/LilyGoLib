@@ -35,14 +35,14 @@ enum class ScanStart : uint8_t {
     Started,
     NotInThisBuild,
     BluetoothOff,
-    Busy,           /* background only: another scan runs */
+    Busy,           /* another scan runs, and it is not a background scan that the open app may end */
     Failed,
 };
 
 enum class ScanEnd : uint8_t {
-    Finished,
+    Finished,       /* also when the chip was reset: NimBLE does not tell */
     TakenOver,      /* the open app scans now */
-    BluetoothLost,
+    BluetoothLost,  /* the scan ended early; mostly NimBLE needed the chip, and Bluetooth is still on */
 };
 
 struct BluetoothReport {

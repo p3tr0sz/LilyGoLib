@@ -93,6 +93,18 @@ TEST(shared_scanner_refuses_the_background_while_another_scan_runs)
     EXPECT_TRUE(bench.scanner.start(BluetoothScanSettings(), second) == ScanStart::Busy);
 }
 
+TEST(shared_scanner_refuses_a_second_listener_of_the_open_app)
+{
+    Bench bench;
+    bench.start_app();
+    FakeListener second;
+    EXPECT_TRUE(bench.scanner.start(for_the_app(), second) == ScanStart::Busy);
+    bench.radio.hear(1);
+    EXPECT_EQ(bench.app.log, "1 ");
+    EXPECT_EQ(second.log, "");
+    EXPECT_EQ(bench.radio.log, "start ");
+}
+
 TEST(shared_scanner_gives_the_app_the_radio_and_tells_the_background_once)
 {
     Bench bench;

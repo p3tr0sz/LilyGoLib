@@ -194,6 +194,30 @@ TEST(shared_scanner_stop_waits_for_the_report_being_delivered)
     EXPECT_EQ(radio.log, "start cancel ");
 }
 
+/* The radio may take seconds to start. */
+TEST(shared_scanner_stop_of_who_does_not_scan_does_not_wait_for_the_radio)
+{
+    FakeRadio radio;
+    SharedScanner scanner(radio);
+    FakeListener app, background;
+    Gate is_starting, may_go_on, has_stopped;
+    radio.during_start = [&] {
+        is_starting.open();
+        may_go_on.wait();
+    };
+    std::thread ui([&] { scanner.start(for_the_app(), app); });
+    EXPECT_TRUE(is_starting.wait());
+    std::thread desktop([&] {
+        scanner.stop(background);
+        has_stopped.open();
+    });
+    EXPECT_TRUE(has_stopped.wait(std::chrono::seconds(2)));
+    may_go_on.open();
+    desktop.join();
+    ui.join();
+    EXPECT_EQ(radio.log, "start ");
+}
+
 /* The background scan has just ended and is being told so, when the app starts. */
 TEST(shared_scanner_app_takes_over_from_a_scan_that_is_just_ending)
 {
