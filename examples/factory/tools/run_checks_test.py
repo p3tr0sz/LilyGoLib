@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "run_checks.sh"
-SAYS = {".py": 'print("{0}")\n', ".sh": '#!/bin/sh\necho "{0}"\n', ".mjs": 'console.log("{0}");\n'}
+SAYS = {".py": 'print("{0}\\nRan 1 test")\n', ".sh": '#!/bin/sh\necho "{0}"\n', ".mjs": 'console.log("  ok   {0}");\n'}
 FAILS = {".py": "raise SystemExit(1)\n", ".sh": "#!/bin/sh\nexit 1\n", ".mjs": "process.exit(1);\n"}
 NODE_TEST = "import {{ test }} from 'node:test';\ntest('{}', () => {{ {} }});\n"
 KINDS = ("a_test.py", "run_a_test.sh", "a_test.mjs")
@@ -19,7 +19,8 @@ class RunChecks(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.tools = Path(temporary.name) / "tools"
         self.tools.mkdir()
-        shutil.copy(SCRIPT, self.tools)
+        for name in (SCRIPT, SCRIPT.parent / "test_folder.sh"):
+            shutil.copy(name, self.tools)
         self.write("check_architecture.py", 'import sys\nprint("structure", *sys.argv[1:])\n')
         for name in KINDS:
             self.write(name, SAYS[Path(name).suffix].format(f"ran {name}"))
@@ -56,8 +57,29 @@ class RunChecks(unittest.TestCase):
         self.write("b_test.mjs", NODE_TEST.format("wrong", "throw new Error('wrong');"))
         self.assertNotEqual(self.run_checks()[0], 0)
 
+    def test_one_that_tests_nothing_fails(self):
+        self.write("b_test.mjs", NODE_TEST.format("fine", ""))
+        in_app = "../apps/shop/tests/shop_test.mjs"
+        (self.tools / in_app).parent.mkdir(parents=True)
+        self.write(in_app, NODE_TEST.format("fine", ""))
+        case = "import unittest\nclass Case(unittest.TestCase):\n    def test_it(self): pass\n"
+        for name, text in (("a_test.py", ""), ("a_test.py", case),
+                           ("a_test.py", "import unittest\nunittest.main(exit=False)\n"),
+                           ("a_test.mjs", ""), ("a_test.mjs", "const forgotten = () => {};\n"),
+                           ("b_test.mjs", "import { test } from 'node:test';\n"),
+                           (in_app, "import { test } from 'node:test';\n")):
+            before = (self.tools / name).read_text()
+            self.write(name, text)
+            status, said = self.run_checks()
+            self.assertEqual(status, 1, f"{name}: {text}{said}")
+            self.assertIn(f"{Path(name).name} tests nothing", said)
+            self.write(name, before)
+        self.write("a_test.py", case + "unittest.main()\n")
+        status, said = self.run_checks()
+        self.assertEqual(status, 0, said)
+        self.assertNotIn("tests nothing", said)
+
     def test_a_script_that_dies_makes_it_fail(self):
-        shutil.copy(SCRIPT.parent / "test_folder.sh", self.tools)
         script = 'set -euo pipefail\n. "$(dirname "$0")/test_folder.sh"\n{}\nREACHED_THE_END=yes\n'
         self.write("run_a_test.sh", "#!/bin/bash\n" + script.format("echo fine"))
         self.assertEqual(self.run_checks()[0], 0)
