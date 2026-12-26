@@ -108,7 +108,8 @@ uses, a flag or the compiler changed; dates do not matter. The objects are in `b
 which git ignores and which can be deleted at any time. A second run in the same worktree waits until the first has built.
 
 All tests of a script are one program, so a helper type of a test belongs in an unnamed namespace. Two types of the same
-name would be mixed up by the linker without a word; the build is refused then, with both places.
+name would be mixed up by the linker without a word; the build is refused then, with both places. It does not notice two
+inline functions of one name, or one header that means something else in two files because of a macro.
 
 Such a script gets its folder from `tools/test_folder.sh` and ends with the line `REACHED_THE_END=yes`. Without that line
 it fails: the bash of macOS would end with 0 after a syntax error or a variable that is not set.

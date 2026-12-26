@@ -4,6 +4,9 @@ C++ allows one type of a name per program, but nobody says so when there are two
 one of them for both, and the tests hang or fail at random. Neither the compiler nor the linker of macOS has a
 warning for it. The compiler does write every type, its scope and its place into the debug information, so that is
 read here: types in an unnamed namespace or in a function are known as such, and are free to have any name.
+
+Not found, though the linker mixes them up as well: two inline functions or variables of one name, two specialisations
+of a template of std::, and one header whose macros give a type another content in each file.
 """
 import os
 import re
@@ -15,29 +18,39 @@ import sys
 DUMP = shutil.which("llvm-dwarfdump") or (shutil.which("dwarfdump") if sys.platform == "darwin" else None)
 
 TYPES = ("structure_type", "class_type", "union_type", "enumeration_type")
-ENTRY = re.compile(rf"^0x[0-9a-f]+:( +)DW_TAG_(compile_unit|namespace|subprogram|{'|'.join(TYPES)})\n"
+ENTRY = re.compile(rf"^(0x[0-9a-f]+):( +)DW_TAG_(compile_unit|namespace|subprogram|typedef|{'|'.join(TYPES)})\n"
                    r"((?: +DW_AT_.*\n)*)", re.M)
-ATTRIBUTE = re.compile(r'^ +DW_AT_(name|decl_file|decl_line|declaration)\s+\("?(.*?)"?\)$', re.M)
+ATTRIBUTE = re.compile(r'^ +DW_AT_(name|decl_file|decl_line|declaration|type)\s+\("?(.*?)"?\)$', re.M)
 
 
 def types_in(dump):
     """{"ns::Name": "file:line"} of the types other files can see."""
+    entries = [(entry[1], len(entry[2]), entry[3], dict(ATTRIBUTE.findall(entry[4]))) for entry in ENTRY.finditer(dump)]
+    # typedef struct { ... } Name;  the struct has no name of its own, but the linker uses this one.
+    typedefs = {}
+    for _, _, tag, attributes in entries:
+        if tag == "typedef" and "type" in attributes:
+            typedefs.setdefault(attributes["type"].split()[0], attributes["name"])
     found, scopes = {}, []             # scopes: (depth, name) of what the entry is in; None: nobody else sees it
-    for entry in ENTRY.finditer(dump):
-        depth, tag = len(entry[1]), entry[2]
+    for address, depth, tag, attributes in entries:
         while scopes and scopes[-1][0] >= depth:
             scopes.pop()
         inside = [name for _, name in scopes]
         if tag == "subprogram" or None in inside:
             scopes.append((depth, None))
             continue
-        attributes = dict(ATTRIBUTE.findall(entry[3]))
+        place = f"{attributes.get('decl_file')}:{attributes.get('decl_line', '?')}"
         name = "" if tag == "compile_unit" else attributes.get("name")
+        if tag in TYPES and not name:
+            name = typedefs.get(address)
+            if not name:
+                scopes.append((depth, f"(unnamed at {place})"))
+                continue
         scopes.append((depth, name))
-        if tag in TYPES and name and "declaration" not in attributes and "decl_file" in attributes:
+        if tag in TYPES and "declaration" not in attributes and "decl_file" in attributes:
             full_name = "::".join([*filter(None, inside), name])
             if not full_name.startswith("std::"):
-                found[full_name] = f"{attributes['decl_file']}:{attributes.get('decl_line', '?')}"
+                found[full_name] = place
     return found
 
 

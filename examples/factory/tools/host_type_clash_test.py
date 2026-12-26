@@ -65,12 +65,30 @@ class TypeClash(unittest.TestCase):
         self.assertEqual(self.clashes(function.format("one", COUNTER.format(1)),
                                       function.format("two", COUNTER.format(2))), [])
 
+        # Kept by the optimizer, or its type is not in the debug information.
+        function = ("static __attribute__((noinline)) int same() {{ {} static Counter counter; "
+                    "return counter.next(); }}\nint {}() {{ return same(); }}")
+        self.assertEqual(self.clashes(function.format(COUNTER.format(1), "one"),
+                                      function.format(COUNTER.format(2), "two")), [])
+
+    def test_an_unnamed_type_with_a_name_from_a_typedef(self):
+        for text in ("typedef struct {{ {0} a; }} Fake;\nFake {1};", "using Fake = struct {{ {0} a; }};\nFake {1};"):
+            self.assertEqual(self.clashes(text.format("int", "one"), text.format("char", "two")),
+                             ["Fake: one.cpp:1, two.cpp:1"], text)
+
+    def test_types_in_an_unnamed_type(self):
+        text = "struct {{ struct Part {{ {} a; }} part; }} {};\nauto get_{}() {{ return {}.part; }}"
+        self.assertEqual(self.clashes(text.format("int", "one", "one", "one"),
+                                      text.format("char", "two", "two", "two")), [])
+
     def test_a_shared_header_by_different_paths(self):
         (self.folder / "sub").mkdir()
         (self.folder / "counter.h").write_text("#pragma once\n#include <vector>\n" + COUNTER.format(1)
-                                               + "template <class T> struct Box { T in; };\n")
-        self.assertEqual(self.clashes('#include "counter.h"\nstd::vector<Box<Counter>> one;',
-                                      '#include "sub/../counter.h"\nstd::vector<Box<Counter>> two;'), [])
+                                               + "template <class T> struct Box { T in; };\n"
+                                               + "typedef struct { int a; } Plain;\n")
+        self.assertEqual(self.clashes('#include "counter.h"\nstd::vector<Box<Counter>> one; Plain plain_1;',
+                                      '#include "sub/../counter.h"\nstd::vector<Box<Counter>> two; Plain plain_2;'),
+                         [])
 
     def test_a_type_that_is_only_announced(self):
         self.assertEqual(self.clashes(ONE,

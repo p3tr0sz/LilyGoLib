@@ -3,6 +3,11 @@
 It may only when everything that went into it is the same: compiler, flags, and the contents of the source and of
 every header, the system's too. Contents, not times: make 3.81 of macOS compares whole seconds, so it misses a file
 changed in the second it was compiled, and one replaced by an older copy.
+
+A new header in front of the one that was used is noticed in every folder named by a flag or the environment, and below
+the folders of the sources. Not noticed, so do not use it here: a new header that only __has_include(A_MACRO) asks
+for, or that is beside a header outside all those folders; the file of an .incbin or #embed; and a folder that is
+renamed, with another one in its place, while a file is compiled.
 """
 import hashlib
 import json
@@ -14,9 +19,13 @@ from pathlib import Path
 
 import host_type_clash
 
-ASKED_FOR = re.compile(rb'__has_include\s*\(\s*[<"]([^>"]+)[>"]')
+ASKED_FOR = re.compile(rb'__has_include(?:_next)?\s*\(\s*[<"]([^>"]+)[>"]')
 ESCAPED = re.compile(r"\\([ #\\])")
-READ_BY_COMPILERS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH", "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
+INCLUDE_PATHS = ("CPATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH")
+READ_BY_COMPILERS = (*INCLUDE_PATHS, "SDKROOT", "MACOSX_DEPLOYMENT_TARGET")
+INCLUDE_FLAG = re.compile(r"(-I|-isystem|-iquote)(.*)", re.S)
+# Other ways to name a folder or file to include, or to hide such a flag. Nobody needs them, so they are refused.
+UNKNOWN_FLAG = re.compile(r"-i|-F|-X|-Wp,|-cxx-isystem|--include|@")
 
 
 def digest(*parts):
@@ -57,23 +66,34 @@ class FileContents:
 class IncludeFolders:
     """Which files the include folders have. A new header can take the place of another one of its name."""
 
-    def __init__(self, flags):
+    def __init__(self, flags, compiled_in, sources):
         self.places = {}
-        folders = {os.path.realpath(folder) for folder in self.named_in(flags)}
-        for folder in folders:
-            if any(folder.startswith(other + os.sep) for other in folders):
-                continue                               # comes with the folder above it
-            for parent, _, names in os.walk(folder):
+        folders = [*self.named_in(flags), *self.named_by_environment(), *map(os.path.dirname, sources)]
+        seen = set()
+        for folder in {os.path.join(compiled_in, folder) for folder in folders}:
+            for parent, inside, names in os.walk(folder, followlinks=True):
+                parent = os.path.realpath(parent)
+                if parent in seen:
+                    inside.clear()                     # inside another folder, or a link back
+                    continue
+                seen.add(parent)
                 for name in names:
                     self.places.setdefault(name, []).append(parent)
 
     @staticmethod
     def named_in(flags):
-        for at, flag in enumerate(flags):
-            if flag in ("-I", "-isystem", "-iquote"):
-                yield flags[at + 1]
-            elif flag.startswith("-I"):
-                yield flag[2:]
+        rest = iter(flags)
+        for flag in rest:
+            if named := INCLUDE_FLAG.fullmatch(flag):
+                yield named[2] or next(rest)
+            elif UNKNOWN_FLAG.match(flag):
+                raise SystemExit(f"{flag}: headers named in this way are not known to host_object.py")
+
+    @staticmethod
+    def named_by_environment():
+        for name in INCLUDE_PATHS:
+            if os.environ.get(name):
+                yield from os.environ[name].split(os.pathsep)      # an empty one is the current folder
 
     def with_names(self, names):
         return digest([[name, sorted(self.places.get(name, []))] for name in sorted(names)])

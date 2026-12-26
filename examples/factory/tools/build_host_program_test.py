@@ -20,7 +20,7 @@ BUILDER = TOOLS / "build_host_program.py"
 COMPILER = """#!/bin/sh
 # {version}
 for word; do case "$word" in -###) plan=1;; *.cpp|*.c) source="$word";; esac; done
-if [ -n "$source" ] && [ -z "$plan" ]; then echo "$(basename "$source")" >> "{log}"; {meanwhile}; fi
+if [ -n "$plan" ]; then {plan}; elif [ -n "$source" ]; then echo "$(basename "$source")" >> "{log}"; {meanwhile}; fi
 exec c++ "$@"
 """
 SCRIPT = """set -euo pipefail
@@ -52,18 +52,18 @@ class BuildHostProgram(unittest.TestCase):
         path.write_text(text)
         return path
 
-    def use_compiler(self, version="1", meanwhile=":"):
+    def use_compiler(self, version="1", meanwhile=":", plan=":"):
         compiler = self.folder / "compiler"
-        compiler.write_text(COMPILER.format(version=version, log=self.log, meanwhile=meanwhile))
+        compiler.write_text(COMPILER.format(version=version, log=self.log, meanwhile=meanwhile, plan=plan))
         compiler.chmod(0o755)
 
-    def start(self, *flags, sources=ALL, more=(), options=()):
+    def start(self, *flags, sources=ALL, more=(), options=(), environment=()):
         source_folder = self.folder / "src"
         command = [BUILDER, "--out", self.program, *options, "--", f"-I{source_folder}", *flags, "--",
                    *(source_folder / name for name in sources), "--", *more]
         settings = {"CXX": str(self.folder / "compiler"), "CC": str(self.folder / "compiler"),
                     "HOST_TEST_BUILD": str(self.folder / "build")}
-        return subprocess.Popen(command, env={**os.environ, **settings}, stdin=subprocess.PIPE,
+        return subprocess.Popen(command, env={**os.environ, **settings, **dict(environment)}, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
 
     def build(self, *flags, stdin="", **how):
@@ -151,6 +151,56 @@ class BuildHostProgram(unittest.TestCase):
         self.write("first/size.h", '#define SIZE "first"\n')
         self.assert_builds(["other.cpp"], *flags, holds="first")
 
+    def assert_new_header_is_seen(self, new, *flags, environment=(), **how):
+        """`new` comes before the size.h at the end of the search."""
+        self.write_other("SIZE", before='#include "size.h"\n')
+        last = self.write("last/size.h", '#define SIZE "last"\n').parent
+        settings = {"CPATH": "", "CPLUS_INCLUDE_PATH": "", **dict(environment)}
+        settings["CPLUS_INCLUDE_PATH"] += f":{last}"
+        self.build(*flags, environment=settings, **how)
+        self.assertIn(b"last", self.program.read_bytes())
+        new.write_text('#define SIZE "first"\n')
+        self.assert_builds(["other.cpp"], *flags, holds="first", environment=settings, **how)
+
+    def test_a_new_header_in_each_kind_of_include_folder(self):
+        for number, (flags, environment) in enumerate((
+                (["-I{}"], {}), (["-I", "{}"], {}), (["-isystem{}"], {}), (["-isystem", "{}"], {}), (["-iquote{}"], {}),
+                (["-iquote", "{}"], {}), ([], {"CPATH": "{}"}), ([], {"CPLUS_INCLUDE_PATH": "/not/there:{}"}))):
+            folder = self.folder / f"outside {number}"
+            folder.mkdir()
+            self.assert_new_header_is_seen(
+                folder / "size.h", *(flag.format(folder) for flag in flags),
+                environment={name: value.format(folder) for name, value in environment.items()})
+
+    def test_a_new_header_behind_a_link(self):
+        (self.folder / "outside").mkdir()
+        (self.folder / "src/linked").symlink_to(self.folder / "outside")
+        (self.folder / "outside/back").symlink_to(self.folder / "src")
+        self.write_other("SIZE", before='#if __has_include("linked/size.h")\n#include "linked/size.h"\n#else\n'
+                                        '#define SIZE "without"\n#endif\n')
+        self.assert_builds(ALL, holds="without")
+        (self.folder / "outside/size.h").write_text('#define SIZE "linked"\n')
+        self.assert_builds(["other.cpp"], holds="linked")
+
+    def test_a_new_header_beside_a_source_outside_the_include_folders(self):
+        apart = self.folder / "apart"
+        apart.mkdir()
+        (apart / "other.cpp").symlink_to(self.folder / "src/other.cpp")
+        self.assert_new_header_is_seen(apart / "size.h", sources=["main.cpp", apart / "other.cpp"])
+
+    def test_other_ways_to_name_headers_are_refused(self):
+        for flag in ("-idirafter/tmp", "-include", "-F/tmp", "-Wp,-I/tmp", "@flags"):
+            _, status, said = self.build(flag)
+            self.assertEqual(status, 1)
+            self.assertIn(f"{flag}: headers named in this way", said)
+
+    def test_a_changed_include_path_in_the_environment(self):
+        self.write_other("SIZE", before="#include <size.h>\n")
+        self.use_compiler(plan="exit 0")               # one whose plan does not tell what it has from there
+        folders = {name: self.write(f"{name}/size.h", f'#define SIZE "size {name}"\n').parent for name in "ab"}
+        for name, compiled in (("a", ALL), ("b", ALL), ("a", [])):
+            self.assert_builds(compiled, holds=f"size {name}", environment={"CPATH": str(folders[name])})
+
     def test_a_new_header_a_source_asked_for(self):
         self.write_other("EXTRA", before='#if __has_include("extra.h")\n#define EXTRA "with extra"\n'
                                          '#else\n#define EXTRA "without"\n#endif\n')
@@ -233,6 +283,21 @@ class BuildHostProgram(unittest.TestCase):
         self.write("third.cpp", watch.format("Clock", "third", "Clock"))
         self.assert_builds(["third.cpp"], sources=sources)
 
+    def test_a_type_of_a_library_and_one_of_the_program(self):
+        watch = "struct {} {{ int a; int tick() {{ return a++; }} }};\nint other() {{ return {}{{}}.tick(); }}\n"
+        self.write("other.cpp", watch.format("Watch", "Watch"))
+        program, library = self.program, self.folder / "parts.a"
+        self.program = library
+        self.assertEqual(self.build(sources=["other.cpp"])[1:], (0, ""))
+        self.program = program
+        main = "int other();\nstruct {} {{ long b; }};\nint main() {{ {} w{{}}; return other() + w.b; }}\n"
+        self.write("main.cpp", main.format("Watch", "Watch"))
+        _, status, said = self.build(sources=["main.cpp"], more=[library])
+        self.assertEqual(status, 1)
+        self.assertRegex(said, r"Watch: \S+/main.cpp:2, \S+/other.cpp:1")
+        self.write("main.cpp", main.format("Clock", "Clock"))
+        self.assertEqual(self.build(sources=["main.cpp"], more=[library])[1:], (0, ""))
+
     def test_two_runs_at_once(self):
         self.log.write_text("")
         runs = [self.start(f"-DRUN={run}") for run in (1, 1, 2)]
@@ -245,6 +310,7 @@ class BuildHostProgram(unittest.TestCase):
         self.use_compiler(meanwhile="exec sleep 60")
         run = self.start()
         while not self.log.exists() or not self.log.read_text():
+            self.assertIsNone(run.poll(), "ended before it compiled anything")
             time.sleep(0.01)
         os.killpg(run.pid, signal.SIGKILL)
         run.communicate()

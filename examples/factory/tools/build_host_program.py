@@ -8,11 +8,13 @@
 
 Objects are kept in build/host_tests/ of the worktree, which git ignores (HOST_TEST_BUILD: another folder);
 host_object.py says when one is used again. The program is linked anew each time, from the sources named here and
-nothing else, unless two of them have a type of the same name (host_type_clash.py). HOST_TEST_JOBS: how many files at
-once, 4 unless set, as others work on the same computer.
+nothing else, unless two of them have a type of the same name, also one in a library built by this script
+(host_type_clash.py says what is not found). HOST_TEST_JOBS: how many files at once, 4 unless set, as others work on the
+same computer.
 """
 import argparse
 import fcntl
+import json
 import os
 import subprocess
 import sys
@@ -92,10 +94,17 @@ def compile_changed(objects, contents, folders):
     return not failed
 
 
-def types_are_unique(objects):
+def types_file(library):
+    return Path(f"{library}.types")
+
+
+def types_are_unique(objects, more):
+    """Also compared with those of the libraries, of which nobody knows yet what the linker takes."""
     if not host_type_clash.DUMP:
         print("no llvm-dwarfdump, so types of the same name are not found", file=sys.stderr)
-    found = list(host_type_clash.clashes(each.types for each in objects))
+    in_libraries = [types for library in more if types_file(library).exists()
+                    for types in json.loads(types_file(library).read_text())]
+    found = list(host_type_clash.clashes([each.types for each in objects] + in_libraries))
     if found:
         print("Types of the same name in one program, which the linker mixes up. Rename one, or put it in an unnamed "
               "namespace:", *found, sep="\n", file=sys.stderr)
@@ -104,7 +113,11 @@ def types_are_unique(objects):
 
 def link(out, compiler, flags, objects, more):
     files = [str(each.path) for each in objects]
-    command = ["ar", "-rcs", out, *files] if out.endswith(".a") else [compiler, *flags, *files, *more, "-o", out]
+    if out.endswith(".a"):
+        types_file(out).write_text(json.dumps([each.types for each in objects]))
+        command = ["ar", "-rcs", out, *files]
+    else:
+        command = [compiler, *flags, *files, *more, "-o", out]
     return subprocess.run(command).returncode == 0
 
 
@@ -122,9 +135,11 @@ def build(options, flags, sources, more, folder):
                  for language in set(language_of.values())}
     objects = [HostObject(objects_folder, compilers[language_of[source]], os.path.abspath(source))
                for source in sources]
-    if not compile_changed(objects, FileContents(), IncludeFolders(flags)):
+    if not compile_changed(objects, FileContents(), IncludeFolders(flags, folder, sources)):
         return False
-    return not options.out or types_are_unique(objects) and link(options.out, programs["c++"], flags, objects, more)
+    if not options.out:
+        return True
+    return types_are_unique(objects, more) and link(options.out, programs["c++"], flags, objects, more)
 
 
 def main():
