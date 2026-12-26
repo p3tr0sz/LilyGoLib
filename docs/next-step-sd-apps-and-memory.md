@@ -464,15 +464,23 @@ Then the resource rules:
    - The server's task can also stand in a connection without a request: an event for a browser that sleeps (10 s for
      each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the seventh without a word,
      even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
-     socket, and waits until the queue is empty (`web_server_stop.h`). Tried with IDF's own server (4.4.7) on the Mac:
-     without this it still stood there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the
-     repository, because it needs seven of IDF's source files; the host tests use a small server that behaves like it.
+     socket, waits until those are closed, and then until the queue is empty (`web_server_stop.h`). The order matters:
+     to close a WebSocket that was shut down, IDF's server sends itself a message in every round until it is closed, and
+     two desktops fill the queue that way. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
+     there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the repository, because it needs seven
+     of IDF's source files; the host tests use a small server that behaves like it.
+   - Each of the two waits after the shutdown ends after 0.5 s. Nothing known makes them last that long. If it happens,
+     `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
+     events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI stands still for
+     2.3 s at most, 1 s of it for the requests.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
    - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
      every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
      UI task. `services/board/board_lock.h` says so too.
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
+     Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
+     Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

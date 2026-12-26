@@ -251,6 +251,11 @@ With a real card: none yet.
   the address checker in a test of `unit/contract`. About 40 calls in `ui_tools.cpp`, `ui_navigation.cpp`,
   `ui_watch_pages.cpp`, `ui_gnss.cpp`, `ui_ws2812.cpp` and `ui_wireless.cpp`; not checked which of them can get a deleted
   widget. Older than this work.
+- **Setting the clock changes how long some waits last.** `condition_variable::wait_for()` with a condition counts in the
+  time of day on the watch (libstdc++ 8.4): set back by an hour during the wait, for example by NTP, the limit comes an
+  hour later. Read in the toolchain's headers, never seen. `core/lifecycle/wait_within.h` waits without that, and
+  `PausableWork` and the stop of the web server use it. Still to change: `lifecycle/ui_job_queue.cpp`,
+  `lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix

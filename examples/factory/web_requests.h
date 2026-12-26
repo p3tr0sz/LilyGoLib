@@ -7,18 +7,17 @@
  * job (web_ui_call). Both waits had no end, and after 20 s the watchdog restarted the watch. So:
  *
  *   resource_error_t why;
- *   if (!web_requests_end(&why)) return refuse(why.message);       // with a limit
- *   { const WaitForServer wait; web_transport_stop(); }
+ *   if (!web_requests_end_and_stop(web_transport_stop, &why)) return refuse(why.message);      // with a limit
  *
- * and web_requests_allow() when the server starts, or goes on after all. A refusal can cost the browser something too:
- * what did not end in time has lost its connection.
+ * and web_requests_allow() when it starts again. A refusal can cost the browser something too: what did not end in time
+ * has lost its connection.
  */
 #pragma once
 
-#include "core/lifecycle/lock_break.h"
 #include "core/lifecycle/pausable_work.h"
 #include "lifecycle/app_resource.h"
-#include "lifecycle/ui_job_queue.h"
+
+#include <functional>
 
 /* One request, on the stack of its handler for as long as it uses the socket. */
 class WebRequest {
@@ -53,12 +52,7 @@ public:
 bool web_requests_end(resource_error_t *error);
 void web_requests_allow(void);
 
-/* Around every wait of the UI thread for the server's threads: gives them what they may be waiting for. */
-class WaitForServer {
-public:
-    WaitForServer();
-
-private:
-    const UiJobWaitersLetGo no_jobs_;
-    const LockBreak unlocked_;
-};
+/* UI thread: the same, and then `stop`, which returns when the server has stopped, or false when it runs on. No request
+ * is answered until it has returned, above all no handshake of a late WebSocket: its messages would take the place of
+ * the one to stop (web_server_stop.h). false, and `error` says why: the server runs on, and answers requests again. */
+bool web_requests_end_and_stop(const std::function<bool()> &stop, resource_error_t *error);

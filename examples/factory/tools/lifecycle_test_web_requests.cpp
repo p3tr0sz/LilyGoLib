@@ -13,8 +13,10 @@
 #include "../services/board/board_lock.h"
 #include "../web_requests.h"
 
+#include <atomic>
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -88,6 +90,18 @@ bool end_requests(std::string *why = nullptr)
     return have_ended;
 }
 
+/* Another thread, which waits for the lock until this one gives it back. */
+struct WantsTheBoardLock {
+    ~WantsTheBoardLock() { thread.join(); }
+
+    std::atomic<bool> has_it{false};
+    std::thread thread{[this] {
+        board_lock_take();
+        has_it = true;
+        board_lock_give();
+    }};
+};
+
 }  // namespace
 
 TEST(server_without_a_request_can_stop_and_takes_no_new_one_until_it_is_allowed)
@@ -154,6 +168,50 @@ TEST(server_goes_on_soon_when_a_request_does_not_end_and_that_request_ends_later
     server.thread.join();
     EXPECT_TRUE(is_a_new_request_answered());
     EXPECT_TRUE(end_requests());
+}
+
+/* A WebSocket that came so late would take the place of the message to stop. */
+TEST(no_request_is_answered_until_the_server_has_stopped)
+{
+    const InsideLvglEvent ui;
+    bool was_answered = true;
+    resource_error_t why;
+    EXPECT_TRUE(web_requests_end_and_stop([&] {
+        was_answered = is_a_new_request_answered();
+        std::thread(read_a_piece_of_a_file).join();         /* the server's thread, on its way out */
+        return true;
+    }, &why));
+    EXPECT_FALSE(was_answered);
+    EXPECT_FALSE(is_a_new_request_answered());
+}
+
+TEST(server_that_does_not_stop_answers_requests_again_and_the_ui_thread_has_its_lock_back)
+{
+    std::unique_ptr<WantsTheBoardLock> other;
+    {
+        const InsideLvglEvent ui;
+        resource_error_t why;
+        EXPECT_FALSE(web_requests_end_and_stop([] { return false; }, &why));
+        EXPECT_STREQ(why.message, "The web desktop does not stop. Try again.");
+        EXPECT_TRUE(is_a_new_request_answered());
+        other = std::make_unique<WantsTheBoardLock>();
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        EXPECT_FALSE(other->has_it);
+        EXPECT_TRUE(web_requests_end_and_stop([] { return true; }, &why));
+    }
+}
+
+TEST(server_with_a_request_that_does_not_end_is_not_stopped)
+{
+    const InsideLvglEvent ui;
+    Gate folder_is_copied;
+    Server server([&](const WebRequest &) { folder_is_copied.wait(); });
+    bool was_stopped = false;
+    resource_error_t why;
+    EXPECT_FALSE(web_requests_end_and_stop([&] { return was_stopped = true; }, &why));
+    EXPECT_FALSE(was_stopped);
+    EXPECT_STREQ(why.message, BUSY);
+    folder_is_copied.open();
 }
 
 TEST(firmware_update_is_not_cut_and_says_so_at_once)

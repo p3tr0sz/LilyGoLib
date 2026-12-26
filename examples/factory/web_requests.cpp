@@ -4,6 +4,8 @@
  */
 #include "web_requests.h"
 
+#include "core/lifecycle/lock_break.h"
+#include "lifecycle/ui_job_queue.h"
 #include "services/board/board_lock.h"
 
 #include <sys/socket.h>
@@ -20,6 +22,12 @@ constexpr PausableWork::Patience PATIENCE = { milliseconds(300), milliseconds(70
 PausableWork s_requests;
 std::atomic<int> s_uncut{0};
 std::atomic<const char *> s_uncut_because{""};
+
+/* Around every wait of the UI thread for the server's threads: gives them what they may be waiting for. */
+struct WaitForServer {
+    const UiJobWaitersLetGo no_jobs;
+    const LockBreak unlocked{board_lock};
+};
 
 }  // namespace
 
@@ -61,6 +69,14 @@ void web_requests_allow(void)
     s_requests.resume();
 }
 
-WaitForServer::WaitForServer() : unlocked_(board_lock)
+bool web_requests_end_and_stop(const std::function<bool()> &stop, resource_error_t *error)
 {
+    if (!web_requests_end(error)) return false;
+    {
+        const WaitForServer wait;
+        if (stop()) return true;
+    }
+    web_requests_allow();
+    resource_error_set(error, "The web desktop does not stop. Try again.");
+    return false;
 }

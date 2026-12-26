@@ -62,9 +62,9 @@ void web_api_ws_closed(int conn);
 /* ---------------------------------------------------------------- transport (one per platform) */
 
 bool web_transport_start(uint16_t port);
-/* Shuts every connection down and waits until the server's threads have ended. A request that waits for something else
- * keeps it waiting without a limit, so only after web_requests_end(), and in a WaitForServer. */
-void web_transport_stop(void);
+/* Only as web_requests_end_and_stop(web_transport_stop, ...). Shuts every connection down and ends the server's thread. false: the
+ * thread did not let go within 1.3 s. The server runs on then, without the connections it had, and takes new ones. */
+bool web_transport_stop(void);
 bool web_transport_ws_send(int conn, const char *text, size_t len);
 void web_transport_ws_close(int conn);
 

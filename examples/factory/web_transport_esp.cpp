@@ -405,19 +405,23 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-void web_transport_stop(void)
+bool web_transport_stop(void)
 {
-    if (!s_server) return;
-    MDNS.end();
+    if (!s_server) return true;
     let_events_use(NULL);
     const uint32_t start = millis();
-    end_connections(s_sockets, s_queue);
+    if (!end_connections(s_sockets, s_queue)) {
+        let_events_use(s_server);
+        return false;
+    }
+    MDNS.end();
     httpd_stop(s_server);
     const uint32_t took = millis() - start;
     if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();
+    return true;
 }
 
 /* ---------------------------------------------------------------- platform (watch) */

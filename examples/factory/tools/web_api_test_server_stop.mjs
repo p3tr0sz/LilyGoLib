@@ -11,12 +11,13 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
   const url = (path, extra = '') => `/api/files/content?path=${encodeURIComponent(path)}${extra}`;
   const watch = {
     call, check, url,
-    big: `${folder}/big.bin`, small: `${folder}/small.txt`,
+    folder, big: `${folder}/big.bin`, small: `${folder}/small.txt`,
     // A request that stays open: `write` sends a piece of its body, `ended` tells how it ended.
     open: (method, path, headers = {}, onAnswer = () => {}) => openRequest(base, method, path, { ...headers, cookie }, onAnswer),
     reachable: async () => { try { return (await fetch(`${base}/api/caps`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; } },
     lines: async () => ((await call('GET', '/api/logs')).json?.lines ?? []).map((line) => line.text),
     // The simulator, unlike the watch, takes requests while it waits for another one, and closes their connections.
+    events: async () => listen(`${base.replace(/^http/, 'ws')}/api/events`, cookie),
     count: async (text) => { try { return (await watch.lines()).filter((line) => line === text).length; } catch { return 0; } },
   };
   watch.linkWentDownAndUp = async (how = {}) => {
@@ -35,7 +36,8 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
   };
 
   await call('PUT', url(watch.big), Buffer.alloc(FILE_BYTES, 'x'), { raw: true });
-  for (const test of [testDownload, testStalledDownload, testUploads, testJobsForTheUiThread, testBusyRequest, testBusyRequestNobodyAsks, testFirmwareUpdate]) {
+  for (const test of [testDownload, testStalledDownload, testUploads, testJobsForTheUiThread, testBusyRequest, testBusyRequestNobodyAsks,
+    testFirmwareUpdate, testServerThatDoesNotStop, testIdleServerThatDoesNotStop]) {
     await test(watch);
     if (await watch.reachable()) continue;
     check('the simulator still answers', false, `after ${test.name}`);
@@ -56,6 +58,19 @@ function openRequest(base, method, path, headers, onAnswer) {
   });
   request.on('error', () => end({ status: 'cut', bytes: 0 }));
   return { ended, write: (data) => request.write(data), end: () => request.end() };
+}
+
+async function listen(url, cookie) {
+  const socket = new WebSocket(url, { headers: { cookie } }), topics = [];
+  let isClosed = false;
+  socket.onmessage = (event) => topics.push(JSON.parse(event.data).t);
+  socket.onclose = () => { isClosed = true; };
+  const within3s = async (isDone) => {
+    for (const end = Date.now() + 3000; !isDone() && Date.now() < end; await pause(20));
+    return isDone();
+  };
+  await within3s(() => topics.includes('hello'));
+  return { got: (topic) => within3s(() => topics.includes(topic)), wasClosed: () => within3s(() => isClosed), close: () => socket.close() };
 }
 
 // Reads steadily, so that the server is always about to read the next piece of the file.
@@ -154,4 +169,33 @@ async function testFirmwareUpdate({ check, open, linkStaysUp, linkWentDownAndUp 
   const { status } = await update.ended;
   check('...and it is written to its end', status === 200, status);
   check('...after that the link goes down', await linkWentDownAndUp());
+}
+
+// As when its thread does not let go of a connection. Nothing known makes it do that (web_server_stop.h).
+async function testServerThatDoesNotStop({ call, check, count, events, small, url, linkWentDownAndUp }) {
+  const RUNS_ON = '[web] the server runs on without a network: The web desktop does not stop. Try again.';
+  const before = await count(RUNS_ON), desktop = await events();
+  await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
+  check('a server that does not stop runs on, and the log says so', await linkWentDownAndUp({ unasked: true }) && await count(RUNS_ON) === before + 1);
+  check('...it has lost its connections', await desktop.wasClosed());
+  const again = await events();
+  await call('PUT', url(small), 'new', { raw: true });
+  check('...a desktop that connects again gets its events', await again.got('files.changed'));
+  check('...the next time it stops', await linkWentDownAndUp() && await again.wasClosed() && await count(RUNS_ON) === before + 1);
+}
+
+// Without a desktop and without requests the server switches itself off.
+async function testIdleServerThatDoesNotStop({ call, check, count, reachable, folder }) {
+  const STAYS_ON = '[web] the server stays on: The web desktop does not stop. Try again.', IDLE_S = 3;
+  const before = await count(STAYS_ON), { web_idle_off_s: usual } = (await call('GET', '/api/settings')).json;
+  await call('POST', '/api/recorder/start', { path: `${folder}/idle.wav` });
+  await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
+  await call('POST', '/api/_dev/pairing', { open: false });     // it waits for a new browser otherwise
+  await call('PATCH', '/api/settings', { web_idle_off_s: IDLE_S });
+  await pause((IDLE_S + 1.5) * 1000);         // it tries once, and not again before another IDLE_S
+  check('an idle server that does not stop stays on', await reachable());
+  await call('PATCH', '/api/settings', { web_idle_off_s: usual });
+  check('...and the log says why', await count(STAYS_ON) === before + 1);
+  check('...what the desktop had started goes on', (await call('GET', '/api/recorder')).json?.state === 'recording');
+  await call('POST', '/api/recorder/stop', {});
 }

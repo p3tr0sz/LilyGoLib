@@ -11,6 +11,7 @@
 #include "web_internal.h"
 #include "services/board/board_lock.h"
 #include "web_requests.h"
+#include "lifecycle/refusal_switch.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
@@ -509,10 +510,15 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-/* Like httpd_stop() on the watch: waits without a limit until no request is running any more (web_requests.h). */
-void web_transport_stop(void)
+/* Waits without a limit until no request is running any more (web_requests.h). */
+bool web_transport_stop(void)
 {
-    if (!s_running) return;
+    if (!s_running) return true;
+    if (refusal_switch_take("Web server")) {
+        std::lock_guard<std::mutex> lk(s_conns_lock);
+        for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
+        return false;
+    }
     shutdown(s_listen_fd, SHUT_RDWR);
     close(s_listen_fd);
     s_listen_fd = -1;
@@ -520,6 +526,7 @@ void web_transport_stop(void)
     s_running = false;
     for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
     s_conn_ended.wait(lk, [] { return s_conns.empty(); });
+    return true;
 }
 
 /* ---------------------------------------------------------------- platform (simulator) */
