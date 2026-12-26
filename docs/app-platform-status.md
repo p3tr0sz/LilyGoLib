@@ -22,22 +22,14 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
 
-## Night plan, 2026-12-25 to 26
+## Coordination since 2026-12-26
 
-The user is asleep and asked for the work to go on by itself, with agents that write and review, and without anything that
-needs a permission. So: no pushing, no flashing, no resetting, no deleting of folders, no `rm -rf` in any form. A decision
-that belongs to the user is not taken: today's behaviour stays, and the question goes to the list below. The same session
-goes on until the user is back, also past a finished milestone: a new one could stop at its first permission question.
+The coordinating session of the night ended at 00:18 without a network. Another one took over at 08:10 with new agents; no
+work was lost. Decided by the user on 2026-12-26:
 
-1. Checks of `unit/qr-code` with `unit/app-memory`.
-2. `unit/monitor`, the pointer check of `unit/contract` (f3936b9) and the last small commit of `unit/app-memory`: merge, check
-   once. That finishes M1.
-3. `unit/owners` after its review, with `unit/test-tools`: merge, check once.
-4. `lifecycle/` moves below `core/`, a commit of its own, while no other unit changes it.
-5. Exclusive mode: design, code, review (extra high). That finishes M2.
-6. `unit/ble-scanner` beside this: design read by the coordinator, code, review, merge. Then the contract review.
-7. Only after that the small apps, at most three agents at a time.
-8. When the Mac has room: the rest of `unit/wifi` with its second review, then the reserve for exceptions.
+- A unit is merged into `feat/app-platform` without asking once it is tested and a review agent has cleared it.
+- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing, flashing and resetting still need a question.
+- The user gets a report by milestone every 10 minutes while agents run.
 
 Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
 commands only: the Read, Edit and Write tools ask for a permission there, and that stops everything (it happened twice).
@@ -45,9 +37,8 @@ The commands are plain ones: zsh forms such as `${(f)...}`, process substitution
 
 New units reuse the work folders of merged ones, because only 5 GB of disk are free. Below 2.5 GB no new build starts.
 
-Questions for the user in the morning:
+Questions for the user:
 
-- May the work folders of merged units and the reviewers' temporary folders be deleted?
 - May the watch be flashed, to go through "Open checks"?
 - Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
   transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
@@ -63,9 +54,11 @@ Questions for the user in the morning:
   mock, 92 of 92 screenshots equal, watch build. What only the watch can show is under "Open checks".
 - `unit/memory`: merged (cb05865) after four reviews, all checks after the merge passed: host, API and UI tests, 92 of 92
   screenshots equal, watch build. The reviewers' tests are in `review-tests/memory/`.
-- `unit/monitor`: **merged** (16ed6ec), with the last commits of `unit/contract` (92df2d3). The review found nothing serious; its
-  eight minor findings are fixed and checked by the coordinator. The checks after both merges are running, results in
-  `main/checks/contract-followups+monitor/`. When they pass, M1 is finished.
+- `unit/monitor`: **merged** (16ed6ec), with the last commits of `unit/contract` (92df2d3). Checks after both merges, in
+  `main/checks/contract-followups+monitor/`: host and LVGL tests, API tests, UI test on the mock and watch build pass. One
+  screenshot differs, `monitor-3`, by the new "Memory" row of the plan. The UI test on the simulator passed twice and failed
+  twice, at another place each time: it clicks before the app has drawn its button. Being fixed with `unit/test-tools`.
+  **Milestone 1 still lacks the full soak run on the watch**, which the plan asks for as the baseline.
 - `unit/web-log`: merged (13ffdb4): the last 200 lines of the web log in one block of PSRAM, 17,600 bytes. Reviewed,
   its three minor findings fixed and checked by the coordinator. All checks after the merge passed: host,
   API and UI tests, 92 of 92 screenshots equal, watch build (4,456,005 bytes of flash, 114,592 of RAM). Only
@@ -184,12 +177,13 @@ Next, in this order:
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
-| 1 | Monitor screens for memory | Merged, checks running |
+| 1 | Monitor screens for memory | Done, 2026-12-26 |
+| 1 | Full soak run on the watch, as the baseline | Open, needs the watch |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
 | 2 | Declared buffers and need | Done |
-| 2 | One owner per shared part | In review, `unit/owners` |
-| 2 | Exclusive mode | Open |
+| 2 | One owner per shared part | Reviewed, nothing serious; minor findings being fixed, `unit/owners` |
+| 2 | Exclusive mode | In progress, `unit/exclusive-mode` |
 | 3 | QR Code | Done |
 | 3 | BLE Scanner | In progress, `unit/ble-scanner` |
 | 3 | The other apps | Open |
@@ -207,6 +201,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Web log, 13ffdb4 | 4,456,005 | 114,592 | not built | not built |
 | App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
 | QR Code and app memory, 5e45170 | 4,478,741 | 113,416 | 3,097,453 | 95,396 |
+| Monitor, 500baf2 | 4,492,373 | 113,416 | not built | not built |
 
 ## Contract changes
 
@@ -296,8 +291,9 @@ With a real card: none yet.
 - `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
   (`handle_input()` in `web_screen.cpp`). Older than this work.
 - Simulator only, seen once: the UI hung for good after Power opened, because LVGL's pool of 576 KB there was used up.
-- **Terminal could not be closed at the end of a run of random input** (`storm.mjs`, seed 7, 300 s, merged state 5e45170):
-  18 swipes and 40 s of silence did not help. On its own it closes at the first swipe. Cause being looked for.
+- Solved, no fault of Terminal: at the end of a run of random input (`storm.mjs`) it "could not be closed", because about 1,750
+  gestures still waited in the queue of `/api/input`. With the queue emptied one swipe closes it; `dev` does the same. Left for
+  a small unit: the queue in `web_screen.cpp` has no limit, so the watch can go on playing old input for more than a minute.
 - Simulator, same script with LVGL's memory used up: it crashes while an app that failed to open is taken down. Very likely only
   there, because LVGL has a pool of its own in the simulator, which the reserve for closing cannot fill; on the watch both
   use PSRAM. To confirm, and to change in the simulator.
