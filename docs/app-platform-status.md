@@ -34,7 +34,8 @@ The coordinating session of the night ended at 00:18 without a network. Another 
 work was lost. Decided by the user on 2026-12-26:
 
 - A unit is merged into `feat/app-platform` without asking once it is tested and a review agent has cleared it.
-- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing, flashing and resetting still need a question.
+- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing still needs a question.
+- The watch may be flashed at any time (the coordinator does it, not an agent), as long as no soak run is going on.
 - The user gets a report by milestone every 10 minutes while agents run.
 
 Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
@@ -45,7 +46,6 @@ New units reuse the work folders of merged ones, because only 5 GB of disk are f
 
 Questions for the user:
 
-- May the watch be flashed, to go through "Open checks"?
 - Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
   transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
   background scans; NES, LoRaWAN and Recorder the web desktop, only if numbers from the watch show the need. None does now.
@@ -137,7 +137,7 @@ Next, in this order:
 - Read the plan first: "Must-have: structure and code rules" and "The app contract" are requirements.
 - Nothing is committed to `dev`. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
   main checkouts and the worktrees and branches of other sessions alone.
-- Ask the user before pushing, resetting or flashing the watch. No pull request.
+- Ask the user before pushing. Only the coordinator flashes or resets the watch. No pull request.
 - Commit messages are one line, without a trailer.
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
@@ -240,7 +240,10 @@ Bytes, as PlatformIO reports them at the end of a build.
 On the watch:
 
 - Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
-- Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
+- **The full soak run started on 2026-12-26 at 08:52**, with the measuring build of 9d3868c: 39 apps, 20 times each, without Evil
+  Portal, Deauth Flood and Beacon Spam. It goes on by itself on the watch for about four hours. Result in `device/run/soak-20261226.txt`;
+  `device/soak_all.sh --result` shows it if the script on the Mac has ended. Afterwards a normal build goes back on the watch.
+- The first runs were made with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
 - Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:04.
