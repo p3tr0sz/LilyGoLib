@@ -17,10 +17,16 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 | Milestone | Contents | State |
 |---|---|---|
-| M1 | Step 1: preparation, memory tracking, Monitor screens | In progress |
+| M1 | Step 1: preparation, memory tracking, Monitor screens | Code done and merged. Open: the soak run on the watch |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
-| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QRCode started early, in a session of its own |
-| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open |
+| M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QR Code merged; BLE Scanner in progress, started early |
+| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. Inventories of the first apps are being written |
+
+**Handing over (reminder of the user, 2026-12-26):** the session of 2026-12-26 finishes the units of M2 that are running, and
+`unit/wifi` and `unit/test-tools`. It starts no new unit of a later milestone. When M2 is merged and checked, a fresh session takes
+over from this file with the rest of M3: BLE Scanner, if it is not merged by then, and the contract review. M4 starts in a fresh
+session too. It begins with `~/Development/app-platform-build/briefs/`: one inventory per app, and `group-*.md` with what a group
+shares, what can go at the same time and the questions for the user.
 
 ## Coordination since 2026-12-26
 
