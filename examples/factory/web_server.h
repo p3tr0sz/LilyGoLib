@@ -42,8 +42,9 @@ bool web_server_running(void);
  * the paired browsers and the PIN. While it is down the monitor raises no access point and the
  * idle-off clock stands still; a server started meanwhile stays off the network. Up brings the
  * transport back and restarts the idle-off clock; false when it did not start (still down, the
- * next up tries again). Both do nothing when already in that state. End the running requests before
- * it goes down (web_requests_end), or it waits for them. UI thread. */
+ * next up tries again). Both do nothing when already in that state. Whoever can refuse ends the
+ * running requests before it goes down (web_requests_end): one that does not end within a second
+ * keeps the transport running, for nobody. UI thread. */
 void web_server_link_down(void);
 bool web_server_link_up(void);
 

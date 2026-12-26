@@ -1325,10 +1325,11 @@ void web_server_link_down(void)
     if (s_link_down) return;
     s_link_down = true;
     if (!s_running) return;
-    /* Whoever takes the link down has asked before, and this ends at once then. */
+    /* Whoever pauses the link has asked before, and this ends at once then. But Wi-Fi also stops when nobody wants it
+     * any more, and nobody can refuse that: a request that does not end keeps its server, until the next stop. */
     resource_error_t why;
-    if (!web_requests_end(&why)) web_plat_log("[web] the link waits for a request: %s", why.message);
-    stop_transport();                   /* the HTTP server, its sockets (the desktop's too) and mDNS */
+    if (web_requests_end(&why)) stop_transport();       /* the HTTP server, its sockets (the desktop's too) and mDNS */
+    else web_plat_log("[web] the server runs on without a network: %s", why.message);
     web_plat_net_stop();                /* the watch's own access point */
     web_plat_log("[web] network link down");
 }

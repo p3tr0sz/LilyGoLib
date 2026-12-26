@@ -13,12 +13,13 @@
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
  *            POST /api/_dev/wifi-switch {on}  → the user's Wi-Fi switch (the quick-settings tile)
  *                                              turned on or off, saved; answers as resources
- *            POST /api/_dev/network {down_ms, emit?} → after this answer the web desktop's
+ *            POST /api/_dev/network {down_ms, emit?, unasked?} → after this answer the web desktop's
  *                                              network link goes down (web_server_link_down),
  *                                              `emit` is published while it is down, and the
  *                                              link comes back after down_ms. Like for an app, the
  *                                              running requests end first; when one does not, the
- *                                              link stays up and the log says why
+ *                                              link stays up and the log says why, unless
+ *                                              `unasked`: then the server runs on without it
  *            POST /api/_dev/slow {ms}        → answers after ms, without using its connection
  *
  *            Closing is the /api/input back swipe, as on the watch.
@@ -174,6 +175,7 @@ static void dev_refuse(web_req_t *r)
 /* The network link drop, on the UI thread: the timers run once each. */
 static uint32_t s_network_down_ms;
 static std::string s_network_emit;
+static bool s_network_unasked;          /* as when nobody wants Wi-Fi any more */
 
 static void network_back_up(lv_timer_t *timer)
 {
@@ -185,7 +187,7 @@ static void network_go_down(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
     resource_error_t why;
-    if (!web_requests_end(&why)) {
+    if (!s_network_unasked && !web_requests_end(&why)) {
         web_plat_log("[dev] the network link stays up: %s", why.message);
         return;
     }
@@ -212,15 +214,18 @@ static void dev_network(web_req_t *r)
 {
     std::string body, emit;
     double down_ms = 0;
+    bool unasked = false;
     if (!tools_read_json(r, body, 256)) return;
     if (!web_json_get_num(body, "down_ms", &down_ms) || down_ms < 100 || down_ms > 10000) {
         web_resp_error(r, 400, "bad_request", "down_ms: 100-10000");
         return;
     }
     web_json_get_str(body, "emit", emit);
-    web_ui_run([down_ms, emit] {        /* by value: a late run must not touch this frame */
+    web_json_get_bool(body, "unasked", &unasked);
+    web_ui_run([down_ms, emit, unasked] {       /* by value: a late run must not touch this frame */
         s_network_down_ms = (uint32_t)down_ms;
         s_network_emit = emit;
+        s_network_unasked = unasked;
         /* After this answer has gone out: the drop closes every connection. */
         lv_timer_set_repeat_count(lv_timer_create(network_go_down, 50, NULL), 1);
     });
