@@ -99,11 +99,9 @@ AppRamRow app_row(const char *app)
     return s_tracker.app_row(app);
 }
 
-#ifndef ARDUINO
-void sim_set_settle_ms(uint32_t settle_ms)
+void set_settle_ms(uint32_t settle_ms)
 {
     s_tracker.set_settle_ms(settle_ms);
 }
-#endif
 
 }  // namespace memory_tracking

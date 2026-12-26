@@ -126,7 +126,8 @@ export async function testSoak({ call, check, until }) {
   const soak = async (body) => (await call('POST', '/api/_dev/soak', body)).status;
   const statuses = [await soak({}), await soak({ apps: [], times: 1, open_ms: 0 }), await soak({ apps: 'Timer', times: 1, open_ms: 0 }),
     await soak({ apps: ['Timer'], times: 0, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1 }),
-    await soak({ apps: [5], times: 1, open_ms: 0 })];
+    await soak({ apps: [5], times: 1, open_ms: 0 }), await soak({ apps: ['Timer'], times: 1, open_ms: 0, settle_ms: -1 }),
+    await soak({ apps: ['Timer'], times: 1, open_ms: 0, settle_ms: 'soon' })];
   check('soak: missing or bad fields 400', statuses.every((status) => status === 400), statuses);
   check('soak: unknown app 404', (await soak({ apps: ['No "such" app'], times: 1, open_ms: 0 })) === 404);
 

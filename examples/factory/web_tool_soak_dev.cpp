@@ -3,7 +3,7 @@
  * @brief     Test hook that opens and closes apps over and over, for tools/soak_test.mjs (docs/web-api.md, Test
  *            hooks). Simulator and measuring builds (-D LILYGO_DISP_PERF) only.
  *
- *            POST /api/_dev/soak {apps: [names], times, open_ms} → starts; the answer is the same as GET's.
+ *            POST /api/_dev/soak {apps: [names], times, open_ms, settle_ms?} → starts; the answer is the same as GET's.
  *                                404 for an unknown name, 409 while one runs
  *                                {stop: true} → closes the open app and ends the run
  *            GET  /api/_dev/soak → {state, app, rounds_done, times, apps_done, apps, not_opened, plan: [names],
@@ -140,6 +140,20 @@ static bool read_plan(const std::string &body, SoakPlan &plan)
     return !plan.apps.empty();
 }
 
+/* A run going on keeps its own. false: answered already. */
+static bool set_settle_ms(web_req_t *r, const std::string &body)
+{
+    double settle_ms = 0;
+    if (!web_json_has(body, "settle_ms")) return true;
+    if (!web_json_get_num(body, "settle_ms", &settle_ms) || settle_ms < 0 || settle_ms > 60000) {
+        web_resp_error(r, 400, "bad_request", "settle_ms: 0-60000");
+        return false;
+    }
+    return tools_on_ui(r, [settle_ms] {
+        if (!s_run.running()) memory_tracking::set_settle_ms((uint32_t)settle_ms);
+    });
+}
+
 static void get_soak(web_req_t *r)
 {
     SoakStatus status;
@@ -156,7 +170,7 @@ static void post_soak(web_req_t *r)
     if (web_json_get_bool(body, "stop", &stop) && stop) {
         answer(r, desk_for(r).stop(status), status);
     } else if (read_plan(body, plan)) {
-        answer(r, desk_for(r).start(plan, status), status);
+        if (set_settle_ms(r, body)) answer(r, desk_for(r).start(plan, status), status);
     } else {
         web_resp_error(r, 400, "bad_request", "apps: names, times: 1-1000, open_ms: 0-600000");
     }
