@@ -8,6 +8,7 @@
  */
 #include "web_internal.h"
 #include "hw_config.h"
+#include "lifecycle/resources/wifi_station.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -487,10 +488,7 @@ void web_plat_log(const char *fmt, ...)
 
 /* ---------------------------------------------------------------- the watch's own access point */
 
-#define WEB_AP_AFTER_MS     20000       /* no known network joined for this long: start the AP */
-
 static bool s_ap_on = false;
-static uint32_t s_sta_lost_since = 0;
 static char s_ap_ssid[33];
 static char s_ap_pass[24];
 
@@ -526,23 +524,36 @@ static void ap_credentials(void)
     }
 }
 
-void web_plat_net_tick(bool server_running)
+static AccessPoint access_point_now(void)
 {
-    if (!server_running) return;
-    uint32_t now = millis();
-    if (WiFi.isConnected()) {
-        s_sta_lost_since = 0;
-        /* Back on a known network: drop the access point once nobody uses it. */
-        if (s_ap_on && WiFi.softAPgetStationNum() == 0) web_plat_net_stop();
-        return;
-    }
-    if (!s_sta_lost_since) s_sta_lost_since = now ? now : 1;
-    if (s_ap_on || now - s_sta_lost_since < WEB_AP_AFTER_MS) return;
+    if (!s_ap_on) return AccessPoint::Closed;
+    return WiFi.softAPgetStationNum() ? AccessPoint::InUse : AccessPoint::Open;
+}
+
+static void open_access_point(void)
+{
     ap_credentials();
     WiFi.mode(WIFI_AP_STA);
     if (WiFi.softAP(s_ap_ssid, s_ap_pass)) {
         s_ap_on = true;
         web_plat_log("[web] no Wi-Fi joined: access point %s on %s", s_ap_ssid, WiFi.softAPIP().toString().c_str());
+    }
+}
+
+/* When: lifecycle/station_recovery.h. */
+void web_plat_net_tick(bool server_running)
+{
+    if (!server_running) return;
+    switch (wifi_station_access_point_step(access_point_now())) {
+        case AccessPointStep::Keep:
+            break;
+        case AccessPointStep::Open:
+            open_access_point();
+            break;
+        case AccessPointStep::Close:
+            web_plat_log("[web] back on Wi-Fi: access point closed");
+            web_plat_net_stop();
+            break;
     }
 }
 
