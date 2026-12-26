@@ -30,7 +30,8 @@ echo "  ok   headers_of_core_and_services_fit_together"
 
 # The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
 # its description, and has its empty screens in tests/no_screens.cpp.
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp"
+          "$ROOT/ui_kit/feedback.cpp" )                         # needs no LVGL; shell/feedback_wiring.cpp sets it
 for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
     if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
 done
