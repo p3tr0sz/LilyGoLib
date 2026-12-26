@@ -146,6 +146,8 @@ const resource_t res_bluetooth = { "Bluetooth", res_chain_acquire, res_chain_rel
 - `res_wifi` is `require` on `wifi_gate`. The gate's runner is the chain `{ wifi_driver
   (WiFi.mode STA / OFF), wifi_rejoin (hw_wifi_autoconnect when the user wants Wi-Fi), a want on
   `web_link_gate` }`.
+- An app that wants services to rest while it is open puts a `PausedServices` first in its list
+  (`paused_services`): background scans, audio, the web desktop, Wi-Fi.
 - `web_link_gate` runs the link of the web desktop (web_server_link_up/down) while Wi-Fi runs and no
   open app pauses the desktop alone. A server that does not start leaves Wi-Fi up; both gates are
   tried again every 5 s while they are wanted.

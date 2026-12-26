@@ -88,6 +88,7 @@ int  wardrive_export(std::string &path_out, int *skipped);
  * (web_tool_lifecycle_dev.cpp). */
 bool web_lifecycle_dev_handle(web_req_t *r);
 bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
+bool web_pauses_dev_handle(web_req_t *r);            /* web_tool_pauses_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif

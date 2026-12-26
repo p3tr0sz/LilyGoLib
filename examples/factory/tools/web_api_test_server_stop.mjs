@@ -3,7 +3,8 @@
 // the UI thread, and the watch restarts after 20 s; here the simulator would never answer again.
 import http from 'node:http';
 
-const FILE_BYTES = 8 * 1024 * 1024, PIECE = 64 * 1024, DOWN_MS = 300, STEADY = 1024 * 1024;     // bytes a second: slower than the test
+export const FILE_BYTES = 8 * 1024 * 1024, PIECE = 64 * 1024;
+const DOWN_MS = 300, STEADY = 1024 * 1024;      // bytes a second: slower than the test
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export async function testServerStop({ base, cookie, call, check, folder }) {
@@ -44,7 +45,7 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
   await call('DELETE', `/api/files?path=${encodeURIComponent(folder)}&recursive=1`);
 }
 
-function openRequest(base, method, path, headers, onAnswer) {
+export function openRequest(base, method, path, headers, onAnswer) {
   let end;
   const ended = new Promise((done) => { end = done; });
   const request = http.request(base + path, { method, headers, agent: false }, (answer) => {
@@ -58,17 +59,19 @@ function openRequest(base, method, path, headers, onAnswer) {
   return { ended, write: (data) => request.write(data), end: () => request.end() };
 }
 
-// Reads steadily, so that the server is always about to read the next piece of the file.
-async function testDownload({ check, open, url, big, linkWentDownAndUp }) {
-  const get = open('GET', url(big), {}, (answer) => {
-    const start = Date.now();
-    let bytes = 0;
-    answer.on('data', (data) => {
-      bytes += data.length;
-      const ahead = bytes / STEADY * 1000 - (Date.now() - start);
-      if (ahead > 0) { answer.pause(); setTimeout(() => answer.resume(), ahead); }
-    });
+// The server is always about to read the next piece of the file.
+export function readSteadily(answer) {
+  const start = Date.now();
+  let bytes = 0;
+  answer.on('data', (data) => {
+    bytes += data.length;
+    const ahead = bytes / STEADY * 1000 - (Date.now() - start);
+    if (ahead > 0) { answer.pause(); setTimeout(() => answer.resume(), ahead); }
   });
+}
+
+async function testDownload({ check, open, url, big, linkWentDownAndUp }) {
+  const get = open('GET', url(big), {}, readSteadily);
   get.end();
   await pause(100);
   const isBack = await linkWentDownAndUp();

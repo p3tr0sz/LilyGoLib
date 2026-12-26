@@ -12,6 +12,7 @@ import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
 import { testPauses } from './web_api_test_pauses.mjs';
+import { testQuietApp } from './web_api_test_quiet_app.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 
 const args = process.argv.slice(2);
@@ -1671,6 +1672,7 @@ if (DEV && (await call('POST', '/api/_dev/network', {})).status === 400) {
     await call('POST', '/api/automation/delete', { id: LINK_RULE });
   }
   await testServerStop({ base: BASE, cookie, call, check, folder: `${T}-stop` });
+  await testQuietApp({ base: BASE, cookie, call, check, waitFor, folder: `${T}-quiet` });
 } else if (DEV) {
   console.log('network link: /api/_dev/network absent (mock) — skipped');
 }

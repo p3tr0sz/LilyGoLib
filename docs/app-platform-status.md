@@ -233,6 +233,10 @@ On the watch:
   again. How long `esp_wifi_scan_stop()` takes is only known from the documentation.
 - `unit/exclusive-mode`: audio paused while the desktop plays music and while a beep sounds. `/api/logs` has "audio worker
   exits for a pause" and its 16 KB are free before the app opens. The simulator has no player task.
+- `unit/exclusive-mode`: the desktop is told before its connection goes: open BLE Scanner with the desktop open, its
+  banner has to name the app at once. Whether the message leaves before the radio goes off is not known.
+- `unit/exclusive-mode`: pausing the web desktop alone, once an app declares it. The simulator does it with a real
+  server; on the watch the memory it gives back and the return with little memory are not measured.
 
 With a real card: none yet.
 

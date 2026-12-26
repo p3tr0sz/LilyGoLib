@@ -60,6 +60,8 @@ full runs. See the `web-testing-gotchas` memory.
   resource; `POST /api/_dev/refuse` makes the next acquire fail (the app stays closed, the refusal
   is logged). Covers light apps, BLE Scanner, Sentinel, the web BLE scan sharing the stack, busy
   refusals by the names the watch shows.
+  `POST /api/_dev/pauses` opens the sample app so that it pauses services: the web desktop really leaves the network then,
+  and the test reads in the log what happened meanwhile (`web_api_test_quiet_app.mjs`).
   **Caveat (2026-11-30):** `closeApp()` drives the back-swipe via `/api/input`; in a **headless SDL
   session** (cloud) the LVGL gesture detector doesn't fire, so the swipe never closes the app and
   this whole block fails as one cascade (~36). It's environmental, not a regression — needs a

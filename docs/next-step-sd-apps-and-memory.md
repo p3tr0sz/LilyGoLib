@@ -490,6 +490,26 @@ Then the resource rules:
    pauses ask first (a Wi-Fi tool holds the radio, a firmware update is written), then tell the desktop
    (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, and only then stop anything. A server that does
    not start again afterwards leaves Wi-Fi up and is tried again every 5 s.
+
+   *How an app asks for it* (`lifecycle/paused_services.h`): as the first entry of its list of resources.
+
+       static constexpr PausedServices quiet(Service::WebDesktop | Service::BackgroundScans);
+       const app_resource_t *const scanner_app_resources[] = { &quiet.while_open, &bluetooth_resource, NULL };
+
+   The order is fixed: scans, audio, web desktop, Wi-Fi, and back in reverse, because each uses only those after it. All
+   questions come before the first pause. When one refuses, the app does not open and what was paused comes back. Wi-Fi
+   goes off and on between two such apps, as it does between two Bluetooth apps. `paused_services_problem()` finds a list
+   that pauses what the app uses itself, or a pause that is not first; the API test asks it about every app of the
+   simulator, because only a whole firmware has all the lists.
+
+   *Which apps should use it* is not decided. No app does today. To suggest to the user:
+
+   | Apps | Pause | Why |
+   |---|---|---|
+   | BLE Scanner, BLE HID, Sentinel | background scans | a desktop scan and the app share one scanner of the Bluetooth stack |
+   | WiFi, WiFi Analyzer | background scans | both use the one Wi-Fi scan of the radio |
+   | Wardrive, Deauth Flood | background scans, once their own scans are told from those of the desktop | the same |
+   | NES, LoRaWAN, Recorder | web desktop, for its memory | only if numbers from the watch show the need |
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

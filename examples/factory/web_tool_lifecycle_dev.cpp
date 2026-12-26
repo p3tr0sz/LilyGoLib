@@ -3,8 +3,10 @@
  * @brief     Simulator-only test hooks for the app lifecycle (docs/web-api.md, Test hooks). Never
  *            built for the watch.
  *
- *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
- *                                              the open app, what its lease holds, the holders of
+ *            GET  /api/_dev/resources        → {app, held, paused, list_problems, holders, gates,
+ *                                              wifi_switch, message_open}: the open app, what its
+ *                                              lease holds, the services it pauses, apps whose
+ *                                              list of resources contradicts itself, the holders of
  *                                              each shared resource, the state of each gate (Wi-Fi,
  *                                              the web desktop's link) and of the user's Wi-Fi
  *                                              switch, and whether a pop-up message is on the screen
@@ -32,6 +34,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "lifecycle/open_app_lease.h"
+#include "lifecycle/paused_services.h"
 #include "lifecycle/refusal_switch.h"
 #include "lifecycle/resource_counter.h"
 #include "lifecycle/resources/bluetooth_resource.h"
@@ -83,7 +86,34 @@ static void gate_json(std::string &j, const resource_gate_t *gate)
     j += "}";
 }
 
-/* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},
+/* The services the open app pauses. */
+static std::string paused_json(void)
+{
+    std::string j = "[";
+    const PausedServices *quiet = paused_services_of(open_app_lease_held());
+    for (const ServicePause &pause : SERVICE_PAUSES) {
+        if (!quiet || !quiet->services.has(pause.service)) continue;
+        if (j.size() > 1) j += ",";
+        web_json_str(j, pause.name);
+    }
+    return j + "]";
+}
+
+/* Apps whose list contradicts itself. Here, because only a whole firmware has all the lists. */
+static std::string list_problems_json(void)
+{
+    std::string j = "[";
+    for (size_t i = 0; i < app_catalog().count(); i++) {
+        const AppDescription &app = *app_catalog().at(i);
+        const char *problem = paused_services_problem(app.resources);
+        if (!problem) continue;
+        if (j.size() > 1) j += ",";
+        web_json_str(j, (std::string(app.id) + ": " + problem).c_str());
+    }
+    return j + "]";
+}
+
+/* {"app":"BLE Scanner","held":["Bluetooth"],"holders":{"Bluetooth":1},"paused":[],"list_problems":[],
  *  "gates":{"Wi-Fi":{"running":true,"wanted":2,"required":0,"hushes":0}}} — read on the UI
  * thread, where the lease, the counters and the gates live. */
 static std::string lifecycle_json(void)
@@ -96,7 +126,7 @@ static std::string lifecycle_json(void)
             if (i) j += ",";
             web_json_str(j, held[i]->name);
         }
-        j += "],\"holders\":{";
+        j += "],\"paused\":" + paused_json() + ",\"list_problems\":" + list_problems_json() + ",\"holders\":{";
         for (size_t i = 0; COUNTED_RESOURCES[i]; i++) {
             if (i) j += ",";
             web_json_str(j, COUNTED_RESOURCES[i]->name);
@@ -134,13 +164,7 @@ static void dev_launch(web_req_t *r)
         web_resp_error(r, 404, "not_found", "no app with that name");
         return;
     }
-    /* The screen goes on, as the tap would find it, and ignores taps for a moment: launch after that. */
-    for (int i = 0; i < 40; i++) {
-        auto ready = std::make_shared<bool>(false);
-        on_ui_thread(ready, [](bool &taps) { taps = web_dev_tap_ready(); });
-        if (*ready) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(25));
-    }
+    web_dev_tap_wait_until_ready();
     web_ui_run([name] { web_dev_tap_open(name.c_str()); });
     web_resp_json(r, 200, lifecycle_json());
 }
