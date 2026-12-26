@@ -48,9 +48,11 @@ without_lvgl() {
     SOURCES=()
     add_existing "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp
     add_fakes "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/tools/lifecycle_test_*.cpp
-    # Empty lists of resources, such as Bluetooth, for the app's description.
-    "$ROOT/tools/old_app_stubs.sh" | "$ROOT/tools/build_host_program.py" --out "$BUILD/shared.a" \
-        --stdin-as old_apps.cpp -- "${FLAGS[@]}" -- "${SOURCES[@]}"
+    if [ -f "$APP/tests/no_screens.cpp" ]; then        # the lists of resources that its description may name
+        "$ROOT/tools/old_app_stubs.sh" > "$BUILD/resource_lists.cpp"
+        SOURCES+=( "$BUILD/resource_lists.cpp" )
+    fi
+    "$ROOT/tools/build_host_program.py" --out "$BUILD/shared.a" -- "${FLAGS[@]}" -- "${SOURCES[@]}"
 
     SOURCES=( "$ROOT/tools/lifecycle_host_test.cpp" )
     add_existing "$APP"/domain/*.cpp "$APP"/application/*.cpp "$APP"/tests/*.cpp

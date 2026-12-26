@@ -51,6 +51,21 @@ class RunAppTests(unittest.TestCase):
         self.assertEqual(status, 0, said)
         self.assertIn("ok   the_total", said)
 
+    def test_an_app_whose_description_names_a_list_of_resources(self):
+        (self.root / "tools/old_app_stubs.sh").symlink_to(TOOLS / "old_app_stubs.sh")
+        self.write("shell/old_app_adapter.h", "typedef struct app_resource app_resource_t;\nstruct lv_obj_t;\n"
+                   "struct app_t { void (*open)(lv_obj_t *); void *close, *data; };\n")
+        resources = "extern const app_resource_t *const radio_resources[];\n"
+        self.write("shell/old_apps/radio.cpp", "extern app_t radio_main;\n" + resources)
+        self.write("apps/shop/tests/no_screens.cpp", "")
+        self.write("apps/shop/shop_app.cpp", "typedef struct app_resource app_resource_t;\n" + resources +
+                   "bool has_list();\nbool has_list() { return radio_resources[0] == nullptr; }\n")
+        self.write("apps/shop/tests/total_test.cpp",
+                   TEST.format(4) + "bool has_list();\nTEST(the_list) { EXPECT_TRUE(has_list()); }\n")
+        status, said = self.run_app("shop")
+        self.assertEqual(status, 0, said)
+        self.assertIn("ok   the_list", said)
+
     def test_a_failing_test_and_one_with_lvgl(self):
         self.write("apps/shop/tests/lvgl/screen_test.cpp", TEST.format(4))
         status, said = self.run_app("shop")

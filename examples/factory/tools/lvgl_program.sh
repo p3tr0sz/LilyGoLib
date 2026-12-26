@@ -26,16 +26,21 @@ build_lvgl() {      # <LVGL folder>
 }
 
 run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
-    local lvgl version flags link
+    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} )
+    for source in "$ROOT"/services/*/*.cpp; do
+        if [ -f "$source" ]; then library+=( "$source" ); fi
+    done
     lvgl="$(cd "$1" && pwd)"
     version="$(sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' "$lvgl/library.json" | head -1)"
     build_lvgl "$lvgl"
     flags=( -std=c++17 -O1 -g -Wall -Wextra -Werror -Wno-deprecated-declarations -fno-omit-frame-pointer
             -fsanitize=address,undefined -fno-sanitize-recover=undefined
             -DLIFECYCLE_HOST_TEST -DLVGL_HOST_TEST "${SETTINGS[@]}" -I"$ROOT" -isystem "$lvgl" )
-    link=( "$BUILD/library.a" "$BUILD/lvgl.a" )
-    "$ROOT/tools/build_host_program.py" --out "$BUILD/library.a" -- "${flags[@]}" -- \
-        "$ROOT"/services/*/*.cpp ${LIBRARY[@]+"${LIBRARY[@]}"}
+    link=( "$BUILD/lvgl.a" )
+    if [ ${#library[@]} -gt 0 ]; then
+        "$ROOT/tools/build_host_program.py" --out "$BUILD/library.a" -- "${flags[@]}" -- "${library[@]}"
+        link=( "$BUILD/library.a" "${link[@]}" )
+    fi
     "$ROOT/tools/build_host_program.py" --out "$BUILD/lvgl_test" -- "${flags[@]}" -- \
         "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/core/app/*.cpp "${SOURCES[@]}" -- "${link[@]}"
     echo "LVGL $version:"
