@@ -4,7 +4,7 @@ The plan is [`next-step-sd-apps-and-memory.md`](next-step-sd-apps-and-memory.md)
 so another session can take over. Scope of the current work: steps 1 to 3.
 
 Branches: `feat/app-platform` in LilyGoLib and in LilyGoLib-PlatformIO. Both are needed: the second one sets C++17.
-`feat/app-platform` of LilyGoLib is pushed as a backup since 2026-12-26, without a pull request; every further push needs a question.
+`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last with milestone 2, without a pull request; every further push needs a question.
 
 ## Milestones
 
@@ -28,7 +28,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    [`app-platform/agent-rules.md`](app-platform/agent-rules.md) as their first reading.
 2. Make sure no other session coordinates. Then look at what is open: `git worktree list`, `git branch --list 'unit/*'`, and "Now" below.
 3. Nothing is outside this branch: every `unit/*` branch of M1 and M2 is merged. `unit/device` holds only the serial logger's folder.
-   The copies of `unit/*` on GitHub are older snapshots; they are deleted when the user says so.
+   The old copies of `unit/*` on GitHub are deleted.
 4. **Milestone 3, what is left**, as small units, each reviewed: the contract text and two renames, from
    [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md) with the exact wordings (the part about moving
    `lifecycle/` is done); BLE Scanner's old flaws, decided below under "Coordination", and a chip reset that counts as a good scan.
@@ -148,10 +148,12 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   the simulator and 433 on the mock, UI 240 and 233, no app leaks, firmware for all three boards (T-Watch S3: 2,714,017 bytes of flash,
   77,968 of RAM). 91 of 92 pictures are equal; `monitor-3.png` differs by the new "Memory" row, as decided.
 - The tests of the reviewers are in `review-tests/` (`exclusive-mode/`, `leak-count/`, `owners/`, `lock-break/`).
-- **Watch, 2026-12-26 16:50:** the measuring build of c8bfa4d is on it and starts; it lacks everything merged later, also the music fix.
-  The next build for it is a measuring one (`build_perf.sh`), and after the tests a normal one that sleeps. The checks of the server stop and BLE Scanner
-  (`~/Development/app-platform-build/briefs/watch-tests.md`) wait for a better place: its Wi-Fi signal is -90 to -94 dBm, and it
-  loses the network again and again.
+- **Watch, 2026-12-26 20:37:** the measuring build of milestone 2 (179c3e2, `build_perf.sh`) is on it: it started without an error and
+  joined Wi-Fi at the first try, 90 KB of internal RAM free after the start. It stays awake. Its ELF is
+  `device/run/milestone-2-179c3e2-perf.elf`; the serial log goes to `device/run/serial.log` (it holds pairing PINs), the recorder's
+  number is in `device/run/serial.pid`. Nothing of [`watch-tests.md`](app-platform/briefs/watch-tests.md) is run yet: in the afternoon
+  the signal was -90 to -94 dBm and the watch lost the network again and again. Look at the signal first. After the tests it gets a
+  normal build that sleeps.
 - `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
   test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
   `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
