@@ -12,6 +12,8 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_CUSTOM
 
+/* Not services/memory/memory.h: the watch has that too, and what is behind these two is only in the simulator. LVGL must
+ * take from the very figures that the apps' buffers take from, and the service itself may not know LVGL. */
 #include "services/memory/sim/sim_ram.h"
 #include "services/memory/sim_psram_blocks.h"
 

@@ -53,7 +53,8 @@ void SimPsram::give_back(size_t bytes, Place place)
     do {
         const uint32_t missing = std::max<uint32_t>(whole_large_piece_, was.large) - was.large;
         const size_t to_large = place == Place::LargePiece ? std::min<size_t>(bytes, missing) : 0;
-        more = { was.large + (uint32_t)to_large, was.small + (uint32_t)(bytes - to_large) };
+        const size_t to_small = std::min<size_t>(bytes - to_large, UINT32_MAX - was.small);
+        more = { was.large + (uint32_t)to_large, was.small + (uint32_t)to_small };
     } while (!pieces_.compare_exchange_weak(was, more));
 }
 

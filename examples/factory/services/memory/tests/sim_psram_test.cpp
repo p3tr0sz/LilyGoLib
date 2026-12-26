@@ -132,6 +132,16 @@ TEST(sim_psram_takes_the_largest_figures)
     EXPECT_EQ(psram.free(), 0u);
 }
 
+TEST(sim_psram_stays_full_when_what_was_taken_before_comes_back)
+{
+    SimPsram psram(100000, 100000);
+    const Place before = psram.take(60000);
+    psram.set(UINT32_MAX, 0);
+    psram.give_back(60000, before);
+    EXPECT_EQ(psram.free(), UINT32_MAX);
+    EXPECT_EQ(psram.largest(), SMALL);
+}
+
 TEST(sim_psram_nothing_comes_back_from_a_refused_block)
 {
     SimPsram psram(1000, 1000);
