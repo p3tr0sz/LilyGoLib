@@ -2,6 +2,8 @@
 
 The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new
 folders are "legacy": they may include anything of ours, but a hardware library is a finding.
+Wider than the table in two places: a service may include every header of another service, not only its public one, and
+infrastructure/ all of OLD_HARDWARE_LAYER, not only hal_interface.h.
 """
 from collections import namedtuple
 from pathlib import Path, PurePosixPath
@@ -39,6 +41,14 @@ def layer_of(name):
     if parts[0] == "apps":
         return Layer("app_list", None)
     return Layer("legacy", None)
+
+
+def including_layer(root, name):
+    """The layer that says what `name` may include: without an application/ the screen uses the services itself."""
+    layer = layer_of(name)
+    if layer.kind == "app_ui" and not (Path(root) / "apps" / layer.app / "application").is_dir():
+        return Layer("app_ui/no_application", layer.app)
+    return layer
 
 
 def project_path(root, name, header):
@@ -87,6 +97,8 @@ def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
 
 
 HARDWARE = {"standard", "system", "hardware", "old_hardware", "log"}
+SCREEN = {"kinds": {"standard", "lvgl"}, "folders": ("core/app/", "core/time/", "ui_kit/"),
+          "own": ("domain/", "application/", "ui/")}
 
 ALLOWED = {
     "core": rule({"standard"}, folders=("core/",)),
@@ -101,9 +113,10 @@ ALLOWED = {
                             service_interfaces=True),
     "app_infrastructure": rule(HARDWARE, folders=("core/",), own=("domain/", "application/", "infrastructure/"),
                                service_interfaces=True),
-    "app_ui": rule({"standard", "lvgl"}, folders=("core/app/", "ui_kit/"), own=("domain/", "application/", "ui/")),
+    "app_ui": rule(**SCREEN),
+    "app_ui/no_application": rule(**SCREEN, service_interfaces=True),
     "app_web": rule({"standard"}, folders=("core/",), own=("domain/", "application/", "web/"),
-                    headers=WEB_SERVER_HEADERS),
+                    service_interfaces=True, headers=WEB_SERVER_HEADERS),
     "app_tests": rule({"standard", "system"}, folders=("core/", "tools/"),
                       own=("domain/", "application/", "tests/")),
     # tests/lvgl/: screens on real LVGL, which comes with ui_kit/ (tools/run_lvgl_host_test.sh).

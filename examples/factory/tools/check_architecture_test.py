@@ -9,6 +9,8 @@ import check_architecture as checker
 
 FILES = {
     "core/app/app_description.h": "",
+    "core/memory/ram_ledger.h": "",
+    "core/time/clock.h": "",
     "ui_kit/card.h": "",
     "services/radio/radio.h": "",
     "services/radio/esp/driver.h": "",
@@ -16,6 +18,7 @@ FILES = {
     "apps/qr/ui/screen.h": "",
     "apps/other/domain/thing.h": "",
     "apps/other/ui/screen.h": "",
+    "apps/scan/application/scanner.h": "",
     "ui_kit/tests/lvgl/scripted_screen.h": "",
     "shell/app_host.h": "",
     "web_tools.h": "",
@@ -61,6 +64,25 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(self.refused("apps/qr/ui/screen.cpp", "<lvgl.h>", '"../../../ui_kit/card.h"', "<WiFi.h>",
                                       '"../../../hal_interface.h"', '"../../../web_tools.h"'),
                          ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
+
+    def test_ui_uses_a_service_itself_only_in_an_app_without_application(self):
+        headers = ('"services/radio/radio.h"', '"services/radio/esp/driver.h"')
+        self.assertEqual(self.refused("apps/qr/ui/screen.cpp", *headers), ["services/radio/esp/driver.h"])
+        self.assertEqual(self.refused("apps/scan/ui/screen.cpp", '"../application/scanner.h"', *headers),
+                         ["services/radio/radio.h", "services/radio/esp/driver.h"])
+
+    def test_ui_has_the_contract_and_the_clock_of_core(self):
+        for name in ("apps/qr/ui/screen.cpp", "apps/scan/ui/screen.cpp"):
+            with self.subTest(name):
+                self.assertEqual(self.refused(name, '"core/app/app_description.h"', '"core/time/clock.h"',
+                                              '"core/memory/ram_ledger.h"'), ["core/memory/ram_ledger.h"])
+
+    def test_web_is_a_client_of_services_without_a_screen_or_hardware(self):
+        self.assertEqual(self.refused("apps/qr/web/routes.cpp", '"web_tools.h"', '"../domain/code.h"', '"core/time/clock.h"',
+                                      '"services/radio/radio.h"'), [])
+        self.assertEqual(self.refused("apps/qr/web/routes.cpp", '"services/radio/esp/driver.h"', "<lvgl.h>", "<WiFi.h>",
+                                      '"hal_interface.h"', '"../ui/screen.h"'),
+                         ["services/radio/esp/driver.h", "lvgl.h", "WiFi.h", "hal_interface.h", "../ui/screen.h"])
 
     def test_only_tests_with_lvgl_operate_the_screens_of_their_app(self):
         headers = ('"apps/qr/ui/screen.h"', '"ui_kit/card.h"', '"ui_kit/tests/lvgl/scripted_screen.h"')
