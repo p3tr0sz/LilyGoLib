@@ -8,6 +8,9 @@
 #include "apps/ble-scanner/tests/fake_bluetooth.h"
 #include "apps/ble-scanner/ui/screens.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
+
+#include <new>
 
 namespace ble_scanner {
 
@@ -83,6 +86,27 @@ template <typename Screen, typename Prepare> bool closes_and_stops(Prepare prepa
         has_stopped &= screen.bluetooth.log.size() == calls;        /* no timer starts another scan */
     });
     return closed && has_stopped;
+}
+
+/* build() gives up at its first widget, as it does when LVGL has no memory, and the shell closes the app. */
+inline bool gives_up_without_a_scan(OpenScannerScreen::Create create)
+{
+    lv_obj_t *page = lv_obj_create((ScriptedScreen::get(), lv_screen_active()));
+    FakeMemory memory;
+    FakeBluetooth bluetooth;
+    FakeStore store;
+    bool has_thrown = false;
+    std::unique_ptr<AppScreen> app = create({ bluetooth, store, lv_tick_get, memory.get() });
+    try {
+        LvglShortage nothing_left;
+        app->build(page);
+    } catch (const std::bad_alloc &) {
+        has_thrown = true;
+    }
+    app.reset();
+    lv_obj_delete(page);
+    ScriptedScreen::get().run(1500);
+    return has_thrown && bluetooth.log.empty();
 }
 
 }   // namespace ble_scanner

@@ -284,8 +284,7 @@ TEST(ble_watch_screen_closes_after_an_error)
     EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) { watch.bluetooth.end(ScanEnd::BluetoothLost); }));
 }
 
-/* build() never ran, or stopped half way for lack of memory. */
-TEST(ble_watch_screen_closes_when_it_was_never_built)
+TEST(ble_watch_screen_closes_when_it_was_not_built)
 {
     ScriptedScreen::get();
     FakeMemory memory;
@@ -293,6 +292,7 @@ TEST(ble_watch_screen_closes_when_it_was_never_built)
     FakeStore store;
     create_watch_screen({ bluetooth, store, lv_tick_get, memory.get() }).reset();
     EXPECT_EQ(bluetooth.log, "");
+    EXPECT_TRUE(gives_up_without_a_scan(create_watch_screen));
 }
 
 TEST(ble_watch_screen_opens_again_at_once)

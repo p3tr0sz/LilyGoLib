@@ -171,4 +171,9 @@ TEST(ble_board_screen_closes_from_every_state)
     }));
     EXPECT_TRUE(closes_and_stops<OpenBoard>([](OpenBoard &board) { board.bluetooth.end(ScanEnd::BluetoothLost); }));
 }
+
+TEST(ble_board_screen_closes_when_it_was_not_built)
+{
+    EXPECT_TRUE(gives_up_without_a_scan(create_board_screen));
+}
 #endif
