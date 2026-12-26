@@ -122,6 +122,13 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 - `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
   test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
   `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
+- `unit/other-boards`: merged on 2026-12-26 (b448630): the simulators and the firmware of the S3 and the pager link again. All merge
+  checks passed (`main/checks/other-boards/`), also the pager firmware. `order_restart` and `hold_rows` failed and the UI test on the
+  mock hung on the first try, while the Mac had no free network ports left (EADDRNOTAVAIL, thousands of server stops ran beside
+  them); each passed when repeated.
+- Soak run, quiet apps: 14 apps, 20 rounds each, no crash, nothing left in the last round apart from 108 bytes of Vibration. Over
+  1 KB in at least one round: GNSS 16.7 KB (it keeps a 16 KB block for some seconds after closing, see the first watch run below)
+  and Track Log 2.3 KB. Radio and sound apps are running.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -369,6 +376,20 @@ With a real card: none yet.
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
+- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s, not "up to 10 s"
+  (`docs/web-api.md`, `web_event_outbox.h`), because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
+  message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
+- A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
+  makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after
+  `unit/lock-break` and `unit/owners`.
+- lwIP on the watch, read in the code: when the network task's box (32 places) is full at the wrong moment, messages to itself are
+  not delivered until a restart, and the web server cannot be stopped then. Whether it can happen is to be judged in the review.
+- BLE Scanner: `start()` waits on the UI thread with the board lock held, up to about 13 s when the Bluetooth chip is stuck (the old
+  app up to about 10 s); milliseconds otherwise. Read in the code. NimBLE's `NimBLEScan::stop()` can race its own task.
+- **No test sees a widget an app leaves behind on LVGL's top layer** (the whole API test passes with one per opening). After `unit/sim-memory`
+  and before M4: LVGL's block count in `GET /api/_dev/resources`, compared over the 20 rounds of `web_api_test.mjs`.
+- `web_ui_test.mjs` has no time limit: a browser that does not answer holds up all checks after it. Small unit.
+- `ui_signal_row.cpp`: on small screens the name uses the row's font, other rows the caption font. When an S3 or pager app shows it first.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took
   the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
