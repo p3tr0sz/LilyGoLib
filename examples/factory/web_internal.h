@@ -62,9 +62,11 @@ void web_api_ws_closed(int conn);
 /* ---------------------------------------------------------------- transport (one per platform) */
 
 bool web_transport_start(uint16_t port);
-/* Only as web_requests_end_and_stop(web_transport_stop, ...). Shuts every connection down and ends the server's thread. false: the
- * thread did not let go within 1.3 s. The server runs on then, without the connections it had, and takes new ones. */
-bool web_transport_stop(void);
+/* Only as web_requests_end_and_stop(web_transport_stop, ...). Shuts every connection down and ends the server's thread.
+ * false: the thread did not let go within the limits (web_stop_times.h). The server runs on then, without the connections
+ * it had, and takes new ones. */
+class StopTimes;
+bool web_transport_stop(StopTimes &times);
 bool web_transport_ws_send(int conn, const char *text, size_t len);
 void web_transport_ws_close(int conn);
 

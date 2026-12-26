@@ -176,7 +176,7 @@ TEST(no_request_is_answered_until_the_server_has_stopped)
     const InsideLvglEvent ui;
     bool was_answered = true;
     resource_error_t why;
-    EXPECT_TRUE(web_requests_end_and_stop([&] {
+    EXPECT_TRUE(web_requests_end_and_stop([&](StopTimes &) {
         was_answered = is_a_new_request_answered();
         std::thread(read_a_piece_of_a_file).join();         /* the server's thread, on its way out */
         return true;
@@ -191,13 +191,13 @@ TEST(server_that_does_not_stop_answers_requests_again_and_the_ui_thread_has_its_
     {
         const InsideLvglEvent ui;
         resource_error_t why;
-        EXPECT_FALSE(web_requests_end_and_stop([] { return false; }, &why));
+        EXPECT_FALSE(web_requests_end_and_stop([](StopTimes &) { return false; }, &why));
         EXPECT_STREQ(why.message, "The web desktop does not stop. Try again.");
         EXPECT_TRUE(is_a_new_request_answered());
         other = std::make_unique<WantsTheBoardLock>();
         std::this_thread::sleep_for(std::chrono::milliseconds(50));
         EXPECT_FALSE(other->has_it);
-        EXPECT_TRUE(web_requests_end_and_stop([] { return true; }, &why));
+        EXPECT_TRUE(web_requests_end_and_stop([](StopTimes &) { return true; }, &why));
     }
 }
 
@@ -208,10 +208,29 @@ TEST(server_with_a_request_that_does_not_end_is_not_stopped)
     Server server([&](const WebRequest &) { folder_is_copied.wait(); });
     bool was_stopped = false;
     resource_error_t why;
-    EXPECT_FALSE(web_requests_end_and_stop([&] { return was_stopped = true; }, &why));
+    EXPECT_FALSE(web_requests_end_and_stop([&](StopTimes &) { return was_stopped = true; }, &why));
     EXPECT_FALSE(was_stopped);
+    EXPECT_TRUE(web_requests_take_stop_times().find(" (limit)") != std::string::npos);
     EXPECT_STREQ(why.message, BUSY);
     folder_is_copied.open();
+}
+
+TEST(times_of_a_stop_have_the_requests_that_were_ended_before_it)
+{
+    const InsideLvglEvent ui;
+    Server server([&server](const WebRequest &) {
+        char piece[64];
+        EXPECT_EQ(recv(server.connection.watch(), piece, sizeof(piece), 0), 0);
+    });
+    EXPECT_TRUE(end_requests());
+    resource_error_t why;
+    EXPECT_TRUE(web_requests_end_and_stop([](StopTimes &times) { return times.measure("server", [] { return true; }); }, &why));
+    const std::string times = web_requests_take_stop_times();
+    EXPECT_TRUE(times.find(" ms: requests 3") != std::string::npos);        /* the 0.3 s it had to finish */
+    EXPECT_TRUE(times.find(", server ") != std::string::npos);
+    EXPECT_TRUE(web_requests_take_stop_times().empty());
+    EXPECT_TRUE(web_requests_end_and_stop([](StopTimes &) { return true; }, &why));     /* it had stopped already */
+    EXPECT_TRUE(web_requests_take_stop_times().empty());
 }
 
 TEST(firmware_update_is_not_cut_and_says_so_at_once)

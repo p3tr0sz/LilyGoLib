@@ -9,15 +9,17 @@
  * shut down fills it once more: in every round, until it is closed, the server sends itself a message to close it. So,
  * when no more events are sent and no more requests are answered:
  *
- *   if (!end_connections(s_sockets, s_queue)) return false;     // with a limit; the server runs on
+ *   if (!end_connections(s_sockets, s_queue, times)) return false;     // with a limit; the server runs on
  *   httpd_stop(s_server);
  *
- * Both have to stay so until httpd_stop() has returned. The handshake of a WebSocket that comes late would put up to five
- * messages in front of the one to stop (web_requests_end_and_stop() sees to that).
+ * Both have to stay so until httpd_stop() has returned: the handshake of a WebSocket that comes late would put up to five
+ * messages in front of the one to stop. web_requests_end_and_stop() sees to that.
  *
  * Tried with the server's own code on the Mac (docs/next-step-sd-apps-and-memory.md, "Exclusive mode").
  */
 #pragma once
+
+#include "web_stop_times.h"
 
 #include <stdint.h>
 
@@ -38,8 +40,9 @@ public:
     /* Also those that open later, until allow(). */
     void shut_down_all();
     void allow();
-    /* Those that were open at shut_down_all(). Browsers may go on connecting, so there is always one open; but a
-     * connection that opens later never becomes a WebSocket. */
+    /* Those that were open at shut_down_all(). Browsers may go on connecting, so perhaps there is always one open. But a
+     * later one never becomes a WebSocket: its handshake is refused (WebRequest), and the server closes it directly,
+     * without a message to itself. */
     bool are_closed_within(std::chrono::milliseconds limit);
 
 private:
@@ -71,6 +74,6 @@ private:
 
 /* An answer on its way may finish for a moment, then every socket is shut down, and so are those that open later.
  * true: the server's thread waits for nothing but its queue, that is empty, and nobody is left who fills it.
- * false: it did not get that far within 1.3 s, which nothing known makes it do. httpd_stop() could wait for ever then, so
- * do not call it: the server runs on, without the connections it had, and takes new ones. */
-bool end_connections(OpenSockets &sockets, ServerQueue &queue);
+ * false: it did not get that far within the limits (web_stop_times.h), which nothing known makes it do. httpd_stop()
+ * could wait for ever then, so do not call it: the server runs on, without the connections it had, and takes new ones. */
+bool end_connections(OpenSockets &sockets, ServerQueue &queue, StopTimes &times);

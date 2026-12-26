@@ -16,8 +16,10 @@
 
 #include "core/lifecycle/pausable_work.h"
 #include "lifecycle/app_resource.h"
+#include "web_stop_times.h"
 
 #include <functional>
+#include <string>
 
 /* One request, on the stack of its handler for as long as it uses the socket. */
 class WebRequest {
@@ -55,4 +57,7 @@ void web_requests_allow(void);
 /* UI thread: the same, and then `stop`, which returns when the server has stopped, or false when it runs on. No request
  * is answered until it has returned, above all no handshake of a late WebSocket: its messages would take the place of
  * the one to stop (web_server_stop.h). false, and `error` says why: the server runs on, and answers requests again. */
-bool web_requests_end_and_stop(const std::function<bool()> &stop, resource_error_t *error);
+bool web_requests_end_and_stop(const std::function<bool(StopTimes &)> &stop, resource_error_t *error);
+/* For the log, once: how long the parts of the last stop took, with the requests that were ended before it
+ * (StopTimes::text()). Empty when there was nothing to stop. */
+std::string web_requests_take_stop_times(void);

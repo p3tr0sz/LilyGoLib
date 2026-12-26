@@ -14,12 +14,9 @@
 
 namespace {
 
-using std::chrono::milliseconds;
-
-/* The person has tapped an app or a switch and waits for this. */
-constexpr PausableWork::Patience PATIENCE = { milliseconds(300), milliseconds(700) };
-
 PausableWork s_requests;
+bool s_have_ended = false;          /* UI thread, like the next one */
+StopTimes s_times;
 std::atomic<int> s_uncut{0};
 std::atomic<const char *> s_uncut_because{""};
 
@@ -54,29 +51,39 @@ UncutRequest::~UncutRequest()
 
 bool web_requests_end(resource_error_t *error)
 {
+    if (s_have_ended) return true;
+    s_times.clear();
     if (s_uncut > 0) {
         resource_error_set(error, "%s", s_uncut_because.load());
         return false;
     }
     const WaitForServer wait;
-    if (s_requests.pause(PATIENCE)) return true;
-    resource_error_set(error, "The web desktop is busy. Try again.");
-    return false;
+    s_have_ended = s_times.measure("requests", [] { return s_requests.pause({ REQUESTS_TO_FINISH, CUT_REQUESTS_TO_END }); });
+    if (!s_have_ended) resource_error_set(error, "The web desktop is busy. Try again.");
+    return s_have_ended;
 }
 
 void web_requests_allow(void)
 {
+    s_have_ended = false;
     s_requests.resume();
 }
 
-bool web_requests_end_and_stop(const std::function<bool()> &stop, resource_error_t *error)
+bool web_requests_end_and_stop(const std::function<bool(StopTimes &)> &stop, resource_error_t *error)
 {
     if (!web_requests_end(error)) return false;
     {
         const WaitForServer wait;
-        if (stop()) return true;
+        if (stop(s_times)) return true;
     }
     web_requests_allow();
     resource_error_set(error, "The web desktop does not stop. Try again.");
     return false;
+}
+
+std::string web_requests_take_stop_times(void)
+{
+    const std::string text = s_times.text();
+    s_times.clear();
+    return text;
 }

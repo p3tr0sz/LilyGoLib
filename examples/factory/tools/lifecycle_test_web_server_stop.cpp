@@ -11,9 +11,11 @@
 #include "../web_server_stop.h"
 
 #include <algorithm>
+#include <atomic>
 #include <deque>
 #include <functional>
 #include <memory>
+#include <string>
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
@@ -146,6 +148,11 @@ private:
 std::function<void(uintptr_t)> s_send;
 void send_to_the_test(uintptr_t message) { s_send(message); }
 
+bool ends_with(const std::string &text, const std::string &end)
+{
+    return text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0;
+}
+
 struct RunningServer {
     RunningServer() { s_send = [this](uintptr_t message) { server.send([this, message] { queue.was_taken(message); }); }; }
 
@@ -163,13 +170,14 @@ struct RunningServer {
     /* Like web_transport_stop(). */
     bool stop()
     {
-        if (!end_connections(sockets, queue)) return false;
+        if (!end_connections(sockets, queue, times)) return false;
         server.stop();
         return true;
     }
 
     OpenSockets sockets;
     ServerQueue queue{send_to_the_test};
+    StopTimes times;
     std::function<void(int)> on_close = [this](int socket) { sockets.remove(socket); };
     Server server{[this](int socket) { on_close(socket); }};
 };
@@ -200,7 +208,6 @@ TEST(server_that_stands_in_a_connection_with_a_full_queue_stops)
     EXPECT_TRUE(running.stop());
 }
 
-/* The messages that close them fill the queue until the last one is closed. */
 TEST(server_with_as_many_web_sockets_as_it_takes_stops)
 {
     RunningServer running;
@@ -209,6 +216,23 @@ TEST(server_with_as_many_web_sockets_as_it_takes_stops)
     running.server.stands_in(desktops[0]);
     running.server.fill_the_queue();
     EXPECT_TRUE(running.stop());
+}
+
+/* The messages that close them fill the queue until the last one is closed, so an empty queue says nothing before. */
+TEST(connections_have_ended_only_when_every_web_socket_is_closed)
+{
+    RunningServer running;
+    const Connection desktops[4];
+    std::atomic<int> closed{0};
+    running.on_close = [&](int socket) {
+        std::this_thread::sleep_for(milliseconds(20));
+        closed++;
+        running.sockets.remove(socket);
+    };
+    for (const Connection &desktop : desktops) running.open_web_socket(desktop);
+    EXPECT_TRUE(end_connections(running.sockets, running.queue, running.times));
+    EXPECT_EQ(closed, 4);
+    running.server.stop();
 }
 
 TEST(message_that_finds_the_queue_full_after_the_shutdown_is_sent_again)
@@ -243,6 +267,7 @@ TEST(server_that_does_not_close_a_connection_runs_on_and_takes_new_ones)
     const Connection forgotten, next;
     running.sockets.add(forgotten.watch());
     EXPECT_FALSE(running.stop());
+    EXPECT_TRUE(ends_with(running.times.text(), " (limit)"));
     running.open(next);
     EXPECT_FALSE(next.is_cut());
     running.sockets.remove(forgotten.watch());

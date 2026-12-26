@@ -461,8 +461,9 @@ Then the resource rules:
    got it, so both waited until the watch restarted itself after 20 s (`hw_ui_watchdog_start()`). This was read in the
    code and never seen on a watch; the simulator, which now has a real board lock, hangs the same way without the fix.
    How to try it on the watch: start a download of 20 MB from the desktop and open BLE Scanner. It has to open within
-   about 1 s, the download breaks off, and `/api/logs` has "[web] the server took … ms to stop" if the stop took more
-   than 0.5 s.
+   about 1 s, and the download breaks off. The log, on the serial line and in `/api/logs`, says how long each part of
+   the stop took and which limits it reached: "[web] the server stopped after 431 ms: requests 0, answer 300 (limit),
+   sockets 4, queue 2, httpd_stop 125".
 
    - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
      runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on. The requests that
@@ -472,13 +473,15 @@ Then the resource rules:
      even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
      socket, waits until those are closed, and then until the queue is empty (`web_server_stop.h`). The order matters:
      to close a WebSocket that was shut down, IDF's server sends itself a message in every round until it is closed, and
-     two desktops fill the queue that way. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
+     that can fill the queue again. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
      there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the repository, because it needs seven
      of IDF's source files; the host tests use a small server that behaves like it.
+   - No request is answered between the shutdown and the end of `httpd_stop()`. The handshake of a WebSocket that comes
+     late would fill the queue again: without this, 54 of 240 tries hung.
    - Each of the two waits after the shutdown ends after 0.5 s. Nothing known makes them last that long. If it happens,
      `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
      events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI stands still for
-     2.3 s at most, 1 s of it for the requests.
+     2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
    - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for

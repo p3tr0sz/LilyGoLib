@@ -12,10 +12,7 @@ using std::chrono::milliseconds;
 
 namespace {
 
-constexpr milliseconds TO_FINISH(300);              /* the person waits: as long as a request gets (web_requests.cpp) */
-/* For each of the two waits after the shutdown. Nothing holds the server's thread then, so it needs some ms. */
-constexpr milliseconds TO_LET_GO(500);
-constexpr milliseconds UNTIL_SENT_AGAIN(100);
+constexpr milliseconds UNTIL_SENT_AGAIN(100);       /* a thread that waits for its queue answers within a few ms */
 
 }  // namespace
 
@@ -80,11 +77,12 @@ void ServerQueue::was_taken(uintptr_t message)
     taken_.notify_all();
 }
 
-bool end_connections(OpenSockets &sockets, ServerQueue &queue)
+bool end_connections(OpenSockets &sockets, ServerQueue &queue, StopTimes &times)
 {
-    queue.is_worked_off_within(TO_FINISH);          /* what still runs then is cut */
+    times.measure("answer", [&] { return queue.is_worked_off_within(ANSWER_TO_FINISH); });
     sockets.shut_down_all();
-    if (sockets.are_closed_within(TO_LET_GO) && queue.is_worked_off_within(TO_LET_GO)) return true;
+    if (times.measure("sockets", [&] { return sockets.are_closed_within(SOCKETS_TO_CLOSE); }) &&
+            times.measure("queue", [&] { return queue.is_worked_off_within(QUEUE_TO_EMPTY); })) return true;
     sockets.allow();
     return false;
 }

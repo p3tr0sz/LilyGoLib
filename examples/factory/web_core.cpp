@@ -1263,6 +1263,14 @@ static bool start_transport(uint16_t port)
     return false;
 }
 
+static bool stop_transport(resource_error_t *error)
+{
+    const bool has_stopped = web_requests_end_and_stop(web_transport_stop, error);
+    const std::string times = web_requests_take_stop_times();
+    if (!times.empty()) web_plat_log("[web] the server %s after %s", has_stopped ? "stopped" : "did not stop", times.c_str());
+    return has_stopped;
+}
+
 bool web_server_start(void)
 {
     if (s_running) return true;
@@ -1292,7 +1300,7 @@ bool web_server_start(void)
 bool web_server_stop(resource_error_t *error)
 {
     if (!s_running) return true;
-    if (!web_requests_end_and_stop(web_transport_stop, error)) return false;
+    if (!stop_transport(error)) return false;
     web_tools_stop();
     web_plat_net_stop();
     s_pairing_open = false;
@@ -1321,7 +1329,7 @@ void web_server_link_down(void)
      * it any more, and nobody can refuse that: a server that does not stop goes on without it, and has it again when the
      * link comes back. */
     resource_error_t why;
-    if (!web_requests_end_and_stop(web_transport_stop, &why)) web_plat_log("[web] the server runs on without a network: %s", why.message);
+    if (!stop_transport(&why)) web_plat_log("[web] the server runs on without a network: %s", why.message);
     web_plat_net_stop();                /* the watch's own access point */
     web_plat_log("[web] network link down");
 }

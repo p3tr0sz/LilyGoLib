@@ -511,9 +511,8 @@ bool web_transport_start(uint16_t port)
 }
 
 /* Waits without a limit until no request is running any more (web_requests.h). */
-bool web_transport_stop(void)
+static bool stop_server(void)
 {
-    if (!s_running) return true;
     if (refusal_switch_take("Web server")) {
         std::lock_guard<std::mutex> lk(s_conns_lock);
         for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
@@ -527,6 +526,11 @@ bool web_transport_stop(void)
     for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
     s_conn_ended.wait(lk, [] { return s_conns.empty(); });
     return true;
+}
+
+bool web_transport_stop(StopTimes &times)
+{
+    return !s_running || times.measure("server", stop_server);
 }
 
 /* ---------------------------------------------------------------- platform (simulator) */

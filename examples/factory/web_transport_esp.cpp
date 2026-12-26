@@ -52,7 +52,6 @@
  * backlog until one closes. */
 #define WEB_ESP_STACK_SIZE      (6 * 1024)
 #define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
-#define WEB_ESP_SLOW_STOP_MS    500             /* logged: normally it takes 100 to 200 */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
 static httpd_handle_t s_server = NULL;          /* UI thread */
@@ -406,19 +405,16 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-bool web_transport_stop(void)
+bool web_transport_stop(StopTimes &times)
 {
     if (!s_server) return true;
     let_events_use(NULL);
-    const uint32_t start = millis();
-    if (!end_connections(s_sockets, s_queue)) {
+    if (!end_connections(s_sockets, s_queue, times)) {
         let_events_use(s_server);
         return false;
     }
     MDNS.end();
-    httpd_stop(s_server);
-    const uint32_t took = millis() - start;
-    if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);
+    times.measure("httpd_stop", [] { httpd_stop(s_server); return true; });
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();

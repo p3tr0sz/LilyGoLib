@@ -20,7 +20,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop,event_outbox}.cpp
+         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT"/web_{requests,server_stop,stop_times,event_outbox}.cpp
          "$ROOT/lifecycle/resources/wifi_yields_to_bluetooth.cpp" )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
@@ -78,7 +78,7 @@ run_tests "$OUT"
     "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within}_test.cpp \
     "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
     "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
-    "$ROOT/web_server_stop.cpp" "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
+    "$ROOT"/web_{server_stop,stop_times}.cpp "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
     "$ROOT/web_event_outbox.cpp" "$ROOT/tools/lifecycle_test_web_event_outbox.cpp"
 echo "What several tasks use at once, under the thread sanitizer:"
 run_tests "$OUT.threads"
