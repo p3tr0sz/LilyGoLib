@@ -56,6 +56,15 @@ class RunChecks(unittest.TestCase):
         self.write("b_test.mjs", NODE_TEST.format("wrong", "throw new Error('wrong');"))
         self.assertNotEqual(self.run_checks()[0], 0)
 
+    def test_a_script_that_dies_makes_it_fail(self):
+        shutil.copy(SCRIPT.parent / "test_folder.sh", self.tools)
+        script = 'set -euo pipefail\n. "$(dirname "$0")/test_folder.sh"\n{}\nREACHED_THE_END=yes\n'
+        self.write("run_a_test.sh", "#!/bin/bash\n" + script.format("echo fine"))
+        self.assertEqual(self.run_checks()[0], 0)
+        for line in ('echo "$NOT_SET_ANYWHERE"', "if true; then fi", "if true; then"):
+            self.write("run_a_test.sh", "#!/bin/bash\n" + script.format(line))
+            self.assertNotEqual(self.run_checks()[0], 0, line)
+
     def test_the_structure_check_can_fail(self):
         self.write("check_architecture.py", FAILS[".py"])
         self.assertNotEqual(self.run_checks()[0], 0)

@@ -40,6 +40,10 @@ add_fakes() {       # <file>...: those without a test of their own, to SOURCES
     done
 }
 
+has_tests() {       # <file>...
+    grep -qs '^TEST(' "$@"
+}
+
 without_lvgl() {
     SOURCES=()
     add_existing "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp
@@ -56,7 +60,11 @@ without_lvgl() {
 with_lvgl() {       # [<LVGL folder>...]
     local lvgl="$ROOT/../../../LilyGoLib-PlatformIO/.pio/libdeps/twatch_ultra/lvgl"
     if [ $# = 0 ] && [ -d "$lvgl" ]; then set -- "$lvgl"; fi
-    if [ $# = 0 ]; then echo "not run: tests/lvgl/ needs an LVGL folder"; return; fi
+    if [ $# = 0 ]; then
+        echo "not run: tests/lvgl/ needs an LVGL folder"
+        has_tests "${TESTS[@]}" || exit 1              # nothing was tested at all
+        return
+    fi
     SOURCES=()
     add_existing "$ROOT"/ui_kit/*.cpp
     add_fakes "$ROOT"/ui_kit/tests/lvgl/*.cpp
@@ -68,7 +76,7 @@ with_lvgl() {       # [<LVGL folder>...]
 
 TESTS=( "$APP"/tests/*_test.cpp )
 LVGL_TESTS=( "$APP"/tests/lvgl/*_test.cpp )
-[ -f "${TESTS[0]}" ] || [ -f "${LVGL_TESTS[0]}" ] || { echo "apps/$(basename "$APP") has no tests"; exit 1; }
-if [ -f "${TESTS[0]}" ]; then without_lvgl; fi
-if [ -f "${LVGL_TESTS[0]}" ]; then with_lvgl "$@"; fi
+has_tests "${TESTS[@]}" || has_tests "${LVGL_TESTS[@]}" || { echo "apps/$(basename "$APP") has no tests"; exit 1; }
+if has_tests "${TESTS[@]}"; then without_lvgl; fi
+if has_tests "${LVGL_TESTS[@]}"; then with_lvgl "$@"; fi
 REACHED_THE_END=yes

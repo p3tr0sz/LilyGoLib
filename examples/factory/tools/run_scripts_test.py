@@ -31,9 +31,9 @@ class RunScripts(unittest.TestCase):
                 if entry != TOOLS and entry not in SCRIPTS:
                     (linked / entry.name).symlink_to(entry)
 
-    def run_script(self, name, text):
+    def run_script(self, name, text, arguments=None):
         (self.tools / name).write_text(text)
-        run = subprocess.run(["/bin/bash", self.tools / name, *ARGUMENTS.get(name, [])], capture_output=True, text=True,
+        run = subprocess.run(["/bin/bash", self.tools / name, *(arguments or ARGUMENTS.get(name, []))], capture_output=True, text=True,
                              env={**os.environ, "TMPDIR": str(self.left)})
         return run.returncode, run.stdout + run.stderr
 
@@ -49,6 +49,23 @@ class RunScripts(unittest.TestCase):
                     self.assertIn(message, said)
                     self.assertNotEqual(status, 0, said)
                     self.assertEqual(list(self.left.iterdir()), [])
+
+    def test_a_fault_in_what_two_of_them_share(self):
+        shared = self.tools / "lvgl_program.sh"
+        for line, message in (("if true; then fi", "syntax error"), ('echo "$NOT_SET_ANYWHERE"', "unbound variable")):
+            shared.unlink()
+            shared.write_text(f"{line}\n{(TOOLS / shared.name).read_text()}")
+            for name in ARGUMENTS:
+                status, said = self.run_script(name, (TOOLS / name).read_text())
+                self.assertIn(message, said)
+                self.assertNotEqual(status, 0, said)
+
+    def test_an_lvgl_folder_without_sources(self):
+        (self.left.parent / "library.json").write_text('{"version": "9.6.0"}')
+        name = "run_lvgl_host_test.sh"
+        status, said = self.run_script(name, (TOOLS / name).read_text(), [self.left.parent])
+        self.assertIn("/src: No such file", said)
+        self.assertNotEqual(status, 0, said)
 
     def assert_ends(self, body, status, says=""):
         text = f'set -euo pipefail\n. "$(dirname "$0")/test_folder.sh"\ntouch "$BUILD/file"\n{body}\n'
