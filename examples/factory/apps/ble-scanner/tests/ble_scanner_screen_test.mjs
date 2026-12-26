@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // The screen of the watch in the simulator, which has no Bluetooth: the buttons answer, back leaves the Options page
-// before the app, and opening and closing it many times leaves nothing behind.
+// before the app, and opening and closing it many times leaves nothing behind. macOS only (tools/simulator_faults.mjs).
 //
 //   node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port> [<folder for pictures>]
 import { execFileSync } from 'node:child_process';
 import { Checks, looksLike, sleep, withFreshWatch } from '../../../tools/fresh_watch.mjs';
+import { REMEMBER_STACKS, blocksOfProgram } from '../../../tools/program_blocks.mjs';
+import { SimulatorFaults } from '../../../tools/simulator_faults.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const ROUNDS = 20;
-const MOST_ROUNDS = 100;
-const MAY_GROW_BYTES = 20 * 1024;                      // in ROUNDS; half of one of the app's two device lists
+const ROUNDS_TO_SETTLE = 4;
+const STRETCHES = 3;
 const MAY_GROW_TASKS = 1;                              // macOS starts and ends a helper when it likes
 const SETTLED_MS = 1500;
 const SCAN_BUTTON = [250, 204], OPTIONS_ROW = [250, 309];
@@ -17,7 +19,6 @@ const CLEAR_BUTTON = [250, 353];                       // with the page scrolled
 
 const checks = new Checks();
 const back = (watch) => watch.swipe(40, 220, 470, 220);
-const run = (command, ...args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 async function isOpen(watch, expected) {
   let app;
@@ -54,20 +55,24 @@ async function optionsPageClears(watch) {
   checks.check('the next back closes the app', await isOpen(watch, ''), await watch.openApp());
 }
 
-// Live bytes of the whole program; the memory the simulator itself reports is made up. null: not a Mac.
-function liveBytes(pid) {
-  if (process.platform !== 'darwin') return null;
-  return +run('/usr/bin/heap', '-s', String(pid)).match(/All zones: \d+ nodes \((\d+) bytes\)/)[1];
+// By function alone: the mean size of texts, as in "f, 103.2 bytes", is another one each time.
+function countByFunction(blocks) {
+  const counts = {};
+  for (const [block, count] of Object.entries(blocks)) {
+    const name = block.replace(/, [\d.]+ bytes$/, '');
+    counts[name] = (counts[name] ?? 0) + count;
+  }
+  return counts;
 }
 
-async function whatIsLeft(watch) {
+async function whatIsLeft(watch, faults) {
   await sleep(SETTLED_MS);
   const { held, holders } = await (await watch.call('GET', '/api/_dev/resources')).json();
   return {
-    timers: (await (await watch.call('GET', '/api/_dev/sample')).json()).timers,
-    tasks: run('/bin/ps', process.platform === 'darwin' ? '-M' : '-L', String(watch.sim.pid)).trim().split('\n').length - 1,
+    lvgl: await faults.lvglUse(),
+    tasks: execFileSync('/bin/ps', ['-M', String(watch.sim.pid)], { encoding: 'utf8' }).trim().split('\n').length - 1,
     resources: held.length + holders.Bluetooth,
-    bytes: liveBytes(watch.sim.pid),
+    blocks: countByFunction(blocksOfProgram(watch.sim.pid)),
   };
 }
 
@@ -90,24 +95,32 @@ async function openAndClose(watch, rounds) {
   return failed;
 }
 
-// The simulator itself grows by 400 KB with any app, in steps, and then stops. What the app leaves behind each time
-// never stops: then no ROUNDS in a row are without growth.
-async function closesManyTimes(watch) {
-  let failed = await openAndClose(watch, ROUNDS);
-  let before = await whatIsLeft(watch), after, grew;
-  for (let rounds = ROUNDS; rounds < MOST_ROUNDS; rounds += ROUNDS) {
+function whatGrew(before, after) {
+  const grown = Object.entries(after.blocks).filter(([one, count]) => count - (before.blocks[one] ?? 0) >= ROUNDS / 4);
+  return {
+    timers: after.lvgl.timers > before.lvgl.timers,
+    'LVGL memory': after.lvgl.blocks - before.lvgl.blocks >= ROUNDS / 4,
+    'other memory': grown.length ? grown : false,
+    tasks: after.tasks > before.tasks + MAY_GROW_TASKS,
+  };
+}
+
+// Now and then another part of the program has a few blocks more, such as events that wait. What the app leaves
+// behind is more after every stretch, so one stretch without growth is enough.
+async function closesManyTimes(watch, faults) {
+  let failed = await openAndClose(watch, ROUNDS_TO_SETTLE), before = await whatIsLeft(watch, faults), left;
+  for (let stretch = 0; stretch < STRETCHES; stretch++) {
     failed += await openAndClose(watch, ROUNDS);
-    after = await whatIsLeft(watch);
-    grew = { timers: after.timers - before.timers, tasks: after.tasks - before.tasks, bytes: after.bytes - before.bytes };
-    console.log(`       ${JSON.stringify(after)} after ${rounds + ROUNDS} rounds, more than ${ROUNDS} before: ${JSON.stringify(grew)}`);
-    if (grew.timers <= 0 && grew.tasks <= MAY_GROW_TASKS && grew.bytes <= MAY_GROW_BYTES) break;
+    const after = await whatIsLeft(watch, faults), grew = whatGrew(before, after);
+    left = Object.entries(grew).filter(([, more]) => more);
+    console.log(`       ${JSON.stringify(before.lvgl)} before, ${JSON.stringify(after.lvgl)} after ${ROUNDS} rounds`);
     before = after;
+    if (!left.length) break;
   }
-  checks.check('opens and closes every time', failed === 0, `${failed} times it did not`);
-  checks.check('...and leaves no timer behind', grew.timers <= 0, 'more timers each time');
-  checks.check('...and no task', grew.tasks <= MAY_GROW_TASKS, 'more tasks each time');
-  checks.check('...and gives its memory back', grew.bytes <= MAY_GROW_BYTES, 'less memory each time');
-  checks.check('...and Bluetooth', after.resources === 0, 'it is still held');
+  checks.check(`opens and closes ${ROUNDS} times`, failed === 0, `${failed} times it did not`);
+  checks.check('...and leaves no timer, memory or task behind', !left.length, JSON.stringify(left));
+  checks.check('...as far as the stacks tell', Object.keys(before.blocks).length > 0, 'the binary must be called `program`');
+  checks.check('...and gives Bluetooth back', before.resources === 0, 'it is still held');
 }
 
 async function opensAgainAtOnce(watch) {
@@ -118,11 +131,17 @@ async function opensAgainAtOnce(watch) {
   checks.check('opens again right after closing', await isOpen(watch, 'BLE Scanner'), await watch.openApp());
 }
 
-await withFreshWatch({ program, port, pictures }, async (watch) => {
-  await buttonsAnswer(watch);
-  await optionsPageClears(watch);
-  await closesManyTimes(watch);
-  await opensAgainAtOnce(watch);
-  watch.mustRun();
-});
+const faults = new SimulatorFaults();
+Object.assign(process.env, REMEMBER_STACKS);
+try {
+  await withFreshWatch({ program, port, pictures }, async (watch) => {
+    await buttonsAnswer(watch);
+    await optionsPageClears(watch);
+    await closesManyTimes(watch, faults);
+    await opensAgainAtOnce(watch);
+    watch.mustRun();
+  });
+} finally {
+  faults.end();
+}
 checks.exit();

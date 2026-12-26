@@ -145,6 +145,15 @@ full runs. See the `web-testing-gotchas` memory.
   the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
 - **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
 
+### BLE Scanner (`apps/ble-scanner/`)
+- **Host (seconds):** `run_checks.sh` tests the device list, the texts, the options, when the next scan comes, closing
+  from every state, and the desktop's report (`tests/`), against a Bluetooth scanner that hears what the test says.
+  `run_lvgl_host_test.sh` tests both screens (`tests/lvgl/`): the one of the watch and the one of other boards.
+- **Simulator:** `node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port>` presses the
+  buttons and opens and closes the app until 20 rounds leave no timer, memory or task behind. macOS only. The simulator
+  has no Bluetooth, so the list of devices is only in the LVGL tests. `web_api_test.mjs` tests the desktop's scan.
+- **Only the watch:** real devices, how long closing takes while a scan runs, and what Bluetooth takes of internal RAM.
+
 ---
 
 ## Tier B — Screen-only apps (no web API)

@@ -191,7 +191,7 @@ Next, in this order:
 | 2 | One owner per shared part | In review, `unit/owners` |
 | 2 | Exclusive mode | Open |
 | 3 | QR Code | Done |
-| 3 | BLE Scanner | In progress, `unit/ble-scanner` |
+| 3 | BLE Scanner | In review, `unit/ble-scanner`. Watch and pager builds, and a run on the watch, are open |
 | 3 | The other apps | Open |
 
 ## Sizes
