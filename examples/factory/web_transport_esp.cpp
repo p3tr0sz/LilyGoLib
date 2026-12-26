@@ -9,7 +9,9 @@
 #include "web_internal.h"
 #include "hw_config.h"
 #include "services/board/board_lock.h"
+#include "web_event_outbox.h"
 #include "web_requests.h"
+#include "web_server_stop.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -52,9 +54,17 @@
 #define WEB_ESP_SLOW_STOP_MS    500             /* logged: normally it takes 100 to 200 */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
-static httpd_handle_t s_server = NULL;
-static std::mutex s_ws_lock;
+static httpd_handle_t s_server = NULL;          /* UI thread */
+
+/* Events come from any thread, also while the UI thread stops the server and frees it. */
+static std::mutex s_ws_lock;                    /* guards the two below */
+static httpd_handle_t s_event_server = NULL;    /* NULL: no server, or about to stop */
 static std::set<int> s_ws_fds;
+static EventOutbox s_outbox;
+
+static void ask_server_thread(uintptr_t message);
+static OpenSockets s_sockets;
+static ServerQueue s_queue(ask_server_thread);
 
 /* ---------------------------------------------------------------- request adapter */
 
@@ -266,40 +276,56 @@ static esp_err_t ws_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-struct ws_job_t {
-    int fd;
-    std::string text;
-};
-
-static void ws_send_work(void *arg)
+static bool ws_send(httpd_handle_t server, const EventOutbox::Event &event)
 {
-    ws_job_t *job = (ws_job_t *)arg;
     httpd_ws_frame_t f = {};
     f.type = HTTPD_WS_TYPE_TEXT;
     f.final = true;
-    f.payload = (uint8_t *)job->text.data();
-    f.len = job->text.size();
-    if (s_server) httpd_ws_send_frame_async(s_server, job->fd, &f);
-    delete job;
+    f.payload = (uint8_t *)event.text.data();
+    f.len = event.text.size();
+    return httpd_ws_send_frame_async(server, event.connection, &f) == ESP_OK;
+}
+
+/* On the server's thread. */
+static void send_events(void *server)
+{
+    EventOutbox::Event event;
+    while (s_outbox.take(&event)) {
+        if (ws_send(server, event)) continue;
+        /* Perhaps half of it went out, so nothing can follow it. The server closes what is shut down; a message to do so
+         * could get lost. */
+        s_outbox.forget(event.connection);
+        shutdown(event.connection, SHUT_RDWR);
+    }
 }
 
 bool web_transport_ws_send(int conn, const char *text, size_t len)
 {
-    {
-        std::lock_guard<std::mutex> lk(s_ws_lock);
-        if (!s_server || !s_ws_fds.count(conn)) return false;
-    }
-    ws_job_t *job = new ws_job_t { conn, std::string(text, len) };
-    if (httpd_queue_work(s_server, ws_send_work, job) != ESP_OK) {
-        delete job;
-        return false;
-    }
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    if (!s_event_server || !s_ws_fds.count(conn) || !s_outbox.put(conn, text, len)) return false;
+    /* If this message is lost, the queue is full of others like it, and one of them finds the event. */
+    httpd_queue_work(s_event_server, send_events, s_event_server);
     return true;
 }
 
 void web_transport_ws_close(int conn)
 {
-    if (s_server) httpd_sess_trigger_close(s_server, conn);
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    if (s_event_server) httpd_sess_trigger_close(s_event_server, conn);
+}
+
+static void ask_server_thread(uintptr_t message)
+{
+    const auto answer = [](void *taken) { s_queue.was_taken((uintptr_t)taken); };
+    httpd_queue_work(s_server, answer, (void *)message);
+}
+
+/* Never an error: IDF 4.4 would close the socket twice and count one session too few. */
+static esp_err_t on_open(httpd_handle_t hd, int fd)
+{
+    (void)hd;
+    s_sockets.add(fd);
+    return ESP_OK;
 }
 
 static void on_close(httpd_handle_t hd, int fd)
@@ -309,12 +335,20 @@ static void on_close(httpd_handle_t hd, int fd)
     {
         std::lock_guard<std::mutex> lk(s_ws_lock);
         was_ws = s_ws_fds.erase(fd) > 0;
+        s_outbox.forget(fd);
     }
     if (was_ws) web_api_ws_closed(fd);
+    s_sockets.remove(fd);
     close(fd);
 }
 
 /* ---------------------------------------------------------------- start / stop */
+
+static void let_events_use(httpd_handle_t server)
+{
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    s_event_server = server;
+}
 
 bool web_transport_start(uint16_t port)
 {
@@ -331,6 +365,7 @@ bool web_transport_start(uint16_t port)
     cfg.stack_size = WEB_ESP_STACK_SIZE;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 10;
+    cfg.open_fn = on_open;
     cfg.close_fn = on_close;
 
     /* A start that fails is tried again every few seconds (web_link_gate.h); the log has the first one. */
@@ -343,6 +378,7 @@ bool web_transport_start(uint16_t port)
                      (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
     }
 
+    s_sockets.allow();
     esp_err_t _hs = httpd_start(&s_server, &cfg);
     if (_hs != ESP_OK) {
         if (!is_failing) {
@@ -356,6 +392,7 @@ bool web_transport_start(uint16_t port)
         return false;
     }
     is_failing = false;
+    let_events_use(s_server);
     httpd_uri_t ws = {};
     ws.uri = "/api/events";
     ws.method = HTTP_GET;
@@ -380,8 +417,9 @@ void web_transport_stop(void)
 {
     if (!s_server) return;
     MDNS.end();
-    /* Waits for the server's task without a limit: web_requests.h. */
+    let_events_use(NULL);
     const uint32_t start = millis();
+    end_connections(s_sockets, s_queue);
     httpd_stop(s_server);
     const uint32_t took = millis() - start;
     if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);

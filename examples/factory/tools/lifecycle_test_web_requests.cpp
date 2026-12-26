@@ -2,8 +2,9 @@
 /**
  * @file  lifecycle_test_web_requests.cpp
  * @brief Host tests for web_requests with real threads, sockets and the simulator's board lock. The test itself is the
- *        UI thread in the middle of an LVGL event: it holds the board lock and wants to stop the server. Also run under
- *        the thread sanitizer.
+ *        UI thread in the middle of an LVGL event: it holds the board lock and wants to stop the server. A request that
+ *        has to be cut makes its test last the 0.3 s it may take to finish, one that does not end a whole second. Also
+ *        run under the thread sanitizer.
  */
 #include "host_test.h"
 #include "host_test_gate.h"
@@ -20,7 +21,11 @@
 
 namespace {
 
+using std::chrono::seconds;
+
 const char *const BUSY = "The web desktop is busy. Try again.";
+/* The person waits, and the watchdog restarts the watch after 20 s. The limits of web_requests.cpp are 1 s together. */
+constexpr seconds TOO_LONG(5);
 
 /* The UI thread inside its loop, where some code took the lock once more. */
 struct InsideLvglEvent {
@@ -132,15 +137,19 @@ TEST(request_that_waits_for_the_ui_thread_is_told_that_it_is_busy_and_answers)
     EXPECT_FALSE(server.connection.is_cut());
 }
 
-TEST(server_goes_on_when_a_request_does_not_end_and_that_request_ends_later)
+/* The answer it was about to give is lost. */
+TEST(server_goes_on_soon_when_a_request_does_not_end_and_that_request_ends_later)
 {
     const InsideLvglEvent ui;
     Gate folder_is_copied;
     Server server([&](const WebRequest &) { folder_is_copied.wait(); });
     std::string why;
+    const auto start = std::chrono::steady_clock::now();
     EXPECT_FALSE(end_requests(&why));
+    EXPECT_TRUE(std::chrono::steady_clock::now() - start < TOO_LONG);
     EXPECT_STREQ(why.c_str(), BUSY);
     EXPECT_TRUE(is_a_new_request_answered());
+    EXPECT_TRUE(server.connection.is_cut());
     folder_is_copied.open();
     server.thread.join();
     EXPECT_TRUE(is_a_new_request_answered());

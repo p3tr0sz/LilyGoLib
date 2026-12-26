@@ -459,7 +459,14 @@ Then the resource rules:
    than 0.5 s.
 
    - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
-     runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on.
+     runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on. The requests that
+     were cut do not come back: the browser sees a broken connection.
+   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (10 s for
+     each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the seventh without a word,
+     even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
+     socket, and waits until the queue is empty (`web_server_stop.h`). Tried with IDF's own server (4.4.7) on the Mac:
+     without this it still stood there after 45 s, with it the stop takes 0.1 to 0.6 s. That program is not in the
+     repository, because it needs seven of IDF's source files; the host tests use a small server that behaves like it.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
    - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for

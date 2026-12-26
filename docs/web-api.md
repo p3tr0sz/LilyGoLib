@@ -477,6 +477,9 @@ Beacon campaign `progress` entries contain `{ssid, state, accepted, failed, goal
 - First message: `{"t":"hello","seq":0,"d":{"api":1,"caps":[...]}}`.
 - **One desktop at a time:** a new connection sends `{"t":"seat.lost"}` to the previous one and closes it.
 - Messages from the browser are ignored in v1.
+- **A browser that does not read** (a computer that sleeps) keeps the watch's server waiting for up to 10 s; the watch
+  then closes the connection, and the page connects again by itself, normally after 1 s. Up to 16 events wait
+  meanwhile, later ones are dropped.
 
 | Topic | `d` | Phase |
 |---|---|---|

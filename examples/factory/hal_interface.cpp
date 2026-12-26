@@ -2622,7 +2622,7 @@ void hw_add_watch_timer_recent(uint32_t seconds)
     save_app_settings();
 }
 
-const uint32_t hw_get_disp_timeout_ms()
+uint32_t hw_get_disp_timeout_ms()
 {
     return user_setting.disp_timeout_second * 1000UL;
 }
