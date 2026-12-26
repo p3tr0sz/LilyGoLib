@@ -450,7 +450,8 @@ The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with noth
 - Commit: `feat(lifecycle): Bluetooth apps pause Wi-Fi when internal RAM is short`
 - **Done as (2026-11-29), the split policy instead of the RAM gate above:** `bluetooth_resource` =
   chain [`wifi_yields_to_bluetooth`, stack]; `wifi_yields_to_bluetooth` = chain [`stop_first` on the
-  web Wi-Fi tool claim ("Stop Wi-Fi Sniffer first."), the Wi-Fi gate's hush in Bluetooth's name].
+  web Wi-Fi tool claim ("Stop Wi-Fi Sniffer first."), the end of the desktop's open requests (since
+  2026-12-26, see "Exclusive mode" in `docs/next-step-sd-apps-and-memory.md`), the Wi-Fi gate's hush in Bluetooth's name].
   The runner's new last part `wifi_pause_notice` publishes `system.wifi.pausing {by, app}` while the
   link is still up and logs `wifi: paused for '<app>' (Bluetooth)` / `wifi: back after '<app>'`;
   `open_app_lease` now records its app's name for it. The web BLE tools keep the stack alone. The

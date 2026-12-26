@@ -287,7 +287,11 @@ static void release_all(void)
     WiFi.softAPdisconnect(true);
     tools_wifi_release(PROV_RADIO_OWNER);
 #endif
-    if (s_started_server) { web_server_stop(); s_started_server = false; }
+    resource_error_t why;
+    if (s_started_server && !web_server_stop(&why)) {
+        web_plat_log("[prov] the server stays on until it is idle: %s", why.message);
+    }
+    s_started_server = false;
 #ifdef ARDUINO
     heap_caps_malloc_extmem_enable(DEFAULT_EXTMEM_LIMIT);
 #endif

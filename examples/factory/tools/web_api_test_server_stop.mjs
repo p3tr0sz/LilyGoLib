@@ -1,0 +1,141 @@
+// The part of web_api_test.mjs about requests that are running when the network link goes down, as for a Bluetooth app
+// (simulator only, POST /api/_dev/network). Without a limit for them the UI thread waits for the server, the server for
+// the UI thread, and the watch restarts after 20 s; here the simulator would never answer again.
+import http from 'node:http';
+
+const FILE_BYTES = 8 * 1024 * 1024, PIECE = 64 * 1024, DOWN_MS = 300, STEADY = 1024 * 1024;     // bytes a second: slower than the test
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+export async function testServerStop({ base, cookie, call, check, folder }) {
+  console.log('requests that run when the link goes down');
+  const url = (path, extra = '') => `/api/files/content?path=${encodeURIComponent(path)}${extra}`;
+  const watch = {
+    call, check, url,
+    big: `${folder}/big.bin`, small: `${folder}/small.txt`,
+    // A request that stays open: `write` sends a piece of its body, `ended` tells how it ended.
+    open: (method, path, headers = {}, onAnswer = () => {}) => openRequest(base, method, path, { ...headers, cookie }, onAnswer),
+    reachable: async () => { try { return (await fetch(`${base}/api/caps`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; } },
+    lines: async () => ((await call('GET', '/api/logs')).json?.lines ?? []).map((line) => line.text),
+    // The simulator, unlike the watch, takes requests while it waits for another one, and closes their connections.
+    count: async (text) => { try { return (await watch.lines()).filter((line) => line === text).length; } catch { return 0; } },
+  };
+  watch.linkWentDownAndUp = async () => {
+    const before = await watch.count('[web] network link up');
+    await call('POST', '/api/_dev/network', { down_ms: DOWN_MS });
+    for (const end = Date.now() + 10000; Date.now() < end; await pause(100)) {
+      if (await watch.reachable() && await watch.count('[web] network link up') > before) return true;
+    }
+    return false;
+  };
+  watch.linkStaysUp = async (why) => {
+    const line = `[dev] the network link stays up: ${why}`, before = await watch.count(line);
+    await call('POST', '/api/_dev/network', { down_ms: DOWN_MS });
+    for (const end = Date.now() + 4000; Date.now() < end; await pause(100)) if (await watch.count(line) > before) return true;
+    return false;
+  };
+
+  await call('PUT', url(watch.big), Buffer.alloc(FILE_BYTES, 'x'), { raw: true });
+  for (const test of [testDownload, testStalledDownload, testUploads, testJobsForTheUiThread, testBusyRequest, testFirmwareUpdate]) {
+    await test(watch);
+    if (await watch.reachable()) continue;
+    check('the simulator still answers', false, `after ${test.name}`);
+    return;
+  }
+  await call('DELETE', `/api/files?path=${encodeURIComponent(folder)}&recursive=1`);
+}
+
+function openRequest(base, method, path, headers, onAnswer) {
+  let end;
+  const ended = new Promise((done) => { end = done; });
+  const request = http.request(base + path, { method, headers, agent: false }, (answer) => {
+    let bytes = 0;
+    answer.on('data', (data) => { bytes += data.length; });
+    answer.on('end', () => end({ status: answer.statusCode, bytes }));
+    answer.on('error', () => end({ status: 'cut', bytes }));
+    onAnswer(answer);
+  });
+  request.on('error', () => end({ status: 'cut', bytes: 0 }));
+  return { ended, write: (data) => request.write(data), end: () => request.end() };
+}
+
+// Reads steadily, so that the server is always about to read the next piece of the file.
+async function testDownload({ check, open, url, big, linkWentDownAndUp }) {
+  const get = open('GET', url(big), {}, (answer) => {
+    const start = Date.now();
+    let bytes = 0;
+    answer.on('data', (data) => {
+      bytes += data.length;
+      const ahead = bytes / STEADY * 1000 - (Date.now() - start);
+      if (ahead > 0) { answer.pause(); setTimeout(() => answer.resume(), ahead); }
+    });
+  });
+  get.end();
+  await pause(100);
+  const isBack = await linkWentDownAndUp();
+  const { status, bytes } = await get.ended;
+  check('the link goes down during a download and comes back', isBack);
+  check('...and the download ends early', status === 'cut' && bytes > 0 && bytes < FILE_BYTES, { status, bytes });
+}
+
+async function testStalledDownload({ check, open, url, big, linkWentDownAndUp }) {
+  const get = open('GET', url(big), {}, (answer) => answer.pause());
+  get.end();
+  await pause(300);
+  check('a browser that reads nothing does not hold the link up', await linkWentDownAndUp());
+}
+
+async function testUploads({ call, check, open, url, small, linkWentDownAndUp }) {
+  await call('PUT', url(small), 'old', { raw: true });
+  const replace = open('PUT', url(small), { 'content-length': 2 * PIECE });
+  const added = `${small}.log`;
+  await call('PUT', url(added), 'old', { raw: true });
+  const add = open('PUT', url(added, '&offset=3'), { 'content-length': 2 * PIECE });
+  for (const upload of [replace, add]) upload.write(Buffer.alloc(PIECE, 'n'));
+  await pause(200);
+  const isBack = await linkWentDownAndUp();
+  const ends = [(await replace.ended).status, (await add.ended).status];
+  check('the link goes down during two uploads and comes back', isBack && ends.join() === 'cut,cut', ends);
+  const old = await call('GET', url(small)), rest = await call('GET', url(`${small}.tmp`)), kept = await call('GET', url(added));
+  check('...a file that was being replaced is the old one, and nothing is left of the new one',
+    old.text === 'old' && rest.status === 404, { old: old.text?.slice(0, 20), rest: rest.status });
+  check('...a file that was being continued keeps what had arrived', kept.text === `old${'n'.repeat(PIECE)}`, kept.text?.length);
+}
+
+async function testJobsForTheUiThread({ call, check, linkWentDownAndUp }) {
+  let isOver = false;
+  const askAllTheTime = async () => {
+    while (!isOver) { try { await call('GET', '/api/_dev/resources'); } catch { await pause(20); } }
+  };
+  const asking = [askAllTheTime(), askAllTheTime(), askAllTheTime()];
+  let rounds = 0;
+  while (rounds < 5 && await linkWentDownAndUp()) rounds++;
+  isOver = true;
+  await Promise.all(asking);
+  check('the link goes down five times while requests ask the UI thread', rounds === 5, { rounds });
+}
+
+async function testBusyRequest({ check, open, reachable, linkStaysUp, linkWentDownAndUp }) {
+  const body = JSON.stringify({ ms: 2500 });
+  const slow = open('POST', '/api/_dev/slow', { 'content-type': 'application/json', 'content-length': body.length });
+  slow.write(body);
+  slow.end();
+  await pause(100);
+  check('a request that does not end keeps the link up, and the log says why', await linkStaysUp('The web desktop is busy. Try again.'));
+  check('...new requests are answered while it runs', await reachable());
+  check('...its own connection was cut', (await slow.ended).status === 'cut');
+  await pause(2500);
+  check('...its late end changes nothing: the next time the link goes down', await linkWentDownAndUp());
+}
+
+async function testFirmwareUpdate({ check, open, linkStaysUp, linkWentDownAndUp }) {
+  const update = open('POST', '/api/ota/upload', { 'content-length': 2 * PIECE });
+  update.write(Buffer.concat([Buffer.from([0xE9]), Buffer.alloc(PIECE - 1)]));
+  await pause(200);
+  check('a firmware update that is being written keeps the link up, and the log says why',
+    await linkStaysUp('A firmware update is being written. Try again when it is done.'));
+  update.write(Buffer.alloc(PIECE));
+  update.end();
+  const { status } = await update.ended;
+  check('...and it is written to its end', status === 200, status);
+  check('...after that the link goes down', await linkWentDownAndUp());
+}

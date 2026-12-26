@@ -223,6 +223,12 @@ On the watch:
   file. LoRa Hub and LoRaWAN keep the frequency they set for longer than 2 s after the desktop listened, and the
   desktop receives again afterwards. LoRaWAN, Recorder, Player and Net Radio are not in the simulator.
 
+- `unit/exclusive-mode`: a download of 20 MB from the desktop while BLE Scanner opens. Before, the watch could stand
+  still there and restart after 20 s: read in the code and shown in the simulator, never seen on a watch. Now the app
+  opens within about 1 s and the download breaks off. `/api/logs` says "[web] the server took … ms to stop" when the
+  stop takes over 0.5 s. The same with a page that is open and idle, with the screen mirrored, and with a firmware
+  upload (BLE Scanner is refused).
+
 With a real card: none yet.
 
 ## Review findings not fixed
@@ -280,6 +286,9 @@ With a real card: none yet.
   (Deauth Flood, Beacon Spam, Evil Portal).
 - QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
   it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
+- Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
+  `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
+  display or the radio on the shared bus. Read in the code only.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took

@@ -9,6 +9,8 @@
  *            F3 in the simulator window inserts or removes the card (main.cpp).
  */
 #include "web_internal.h"
+#include "services/board/board_lock.h"
+#include "web_requests.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
@@ -33,6 +35,7 @@
 #include <netinet/tcp.h>
 #include <arpa/inet.h>
 #include <thread>
+#include <condition_variable>
 #include <mutex>
 #include <map>
 #include <memory>
@@ -108,6 +111,7 @@ struct sim_conn_t {
 
 static std::mutex s_conns_lock;
 static std::map<int, std::shared_ptr<sim_conn_t>> s_conns;
+static std::condition_variable s_conn_ended;
 static std::atomic<int> s_next_id { 1 };
 static std::atomic<bool> s_running { false };
 static int s_listen_fd = -1;
@@ -132,6 +136,7 @@ static bool send_all(sim_conn_t *c, const char *d, size_t n)
 /* Per-request state behind web_req_t.ctx. */
 struct sim_req_t {
     sim_conn_t *conn;
+    const WebRequest *running;
     std::string *pending;       /* bytes already read past the headers */
     long long body_left;
     bool head;
@@ -145,6 +150,7 @@ static int req_read(web_req_t *r, char *buf, size_t n)
 {
     sim_req_t *s = (sim_req_t *)r->ctx;
     if (s->body_left <= 0) return 0;
+    if (s->running->is_broken_off()) return -1;
     if (n > (size_t)s->body_left) n = (size_t)s->body_left;
     if (!s->pending->empty()) {
         size_t k = n < s->pending->size() ? n : s->pending->size();
@@ -208,6 +214,7 @@ static bool req_begin(web_req_t *r, int status, const char *type, const char *he
 static bool req_write(web_req_t *r, const char *d, size_t n)
 {
     sim_req_t *s = (sim_req_t *)r->ctx;
+    if (s->running->is_broken_off()) s->failed = true;
     if (s->failed) return false;
     if (s->head || n == 0) return true;
     if (s->chunked) {
@@ -326,7 +333,32 @@ void web_transport_ws_close(int conn)
     }
 }
 
+/* On the watch one task waits for all sockets, and an event socket is a request only while it is opened. */
+static bool open_event_socket(const sim_conn_t *c, const char *cookie)
+{
+    const WebRequest running(c->fd);
+    return running && web_api_ws_open(c->id, cookie);
+}
+
 /* ---------------------------------------------------------------- HTTP connection */
+
+/* Runs one request. true: the connection stays open for the next one. */
+static bool answer(web_req_t *r, sim_req_t *s)
+{
+    const WebRequest running(s->conn->fd);
+    if (!running) return false;
+    s->running = &running;
+    r->ctx = s;
+    r->read = req_read;
+    r->begin = req_begin;
+    r->write = req_write;
+    r->end = req_end;
+    web_api_handle(r);
+
+    char sink[2048];            /* skip any body the handler did not read */
+    while (s->body_left > 0 && req_read(r, sink, sizeof(sink)) > 0) {}
+    return !s->failed && s->keep_alive;
+}
 
 static void conn_thread(std::shared_ptr<sim_conn_t> c)
 {
@@ -398,7 +430,7 @@ static void conn_thread(std::shared_ptr<sim_conn_t> c)
                     if (!send_all(c.get(), resp.data(), resp.size())) goto done;
                 }
                 c->ws = true;
-                if (!web_api_ws_open(c->id, r.cookie)) {
+                if (!open_event_socket(c.get(), r.cookie)) {
                     web_transport_ws_close(c->id);
                     goto done;
                 }
@@ -409,26 +441,15 @@ static void conn_thread(std::shared_ptr<sim_conn_t> c)
 
             s.body_left = r.content_length > 0 ? r.content_length : 0;
             s.head = !strcmp(r.method, "HEAD");
-            r.ctx = &s;
-            r.read = req_read;
-            r.begin = req_begin;
-            r.write = req_write;
-            r.end = req_end;
-            web_api_handle(&r);
-
-            /* Skip any body the handler did not read, then serve the next request. */
-            char sink[2048];
-            while (s.body_left > 0 && req_read(&r, sink, sizeof(sink)) > 0) {}
-            if (s.failed || !s.keep_alive) goto done;
+            if (!answer(&r, &s)) goto done;
             buf = pending;
         }
     }
 done:
-    {
-        std::lock_guard<std::mutex> lk(s_conns_lock);
-        s_conns.erase(c->id);
-    }
+    std::lock_guard<std::mutex> lk(s_conns_lock);
     close(c->fd);
+    s_conns.erase(c->id);
+    s_conn_ended.notify_all();
 }
 
 static void accept_thread(void)
@@ -452,7 +473,7 @@ static void accept_thread(void)
         c->id = s_next_id++;
         {
             std::lock_guard<std::mutex> lk(s_conns_lock);
-            if (s_conns.size() >= WEB_SIM_MAX_CONN) {
+            if (!s_running || s_conns.size() >= WEB_SIM_MAX_CONN) {
                 /* Same limit as the watch: refuse instead of queueing forever. */
                 close(fd);
                 continue;
@@ -488,15 +509,17 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
+/* Like httpd_stop() on the watch: waits without a limit until no request is running any more (web_requests.h). */
 void web_transport_stop(void)
 {
     if (!s_running) return;
-    s_running = false;
     shutdown(s_listen_fd, SHUT_RDWR);
     close(s_listen_fd);
     s_listen_fd = -1;
-    std::lock_guard<std::mutex> lk(s_conns_lock);
+    std::unique_lock<std::mutex> lk(s_conns_lock);
+    s_running = false;
     for (auto &kv : s_conns) shutdown(kv.second->fd, SHUT_RDWR);
+    s_conn_ended.wait(lk, [] { return s_conns.empty(); });
 }
 
 /* ---------------------------------------------------------------- platform (simulator) */
@@ -786,7 +809,14 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
     return -1;
 }
 
-void web_plat_io_lock(void) {}
-void web_plat_io_unlock(void) {}
+void web_plat_io_lock(void)
+{
+    board_lock_take();
+}
+
+void web_plat_io_unlock(void)
+{
+    board_lock_give();
+}
 
 #endif /* FACTORY_WEB && !ARDUINO */

@@ -1,0 +1,62 @@
+/**
+ * @file      web_requests.h
+ * @brief     The requests the web server is answering, and how the UI thread ends them before it stops the server.
+ *
+ * Stopping the server waits until its thread is done with the request it is in. That request may need the UI thread
+ * itself: the board lock, which the UI thread holds while LVGL runs, for the next read of a file, or the answer to a
+ * job (web_ui_call). Both waits had no end, and after 20 s the watchdog restarted the watch. So:
+ *
+ *   resource_error_t why;
+ *   if (!web_requests_end(&why)) return refuse(why.message);       // with a limit; nothing has changed then
+ *   { const WaitForServer wait; web_transport_stop(); }
+ *
+ * and web_requests_allow() when the server starts, or goes on after all.
+ */
+#pragma once
+
+#include "core/lifecycle/lock_break.h"
+#include "core/lifecycle/pausable_work.h"
+#include "lifecycle/app_resource.h"
+#include "lifecycle/ui_job_queue.h"
+
+/* One request, on the stack of its handler for as long as it uses the socket. */
+class WebRequest {
+public:
+    explicit WebRequest(int socket);
+
+    /* false: the server is about to stop. Close the connection without an answer. */
+    explicit operator bool() const { return static_cast<bool>(run_); }
+    /* The socket was shut down under it: neither read nor write any more. */
+    bool is_broken_off() const { return run_.is_broken_off(); }
+
+private:
+    static void shut_down_socket(void *request);
+
+    const int socket_;
+    PausableWork::Run run_;
+};
+
+/* For a request that must not be cut, on the stack of its handler: while one exists web_requests_end() says no at
+ * once, with `why`, which has to outlive it. */
+class UncutRequest {
+public:
+    explicit UncutRequest(const char *why);
+    ~UncutRequest();
+    UncutRequest(const UncutRequest &) = delete;
+    UncutRequest &operator=(const UncutRequest &) = delete;
+};
+
+/* UI thread: refuses new requests and ends the running ones. Each may finish for a moment, then its socket is shut
+ * down. false: one must not be cut, or did not end in time; every request is allowed again, and `error` says why. */
+bool web_requests_end(resource_error_t *error);
+void web_requests_allow(void);
+
+/* Around every wait of the UI thread for the server's threads: gives them what they may be waiting for. */
+class WaitForServer {
+public:
+    WaitForServer();
+
+private:
+    const UiJobWaitersLetGo no_jobs_;
+    const LockBreak unlocked_;
+};

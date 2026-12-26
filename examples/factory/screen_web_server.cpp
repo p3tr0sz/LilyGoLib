@@ -16,6 +16,7 @@
 #include <libs/lodepng/lodepng.h>
 
 #include "screen_web_server.h"
+#include "services/board/board_lock.h"
 
 #define SCREEN_WEB_SERVER_PORT 80
 #define SCREEN_WEB_WRITE_TIMEOUT_MS 5000
@@ -31,9 +32,6 @@ static char screen_server_hostname[32] = "lilygo-screen";
 static TaskHandle_t screen_server_task_handle = NULL;
 static uint8_t *screen_rgb_buffer = NULL;
 static size_t screen_rgb_capacity = 0;
-
-extern void instanceLockTake();
-extern void instanceLockGive();
 
 static const char screen_server_index_html[] PROGMEM = R"HTML(
 <!doctype html>
@@ -144,26 +142,26 @@ static bool prepare_screenshot(uint8_t **png_data_out, size_t *png_size_out,
 
     for (uint8_t attempt = 0; attempt < 2; ++attempt) {
         lv_screen_capture_t capture = {};
-        instanceLockTake();
+        board_lock_take();
         bool available = lv_get_screen_capture(&capture);
-        instanceLockGive();
+        board_lock_give();
         if (!available) return false;
 
         size_t pixel_count = (size_t)capture.width * capture.height;
         size_t rgb_size = pixel_count * 3U;
         if (!ensure_rgb_capacity(rgb_size)) return false;
 
-        instanceLockTake();
+        board_lock_take();
         lv_screen_capture_t current = {};
         available = lv_get_screen_capture(&current);
         if (!available || current.width != capture.width || current.height != capture.height) {
-            instanceLockGive();
+            board_lock_give();
             continue;
         }
 
         memcpy(screen_rgb_buffer, current.pixels, pixel_count * sizeof(uint16_t));
         bool rgb565_swapped = current.rgb565_swapped;
-        instanceLockGive();
+        board_lock_give();
 
         // Expand backwards so the RGB565 snapshot and RGB888 input share one PSRAM buffer.
         const uint16_t *rgb565 = (const uint16_t *)screen_rgb_buffer;
@@ -234,9 +232,9 @@ static void handle_screenshot(void)
 static void handle_screen_info(void)
 {
     lv_screen_capture_t capture = {};
-    instanceLockTake();
+    board_lock_take();
     bool available = lv_get_screen_capture(&capture);
-    instanceLockGive();
+    board_lock_give();
     if (!available) {
         screen_server.send(503, "application/json", "{\"available\":false}");
         return;

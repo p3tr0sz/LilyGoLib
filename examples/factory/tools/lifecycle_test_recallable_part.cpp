@@ -3,10 +3,9 @@
  * @file  lifecycle_test_recallable_part.cpp
  * @brief Host tests for recallable_part with real threads: the UI thread (the test itself) takes the microphone
  *        back from a recorder's worker, whatever that worker is doing. Also run under the thread sanitizer.
- *
- * A Gate holds the worker at one place until the test opens it, so nothing depends on how fast the computer is.
  */
 #include "host_test.h"
+#include "host_test_gate.h"
 
 #include "../lifecycle/app_lease.h"
 #include "../lifecycle/part_hold.h"
@@ -22,27 +21,6 @@ using std::chrono::milliseconds;
 
 const milliseconds LONG(20000);          /* never reached: a test that needs it hangs in the block under test */
 const milliseconds SHORT(20);
-
-class Gate {
-public:
-    void open()
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        is_open_ = true;
-        opened_.notify_all();
-    }
-
-    void wait()
-    {
-        std::unique_lock<std::mutex> lock(mutex_);
-        opened_.wait(lock, [this] { return is_open_; });
-    }
-
-private:
-    std::mutex mutex_;
-    std::condition_variable opened_;
-    bool is_open_ = false;
-};
 
 std::atomic<int> s_reads{0};             /* reads of the microphone that are running now */
 std::atomic<int> s_closed{0};

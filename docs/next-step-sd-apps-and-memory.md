@@ -449,6 +449,23 @@ Then the resource rules:
 3. **Exclusive mode.** An app names the services to pause while it is open: web desktop, Wi-Fi, audio,
    background scans. They restart in a fixed order when it closes. Pausing Wi-Fi for Bluetooth already works
    this way; make it general. Say so on the desktop before its connection drops.
+
+   *Built first: the web server can be stopped while it works.* The UI task holds the board lock while an app opens, and
+   `httpd_stop()` waits for the server's task without a limit. A download that needs the lock for its next piece never
+   got it, so both waited until the watch restarted itself after 20 s (`hw_ui_watchdog_start()`). This was read in the
+   code and never seen on a watch; the simulator, which now has a real board lock, hangs the same way without the fix.
+   How to try it on the watch: start a download of 20 MB from the desktop and open BLE Scanner. It has to open within
+   about 1 s, the download breaks off, and `/api/logs` has "[web] the server took … ms to stop" if the stop took more
+   than 0.5 s.
+
+   - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
+     runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on.
+   - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
+     written. Try again when it is done."
+   - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
+     every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
+     UI task. `services/board/board_lock.h` says so too.
+   - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

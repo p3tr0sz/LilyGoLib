@@ -23,6 +23,7 @@
 #include "hal_interface.h"
 #include "lifecycle/boot_marks.h"
 #include "memory_wiring.h"
+#include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include "lifecycle/resources/wifi_resource.h"
 #if FACTORY_WEB
@@ -107,8 +108,10 @@ void hal_loop(void)
         Uint32 current = SDL_GetTicks();
         lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
         lastTick = current;
+        board_lock_take();      // as in the watch's loop()
         lv_timer_handler(); // Update the UI-
         memory_tracking::poll(current);
+        board_lock_give();
     }
 }
 

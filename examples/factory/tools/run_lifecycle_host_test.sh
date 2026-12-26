@@ -6,9 +6,11 @@
 # platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not. Their tests are
 # tools/lifecycle_test_*.cpp with a fake platform half (tools/lifecycle_test_platform.cpp). Newer code keeps its
 # tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
-# Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
+# Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
+# except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications and RecallablePart, also runs under the thread sanitizer.
+# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue and web_requests, also runs under
+# the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -18,7 +20,7 @@ trap 'rm -rf "$BUILD"' EXIT
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp )
+         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
@@ -58,6 +60,9 @@ echo "  ok   harness_reports_failure"
     "$ROOT"/lifecycle/{recallable_part,part_hold,watch_parts,one_owner_part,owner_claim,resource_counter}.cpp \
     "$ROOT"/lifecycle/{refusal_switch,resource_chain,app_lease,app_resource}.cpp \
     "$ROOT/tools/lifecycle_test_recallable_part.cpp" \
+    "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT/core/lifecycle/tests/pausable_work_test.cpp" \
+    "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
+    "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
     -o "$OUT.threads"
-echo "FailureRing, LineRing, Notifications and RecallablePart under the thread sanitizer:"
+echo "What several tasks use at once, under the thread sanitizer:"
 "$OUT.threads"

@@ -10,6 +10,7 @@
 #include "hal_interface.h"
 #include "hw_config.h"
 #include "web_server.h"
+#include "services/board/board_lock.h"
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
@@ -178,20 +179,17 @@ static QueueHandle_t         playerQueue  = NULL;
 static EventGroupHandle_t    playerEvent = NULL;
 static volatile bool         pps_trigger = false;
 
-extern void instanceLockTake();
-extern void instanceLockGive();
-
 class InstanceLockGuard
 {
 public:
     InstanceLockGuard()
     {
-        instanceLockTake();
+        board_lock_take();
     }
 
     ~InstanceLockGuard()
     {
-        instanceLockGive();
+        board_lock_give();
     }
 };
 

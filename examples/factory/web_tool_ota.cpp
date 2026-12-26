@@ -7,6 +7,7 @@
  *
  *            Able to brick the watch: the desktop confirms twice and checks the file first.
  */
+#include "web_requests.h"
 #include "web_tools.h"
 
 #if FACTORY_WEB
@@ -46,6 +47,7 @@ static void upload_route(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "Content-Length required");
         return;
     }
+    const UncutRequest whole("A firmware update is being written. Try again when it is done.");
     long long total = r->content_length;
     bool begun = false;
     web_ui_call([&] { begun = web_hw_ota_begin(total); });

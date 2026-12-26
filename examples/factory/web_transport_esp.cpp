@@ -8,6 +8,8 @@
  */
 #include "web_internal.h"
 #include "hw_config.h"
+#include "services/board/board_lock.h"
+#include "web_requests.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -37,9 +39,6 @@
 #include <string>
 #include <vector>
 
-extern void instanceLockTake();
-extern void instanceLockGive();
-
 /* One lean httpd configuration, whatever is free when it starts. Its task stack and sessions take
  * internal RAM, which Wi-Fi and Bluetooth need too, and with Wi-Fi up only ~40 KB is free: this is
  * the configuration the watch has always run with Wi-Fi up (12 KB and 12 sockets were taken only
@@ -50,6 +49,7 @@ extern void instanceLockGive();
  * backlog until one closes. */
 #define WEB_ESP_STACK_SIZE      (6 * 1024)
 #define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
+#define WEB_ESP_SLOW_STOP_MS    500             /* logged: normally it takes 100 to 200 */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
 static httpd_handle_t s_server = NULL;
@@ -60,6 +60,7 @@ static std::set<int> s_ws_fds;
 
 struct esp_req_t {
     httpd_req_t *req;
+    const WebRequest *running;
     long long left;
     std::string status;
     std::string type;
@@ -76,7 +77,7 @@ static int esp_read(web_req_t *r, char *buf, size_t n)
     esp_req_t *e = (esp_req_t *)r->ctx;
     if (e->left <= 0) return 0;
     if ((long long)n > e->left) n = (size_t)e->left;
-    for (int tries = 0; tries < 5; tries++) {
+    for (int tries = 0; tries < 5 && !e->running->is_broken_off(); tries++) {
         int k = httpd_req_recv(e->req, buf, n);
         if (k == HTTPD_SOCK_ERR_TIMEOUT) continue;
         if (k <= 0) return -1;
@@ -146,7 +147,7 @@ static bool esp_write(web_req_t *r, const char *d, size_t n)
         e->buffer.append(d, n);
         return true;
     }
-    if (httpd_resp_send_chunk(e->req, d, n) != ESP_OK) e->failed = true;
+    if (e->running->is_broken_off() || httpd_resp_send_chunk(e->req, d, n) != ESP_OK) e->failed = true;
     return !e->failed;
 }
 
@@ -188,10 +189,13 @@ static int hexv(char c)
 
 static esp_err_t http_handler(httpd_req_t *req)
 {
+    const WebRequest running(httpd_req_to_sockfd(req));
+    if (!running) return ESP_FAIL;          /* closes the connection */
     /* Big buffers (paths, query, headers) live on the heap, not the httpd task's stack. */
     std::unique_ptr<web_req_t> r(new web_req_t());
     esp_req_t e;
     e.req = req;
+    e.running = &running;
     e.left = req->content_len;
 
     snprintf(r->method, sizeof(r->method), "%s", method_name(req->method));
@@ -234,6 +238,8 @@ static esp_err_t http_handler(httpd_req_t *req)
 static esp_err_t ws_handler(httpd_req_t *req)
 {
     int fd = httpd_req_to_sockfd(req);
+    const WebRequest running(fd);
+    if (!running) return ESP_FAIL;
     if (req->method == HTTP_GET) {
         /* The handshake is done; refuse unpaired browsers by closing. */
         char cookie[320];
@@ -366,7 +372,11 @@ void web_transport_stop(void)
 {
     if (!s_server) return;
     MDNS.end();
+    /* Waits for the server's task without a limit: web_requests.h. */
+    const uint32_t start = millis();
     httpd_stop(s_server);
+    const uint32_t took = millis() - start;
+    if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();
@@ -668,12 +678,12 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
 
 void web_plat_io_lock(void)
 {
-    instanceLockTake();
+    board_lock_take();
 }
 
 void web_plat_io_unlock(void)
 {
-    instanceLockGive();
+    board_lock_give();
 }
 
 #endif /* FACTORY_WEB && ARDUINO */

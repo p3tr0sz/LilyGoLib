@@ -16,11 +16,15 @@
  *            POST /api/_dev/network {down_ms, emit?} → after this answer the web desktop's
  *                                              network link goes down (web_server_link_down),
  *                                              `emit` is published while it is down, and the
- *                                              link comes back after down_ms
+ *                                              link comes back after down_ms. Like for an app, the
+ *                                              running requests end first; when one does not, the
+ *                                              link stays up and the log says why
+ *            POST /api/_dev/slow {ms}        → answers after ms, without using its connection
  *
  *            Closing is the /api/input back swipe, as on the watch.
  */
 #include "web_dev_tap.h"
+#include "web_requests.h"
 #include "web_tools.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
@@ -180,9 +184,28 @@ static void network_back_up(lv_timer_t *timer)
 static void network_go_down(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
+    resource_error_t why;
+    if (!web_requests_end(&why)) {
+        web_plat_log("[dev] the network link stays up: %s", why.message);
+        return;
+    }
     web_server_link_down();
     if (!s_network_emit.empty()) web_events_publish(s_network_emit.c_str(), "{}");
     lv_timer_set_repeat_count(lv_timer_create(network_back_up, s_network_down_ms, NULL), 1);
+}
+
+/* A request that neither reads nor writes for a while, like one that copies a large folder. */
+static void dev_slow(web_req_t *r)
+{
+    std::string body;
+    double ms = 0;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_num(body, "ms", &ms) || ms < 1 || ms > 10000) {
+        web_resp_error(r, 400, "bad_request", "ms: 1-10000");
+        return;
+    }
+    std::this_thread::sleep_for(std::chrono::milliseconds((int)ms));
+    web_resp_ok(r);
 }
 
 static void dev_network(web_req_t *r)
@@ -211,6 +234,7 @@ bool web_lifecycle_dev_handle(web_req_t *r)
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
     if (tools_is(r, "POST", "/api/_dev/wifi-switch")) return dev_wifi_switch(r), true;
     if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
+    if (tools_is(r, "POST", "/api/_dev/slow")) return dev_slow(r), true;
     return false;
 }
 

@@ -5,6 +5,7 @@
  */
 #include "web_internal.h"
 #include "web_provision.h"
+#include "web_requests.h"
 
 #if FACTORY_WEB
 
@@ -864,8 +865,10 @@ static void monitor_timer_cb(lv_timer_t *t)
         if (idle_s && seat < 0 && !s_pairing_open &&
                 lv_tick_diff(now_ms(), s_last_request_ms.load()) > idle_s * 1000UL) {
             web_plat_log("[web] no browser for %u s: server off", (unsigned)idle_s);
-            web_server_stop();
-            return;
+            resource_error_t why;
+            if (web_server_stop(&why)) return;
+            web_plat_log("[web] the server stays on: %s", why.message);
+            s_last_request_ms = now_ms();       /* a request is running, so it is not idle */
         }
     }
 
@@ -1254,9 +1257,17 @@ static uint16_t server_port(void)
 
 static bool start_transport(uint16_t port)
 {
+    web_requests_allow();
     if (web_transport_start(port)) return true;
     web_plat_log("[web] server did not start on port %u", (unsigned)port);
     return false;
+}
+
+/* After web_requests_end(). */
+static void stop_transport(void)
+{
+    const WaitForServer wait;
+    web_transport_stop();
 }
 
 bool web_server_start(void)
@@ -1285,11 +1296,12 @@ bool web_server_start(void)
     return true;
 }
 
-void web_server_stop(void)
+bool web_server_stop(resource_error_t *error)
 {
-    if (!s_running) return;
+    if (!s_running) return true;
+    if (!web_requests_end(error)) return false;
     web_tools_stop();
-    web_transport_stop();
+    stop_transport();
     web_plat_net_stop();
     s_pairing_open = false;
     if (s_monitor_timer) {
@@ -1303,6 +1315,7 @@ void web_server_stop(void)
     }
     s_running = false;
     wifi_unwant_for_web_desktop();
+    return true;
 }
 
 /* ---------------------------------------------------------------- network link (Wi-Fi pauses) */
@@ -1312,7 +1325,10 @@ void web_server_link_down(void)
     if (s_link_down) return;
     s_link_down = true;
     if (!s_running) return;
-    web_transport_stop();               /* the HTTP server, its sockets (the desktop's too) and mDNS */
+    /* Whoever takes the link down has asked before, and this ends at once then. */
+    resource_error_t why;
+    if (!web_requests_end(&why)) web_plat_log("[web] the link waits for a request: %s", why.message);
+    stop_transport();                   /* the HTTP server, its sockets (the desktop's too) and mDNS */
     web_plat_net_stop();                /* the watch's own access point */
     web_plat_log("[web] network link down");
 }
@@ -1354,11 +1370,17 @@ bool web_server_enabled(void)
     return c == '1';
 }
 
-void web_server_set_enabled(bool on)
+void web_server_turn_on(void)
 {
-    save_file_atomic(state_path("enabled"), on ? "1" : "0");
-    if (on) web_server_start();
-    else web_server_stop();
+    save_file_atomic(state_path("enabled"), "1");
+    web_server_start();
+}
+
+bool web_server_turn_off(resource_error_t *error)
+{
+    if (!web_server_stop(error)) return false;
+    save_file_atomic(state_path("enabled"), "0");
+    return true;
 }
 
 void web_server_set_pairing(bool open)

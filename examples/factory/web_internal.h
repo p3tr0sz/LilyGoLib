@@ -62,6 +62,7 @@ void web_api_ws_closed(int conn);
 /* ---------------------------------------------------------------- transport (one per platform) */
 
 bool web_transport_start(uint16_t port);
+/* Waits without a limit until the server's threads have ended: only after web_requests_end(), in a WaitForServer. */
 void web_transport_stop(void);
 bool web_transport_ws_send(int conn, const char *text, size_t len);
 void web_transport_ws_close(int conn);
@@ -129,7 +130,7 @@ std::string web_plat_desktop_url(const char *version, const char *zip_name);
  * network error. Runs on the desktop task. */
 int web_plat_download(const char *url, const char *path, std::function<void(long long, long long)> progress);
 
-/* Serialise access to the SD/SPI bus around one file I/O step (no-op in the simulator). */
+/* The board lock (services/board/board_lock.h) around one file I/O step. */
 void web_plat_io_lock(void);
 void web_plat_io_unlock(void);
 
