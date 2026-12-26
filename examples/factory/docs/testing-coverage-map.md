@@ -104,6 +104,18 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
   with memory really used up.
 
+### The simulator's PSRAM and LVGL's memory in it (`services/memory/sim_psram*`, `sim_lvgl_memory.cpp`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the large piece and the small ones to the byte, blocks that are refused,
+  grow in place, move or shrink, no bytes, no block, and everything free again after it is given back; tasks that take at
+  once, also under the thread sanitizer.
+- **Simulator:** `tools/lvgl_memory_test.mjs <simulator binary> <port>`: an app without memory for its page while a finger is on
+  the watch face, Music Eyes after the app list was scrolled, and the end of the simulator when a check of LVGL fails. Whether
+  the UI thread hangs shows in `GET /api/_dev/sample`, not in `/api/_dev/resources`, which answers without it.
+- **Only the watch:** how PSRAM really breaks into pieces, and what else takes it there: `malloc()` of more than 4 KB, the
+  picture buffers of the display, statics. Widgets are larger in the simulator, because its pointers are. A block that LVGL
+  does not get is in the list of failed allocations on the watch, not in the simulator. And with `{psram: 0}` set while an app
+  is open, the freed reserve for closing comes back as small pieces there: LVGL gets blocks of up to 4 KB of it, none larger.
+
 ### The log (`core/log/`, `GET /api/logs`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
   cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.

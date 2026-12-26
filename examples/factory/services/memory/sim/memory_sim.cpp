@@ -17,7 +17,7 @@
 
 static std::atomic<size_t> s_free{40 * 1024};
 static std::atomic<size_t> s_largest{20 * 1024};
-static std::atomic<size_t> s_psram{4 * 1024 * 1024};       /* in one piece */
+static SimPsram s_psram{4 * 1024 * 1024, 4 * 1024 * 1024};
 static const auto s_started = std::chrono::steady_clock::now();
 static FailureRing *s_ring = nullptr;
 
@@ -38,27 +38,15 @@ void sim_ram_give_back(size_t bytes)
     s_free += bytes;
 }
 
-bool sim_psram_has_room(size_t bytes)
+SimPsram &sim_psram()
 {
-    return bytes <= s_psram;
-}
-
-bool sim_psram_take(size_t bytes)
-{
-    if (!sim_psram_has_room(bytes)) return false;
-    s_psram -= bytes;
-    return true;
-}
-
-void sim_psram_give_back(size_t bytes)
-{
-    s_psram += bytes;
+    return s_psram;
 }
 
 void *memory_trial_block(HeapToAsk heap, size_t bytes)
 {
-    if (heap == HeapToAsk::kPsram && !sim_psram_has_room(bytes)) return nullptr;
-    return malloc(bytes);          /* the desktop's own, for LVGL too */
+    if (heap == HeapToAsk::kPsram && !s_psram.has_room(bytes)) return nullptr;
+    return malloc(bytes);
 }
 
 void memory_platform_watch_failures(FailureRing &ring)
@@ -74,9 +62,9 @@ void sim_set_ram(internal_ram_t ram)
     s_largest = ram.largest;
 }
 
-void sim_set_psram(size_t bytes)
+void sim_set_psram(uint32_t free, uint32_t largest)
 {
-    s_psram = bytes;
+    s_psram.set(free, largest);
 }
 
 void sim_fail_allocation(size_t size, uint32_t caps)

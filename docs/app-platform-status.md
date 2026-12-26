@@ -17,7 +17,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 | Milestone | Contents | State |
 |---|---|---|
-| M1 | Step 1: preparation, memory tracking, Monitor screens | Code done and merged. Open: the soak run on the watch |
+| M1 | Step 1: preparation, memory tracking, Monitor screens | Done: merged, soak run finished on 2026-12-26 |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QR Code merged; BLE Scanner in progress, started early |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. Inventories of the first apps are being written |
@@ -122,6 +122,21 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 - `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
   test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
   `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
+- `unit/other-boards`: merged on 2026-12-26 (b448630): the simulators and the firmware of the S3 and the pager link again. All merge
+  checks passed (`main/checks/other-boards/`), also the pager firmware. `order_restart` and `hold_rows` failed and the UI test on the
+  mock hung on the first try, while the Mac had no free network ports left (EADDRNOTAVAIL, thousands of server stops ran beside
+  them); each passed when repeated.
+- `unit/sim-memory`: merged on 2026-12-26 (5630458, LilyGoLib-PlatformIO 2fd6496) after one review. All merge checks passed on the first
+  try (`main/checks/sim-memory/`), firmware size unchanged. Its work folder now holds `unit/leak-count` (no app leaks LVGL blocks today:
+  36 apps, 6 openings each; Mic left out, its error screen has no way back).
+- **Soak run on the watch, finished on 2026-12-26 at 12:40: the baseline of M1.** All 39 planned apps, 20 rounds each, in two builds with
+  the measuring flag; no crash since the idle tasks have 2 KB of stack, no opening refused or failed. Free internal RAM after an
+  app is closed against before, in bytes: in the last round between -352 (QR Code) and +144, so nothing keeps growing. Worst single
+  round: GNSS -16760 (it keeps a 16 KB block for some seconds, see the first watch run below), Track Log -2276, Display Test -2188,
+  Timer -2144, QR Code -2056, BLE Scanner -1004, all others above -550. These five are over the script's limit of 1024 and were
+  back near zero in the last round. Least free stack after 2 hours: idle tasks 1092 and 1200 of 2048, web server 1788, UI 6988. Results:
+  `device/run/soak-20261226-2-end.json`, `soak-rest-quiet.json`, `soak-rest-radio-and-sound.json`. Not in the run: apps that
+  attack networks.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -338,10 +353,10 @@ With a real card: none yet.
      so a script that sends faster than they are played keeps the watch busy for minutes, and an app seems not to close. Terminal has
      no fault. Fix: 503 while more than about 2 s of gestures wait, and 503 instead of 400 when the UI thread does not answer; the
      queue as a small class with a host test; `storm.mjs` waits until its gestures are played.
-  2. **Memory of LVGL in the simulator.** It has a pool of its own of 576 KB there, so an app that fails to open for want of memory can
-     crash or hang it, which the reserve for closing prevents once LVGL takes its memory from the simulated PSRAM as on the watch
-     (140 rounds without a fault; without the reserve it crashes again). `LV_MEM_CUSTOM=1` in `platformio.ini` does nothing in LVGL 9:
-     set `LV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM`, with "free" and "largest" as two figures, and end the program at a failed LVGL check.
+  2. **Memory of LVGL in the simulator: solved by `unit/sim-memory`.** LVGL had a pool of its own of 576 KB there, so an app that failed
+     to open for want of memory could crash or hang it. Now it takes its memory from the simulated PSRAM, as on the watch, and the
+     reserve for closing prevents that (499 rounds without a fault; without the reserve it crashes again). "Free" and "largest" are
+     two figures, and a failed check of LVGL is logged and ends the program. `tools/lvgl_memory_test.mjs` repeats it.
   3. **LVGL 9.6.0 in the simulator**, as on the watch. 9.5.0 retries for ever in `draw_buf_flush` when a picture layer does not fit:
      scroll the app list, then open Music Eyes. Screenshots may change.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
@@ -397,6 +412,20 @@ With a real card: none yet.
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
+- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s, not "up to 10 s"
+  (`docs/web-api.md`, `web_event_outbox.h`), because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
+  message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
+- A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
+  makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after
+  `unit/lock-break` and `unit/owners`.
+- lwIP on the watch, read in the code: when the network task's box (32 places) is full at the wrong moment, messages to itself are
+  not delivered until a restart, and the web server cannot be stopped then. Whether it can happen is to be judged in the review.
+- BLE Scanner: `start()` waits on the UI thread with the board lock held, up to about 13 s when the Bluetooth chip is stuck (the old
+  app up to about 10 s); milliseconds otherwise. Read in the code. NimBLE's `NimBLEScan::stop()` can race its own task.
+- **No test sees a widget an app leaves behind on LVGL's top layer** (the whole API test passes with one per opening). After `unit/sim-memory`
+  and before M4: LVGL's block count in `GET /api/_dev/resources`, compared over the 20 rounds of `web_api_test.mjs`.
+- `web_ui_test.mjs` has no time limit: a browser that does not answer holds up all checks after it. Small unit.
+- `ui_signal_row.cpp`: on small screens the name uses the row's font, other rows the caption font. When an S3 or pager app shows it first.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took
   the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
