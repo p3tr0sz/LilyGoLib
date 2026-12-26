@@ -1,7 +1,8 @@
 /**
  * @file  theme.h
- * @brief The colours of the theme in use. Cards and other shared widgets follow a change of theme on their
- *        own; what an app draws itself it colours again in ThemeListener::theme_changed().
+ * @brief The colours of the theme in use, and the font of small text. Cards and other shared widgets follow a
+ *        change of theme on their own; what an app draws itself it colours again in
+ *        ThemeListener::theme_changed().
  */
 #pragma once
 
@@ -14,6 +15,10 @@ extern uint32_t ui_active_accent_dim;       /* pressed */
 extern uint32_t ui_active_card_bg;
 extern uint32_t ui_active_track;            /* of a slider or progress bar */
 
+/* The same in every theme, but not on every board. */
+extern const uint32_t ui_secondary_text;
+extern const lv_font_t *const ui_caption_font;
+
 #define UI_COLOR_BG           lv_color_black()
 #define UI_COLOR_CARD_BG      lv_color_hex(ui_active_card_bg)
 #define UI_COLOR_CARD_FOCUS   lv_color_hex(0x2A2A2A)
@@ -23,6 +28,9 @@ extern uint32_t ui_active_track;            /* of a slider or progress bar */
 #define UI_COLOR_ACCENT_FOCUS_OUTLINE lv_color_white()
 #define UI_COLOR_WARNING      lv_color_hex(0xFF6B35)
 #define UI_COLOR_TEXT_PRIMARY  lv_color_white()
+#define UI_COLOR_TEXT_SECONDARY lv_color_hex(ui_secondary_text)
 #define UI_COLOR_DIVIDER      lv_color_hex(0x333333)
 #define UI_COLOR_TRACK        lv_color_hex(ui_active_track)
 #define UI_COLOR_KNOB         lv_color_white()
+
+#define UI_FONT_CAPTION       (ui_caption_font)

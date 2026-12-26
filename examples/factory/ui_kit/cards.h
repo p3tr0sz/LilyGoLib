@@ -29,6 +29,15 @@ lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *ti
                                  const char *btn_text, lv_event_cb_t cb);
 lv_obj_t *ui_create_card_info(lv_obj_t *card, const char *icon, const char *title,
                                const char *value);
+/* Watch only. A found network or device: the icon in the signal's colour, the name over a grey
+ * detail line, and the signal ("-52 dBm") on the right. A card row like the others
+ * (same height, edges and divider); a tap anywhere on it runs cb with user_data. */
+lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title,
+                                    const char *detail, const char *value, lv_color_t color,
+                                    lv_event_cb_t cb, void *user_data);
+/* Watch only. Not in a card: a tappable pill row, icon in an accent disc and the title. */
+lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *symbol, const char *title,
+                             lv_event_cb_t cb, void *user_data);
 /* Hides or shows a card row together with the divider under it. */
 void ui_card_row_set_hidden(lv_obj_t *row, bool hidden);
 
