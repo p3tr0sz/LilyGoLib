@@ -11,6 +11,7 @@
 #include "WiFi.h"
 #include "firmware_stubs.h"
 #include "lifecycle/resources/wifi_resource.h"
+#include "lifecycle/resources/wifi_other_users.h"
 #include "lifecycle/resources/wifi_runner.h"
 #include "lifecycle/resources/wifi_station.h"
 
