@@ -197,6 +197,19 @@ TEST(scan_and_wait_starts_nothing_when_it_has_to_end_before_its_turn)
     EXPECT_EQ(app.log, "1 ");
 }
 
+TEST(scan_and_wait_starts_nothing_when_its_turn_comes_but_it_has_to_end)
+{
+    Bench bench;
+    FakeListener app;
+    bench.scanner.start(for_the_app(), app);
+    int looks = 0;
+    EXPECT_FALSE(scan_and_wait(bench.scanner, short_scan(), bench.found, ScanWaits(), [&] {
+        if (++looks == 2) bench.scanner.stop(app);
+        return looks == 3;
+    }));
+    EXPECT_EQ(bench.radio.log, "start cancel ");
+}
+
 TEST(scan_and_wait_that_need_not_end_hears_everything)
 {
     Bench bench;
