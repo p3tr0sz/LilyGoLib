@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
+#include "ui_kit/screen_size.h"
 #include "ui_kit/widget_life.h"
 
 LV_FONT_DECLARE(font_alibaba_12);
@@ -1054,12 +1055,7 @@ void enable_keyboard()
 
 bool is_screen_small()
 {
-    lv_coord_t w = lv_disp_get_hor_res(NULL);
-    lv_coord_t h = lv_disp_get_ver_res(NULL);
-    if (w <= 240 || h <= 240) {
-        return true;
-    }
-    return false;
+    return ui_is_small_screen();
 }
 
 /* ============================================================

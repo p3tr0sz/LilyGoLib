@@ -9,18 +9,10 @@
  * redraws the object. On the T-Watch Ultra a redraw is also widened to start at
  * the first column, so the idle watch face redrew a third of the screen every
  * second for text that changes once a minute. These setters leave the object
- * alone when nothing changed.
+ * alone when nothing changed. ui_label_set_text_if_changed() is in ui_kit/labels.h.
  */
 #include "ui_define.h"
 #include <stdarg.h>
-#include <string.h>
-
-void ui_label_set_text_if_changed(lv_obj_t *label, const char *text)
-{
-    const char *shown = lv_label_get_text(label);
-    if (shown && strcmp(shown, text) == 0) return;
-    lv_label_set_text(label, text);
-}
 
 void ui_label_set_text_fmt_if_changed(lv_obj_t *label, const char *fmt, ...)
 {

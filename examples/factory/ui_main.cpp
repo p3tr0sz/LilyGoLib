@@ -13,6 +13,7 @@
 #include "core/lifecycle/ram_watch.h"
 #include "core/lifecycle/lifecycle_log.h"
 #include "ui_resource_notice.h"
+#include "feedback_wiring.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
@@ -1832,6 +1833,8 @@ void setupGui()
 #else
     ui_task = std::this_thread::get_id();
 #endif
+
+    ui_feedback_connect();
 
     /* After a crash restart: no logo wait, no boot sound, and a message on the face. */
     crash_recovered = hw_crash_take_report(crashed_id, sizeof(crashed_id));
