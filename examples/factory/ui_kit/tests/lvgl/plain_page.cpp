@@ -1,0 +1,44 @@
+#if defined(LVGL_HOST_TEST)
+#include "plain_page.h"
+
+#include "scripted_screen.h"      /* brings LVGL */
+
+lv_obj_t *s_back_button = nullptr;
+bool s_has_touch = true;
+
+static lv_obj_t *full_size(lv_obj_t *parent)
+{
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, LV_PCT(100), LV_PCT(100));
+    return box;
+}
+
+lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t back_cb)
+{
+    lv_obj_t *page = full_size(parent);
+    lv_obj_t *bar = lv_obj_create(page);
+    lv_obj_t *back = lv_button_create(bar);
+    lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, nullptr);
+    lv_label_set_text(lv_label_create(bar), title);
+    lv_obj_t *content = full_size(page);
+    lv_obj_set_user_data(content, page);
+    ui_enable_page_back(page, back);
+    return content;
+}
+
+void ui_enable_page_back(lv_obj_t *, lv_obj_t *back)
+{
+    s_back_button = back;
+    if (s_has_touch) lv_obj_add_flag(back, LV_OBJ_FLAG_HIDDEN);
+}
+
+void ui_destroy_app_page(lv_obj_t *content)
+{
+    if (lv_group_t *group = lv_group_get_default()) {
+        lv_group_remove_all_objs(group);
+        lv_group_set_editing(group, false);
+    }
+    lv_obj_delete(static_cast<lv_obj_t *>(lv_obj_get_user_data(content)));
+}
+#endif /* LVGL_HOST_TEST */

@@ -1,16 +1,12 @@
 /**
  * @file  lvgl_stage.h
  * @brief A stage with real LVGL: a tile on the scripted screen, on which AppHost opens and closes apps.
- *
- * What the pages need from ui_tools.cpp is here too, without what needs hardware.
  */
 #pragma once
 
 #include "shell/app_stage.h"
+#include "ui_kit/tests/lvgl/plain_page.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
-
-/* What the back swipe and the back key click, on the page made last. */
-extern lv_obj_t *s_back_button;
 
 class LvglStage final : public AppStage {
 public:
