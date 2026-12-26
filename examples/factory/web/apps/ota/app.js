@@ -71,7 +71,7 @@ export function mount(el, ctx) {
   }
 
   async function commit() {
-    if (!await confirmDialog('Reboot into the new firmware?', 'The watch will restart. If the new build does not start, it rolls back to the current one on the next power-up.', 'Continue')) return;
+    if (!await confirmDialog('Reboot into the new firmware?', 'The watch will restart. If the new build crashes, the watch may not go back to the current one by itself, and you need a USB cable to repair it.', 'Continue')) return;
     if (!await confirmDialog('Are you sure?', 'This replaces the running firmware. Do not do this unless you trust the build you uploaded.', 'Reboot now', true)) return;
     try { await api.otaCommit(); toast('Rebooting into the new firmware…'); }
     catch (e) { toast(errorText(e, 'the update'), 'error'); await refresh(); }
