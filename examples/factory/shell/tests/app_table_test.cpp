@@ -18,6 +18,12 @@ extern const size_t APP_LIST_SIZE;
 extern const app_resource_t *const wifi_app_resources[];
 extern const app_resource_t *const bluetooth_app_resources[];
 extern const app_resource_t *const nfc_app_resources[];
+extern const app_resource_t *const net_radio_app_resources[];
+extern const app_resource_t *const listening_app_resources[];
+extern const app_resource_t *const recording_app_resources[];
+extern const app_resource_t *const fm_radio_app_resources[];
+extern const app_resource_t *const speaker_app_resources[];
+extern const app_resource_t *const lora_app_resources[];
 extern const char *s_opened_old_app;            /* tools/old_app_stubs.sh */
 
 #ifndef APP_TABLE_BOARD
@@ -55,6 +61,12 @@ const app_resource_t *const *resources_of(Holds holds)
     case Holds::WiFi:      return wifi_app_resources;
     case Holds::Bluetooth: return bluetooth_app_resources;
     case Holds::Nfc:       return nfc_app_resources;
+    case Holds::Speaker:   return speaker_app_resources;
+    case Holds::LoraRadio: return lora_app_resources;
+    case Holds::WiFiAndSpeaker:             return net_radio_app_resources;
+    case Holds::MicrophoneIfFree:           return listening_app_resources;
+    case Holds::MicrophoneIfFreeAndSpeaker: return fm_radio_app_resources;
+    case Holds::MicrophoneAndSpeaker:       return recording_app_resources;
     }
     return nullptr;
 }
@@ -221,7 +233,7 @@ TEST(app_table_has_what_an_app_holds_while_it_is_open)
     for_each_built_in_app([](const Row &row, const AppDescription &app) {
         if (app.resources == resources_of(row.holds)) return;
         fail(row, "its resources are not those of the table",
-             "change `holds` in the row. Without them the radio is off, or taken away, while the app uses it");
+             "change `holds` in the row. Without them the part is off, or somebody else uses it, while the app is open");
     });
 }
 

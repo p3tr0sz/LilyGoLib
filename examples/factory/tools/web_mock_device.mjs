@@ -1348,7 +1348,8 @@ function log(text) {
 let watchApp = '';
 const memory = createMockMemory(uptimeMs, () => watchApp);
 const BUSY = { lora: ['LoRa', 'Walkie', 'Sub-G', 'LoRaWAN'], nfc: ['NFC', 'NFC Card', 'PN532'],
-  audio: ['Recorder', 'Player', 'Net Radio', 'Walkie'], ble: ['BLE Scan', 'BLE HID'],
+  recorder: ['Recorder', 'Player', 'Net Radio', 'Walkie', 'Mic', 'Music Eyes', 'Radio'],
+  audio: ['Recorder', 'Player', 'Net Radio', 'Walkie', 'Radio', 'I2S Test', 'NES'], ble: ['BLE Scan', 'BLE HID'],
   hid: ['BadUSB'], net: ['Network Tools', 'Wi-Fi Analyzer', 'WiFi Tools', 'WiFi Analyzer'] };
 // A few apps have another name now than in the lists above (core/app/app_past_names.cpp has them all).
 const REGISTER_NAME = { 'BLE Scanner': 'BLE Scan', 'I2C Scanner': 'I2C Scan', 'SD Card': 'SD Info',
@@ -1872,7 +1873,7 @@ async function toolsRoute(req, res, url, path) {
 
   if (path === '/api/recorder' && m === 'GET') return json(res, 200, recState());
   if (path === '/api/recorder/start' && m === 'POST') {
-    if (busy(res, 'audio')) return;
+    if (busy(res, 'recorder')) return;
     const b = await readJSON(req);
     if (!b || typeof b !== 'object') return fail(res, 400, 'bad_request', 'bad JSON');
     if (rec.state !== 'idle') return fail(res, 409, 'conflict', 'already recording');

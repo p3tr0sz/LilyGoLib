@@ -52,6 +52,15 @@ static bool fake_post(void *context, const void *message)
     return true;
 }
 
+static bool fake_take(void *context, void *message)
+{
+    fake_worker *fake = needing_lock(context);
+    if (fake->queue.empty()) return false;
+    *(int *)message = fake->queue.front();
+    fake->queue.pop_front();
+    return true;
+}
+
 static size_t fake_queued(void *context)
 {
     return needing_lock(context)->queue.size();
@@ -65,7 +74,7 @@ static void fake_drop_queued(void *context)
 fake_worker::fake_worker()
 {
     platform = { fake_lock, fake_unlock, fake_start_task, fake_delete_task,
-                 fake_post, fake_queued, fake_drop_queued, this };
+                 fake_post, fake_take, fake_queued, fake_drop_queued, this };
     worker = WORKER_STATE_STOPPED(&platform);
 }
 
@@ -77,10 +86,7 @@ fake_worker::~fake_worker()
 
 bool fake_worker::take(int *message)
 {
-    if (queue.empty()) return false;
-    *message = queue.front();
-    queue.pop_front();
-    return true;
+    return worker_take(&worker, message);
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

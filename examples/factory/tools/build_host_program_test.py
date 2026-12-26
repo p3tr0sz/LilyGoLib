@@ -5,6 +5,7 @@ Each test builds a small program in a folder of its own. The compiler is a scrip
 What went into the program is read from its file, as macOS takes most of a second to start a new program. The
 tests mostly wait for compilers, so several run at once.
 """
+import contextlib
 import os
 import signal
 import subprocess
@@ -333,7 +334,8 @@ class BuildHostProgram(unittest.TestCase):
                 self.assert_builds([])
         finally:
             busy.unlink()
-            run.communicate()                          # until those compilers have ended too
+            run.communicate()
+            wait_for_the_compilers_of(run)
 
     def test_files_gone_before_they_are_looked_at(self):
         gone = [self.folder / name for name in ("a.1.tmp", "a.1.uses", "a.o")]
@@ -342,6 +344,14 @@ class BuildHostProgram(unittest.TestCase):
         with mock.patch.object(Path, "iterdir", return_value=[*gone, old, new]):
             build_host_program.remove_unused(self.folder)
         self.assertEqual((old.exists(), new.exists()), (False, True))
+
+
+def wait_for_the_compilers_of(killed):
+    """They write to the builder, not to the test, so its output ends before they do. They are in its process group."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):     # macOS: the second when all of them have ended
+        while True:
+            os.killpg(killed.pid, 0)
+            time.sleep(0.01)
 
 
 def run(test):

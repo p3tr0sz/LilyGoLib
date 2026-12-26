@@ -198,7 +198,7 @@ Without a fix `lat`, `lon`, `alt` and `speed_kmh` are `null`. `time` is the GNSS
 | `POST /api/lora/send` | paired | `{text}` or `{data_b64}`, 1–255 bytes → `{ok, len}`. Queued and sent in order (up to 8 wait while one is on air; more: `409`); back to receiving afterwards when `listen` is on |
 | `GET /api/lora/log` | paired | `{packets: [{n, dir, ts, rssi, snr, len, data_b64}]}`: the last 50 packets sent (`dir: "tx"`, `rssi` and `snr` `null`) and received (`"rx"`), oldest first |
 
-Every route answers `503 busy` while the watch's LoRa, Walkie, Sub-G or LoRaWAN app is open. A received packet is published as `lora.rx`.
+Every route except the log answers `503 busy` while the watch's LoRa Hub, Sub-G, LoRaWAN or Walkie Talkie app is open. When one of the first three opens, the desktop leaves the radio before the app starts; after it has closed, the next request or `listen: true` takes it again. A received packet is published as `lora.rx`.
 
 ### NFC (`nfc`)
 
@@ -214,7 +214,7 @@ A tag read while scanning is published as `nfc.tag`. `503 busy` while the watch'
 
 | Route | Auth | Body → answer |
 |---|---|---|
-| `POST /api/recorder/start` | paired | `{path?, max_s?}` → `{ok, path}`. Records the watch microphone as 16 kHz 16-bit mono WAV straight to the file (default `/sd/data/recordings/rec-YYYYMMDD-HHMMSS.wav`; a given `path` must end in `.wav`), for up to `max_s` (1–600, default 60) seconds. Already recording: `409`. No card: `503 sd_missing` |
+| `POST /api/recorder/start` | paired | `{path?, max_s?}` → `{ok, path}`. Records the watch microphone as 16 kHz 16-bit mono WAV straight to the file (default `/sd/data/recordings/rec-YYYYMMDD-HHMMSS.wav`; a given `path` must end in `.wav`), for up to `max_s` (1–600, default 60) seconds. Already recording: `409`. No card: `503 sd_missing`. An app that needs the microphone opened meanwhile: `503 busy`, and no file |
 | `POST /api/recorder/stop` | paired | → `{ok, path, duration_ms, size}`. Not recording: `409` |
 | `GET /api/recorder` | paired | `{state: "idle"\|"recording", path, elapsed_ms, max_s, level}`, `level` 0–100 |
 | `POST /api/audio/play` | paired | `{path}` → `{ok}`: a WAV or MP3 on `/sd` or `/flash`, played on the watch speaker. Missing: `404`; another format: `400` |
@@ -222,7 +222,16 @@ A tag read while scanning is published as `nfc.tag`. `503 busy` while the watch'
 | `GET /api/audio` | paired | `{playing, path, volume}`, `volume` 0–100 |
 | `PATCH /api/audio` | paired | `{volume}` → as `GET` |
 
-The finished recording publishes `files.changed`. `503 busy` while the watch's Recorder, Player, Net Radio or Walkie app is open.
+The finished recording publishes `files.changed`. The microphone and the speaker have one owner at a time:
+
+| Open on the watch | Start a recording | Play |
+|---|---|---|
+| Recorder, Walkie Talkie, FM Radio | `503 busy` | `503 busy` |
+| Player, Net Radio | `503 busy` | `503 busy` |
+| Mic, Music Eyes | `503 busy` | yes |
+| I2S Test, NES | yes | `503 busy` |
+
+The other way round, Recorder and Walkie Talkie end a running recording when they open; it is saved, and `recorder` says so. Mic, Music Eyes and FM Radio do not open while one runs: the watch says "Microphone is in use by the web desktop." Every app that uses the speaker stops the music (`audio` with `playing: false`).
 
 ### Scanners (`wifi.scan`, `ble.scan`)
 
@@ -468,6 +477,10 @@ Beacon campaign `progress` entries contain `{ssid, state, accepted, failed, goal
 - First message: `{"t":"hello","seq":0,"d":{"api":1,"caps":[...]}}`.
 - **One desktop at a time:** a new connection sends `{"t":"seat.lost"}` to the previous one and closes it.
 - Messages from the browser are ignored in v1.
+- **A browser that does not read** (a computer that sleeps) keeps the watch's server waiting, by the code for 20 to 30 s
+  (each part of an event may take 10 s; 14.8 s were measured with the same server on a Mac, none on a watch). The watch
+  then closes the connection, and the page connects again by itself, normally after 1 s. Up to 16 events wait
+  meanwhile, later ones are dropped.
 
 | Topic | `d` | Phase |
 |---|---|---|
@@ -582,11 +595,14 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/deauthflood` | `{action:"fail-target"}` fails only the running campaign target |
 | `POST /api/_dev/beaconspam` | `{action:"fail-target"}` fails only the running campaign SSID |
 | `POST /api/_dev/wifi-switch` | `{on}`: the user's Wi-Fi switch (the quick-settings tile) turned on or off and saved, as a tap does; answers like `GET /api/_dev/resources`, whose `wifi_switch` reports it. Off gives back only the switch's want on the Wi-Fi gate (simulator only) |
-| `POST /api/_dev/sample` | `{action}`: `open` the sample app, which only the simulator has (`examples/factory/apps/sample/`), `open_whole_screen` without a title bar, or `open_without_memory` left for its widgets; `page` pushes a sub-page, `field` puts the focus in its text field, `work` starts work that lasts until it is stopped, `fail` work that fails, `close` taps its close button twice. Answers `{trace: [...], timers, on_tile, blocks, work}`: what happened to it so far, how many LVGL timers there are, how many pages are on the tile that apps are shown on, how many blocks of memory the shell holds for it (its three declared buffers and the reserve for closing, which goes first), and `idle`, `busy`, `done`, `failed` or `closed`; so does `GET /api/_dev/sample` (simulator only) |
+| `POST /api/_dev/sample` | `{action}`: `open` the sample app, which only the simulator has (`examples/factory/apps/sample/`), `open_whole_screen` without a title bar, or `open_without_memory` left for its widgets; `open_as_recorder`, `open_as_player` and `open_as_mic` open it holding what those apps declare, most of which the simulator does not have; `page` pushes a sub-page, `field` puts the focus in its text field, `work` starts work that lasts until it is stopped, `fail` work that fails, `close` taps its close button twice. Answers `{trace: [...], timers, on_tile, blocks, work}`: what happened to it so far, how many LVGL timers there are, how many pages are on the tile that apps are shown on, how many blocks of memory the shell holds for it (its three declared buffers and the reserve for closing, which goes first), and `idle`, `busy`, `done`, `failed` or `closed`; so does `GET /api/_dev/sample` (simulator only) |
+| `POST /api/_dev/parts` | `{card_ms?, player_stop_ms?, lora_send_ms?}`, each 0–10000: from now on a step on the card takes `card_ms` longer (0), music plays on for `player_stop_ms` after it was told to stop (0), and a LoRa packet is on air for `lora_send_ms` (100) (simulator only) |
+| `GET /api/_dev/parts` | `{lora: {receiving, sent}}`: what the simulated radio itself does, whoever has it: does it receive, and how many packets it has sent since the start (simulator only) |
 | `POST /api/_dev/memory` | `{free, largest}`: what internal RAM reads from now on, in bytes. An open app's declared internal buffers are taken off `free` and have to fit into `largest`; `{psram, psram_largest?}`: the free PSRAM (4 MB), and how much of it is in one piece; without `psram_largest`, all of it. The rest is in small pieces, for blocks of up to 4 KB. LVGL takes all its memory off it, as do declared large buffers and the reserve for closing, and the page of an app and a message ask whether there is room. With too little left, a check of LVGL fails and the simulator ends, where the watch restarts; when a picture layer does not fit, the UI thread hangs instead (LVGL 9.5.0: Music Eyes with 4 MB free and 20,000 bytes in one piece); `{fail:{size, caps}}`: an allocation fails on the task `sim-task`; `{settle_ms}`: how long after a close an app's change is taken (15000). Bad or missing fields → `400`. The mock takes all of them, but has no apps to open |
 | `POST /api/_dev/soak` | `{apps:[names], times:1-1000, open_ms:0-600000}`: open each app like a tap, hold it, close it with the back swipe and wait until memory has settled, `times` times, one app after the other. It runs by itself, because Bluetooth apps take Wi-Fi down. `404` unknown app, `409` while one runs. `{stop:true}` closes the open app and ends it. Simulator and measuring build; used by `tools/soak_test.mjs` |
 | `GET /api/_dev/soak` | `{state, app, rounds_done, times, apps_done, apps, not_opened, plan:[names], results:[…], known:[names]}`. `state`: `idle`, `clearing` (an app was left open), `waiting`, `holding`, `closing`, `done`, `stopped`, or `stuck` (`app` did not close, the rest was not tried). `plan` are the apps of the run started last and `results` what its rounds showed so far, one entry per app with the fields of `apps` in `GET /api/memory`, but counted from the start of the run. Both stay after its end, until the next start or a restart. `known`: the names `apps` takes |
-| `POST /api/_dev/network` | `{down_ms, emit?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers (simulator only) |
+| `POST /api/_dev/network` | `{down_ms, emit?, unasked?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers. Open requests get 0.3 s to finish, then they are cut off; the link stays up, with a line in the log, while a firmware upload runs or when they do not end. `unasked`: the link goes down all the same, as when nobody wants Wi-Fi any more; the server then runs on without a network (simulator only) |
+| `POST /api/_dev/slow` | `{ms}` 1–10000: answers after that time and does not notice a cut connection, like a request that does not end when the network link goes down (simulator only) |
 
 The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots.
 

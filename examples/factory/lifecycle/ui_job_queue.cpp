@@ -20,15 +20,17 @@ struct ui_job {
 };
 
 std::mutex s_mutex;
-std::condition_variable s_done;
+std::condition_variable s_done;                     /* a job is done, or the waiters are let go */
 std::deque<std::shared_ptr<ui_job>> s_jobs;
+int s_letting_go = 0;                               /* UiJobWaitersLetGo that exist now */
 
 /* Queues the job with the lock held by `lock`, then waits for it up to the timeout. */
 bool queue_and_wait(const std::shared_ptr<ui_job> &job, std::unique_lock<std::mutex> &lock,
                     uint32_t timeout_ms)
 {
     s_jobs.push_back(job);
-    return s_done.wait_for(lock, std::chrono::milliseconds(timeout_ms), [&] { return job->done; });
+    s_done.wait_for(lock, std::chrono::milliseconds(timeout_ms), [&] { return job->done || s_letting_go > 0; });
+    return job->done;
 }
 
 std::shared_ptr<ui_job> make_job(std::function<void()> fn)
@@ -78,4 +80,19 @@ void ui_job_drain(void)
         }
         s_done.notify_all();
     }
+}
+
+UiJobWaitersLetGo::UiJobWaitersLetGo()
+{
+    {
+        std::lock_guard<std::mutex> lock(s_mutex);
+        s_letting_go++;
+    }
+    s_done.notify_all();
+}
+
+UiJobWaitersLetGo::~UiJobWaitersLetGo()
+{
+    std::lock_guard<std::mutex> lock(s_mutex);
+    s_letting_go--;
 }

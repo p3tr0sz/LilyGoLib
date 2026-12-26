@@ -11,6 +11,8 @@
 
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
+import { testParts } from './web_api_test_parts.mjs';
+import { testServerStop } from './web_api_test_server_stop.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -357,6 +359,7 @@ const busyCheck = async (name, app, method, path, body) => {
   check(`${name}: 503 busy while ${app} is open on the watch`, b.status === 503 && b.json?.error === 'busy' && b.json.app === app, b.json);
 };
 const b64 = (s) => Buffer.from(s).toString('base64');
+const download = async (path) => Buffer.from(await (await fetch(`${BASE}/api/files/content?path=${q(path)}`, { headers: { cookie } })).arrayBuffer());
 
 if (caps.includes('monitor')) {
   console.log('monitor');
@@ -474,8 +477,8 @@ if (caps.includes('lora')) {
   const pk = r.json?.packets || [];
   check('GET /api/lora/log', r.status === 200 && pk.some((p) => p.dir === 'tx' && Buffer.from(p.data_b64, 'base64').toString() === 'hello lora' && p.rssi === null), pk.slice(-4));
   check('lora log: oldest first', pk.every((p, i) => !i || p.n > pk[i - 1].n), pk.map((p) => p.n));
-  await busyCheck('lora', 'LoRa', 'POST', '/api/lora/send', { text: 'x' });
-  await busyCheck('lora', 'LoRa Hub', 'POST', '/api/lora/send', { text: 'x' });   // LoRa's name on the watch
+  await busyCheck('lora', 'Walkie', 'POST', '/api/lora/send', { text: 'x' });
+  await busyCheck('lora', 'Walkie Talkie', 'POST', '/api/lora/send', { text: 'x' });   // Walkie's name on the watch
   if (cfg) await call('PATCH', '/api/lora/config', { sf: cfg.sf, bw: cfg.bw, listen: cfg.listen });
 }
 
@@ -508,8 +511,8 @@ if (caps.includes('recorder')) {
   check('recorder: path must be .wav', r.status === 400, r.status);
   r = await call('POST', '/api/recorder/stop', {});
   check('recorder: stop when idle 409', r.status === 409, r.status);
-  await busyCheck('recorder', 'Recorder', 'POST', '/api/recorder/start', { path: RP });
-  await busyCheck('recorder', 'Walkie Talkie', 'POST', '/api/recorder/start', { path: RP });   // Walkie's name on the watch
+  await busyCheck('recorder', 'Player', 'POST', '/api/recorder/start', { path: RP });
+  await busyCheck('recorder', 'Net Radio', 'POST', '/api/recorder/start', { path: RP });
   r = await call('POST', '/api/recorder/start', { path: RP, max_s: 5 });
   check('POST /api/recorder/start', r.status === 200 && r.json?.path === RP, r.json);
   r = await call('POST', '/api/recorder/start', { path: RP });
@@ -520,7 +523,7 @@ if (caps.includes('recorder')) {
   check('recorder events', !!(await waitMsg((m) => m.t === 'recorder' && m.d.state === 'recording')), msgs.filter((m) => m.t === 'recorder').length);
   r = await call('POST', '/api/recorder/stop', {});
   check('POST /api/recorder/stop', r.status === 200 && r.json?.duration_ms >= 1000 && r.json.size > 44, r.json);
-  const wav = Buffer.from(await (await fetch(`${BASE}/api/files/content?path=${q(RP)}`, { headers: { cookie } })).arrayBuffer());
+  const wav = await download(RP);
   const pcm = wav.length - 44;
   check('recording is a 16 kHz mono WAV of that length', wav.toString('ascii', 0, 4) === 'RIFF' && wav.toString('ascii', 8, 12) === 'WAVE' &&
     wav.readUInt32LE(24) === 16000 && wav.readUInt16LE(22) === 1 && wav.readUInt32LE(40) === pcm && Math.abs(pcm / 32 - (r.json?.duration_ms || 0)) < 300,
@@ -1302,7 +1305,8 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   console.log('app lifecycle');
   r = await call('GET', '/api/_dev/resources');
   check('no app open: nothing held', r.json?.app === '' && Array.isArray(r.json.held) && r.json.held.length === 0 &&
-    r.json.holders && typeof r.json.holders === 'object' && Object.values(r.json.holders).every((n) => n === 0), r.json);
+    r.json.holders && typeof r.json.holders === 'object' &&
+    Object.entries(r.json.holders).every(([part, n]) => n === 0 || part === 'LoRa radio'), r.json);   // the desktop keeps that one after its first request
   const wifiGate = r.json?.gates?.['Wi-Fi'];
   check('Wi-Fi gate runs, wanted by the Wi-Fi switch and the web desktop, hushed by nothing',
     wifiGate?.running === true && wifiGate.wanted === 2 && wifiGate.required === 0 && wifiGate.hushes === 0 &&
@@ -1467,6 +1471,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   check('sample app opened and closed 20 times leaves nothing behind',
     rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
   await testAppMemory({ call, check, waitFor });
+  await testParts({ call, check, waitFor, closeApp, download, folder: `${T}-parts` });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
@@ -1668,6 +1673,7 @@ if (DEV && (await call('POST', '/api/_dev/network', {})).status === 400) {
     check('automation fires while the link is down', down >= 0 && down < fired && fired < up, lines.slice(-8));
     await call('POST', '/api/automation/delete', { id: LINK_RULE });
   }
+  await testServerStop({ base: BASE, cookie, call, check, folder: `${T}-stop` });
 } else if (DEV) {
   console.log('network link: /api/_dev/network absent (mock) — skipped');
 }

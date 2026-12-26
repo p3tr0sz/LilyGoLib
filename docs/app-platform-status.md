@@ -306,6 +306,18 @@ On the watch:
   deleted before the rename; the Mac cannot show a fault there); the 12 KB of room it asks for (calculated, not
   measured); the history after light sleep; a soak run while Wi-Fi is down.
 
+- `unit/owners`: how long Recorder waits for the microphone of a desktop recording, in `/api/logs`: "recording ended, the
+  microphone is free after … ms" (12 ms in the simulator; a read of the watch's driver may take 100 ms). The recording is
+  whole, and Recorder records at once. Desktop music stops for Player and Recorder without a click or a rest of the
+  file. LoRa Hub and LoRaWAN keep the frequency they set for longer than 2 s after the desktop listened, and the
+  desktop receives again afterwards. LoRaWAN, Recorder, Player and Net Radio are not in the simulator.
+
+- `unit/lock-break`: a download of 20 MB from the desktop while BLE Scanner opens. Before, the watch could stand
+  still there and restart after 20 s: read in the code and shown in the simulator, never seen on a watch. Now the app
+  opens within about 1 s and the download breaks off. The serial line and `/api/logs` say after every stop
+  "[web] the server stopped after … ms: requests …", with the time of each part. The same with a page that is open and
+  idle, with the screen mirrored, and with a firmware upload (BLE Scanner is refused).
+
 With a real card: none yet.
 
 ## Review findings not fixed
@@ -324,14 +336,15 @@ With a real card: none yet.
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
   refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
+- **Setting the clock changes how long some waits last.** `condition_variable::wait_for()` with a condition counts in the
+  time of day on the watch (libstdc++ 8.4): set back by an hour during the wait, for example by NTP, the limit comes an
+  hour later. Read in the toolchain's headers, never seen. `core/lifecycle/wait_within.h` waits without that, and
+  `PausableWork` and the stop of the web server use it. Still to change: `lifecycle/ui_job_queue.cpp`,
+  `lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
 - `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
   check refuses the old name.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
   `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
-- **The watch can hang for 20 s and restart when a Bluetooth app opens while the desktop transfers a file.** The UI thread holds
-  the board lock while `httpd_stop()` waits for the server's task, and that task needs the lock for its next read or write.
-  Switching the web desktop off takes the same way. Read in our code and the core's library, not seen; the simulator cannot
-  show it. Older than this work. Fixed first in `unit/exclusive-mode`.
 - `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
   (`handle_input()` in `web_screen.cpp`). Older than this work.
 - **Random input (`storm.mjs`), explained on 2026-12-26.** Scripts to repeat all of it: `review-tests/random-input/`. Three units of
@@ -361,6 +374,12 @@ With a real card: none yet.
 - A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
   shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
   the pager; read in the code only. For small units of their own.
+- The beep of Presence claims no speaker (decided). While Recorder plays or Walkie Talkie talks it disturbs the sound, and
+  its end switches the amplifier off under them.
+- Walkie Talkie is described as "over LoRa" but talks over ESP-NOW (`shell/old_apps/radio_apps.cpp`). `ui_radio.cpp` and
+  `ui_audio.cpp` belong to no app in the list any more. To clean up in step 3.
+- `POST /api/audio/stop` of the desktop also ends what the watch's own Player plays. So it was before; the new
+  contract would allow to refuse it.
 - The desktop test "Nearby peer appears in separate list" fails now and then.
 - First run on the watch, 33 apps opened three times each without a crash: about 100 KB of internal RAM free at rest and
   no failed allocation. 76 to 80 bytes went at each opening until the web log had its 200 lines; its short lines lie in
@@ -373,6 +392,15 @@ With a real card: none yet.
   (Deauth Flood, Beacon Spam, Evil Portal).
 - QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
   it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
+- Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
+  `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
+  display or the radio on the shared bus. Read in the code only.
+- Some answers of the web server say "ok" although nothing happened, older than `unit/exclusive-mode`: `web_ui_call()`
+  gives up when the UI task is busy for 3 to 10 s, and its `false` is ignored. `handle_sd_mount()` in `web_core.cpp`
+  then answers "ok" and publishes a card that was not mounted; 38 calls in the web files ignore
+  it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
+- `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
+  without one it fails in places that have nothing to do with the change under test.
 - Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
   exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
   script searches (`services/memory/tests/deep/`, `lifecycle/tests/`) or with another kind of name is silently not run.
@@ -384,8 +412,8 @@ With a real card: none yet.
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
-- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s, not "up to 10 s"
-  (`docs/web-api.md`, `web_event_outbox.h`), because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
+- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s,
+  because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
   message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
 - A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
   makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after

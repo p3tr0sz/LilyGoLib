@@ -69,7 +69,6 @@ file-too-long web_core.cpp over 400 lines
 file-too-long web_desktop.cpp over 400 lines
 file-too-long web_fs.cpp over 400 lines
 file-too-long web_provision.cpp over 400 lines
-file-too-long web_tool_audio.cpp over 400 lines
 file-too-long web_tool_automation.cpp over 400 lines
 file-too-long web_tool_beaconspam.cpp over 400 lines
 file-too-long web_tool_deauthflood.cpp over 400 lines

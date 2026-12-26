@@ -4,12 +4,14 @@
  *
  * TEST(name) { ... } registers a test; EXPECT_* record a failed check with file:line and keep
  * going; host_test_run_all() runs every test and returns the process exit code (1 on any failure).
+ * A test that hangs ends the program after a time limit: it is the one after the last line printed.
  * Used by tools/run_lifecycle_host_test.sh.
  */
 #pragma once
 
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 typedef void (*host_test_fn)(void);
 
@@ -73,6 +75,15 @@ inline int host_test_exit_code(void)
     return host_test_failures() ? 1 : 0;
 }
 
+/* From now on. SIGALRM has no handler on purpose: the thread sanitizer would hold it back while the test hangs. */
+inline void host_test_limit_time(unsigned seconds)
+{
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    alarm(seconds);
+}
+
+#define HOST_TEST_LIMIT_S 120       /* one test, on a Mac that is busy with other builds */
+
 /* Runs every registered test in registration order; returns the process exit code. */
 inline int host_test_run_all(void)
 {
@@ -81,12 +92,14 @@ inline int host_test_run_all(void)
     for (host_test_case *t = host_test_first(); t; t = t->next) {
         const int before = host_test_failures();
         host_test_current() = t->name;
+        host_test_limit_time(HOST_TEST_LIMIT_S);
         t->fn();
         tests++;
         const bool ok = host_test_failures() == before;
         if (!ok) failed_tests++;
         printf("  %s %s\n", ok ? "ok  " : "FAIL", t->name);
     }
+    alarm(0);
     printf("\n%d tests, %d failed\n", tests, failed_tests);
     return host_test_exit_code();
 }

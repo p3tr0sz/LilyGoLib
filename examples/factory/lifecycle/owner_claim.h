@@ -15,6 +15,10 @@
  *   const app_resource_t nfc_for_apps = { "NFC", owner_claim_acquire, owner_claim_release,
  *                                         (void *)&app_claim };
  *
+ * A newcomer that must not disturb the holder is another descriptor over the same claim, with
+ * owner_claim_acquire_if_free: it is refused although the holder could let go (Mic does not end a
+ * recording of the web desktop).
+ *
  * Like every acquire and release, on the UI thread; a let_go runs there too, inside the
  * newcomer's acquire.
  */
@@ -38,6 +42,9 @@ struct owner_claim {
 
 /* `self->context` is an owner_claim_t. */
 bool owner_claim_acquire(const app_resource_t *self, resource_error_t *error);
+
+/* The same, but another holder is never asked to let go. */
+bool owner_claim_acquire_if_free(const app_resource_t *self, resource_error_t *error);
 
 /* A release by an owner that does not hold the resource does nothing. */
 void owner_claim_release(const app_resource_t *self);

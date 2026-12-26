@@ -8,6 +8,7 @@
 #pragma once
 
 #include "hal_interface.h"
+#include "lifecycle/app_resource.h"
 
 #if FACTORY_WEB
 
@@ -30,7 +31,10 @@ void web_server_init(void);
 bool web_server_start(void);
 /* The same, without reading the SD card's free space up front (slow on a large card). */
 bool web_server_start_quick(void);
-void web_server_stop(void);
+/* false: a request is still running or must not be cut (web_requests.h), or the server's thread does not let go; the
+ * server goes on, and `error` says why. The UI stands still meanwhile, for 0.1 to 0.6 s on the Mac. It waits for the
+ * server for 2.3 s at most (web_stop_times.h); the ends of mDNS and httpd_stop() come on top. UI thread. */
+bool web_server_stop(resource_error_t *error);
 bool web_server_running(void);
 
 /* The network side alone, for when Wi-Fi pauses (the Wi-Fi gate, lifecycle/resources/). Down
@@ -39,7 +43,9 @@ bool web_server_running(void);
  * the paired browsers and the PIN. While it is down the monitor raises no access point and the
  * idle-off clock stands still; a server started meanwhile stays off the network. Up brings the
  * transport back and restarts the idle-off clock; false when it did not start (still down, the
- * next up tries again). Both do nothing when already in that state. UI thread. */
+ * next up tries again). Both do nothing when already in that state. Whoever can refuse ends the
+ * running requests before it goes down (web_requests_end): one that does not end within a second
+ * keeps the transport running, for nobody. UI thread. */
 void web_server_link_down(void);
 bool web_server_link_up(void);
 
@@ -61,9 +67,11 @@ void web_events_subscribe(web_event_sink_t cb, void *user);
 void web_events_dispatch_local(const char *topic, const char *d_json);
 
 /* Whether the server starts at boot (saved on the flash). Off by default on the watch,
- * on in the simulator. Setting it also starts or stops the server. UI thread. */
+ * on in the simulator. Turning it on or off also starts or stops the server; when it cannot
+ * stop (web_server_stop) it stays on, now and at boot. UI thread. */
 bool web_server_enabled(void);
-void web_server_set_enabled(bool on);
+void web_server_turn_on(void);
+bool web_server_turn_off(resource_error_t *error);
 
 /* Pairing works only while the watch shows the PIN (Settings > Web desktop). Opening the
  * window makes a new PIN. UI thread. */
