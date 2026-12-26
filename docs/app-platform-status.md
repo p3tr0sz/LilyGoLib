@@ -184,7 +184,7 @@ Next, in this order:
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | Done, 2026-12-26 |
-| 1 | Full soak run on the watch, as the baseline | Open, needs the watch |
+| 1 | Full soak run on the watch, as the baseline | Failed on 2026-12-26: crash of the idle task, `unit/idle-stack`; to be repeated |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
 | 2 | Declared buffers and need | Done |
@@ -240,9 +240,14 @@ Bytes, as PlatformIO reports them at the end of a build.
 On the watch:
 
 - Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
-- **The full soak run started on 2026-12-26 at 08:52**, with the measuring build of 9d3868c: 39 apps, 20 times each, without Evil
-  Portal, Deauth Flood and Beacon Spam. It goes on by itself on the watch for about four hours. Result in `device/run/soak-20261226.txt`;
-  `device/soak_all.sh --result` shows it if the script on the Mac has ended. Afterwards a normal build goes back on the watch.
+- **The full soak run of 2026-12-26 did not finish: the watch crashed at 08:53**, in about the fifth opening of BLE Scanner,
+  right after Wi-Fi was paused for Bluetooth: "Stack canary watchpoint triggered (IDLE0)" (measuring build of 9d3868c). It
+  restarted by itself. App memory was not short. The idle task of core 0 ran over its stack, which is fixed at 1 KB in the
+  prebuilt Arduino core. The same crash was seen on `dev` on 2026-12-25; `PSRAM_MALLOC_THRESHOLD` 4096 did not cure it
+  (144 bytes free after a Bluetooth scan with 4096 as with 64). `unit/idle-stack` gives the idle tasks 2 KB by having the
+  linker replace `vApplicationGetIdleTaskMemory`; needs a flag in `platformio.ini`. Not tried on the watch yet. After it the
+  soak run is repeated (`device/soak_all.sh`: 39 apps, 20 times each, without Evil Portal, Deauth Flood and Beacon Spam,
+  about four hours), and then a normal build goes back on the watch.
 - The first runs were made with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
