@@ -28,6 +28,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
 #include "ui_kit/cards.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/page.h"
 #include "ui_kit/theme.h"
@@ -356,12 +357,6 @@ lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *la
 /* An action pill that shows only an icon (LV_SYMBOL_OK, …), for verbs the icon
  * already says, such as confirming the wheels on a "Set" page. */
 lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb);
-/* A found network or device: the icon in the signal's colour, the name over a grey
- * detail line, and the signal ("-52 dBm") on the right. A card row like the others
- * (same height, edges and divider); a tap anywhere on it runs cb with user_data. */
-lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char *title,
-                                    const char *detail, const char *value, lv_color_t color,
-                                    lv_event_cb_t cb, void *user_data);
 /* A short message at the bottom of the screen that goes away by itself. */
 void ui_toast(const char *text);
 /* Scroll wheels for picking numbers: ui_push_wheel_page() pushes a page with an
