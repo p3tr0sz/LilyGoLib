@@ -24,6 +24,7 @@ public:
     void show_app() override {}
     void give_back_resources() override {}
     void show_launcher() override;
+    void log_slow_closing(const AppDescription &, uint32_t, uint32_t) override {}
     void clear_area() override { lv_obj_clean(tile); }
     void say_app_stopped(const AppDescription &) override { stopped++; }
 

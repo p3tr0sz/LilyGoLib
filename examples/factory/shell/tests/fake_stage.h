@@ -40,14 +40,23 @@ public:
     void say_refused(const AppDescription &app, const char *reason) override;
     void before_build(const AppDescription &app) override;
     void show_app() override { trace().push_back("shown"); }
-    void give_back_resources() override { trace().push_back("resources back"); }
+    void give_back_resources() override
+    {
+        trace().push_back("resources back");
+        on_give_back();
+    }
     void show_launcher() override { trace().push_back("launcher"); }
+    void log_slow_closing(const AppDescription &app, uint32_t total_ms, uint32_t app_ms) override
+    {
+        trace().push_back(std::string(app.name) + " closed in " + std::to_string(total_ms) + ", " + std::to_string(app_ms));
+    }
     void clear_area() override { trace().push_back("area cleared"); }
     void say_app_stopped(const AppDescription &app) override;
 
     bool is_locked = false;
     bool refuses = false;
     std::function<void()> on_resources = [] {};         /* what taking them changes */
+    std::function<void()> on_give_back = [] {};
     std::function<void()> on_lvgl_memory = [] {};       /* a request or a message, which take some on the watch */
     bool is_other_thread = false;
     bool has_no_memory = false;

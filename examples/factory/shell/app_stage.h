@@ -27,6 +27,9 @@ public:
 
     virtual void give_back_resources() = 0;
     virtual void show_launcher() = 0;
+    /* The launcher is back after `total_ms`, longer than an app may take. `app_ms` of them went by until the app and its
+     * page were gone, the rest on what was given back. */
+    virtual void log_slow_closing(const AppDescription &app, uint32_t total_ms, uint32_t app_ms) = 0;
 
     /* The app threw. First the tile is emptied; once the launcher is back, the person is told. */
     virtual void clear_area() = 0;

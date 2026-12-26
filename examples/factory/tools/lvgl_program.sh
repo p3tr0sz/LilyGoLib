@@ -8,7 +8,7 @@ SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDL
 LVGL_FLAGS=( -O1 -g -w -fno-omit-frame-pointer -fsanitize=address "${SETTINGS[@]}" )
 
 SOURCES=()
-LIBRARY=()          # sources of which only those that something asks for get into the program, as of the services
+LIBRARY=()          # sources of which only those that something asks for get into the program, as of core/ and the services
 
 add_app() {         # <apps/id>: everything of the app that needs no hardware, to SOURCES
     local part source
@@ -26,8 +26,9 @@ build_lvgl() {      # <LVGL folder>
 }
 
 run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
-    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} "$ROOT/core/memory/memory_room.cpp" )
-    for source in "$ROOT"/services/*/*.cpp; do
+    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} )
+    for source in "$ROOT"/core/{lifecycle,log,memory,time}/*.cpp "$ROOT/core/lifecycle/tests/fake_platform.cpp" \
+                  "$ROOT"/services/*/*.cpp "${SIMULATED[@]/#/$ROOT/}"; do
         if [ -f "$source" ]; then library+=( "$source" ); fi
     done
     lvgl="$(cd "$1" && pwd)"

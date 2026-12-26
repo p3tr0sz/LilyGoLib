@@ -4,6 +4,8 @@
  */
 #include "ui_job_queue.h"
 
+#include "core/time/steady_wait.h"
+
 #include <algorithm>
 #include <chrono>
 #include <condition_variable>
@@ -29,7 +31,7 @@ bool queue_and_wait(const std::shared_ptr<ui_job> &job, std::unique_lock<std::mu
                     uint32_t timeout_ms)
 {
     s_jobs.push_back(job);
-    s_done.wait_for(lock, std::chrono::milliseconds(timeout_ms), [&] { return job->done || s_letting_go > 0; });
+    steady_wait(s_done, lock, std::chrono::milliseconds(timeout_ms), [&] { return job->done || s_letting_go > 0; });
     return job->done;
 }
 

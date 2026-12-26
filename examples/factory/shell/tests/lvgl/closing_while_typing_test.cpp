@@ -145,7 +145,7 @@ TEST(closing_after_a_build_that_failed_with_the_keyboard_showing)
 {
     LvglStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     AppDescription app = fixture_app("greedy");
     app.create = create_nosy;
     const uint32_t others = lv_obj_get_child_count(lv_layer_top());

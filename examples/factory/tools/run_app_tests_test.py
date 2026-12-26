@@ -11,6 +11,7 @@ TOOLS = Path(__file__).resolve().parent
 USED = ("run_app_tests.sh", "test_folder.sh", "lvgl_program.sh", "build_host_program.py", "host_object.py",
         "cpp_text.py", "host_type_clash.py", "lifecycle_host_test.cpp", "host_test.h")
 TEST = '#include "tools/host_test.h"\nint total();\nTEST(the_total) {{ EXPECT_EQ({}, total()); }}\n'
+RESOURCES = "extern const app_resource_t *const radio_resources[];\n"
 FILES = {
     "core/sums/add.cpp": "int add(int a, int b) { return a + b; }\n",
     "core/sums/unused.cpp": "int nowhere();\nint unused() { return nowhere(); }\n",
@@ -52,19 +53,30 @@ class RunAppTests(unittest.TestCase):
         self.assertIn("ok   the_total", said)
 
     def test_an_app_whose_description_names_a_list_of_resources(self):
+        self.describe_the_shop(RESOURCES + "bool radio() { return radio_resources[0] == nullptr; }\n")
+        status, said = self.run_app("shop")
+        self.assertEqual(status, 0, said)
+        self.assertIn("ok   the_radio", said)
+
+    def test_an_app_that_asks_whether_the_board_has_a_part(self):
+        asked = "bool board_has_lora_radio();\n"
+        self.write("shell/tests/fake_board.cpp", asked + "bool board_has_lora_radio() { return true; }\n")
+        self.describe_the_shop(asked + "bool (*const IS_AVAILABLE)() = board_has_lora_radio;\n"
+                               "bool radio() { return IS_AVAILABLE(); }\n")
+        status, said = self.run_app("shop")
+        self.assertEqual(status, 0, said)
+        self.assertIn("ok   the_radio", said)
+
+    def describe_the_shop(self, description):
+        """With radio() in it, and beside it an old app, as old_app_stubs.sh needs one."""
         (self.root / "tools/old_app_stubs.sh").symlink_to(TOOLS / "old_app_stubs.sh")
         self.write("shell/old_app_adapter.h", "typedef struct app_resource app_resource_t;\nstruct lv_obj_t;\n"
                    "struct app_t { void (*open)(lv_obj_t *); void *close, *data; };\n")
-        resources = "extern const app_resource_t *const radio_resources[];\n"
-        self.write("shell/old_apps/radio.cpp", "extern app_t radio_main;\n" + resources)
+        self.write("shell/old_apps/radio.cpp", "extern app_t radio_main;\n" + RESOURCES)
         self.write("apps/shop/tests/no_screens.cpp", "")
-        self.write("apps/shop/shop_app.cpp", "typedef struct app_resource app_resource_t;\n" + resources +
-                   "bool has_list();\nbool has_list() { return radio_resources[0] == nullptr; }\n")
+        self.write("apps/shop/shop_app.cpp", "typedef struct app_resource app_resource_t;\nbool radio();\n" + description)
         self.write("apps/shop/tests/total_test.cpp",
-                   TEST.format(4) + "bool has_list();\nTEST(the_list) { EXPECT_TRUE(has_list()); }\n")
-        status, said = self.run_app("shop")
-        self.assertEqual(status, 0, said)
-        self.assertIn("ok   the_list", said)
+                   TEST.format(4) + "bool radio();\nTEST(the_radio) { EXPECT_TRUE(radio()); }\n")
 
     def test_a_failing_test_and_one_with_lvgl(self):
         self.write("apps/shop/tests/lvgl/screen_test.cpp", TEST.format(4))

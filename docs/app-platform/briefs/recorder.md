@@ -86,7 +86,7 @@ All statics must become members. Nothing is stored. Not sure: whether the volume
 |---|---|
 | `domain/` | recording length and limit, time text, level from samples (RMS, removal of the constant part), WAV header; state machine idle/recording/playing with "has a recording" |
 | `application/` | `Recorder`: record, stop, play, close; interfaces for microphone, speaker, volume; work in its own task |
-| `infrastructure/this_watch/` | codec and PDM, FreeRTOS task (sample: `apps/sample/application/background_work.h`) |
+| `infrastructure/this_watch/` | codec and PDM, task: `BackgroundTask` (`services/background_task/`; sample: `apps/sample/application/sample_work.h`) |
 | `infrastructure/simulator/` | 440 Hz tone as microphone (the desktop's shim has one, `web_tools_hw.cpp:485-558`), a speaker that takes the time of the sound |
 | `ui/` | `recorder_watch_page`, `recorder_plain_page`; both draw one state object |
 

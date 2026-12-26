@@ -43,7 +43,7 @@ static std::string quoted(const std::string &text)
     return json + "\"";
 }
 
-static std::string device_json(const DesktopDevice &device)
+static std::string device_json(const DesktopBluetoothDevice &device)
 {
     std::string json = "{\"addr\":" + quoted(device.address) + ",\"name\":" + quoted(device.name)
                        + ",\"rssi\":" + std::to_string(device.rssi)
@@ -53,18 +53,18 @@ static std::string device_json(const DesktopDevice &device)
     return json + "]}";
 }
 
-static const char *outcome_json(DesktopOutcome outcome)
+static const char *outcome_json(DesktopScanOutcome outcome)
 {
     switch (outcome) {
-    case DesktopOutcome::None:     break;
-    case DesktopOutcome::Complete: return "\"complete\"";
-    case DesktopOutcome::Stopped:  return "\"stopped\"";
-    case DesktopOutcome::Failed:   return "\"failed\"";
+    case DesktopScanOutcome::None:     break;
+    case DesktopScanOutcome::Complete: return "\"complete\"";
+    case DesktopScanOutcome::Stopped:  return "\"stopped\"";
+    case DesktopScanOutcome::Failed:   return "\"failed\"";
     }
     return "null";
 }
 
-std::string desktop_report(const DesktopResult &result)
+std::string desktop_report(const DesktopScanResult &result)
 {
     std::string json = std::string("{\"scanning\":") + (result.is_scanning ? "true" : "false")
                        + ",\"outcome\":" + outcome_json(result.outcome)

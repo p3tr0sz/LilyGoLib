@@ -14,6 +14,7 @@
 #pragma once
 
 #include "app_stage.h"
+#include "closing_time.h"
 #include "core/app/app_closer.h"
 #include "core/app/open_app_memory.h"
 
@@ -21,7 +22,9 @@ typedef struct _lv_event_t lv_event_t;
 
 class AppHost final : public AppCloser {
 public:
-    AppHost(AppStage &stage, AppHeap &heap) : stage_(stage), memory_(heap) {}
+    /* `installed`: what an app gets to see of the others. */
+    AppHost(AppStage &stage, AppHeap &heap, const AppRegistry &installed, Clock clock = milliseconds_since_start)
+        : stage_(stage), memory_(heap), installed_(installed), clock_(clock) {}
     AppHost(const AppHost &) = delete;
     AppHost &operator=(const AppHost &) = delete;
 
@@ -55,13 +58,15 @@ private:
     void build(lv_obj_t *area);
     void log_unheard_buttons();
     void back();
-    void destroy_app();
+    ClosingTime destroy_app();
     void leave();
     void fail();
-    void return_to_launcher();
+    void return_to_launcher(const ClosingTime &closing);
 
     AppStage &stage_;
     OpenAppMemory memory_;              /* above the app, which may use its buffers in its destructor */
+    const AppRegistry &installed_;
+    const Clock clock_;
     const AppDescription *app_ = nullptr;
     AppInstance instance_;
     lv_obj_t *page_ = nullptr;          /* made and deleted here; an old app has none */

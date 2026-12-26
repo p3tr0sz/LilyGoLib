@@ -7,6 +7,7 @@
 #include "app_table.h"
 #include "core/app/app_past_names.h"
 #include "core/app/memory_declaration.h"
+#include "core/app/tests/app_fixture.h"
 #include "shell/app_catalog.h"
 #include "shell/tests/lvgl_stub/lvgl.h"
 #include "tools/host_test.h"
@@ -182,7 +183,7 @@ TEST(app_table_has_what_opens_an_old_app)
     for_each_built_in_app([](const Row &row, const AppDescription &app) {
         if (!row.old_entry || app.frame != AppFrame::OldApp) return;
         s_opened_old_app = "nothing";
-        app.create({ NO_MEMORY, NO_CLOSER }).screen->build(nullptr);
+        app.create({ NO_MEMORY, NO_CLOSER, NO_APPS }).screen->build(nullptr);
         if (strcmp(s_opened_old_app, row.old_entry) == 0) return;
         fail(row, std::string("it opens ") + s_opened_old_app + ", in the table " + row.old_entry, "change the row");
     });

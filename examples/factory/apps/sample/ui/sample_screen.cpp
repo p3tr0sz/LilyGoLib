@@ -3,9 +3,10 @@
 #include "ui_kit/labels.h"
 #include "ui_kit/made.h"
 
+namespace sample {
+
 #if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
 
-static constexpr std::chrono::hours UNTIL_STOPPED(24);
 static constexpr uint32_t REFRESH_MS = 50;
 
 /* Its widgets and its buffers are still there. */
@@ -35,9 +36,8 @@ void SampleScreen::build(lv_obj_t *root)
 /* The canvas points into the buffer until the shell deletes the page, which it does before it frees the buffer. */
 void SampleScreen::show_picture()
 {
-    if (memory_.readings[0] || memory_.filter[0]) probe_.note("memory not zeroed");
     picture_ = ui_made(lv_canvas_create(page_));
-    lv_canvas_set_buffer(picture_, memory_.picture, SampleMemory::PICTURE_SIDE, SampleMemory::PICTURE_SIDE,
+    lv_canvas_set_buffer(picture_, memory_.picture.data(), SampleMemory::PICTURE_SIDE, SampleMemory::PICTURE_SIDE,
                          LV_COLOR_FORMAT_ARGB8888);
     take_reading();
 }
@@ -45,7 +45,7 @@ void SampleScreen::show_picture()
 /* Made up; it writes to every buffer, as real work would. */
 void SampleScreen::take_reading()
 {
-    const size_t at = taken_++ % SampleMemory::READINGS;
+    const size_t at = taken_++ % memory_.readings.count();
     memory_.readings[at] = 1;
     memory_.filter[at] = memory_.readings[at];
     lv_canvas_set_px(picture_, (int32_t)(at % SampleMemory::PICTURE_SIDE), (int32_t)(at / SampleMemory::PICTURE_SIDE),
@@ -94,12 +94,12 @@ void SampleScreen::enter_field()
 
 void SampleScreen::start_work()
 {
-    work_.start([](BackgroundWork::StopSign &stop) { return stop.wait_for(UNTIL_STOPPED); });
+    work_.start();
 }
 
 void SampleScreen::start_failing_work()
 {
-    work_.start([](BackgroundWork::StopSign &) { return false; });
+    work_.start_failing();
 }
 
 void SampleScreen::tap_close()
@@ -109,13 +109,9 @@ void SampleScreen::tap_close()
 
 const char *SampleScreen::work_state() const
 {
-    switch (work_.state()) {
-    case BackgroundWork::State::Idle:   return "idle";
-    case BackgroundWork::State::Busy:   return "busy";
-    case BackgroundWork::State::Done:   return "done";
-    case BackgroundWork::State::Failed: return "failed";
-    }
-    return "";
+    return work_.state();
 }
 
 #endif
+
+}   // namespace sample

@@ -4,7 +4,9 @@
  */
 #pragma once
 
-#include "core/app/app_description.h"
+#include "core/app/app_registry.h"
+
+inline const AppRegistry NO_APPS;
 
 inline AppInstance fixture_create(const AppContext &)
 {

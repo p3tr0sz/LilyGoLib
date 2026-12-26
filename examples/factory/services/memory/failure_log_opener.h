@@ -6,7 +6,7 @@
 #pragma once
 
 #include "core/memory/memory_tracker.h"
-#include "core/memory/stopwatch.h"
+#include "core/time/elapsed_time.h"
 
 #include <cstdint>
 
@@ -22,5 +22,5 @@ private:
     enum class State { kNotTried, kFailed, kOpen };
 
     State state_ = State::kNotTried;
-    Stopwatch since_try_;
+    ElapsedTime since_try_;
 };

@@ -12,6 +12,30 @@ def without_comments_and_strings(text):
     return NUMBER_COMMENT_OR_STRING.sub(lambda m: m["number"] or re.sub(r"[^\n]", " ", m.group()), text)
 
 
+def without_comments(text):
+    """The same with its strings."""
+    return NUMBER_COMMENT_OR_STRING.sub(lambda m: re.sub(r"[^\n]", " ", m[0]) if m[0].startswith("/") else m[0], text)
+
+
+def without_templates(code):
+    """Without template arguments: a parenthesis in std::function<void()> makes no function."""
+    while True:
+        shorter = re.sub(r"(?<=\w)<[^<>;{}]*>", "", code)
+        if shorter == code:
+            return code
+        code = shorter
+
+
+def end_of_block(code, start):
+    """Behind the } that belongs to the { at `start`."""
+    depth = 0
+    for at in range(start, len(code)):
+        depth += {"{": 1, "}": -1}.get(code[at], 0)
+        if depth == 0:
+            return at + 1
+    return len(code)
+
+
 def test_names(text):
     """Of every TEST(), also of one that an #if leaves out."""
     return A_TEST.findall(without_comments_and_strings(text)) if "TEST(" in text else []

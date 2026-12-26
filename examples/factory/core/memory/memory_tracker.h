@@ -8,13 +8,13 @@
 #pragma once
 
 #include "app_ram_observer.h"
+#include "core/time/elapsed_time.h"
 #include "failure_ring.h"
 #include "low_memory_alarm.h"
 #include "memory_snapshot.h"
 #include "ram_history.h"
 #include "ram_ledger.h"
 #include "rotating_log.h"
-#include "stopwatch.h"
 #include "uptime.h"
 
 #include <cstdint>
@@ -79,7 +79,7 @@ private:
 
     private:
         uint32_t every_ms_;
-        Stopwatch since_last_;
+        ElapsedTime since_last_;
         bool started_ = false;
     };
 
