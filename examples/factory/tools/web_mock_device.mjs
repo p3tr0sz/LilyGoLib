@@ -16,6 +16,7 @@
 //               POST /api/_dev/theme {preset}        switch the watch's colour preset
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
 //               POST /api/_dev/memory {free, largest | psram, psram_largest? | fail:{size, caps} | settle_ms}  see docs/web-api.md
+//               POST /api/_dev/pauses {services, open_ms}      an app pauses the desktop or Wi-Fi: see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -37,6 +38,7 @@ import { join, normalize, extname, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createMockMemory } from './web_mock_memory.mjs';
+import { createMockPauses } from './web_mock_pauses.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -2626,6 +2628,9 @@ const server = createServer(async (req, res) => {
       publish('theme', theme);
       return ok(res);
     }
+    if (DEV && path === '/api/_dev/pauses' && req.method === 'POST') {
+      return pauses.start(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'services: background_scans, audio, web_desktop, wifi; open_ms: 1-10000');
+    }
     if (DEV && path === '/api/_dev/app' && req.method === 'POST') {
       const b = (await readJSON(req)) || {};
       if (typeof b.name !== 'string') return fail(res, 400, 'bad_request', 'name');
@@ -2736,6 +2741,8 @@ const server = createServer(async (req, res) => {
     if (!res.headersSent) fail(res, 500, 'internal', String(e && e.message || e));
   }
 });
+
+const pauses = createMockPauses(server, publish);
 
 server.on('upgrade', (req, sock) => {
   const url = new URL(req.url, 'http://watch.local');

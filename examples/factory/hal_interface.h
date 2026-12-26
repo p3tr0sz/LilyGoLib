@@ -1099,7 +1099,9 @@ const char *hw_get_mic_input_source_name();
 bool hw_apply_mic_input_source();
 
 /**
- * @brief Stop the music playback.
+ * @brief Stop the music playback and wait up to 300 ms for its end; hw_player_is_busy() says whether it came.
+ *
+ * UI thread. The board lock is given back while it waits (services/board/board_lock.h).
  */
 void hw_set_play_stop();
 

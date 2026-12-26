@@ -5,6 +5,7 @@
  *            not transmit management frames. The Network Tools and Wi-Fi Analyzer apps, remoted.
  */
 #include "web_tools.h"
+#include "services/background_scans/background_scans.h"
 
 #if FACTORY_WEB
 
@@ -134,6 +135,10 @@ static void channels_task(void *arg)
     web_hw_wifi_scan(v);
     std::sort(v.begin(), v.end(), [](const web_hw_wifi_t &a, const web_hw_wifi_t &b) { return a.rssi > b.rssi; });
     std::lock_guard<std::mutex> lk(s_mx);
+    if (background_scans_are_paused()) {        /* keeps the last result */
+        s_scanning = false;
+        return;
+    }
     s_aps = v;
     s_aps_ts = tools_epoch();
     s_scanning = false;
@@ -160,7 +165,7 @@ static bool net_handle(web_req_t *r)
     } else if (tools_is(r, "POST", "/api/net/tcp")) {
         if (!tools_busy(r, APPS)) tcp_route(r);
     } else if (tools_is(r, "GET", "/api/net/channels")) {
-        if (!tools_busy(r, APPS)) get_channels(r);
+        if (!tools_busy(r, APPS) && !tools_scans_paused(r)) get_channels(r);
     } else web_resp_error(r, 404, "not_found");
     return true;
 }

@@ -16,21 +16,30 @@ FakeFirmware firmware;
 void lifecycle_log(const char *) { firmware.log_lines++; }
 bool wifi_switch_is_on(void) { return firmware.switched_on; }
 bool hw_wifi_station_wanted(void) { return firmware.wanted; }
-bool web_server_link_up(void) { return true; }
-void web_server_link_down(void) { firmware.access_point = AccessPoint::Closed; }
-bool web_requests_end(resource_error_t *error)
+bool web_server_link_up(void)
+{
+    if (firmware.server_starts) firmware.answers_requests = true;
+    return firmware.answers_requests;
+}
+void web_server_link_down(void)
+{
+    firmware.answers_requests = false;
+    firmware.access_point = AccessPoint::Closed;
+}
+bool web_requests_may_end(resource_error_t *error)
 {
     if (firmware.is_in_an_update) resource_error_set(error, "An update is being installed.");
-    else firmware.answers_requests = false;
     return !firmware.is_in_an_update;
 }
-void web_requests_allow(void) { firmware.answers_requests = true; }
+bool web_server_try_link_down(resource_error_t *error)
+{
+    if (!web_requests_may_end(error)) return false;
+    if (firmware.server_stops) web_server_link_down();
+    else resource_error_set(error, "The web desktop does not stop.");
+    return firmware.server_stops;
+}
 bool web_provision_busy(void) { return firmware.phone_setup; }
 const char *tools_wifi_owner(void) { return firmware.tool; }
-
-static bool notice_up(const app_resource_t *, resource_error_t *) { return true; }
-static void notice_down(const app_resource_t *) {}
-const app_resource_t wifi_pause_notice = { "notice", notice_up, notice_down, NULL };
 
 void join(const char *ssid, const char *password)
 {

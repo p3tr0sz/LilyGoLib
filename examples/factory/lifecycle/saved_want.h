@@ -7,8 +7,8 @@
  *
  *   static saved_want_t s_switch = SAVED_WANT_INIT("the Wi-Fi switch", wifi_wanted_list, load, save);
  *
- * A want that can't be taken (its runner did not start) is logged; the switch still reads on and
- * the next turn on tries again. Joining or leaving a network stays with the caller. UI thread.
+ * A want that can't be taken is logged; the switch still reads on and the next turn on tries again. A want on
+ * a gate is always taken, and waits until its runner starts. Joining or leaving a network stays with the caller. UI thread.
  */
 #pragma once
 

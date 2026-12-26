@@ -24,6 +24,12 @@ void PausableWork::resume()
     is_paused_ = false;
 }
 
+bool PausableWork::is_paused()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return is_paused_;
+}
+
 void PausableWork::break_off_all()
 {
     for (Run *run = running_; run; run = run->next_) {

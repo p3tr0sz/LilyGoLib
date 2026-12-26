@@ -355,6 +355,15 @@ On the watch:
   "[web] the server stopped after … ms: requests …", with the time of each part. The same with a page that is open and
   idle, with the screen mirrored, and with a firmware upload (BLE Scanner is refused).
 
+- `unit/exclusive-mode`: a Wi-Fi scan of the desktop ends when an app pauses the background scans, and the next scan works
+  again. How long `esp_wifi_scan_stop()` takes is only known from the documentation.
+- `unit/exclusive-mode`: audio paused while the desktop plays music and while a beep sounds. `/api/logs` has "audio worker
+  exits for a pause" and its 16 KB are free before the app opens. The simulator has no player task.
+- `unit/exclusive-mode`: the desktop is told before its connection goes: open BLE Scanner with the desktop open, its
+  banner has to name the app at once. Whether the message leaves before the radio goes off is not known.
+- `unit/exclusive-mode`: pausing the web desktop alone, once an app declares it. The simulator does it with a real
+  server; on the watch the memory it gives back and the return with little memory are not measured.
+
 With a real card: none yet.
 
 ## Review findings not fixed
@@ -372,6 +381,8 @@ With a real card: none yet.
 
 - A network stream request that is dropped from the play queue leaks its two strings, a few dozen bytes each time (`hal_interface.cpp`,
   `drop_queued` of `worker_state`). Older than `unit/exclusive-mode`.
+- A target scan of Deauth Flood for the desktop holds the Wi-Fi radio, so an app that pauses Wi-Fi or the web desktop is refused
+  ("Stop Deauth Flood first.") for the few seconds it takes, although it also pauses scans. No app does that today.
 - `build_host_program.py` ends at once on SIGTERM and leaves its compilers running for a moment. On Ctrl-C it waits for them.
 
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is

@@ -2,6 +2,7 @@
 import { api, events, onUnpaired, ApiError } from './api.js';
 import { h, icon, toast, dialog } from './ui.js';
 import { searchFiles, searchSettings } from './search.js';
+import { showLink } from './link.js';
 
 // Per-app help: one shared source (/help.txt, also read by the on-device Help app) so the two cannot drift.
 let helpMap = null;
@@ -243,7 +244,7 @@ function startDesktop() {
   dockTasksEl = tasks;
   const dock = h('footer', { class: 'dock' }, appsBtn, tasks);
 
-  barEls = { linkDot, sdStat, netStat, batStat, clock, desk, appsBtn };
+  barEls = { sdStat, netStat, batStat, clock, desk, appsBtn };
   desk.append(launcher);
   root.replaceChildren(h('div', { class: 'shell' }, bar, desk, dock));
   updateLaunchpad();
@@ -253,7 +254,7 @@ function startDesktop() {
 
   refreshDevice();
   events.start();
-  teardown.push(events.onStatus(onLinkStatus));
+  teardown.push(showLink({ desk, dot: linkDot, note: pushNote }));
   teardown.push(events.on('battery', (d) => { if (state.device) { state.device.battery = d; renderBar(); } }));
   teardown.push(events.on('sd.changed', (d) => {
     if (state.device) { state.device.sd = { present: d.present, mounted: d.mounted }; renderBar(); }
@@ -261,7 +262,6 @@ function startDesktop() {
   }));
   teardown.push(events.on('net', (d) => { if (state.device) { state.device.net = { ...state.device.net, ...d }; renderBar(); } }));
   teardown.push(events.on('notify', (d) => pushNote(d.title || 'Notification', d.text || d.body || '')));
-  teardown.push(events.on('system.wifi.pausing', onWifiPausing));
   teardown.push(events.on('hello', () => refreshDevice()));
   teardown.push(events.on('theme', (t) => { applyTheme(t); if (state.device) state.device.theme = t; }));
   const clockTimer = setInterval(renderClock, 1000);
@@ -467,38 +467,6 @@ function renderClock() {
   barEls.clock.textContent = local.toISOString().slice(11, 16);
   barEls.clock.title = t.synced ? 'Time on the watch' : 'The watch clock is not set (Settings › Time)';
   barEls.clock.classList.toggle('warn', !t.synced);
-}
-
-let linkBanner = null;
-let closedSince = 0;
-let wifiPausedFor = '';       // the watch app Wi-Fi paused for (system.wifi.pausing), until back
-// A Bluetooth app on the watch pauses Wi-Fi: the watch says so just before the link goes down.
-function onWifiPausing(d) {
-  wifiPausedFor = d?.app || d?.by || 'an app';
-  pushNote('Wi-Fi paused', `${wifiPausedFor} on the watch needs Bluetooth, so its Wi-Fi is off. The desktop reconnects when it closes.`, 'warn');
-}
-function onLinkStatus(s) {
-  if (!barEls) return;
-  barEls.linkDot.className = `link-dot ${s === 'open' ? 'on' : s === 'connecting' ? '' : 'off'}`;
-  if (linkBanner) { linkBanner.remove(); linkBanner = null; }
-  if (s === 'seat-lost') {
-    pushNote('Desktop moved', 'The desktop was opened in another tab or browser.', 'warn');
-    linkBanner = h('div', { class: 'banner' }, h('span', {}, 'The desktop is open in another tab or browser.'),
-      h('button', { class: 'btn primary', onclick: () => events.reconnect() }, 'Use here'));
-    barEls.desk.append(linkBanner);
-  } else if (s === 'closed') {
-    closedSince = closedSince || Date.now();
-    setTimeout(() => {
-      if (events.status === 'closed' && Date.now() - closedSince >= 3000 && !linkBanner && barEls) {
-        const why = wifiPausedFor ? `Wi-Fi is paused while ${wifiPausedFor} is open on the watch. Reconnecting when it closes…` : 'Reconnecting to the watch…';
-        linkBanner = h('div', { class: 'banner' }, h('span', {}, why));
-        barEls.desk.append(linkBanner);
-      }
-    }, 3100);
-  } else if (s === 'open') {
-    closedSince = 0;
-    wifiPausedFor = '';
-  }
 }
 
 // ---------------------------------------------------------------- windows

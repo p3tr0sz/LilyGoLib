@@ -28,6 +28,12 @@ void DesktopScan::finish(std::vector<DesktopDevice> &&found, long long now)
     result_.is_scanning = false;
 }
 
+void DesktopScan::give_up()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    result_.is_scanning = false;
+}
+
 std::string DesktopScan::report() const
 {
     std::lock_guard<std::mutex> lock(mutex_);

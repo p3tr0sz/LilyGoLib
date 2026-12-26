@@ -10,6 +10,22 @@
 namespace {
 
 typedef std::chrono::steady_clock Clock;
+using std::chrono::milliseconds;
+
+constexpr milliseconds LOOK_EVERY(100);
+
+/* Waits in short steps, to ask in between. false: the limit passed first, or it has to end. */
+template <typename WaitUpTo>
+bool wait_unless_it_has_to_end(milliseconds limit, const HasToEnd &has_to_end, WaitUpTo wait_up_to)
+{
+    const Clock::time_point give_up = Clock::now() + limit;
+    while (!has_to_end || !has_to_end()) {
+        const auto left = std::chrono::ceil<milliseconds>(give_up - Clock::now());
+        if (wait_up_to(std::clamp(left, milliseconds(0), LOOK_EVERY))) return true;
+        if (left <= LOOK_EVERY) return false;
+    }
+    return false;
+}
 
 /* `found` has its memory before the scan starts: the Bluetooth task must not run out of it. */
 class Collector final : public BluetoothScanListener {
@@ -30,14 +46,20 @@ public:
         changed_.notify_all();
     }
 
-    /* false: Bluetooth was lost, or the end never came. */
-    bool wait(std::chrono::milliseconds limit)
+    /* false: Bluetooth was lost, the end never came, or the scan has to end. */
+    bool wait(milliseconds limit, const HasToEnd &has_to_end)
     {
-        std::unique_lock<std::mutex> lock(mutex_);
-        return steady_wait(changed_, lock, limit, [this] { return has_ended_; }) && how_ != ScanEnd::BluetoothLost;
+        return wait_unless_it_has_to_end(limit, has_to_end, [this](milliseconds step) { return has_ended_within(step); }) &&
+               how_ != ScanEnd::BluetoothLost;
     }
 
 private:
+    bool has_ended_within(milliseconds limit)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return steady_wait(changed_, lock, limit, [this] { return has_ended_; });
+    }
+
     StoredReport *place_for(const BluetoothReport &report)
     {
         const auto known = std::find_if(found_.begin(), found_.end(), [&](const StoredReport &stored) {
@@ -77,28 +99,30 @@ bool has_room(std::vector<StoredReport> &found, size_t devices)
     }
 }
 
-/* Waits for its turn. */
-ScanStart start_when_free(BluetoothScanner &scanner, const BluetoothScanSettings &settings,
-                          BluetoothScanListener &listener, std::chrono::milliseconds limit)
+/* Waits for its turn. false: it did not start. */
+bool start_when_free(BluetoothScanner &scanner, const BluetoothScanSettings &settings, BluetoothScanListener &listener,
+                     milliseconds limit, const HasToEnd &has_to_end)
 {
     const Clock::time_point give_up = Clock::now() + limit;
-    for (;;) {
+    while (!has_to_end || !has_to_end()) {
         const ScanStart result = scanner.start(settings, listener);
-        if (result != ScanStart::Busy) return result;
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(give_up - Clock::now());
-        if (left.count() <= 0 || !scanner.wait_until_free(left)) return ScanStart::Busy;
+        if (result != ScanStart::Busy) return result == ScanStart::Started;
+        const auto left = std::chrono::duration_cast<milliseconds>(give_up - Clock::now());
+        const auto is_free = [&](milliseconds step) { return scanner.wait_until_free(step); };
+        if (left.count() <= 0 || !wait_unless_it_has_to_end(left, has_to_end, is_free)) return false;
     }
+    return false;
 }
 
 }   // namespace
 
 bool scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings, std::vector<StoredReport> &found,
-                   const ScanWaits &waits)
+                   const ScanWaits &waits, const HasToEnd &has_to_end)
 {
     if (!has_room(found, settings.most_devices)) return false;
     Collector collector(found);
-    if (start_when_free(scanner, settings, collector, waits.for_the_scanner) != ScanStart::Started) return false;
-    const bool has_ended = collector.wait(std::chrono::milliseconds(settings.duration_ms) + waits.past_the_end);
+    if (!start_when_free(scanner, settings, collector, waits.for_the_scanner, has_to_end)) return false;
+    const bool has_ended = collector.wait(milliseconds(settings.duration_ms) + waits.past_the_end, has_to_end);
     scanner.stop(collector);
     return has_ended;
 }

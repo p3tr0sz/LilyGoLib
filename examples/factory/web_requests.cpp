@@ -49,14 +49,18 @@ UncutRequest::~UncutRequest()
     s_uncut--;
 }
 
+bool web_requests_may_end(resource_error_t *error)
+{
+    if (s_uncut == 0) return true;
+    resource_error_set(error, "%s", s_uncut_because.load());
+    return false;
+}
+
 bool web_requests_end(resource_error_t *error)
 {
     if (s_have_ended) return true;
     s_times.clear();
-    if (s_uncut > 0) {
-        resource_error_set(error, "%s", s_uncut_because.load());
-        return false;
-    }
+    if (!web_requests_may_end(error)) return false;
     const WaitForServer wait;
     s_have_ended = s_times.measure("requests", [] { return s_requests.pause({ REQUESTS_TO_FINISH, CUT_REQUESTS_TO_END }); });
     if (!s_have_ended) resource_error_set(error, "The web desktop is busy. Try again.");

@@ -102,7 +102,7 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `res_counted.{h,cpp}` | A shared resource: brings it up for the first holder, down after the last | yes |
 | `res_chain.{h,cpp}` | Acquires a NULL-terminated list in order, rolls back in reverse on failure | yes |
 | `app_lease.{h,cpp}` | The open app's chain: taken at launch, returned at `menu_show` | yes |
-| `res_gate.{h,cpp}` | Runs a resource while someone wants it and nobody holds it quiet | yes |
+| `res_gate.{h,cpp}` | Runs a resource while someone wants it and nobody holds it quiet. If it does not start, it is tried again every 5 s | yes |
 | `coex_wifi_yields.{h,cpp}` | Coexistence policy: Bluetooth quiets the Wi-Fi gate | yes (owner query injected) |
 | `worker_state.{h,cpp}` | On-demand worker: spawn on request, exit after idle, race-free | yes |
 | `background_jobs.{h,cpp}` | Jobs on a capped number of worker tasks: past the cap they wait, a failed start is retried, none is dropped | yes |
@@ -114,7 +114,7 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `res_bluetooth.cpp` | `res_ble_stack` (counted `ble_guard`) and `res_bluetooth` (chain: coex + stack) | no |
 | `res_wifi.cpp` | The Wi-Fi gate and its runner chain: driver, rejoin, web link | no |
 | `res_nfc.cpp` | `res_nfc` (counted: power on / `hw_stop_nfc`) | no |
-| `audio_worker.cpp` | `app/play` started by its first request, exits after 10 s idle | no |
+| `audio_worker.cpp` | `app/play` started by its first request, exits after 10 s idle, or at once for a pause of the audio | no |
 | `res_sim.cpp` | Simulator fakes for the concrete resources, plus `/api/_dev/resources` | no (POSIX) |
 
 ```c
@@ -146,8 +146,13 @@ static const resource_t *const bt_parts[] = { &coex_wifi_yields, &res_ble_stack,
 const resource_t res_bluetooth = { "Bluetooth", res_chain_acquire, res_chain_release, (void *)bt_parts };
 ```
 - `res_wifi` is `require` on `wifi_gate`. The gate's runner is the chain `{ wifi_driver
-  (WiFi.mode STA / OFF), wifi_rejoin (hw_wifi_autoconnect when the user wants Wi-Fi), web_link
-  (web_server_link_up/down) }`.
+  (WiFi.mode STA / OFF), wifi_rejoin (hw_wifi_autoconnect when the user wants Wi-Fi), a want on
+  `web_link_gate` }`.
+- An app that wants services to rest while it is open puts a `PausedServices` first in its list
+  (`paused_services`): background scans, audio, the web desktop, Wi-Fi.
+- `web_link_gate` runs the link of the web desktop (web_server_link_up/down) while Wi-Fi runs and no
+  open app pauses the desktop alone. A server that does not start leaves Wi-Fi up; both gates are
+  tried again every 5 s while they are wanted.
 - The web desktop holds a soft `want` while it runs. The quick-settings toggle holds a soft `want`
   while it is on.
 - `web_server_link_down/up` is new in `web_core.cpp`. It stops and starts the transport, mDNS and
@@ -183,8 +188,9 @@ called.
 
 The policy is one resource: `coex_wifi_yields`. Its acquire refuses while a Wi-Fi tool claim is
 held (an injected `const char *(*wifi_tool_owner)(void)` gives the reason). Otherwise it calls
-`res_gate_hush(&wifi_gate, "Bluetooth")`. Its release calls unhush. Before the link goes down,
-`web_link` publishes `system.wifi.pausing {app}`, so the desktop can say why it went offline.
+`res_gate_hush(&wifi_gate, "Bluetooth")`. Its release calls unhush. Before the open requests end and
+the link goes down it publishes `system.wifi.pausing {by, app}`, so the desktop can say why it went
+offline (`announced_pause`; an app that pauses Wi-Fi or the desktop takes the same steps).
 Changing the policy means editing one line of `bt_parts`.
 
 - **A. Wi-Fi yields to Bluetooth (recommended).** While a watch app holds Bluetooth, the Wi-Fi

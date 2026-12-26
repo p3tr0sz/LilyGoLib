@@ -33,6 +33,7 @@ worker_request_result_t worker_request(worker_state_t *worker, const void *messa
     const worker_platform_t *platform = worker->platform;
     held_lock lock(platform);
 
+    if (worker->paused) return WORKER_PAUSED;
     worker_request_result_t result = WORKER_POSTED;
     if (!worker->running) {
         if (!platform->start_task(platform->context)) return WORKER_START_FAILED;
@@ -64,6 +65,31 @@ bool worker_idle_exit(worker_state_t *worker)
     held_lock lock(platform);
 
     if (platform->queued(platform->context) > 0) return false;   /* it came while we decided */
+    worker->running = false;
+    return true;
+}
+
+void worker_pause(worker_state_t *worker, const void *wake_up)
+{
+    const worker_platform_t *platform = worker->platform;
+    held_lock lock(platform);
+    worker->paused = true;
+    platform->drop_queued(platform->context);
+    if (worker->running) platform->post(platform->context, wake_up);
+}
+
+void worker_resume(worker_state_t *worker)
+{
+    held_lock lock(worker->platform);
+    worker->paused = false;
+}
+
+bool worker_has_to_leave(worker_state_t *worker)
+{
+    const worker_platform_t *platform = worker->platform;
+    held_lock lock(platform);
+    if (!worker->paused) return false;
+    platform->drop_queued(platform->context);
     worker->running = false;
     return true;
 }

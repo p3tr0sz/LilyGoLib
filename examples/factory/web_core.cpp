@@ -1255,11 +1255,17 @@ static uint16_t server_port(void)
 #endif
 }
 
+/* It is tried every few seconds until it works (web_link_gate.h): the log says once that it did not. */
 static bool start_transport(uint16_t port)
 {
+    static bool is_failure_logged = false;
     web_requests_allow();
-    if (web_transport_start(port)) return true;
-    web_plat_log("[web] server did not start on port %u", (unsigned)port);
+    if (web_transport_start(port)) {
+        is_failure_logged = false;
+        return true;
+    }
+    if (!is_failure_logged) web_plat_log("[web] server did not start on port %u", (unsigned)port);
+    is_failure_logged = true;
     return false;
 }
 
@@ -1325,13 +1331,20 @@ void web_server_link_down(void)
     if (s_link_down) return;
     s_link_down = true;
     if (!s_running) return;
-    /* Whoever pauses the link has asked before, and the requests have ended then. But Wi-Fi also stops when nobody wants
-     * it any more, and nobody can refuse that: a server that does not stop goes on without it, and has it again when the
-     * link comes back. */
+    /* Before a pause the server has stopped already (web_server_try_link_down). But Wi-Fi also stops when nobody wants it
+     * any more, and nobody can refuse that: a server that does not stop goes on without it, and has it again when the link
+     * comes back. */
     resource_error_t why;
     if (!stop_transport(&why)) web_plat_log("[web] the server runs on without a network: %s", why.message);
     web_plat_net_stop();                /* the watch's own access point */
     web_plat_log("[web] network link down");
+}
+
+bool web_server_try_link_down(resource_error_t *error)
+{
+    if (s_running && !s_link_down && !stop_transport(error)) return false;
+    web_server_link_down();
+    return true;
 }
 
 bool web_server_link_up(void)

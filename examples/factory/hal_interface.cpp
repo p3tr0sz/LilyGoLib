@@ -3858,11 +3858,7 @@ void hw_set_play_stop()
 #ifdef ARDUINO
     xEventGroupClearBits(playerEvent, PLAYER_PLAY);
     xEventGroupSetBits(playerEvent, PLAYER_END);
-    uint32_t started = millis();
-    while (hw_player_is_busy() && millis() - started < AUDIO_STOP_WAIT_TIMEOUT_MS) {
-        delay(2);
-    }
-    if (hw_player_is_busy()) {
+    if (!audio_worker_wait_until_done(AUDIO_STOP_WAIT_TIMEOUT_MS)) {
         LILYGO_LOG_W("Audio stop is still pending");
     }
 #endif

@@ -2,8 +2,8 @@
 /**
  * @file  lifecycle_test_resource_gate.cpp
  * @brief Host tests for resource_gate wants and requirements: the runner runs while the gate is
- *        held, a start failure changes nothing, and each kind also works as a resource.
- *        Hushes: lifecycle_test_resource_gate_hush.cpp.
+ *        held, a start failure fails a requirement and leaves a want waiting, and each kind also works as a
+ *        resource. Hushes: lifecycle_test_resource_gate_hush.cpp, retry: lifecycle_test_resource_gate_retry.cpp.
  */
 #include "host_test.h"
 #include "lifecycle_test_gate_fixture.h"
@@ -55,20 +55,32 @@ TEST(require_runs_it_while_held)
     EXPECT_EQ(f.gate.required, 0);
 }
 
-TEST(a_runner_start_failure_leaves_the_counts_unchanged_and_says_why)
+TEST(a_requirement_that_cannot_start_the_runner_is_not_counted_and_says_why)
 {
     gated_fake f;
     f.runner.refuse = true;
     f.runner.refusal = "Not enough memory for Wi-Fi (12 KB free).";
-    EXPECT_FALSE(resource_gate_want(&f.gate, &f.error));
-    EXPECT_STREQ(f.error.message, "Not enough memory for Wi-Fi (12 KB free).");
     EXPECT_FALSE(resource_gate_require(&f.gate, &f.error));
     EXPECT_STREQ(f.error.message, "Not enough memory for Wi-Fi (12 KB free).");
-    EXPECT_EQ(f.gate.wanted, 0);
     EXPECT_EQ(f.gate.required, 0);
     EXPECT_FALSE(resource_gate_running(&f.gate));
-    resource_gate_unwant(&f.gate);                       /* nothing is held to give back */
-    EXPECT_STREQ(fake_calls(), "!R !R");
+    resource_gate_unrequire(&f.gate);                    /* nothing is held to give back */
+    EXPECT_STREQ(fake_calls(), "!R");
+    EXPECT_STREQ(test_platform_log(), "");               /* the caller has the reason */
+}
+
+TEST(a_want_that_cannot_start_the_runner_waits)
+{
+    gated_fake f;
+    f.runner.refuse = true;
+    f.runner.refusal = "Not enough memory.";
+    EXPECT_TRUE(resource_gate_want(&f.gate, &f.error));
+    EXPECT_STREQ(f.error.message, "");
+    EXPECT_EQ(f.gate.wanted, 1);
+    EXPECT_FALSE(resource_gate_running(&f.gate));
+    EXPECT_STREQ(test_platform_log(), "R stayed off: Not enough memory.\n");
+    resource_gate_unwant(&f.gate);
+    EXPECT_STREQ(fake_calls(), "!R");                    /* what never ran is not stopped */
 }
 
 TEST(a_runner_that_fails_silently_couldnt_start)
@@ -76,9 +88,11 @@ TEST(a_runner_that_fails_silently_couldnt_start)
     gated_fake f;
     f.runner.refuse = true;                              /* no refusal message */
     resource_error_set(&f.error, "left over");
-    EXPECT_FALSE(resource_gate_want(&f.gate, &f.error));
+    EXPECT_FALSE(resource_gate_require(&f.gate, &f.error));
     EXPECT_STREQ(f.error.message, "R couldn't start.");
-    EXPECT_FALSE(resource_gate_want(&f.gate, nullptr));  /* a NULL error is allowed */
+    EXPECT_FALSE(resource_gate_require(&f.gate, nullptr));   /* a NULL error is allowed */
+    EXPECT_TRUE(resource_gate_want(&f.gate, nullptr));
+    EXPECT_STREQ(test_platform_log(), "R stayed off: R couldn't start.\n");
 }
 
 TEST(counts_never_wrap)

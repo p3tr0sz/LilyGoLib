@@ -143,8 +143,10 @@ TEST(a_runner_that_cant_come_back_after_unhush_keeps_the_wants_waiting)
     EXPECT_EQ(f.gate.wanted, 1);
     EXPECT_STREQ(test_platform_log(), "Wi-Fi stayed off after Bluetooth: Not enough memory for the web server.\n");
     f.runner.refuse = false;
-    EXPECT_TRUE(resource_gate_want(&f.gate, &f.error));     /* the next want tries again */
+    EXPECT_TRUE(resource_gate_want(&f.gate, &f.error));     /* a new want does not wait for the retry */
     EXPECT_STREQ(fake_calls(), "+Wi-Fi -Wi-Fi !Wi-Fi +Wi-Fi");
+    EXPECT_STREQ(test_platform_log(), "Wi-Fi stayed off after Bluetooth: Not enough memory for the web server.\n"
+                                      "Wi-Fi is back.\n");
     EXPECT_EQ(f.gate.wanted, 2);
 }
 

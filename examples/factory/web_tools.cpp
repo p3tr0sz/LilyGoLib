@@ -12,6 +12,7 @@
 #include "ui_define.h"
 #include "core/app/app_past_names.h"
 #include "lifecycle/open_app_lease.h"
+#include "services/background_scans/background_scans.h"
 #include "shell/app_catalog.h"
 #include <lvgl.h>
 #include <string.h>
@@ -98,6 +99,7 @@ bool web_tools_handle(web_req_t *r)
     }
     if (web_lifecycle_dev_handle(r)) return true;
     if (web_sample_app_dev_handle(r)) return true;
+    if (web_pauses_dev_handle(r)) return true;
     if (web_parts_dev_handle(r)) return true;
     if (web_memory_dev_handle(r)) return true;
 #endif
@@ -206,13 +208,16 @@ const char *tools_holder(const char *const *ids)
 }
 
 /* `app` is the name the watch shows. */
+static std::string close_the_app(const std::string &app)
+{
+    return "Close " + app + " on the watch to use it here";
+}
+
 static void answer_close_the_app(web_req_t *r, const std::string &app)
 {
     std::string extra = "\"app\":";
     web_json_str(extra, app.c_str());
-    char msg[96];
-    snprintf(msg, sizeof(msg), "Close %s on the watch to use it here", app.c_str());
-    web_resp_error(r, 503, "busy", msg, extra.c_str());
+    web_resp_error(r, 503, "busy", close_the_app(app).c_str(), extra.c_str());
 }
 
 bool tools_busy(web_req_t *r, const char *const *ids)
@@ -220,6 +225,29 @@ bool tools_busy(web_req_t *r, const char *const *ids)
     if (!tools_holder(ids)) return false;
     answer_close_the_app(r, tools_current_app());
     return true;
+}
+
+/* UI thread, which writes the name. Known from the moment the app starts to open, unlike tools_current_app(). */
+static std::string app_that_pauses_scans(void)
+{
+    return background_scans_are_paused() ? open_app_lease_app() : "";
+}
+
+bool tools_scans_paused(web_req_t *r)
+{
+    if (!background_scans_are_paused()) return false;
+    std::string app;
+    if (!tools_on_ui(r, [&] { app = app_that_pauses_scans(); })) return true;
+    if (app.empty()) return false;                  /* it was refused meanwhile, or has closed */
+    answer_close_the_app(r, app);
+    return true;
+}
+
+std::string tools_scan_pause_reason(void)
+{
+    std::string app;
+    if (background_scans_are_paused()) web_ui_call([&] { app = app_that_pauses_scans(); });
+    return app.empty() ? "" : close_the_app(app);
 }
 
 bool tools_part_is_free(const OneOwnerPart &part, tools_part_refusal_t *refusal)

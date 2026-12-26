@@ -12,6 +12,8 @@
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
+import { testPauses } from './web_api_test_pauses.mjs';
+import { testQuietApp } from './web_api_test_quiet_app.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 import { blocksAtRest } from './left_behind.mjs';
 import { addressFrom } from './watch_address.mjs';
@@ -1478,6 +1480,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     { blocksAfterOne, blocksAfter });
   await testAppMemory({ call, check, waitFor });
   await testParts({ call, check, waitFor, closeApp, download, folder: `${T}-parts` });
+  await testPauses({ call, check, waitFor, closeApp });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is
@@ -1680,6 +1683,7 @@ if (DEV && (await call('POST', '/api/_dev/network', {})).status === 400) {
     await call('POST', '/api/automation/delete', { id: LINK_RULE });
   }
   await testServerStop({ base: BASE, cookie, call, check, folder: `${T}-stop` });
+  await testQuietApp({ base: BASE, cookie, call, check, waitFor, folder: `${T}-quiet` });
 } else if (DEV) {
   console.log('network link: /api/_dev/network absent (mock) — skipped');
 }

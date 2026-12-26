@@ -24,7 +24,7 @@
 
 #ifdef ARDUINO
 
-#include "../../hal_interface.h"   /* audio_params_t */
+#include "hal_interface.h"         /* audio_params_t */
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/queue.h>
@@ -38,8 +38,8 @@ void audio_worker_init(QueueHandle_t requests, TaskFunction_t player_task);
  * nothing plays, as when the player is busy. */
 bool audio_worker_send(const audio_params_t *request);
 
-/* The player task: waits up to 10 s for a request, which stays in the queue. false: none came; the
- * task's next and last call is audio_worker_exit(). */
+/* The player task: waits up to 10 s for a request, which stays in the queue. false: none came, or audio is
+ * paused; the task's next and last call is audio_worker_exit(). */
 bool audio_worker_wait(void);
 
 /* The player task: takes the request. false: somebody has emptied the queue since. */
@@ -55,10 +55,19 @@ void audio_worker_exit(void);
  * the caller resets the player's event bits. The next request starts a new task. */
 void audio_worker_stop(void);
 
+/* Refuses every sound until audio_worker_resume() and tells the player task to leave once it has nothing to play. The
+ * caller stops what plays now and waits until audio_worker_running() says false. */
+void audio_worker_pause(void);
+void audio_worker_resume(void);
+
 /* A player task exists: playing, or waiting for its next request. */
 bool audio_worker_running(void);
 
 /* It has taken a request and is not done with it, also while it still opens the file. */
 bool audio_worker_is_working(void);
+
+/* After a stop: waits until it is done with its request. false: it still works after `limit_ms`. UI thread, with the
+ * board lock held: the lock is given back meanwhile, as the player closes the sound chip with it. */
+bool audio_worker_wait_until_done(uint32_t limit_ms);
 
 #endif /* ARDUINO */

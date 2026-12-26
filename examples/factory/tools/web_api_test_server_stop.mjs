@@ -3,7 +3,8 @@
 // the UI thread, and the watch restarts after 20 s; here the simulator would never answer again.
 import http from 'node:http';
 
-const FILE_BYTES = 8 * 1024 * 1024, PIECE = 64 * 1024, DOWN_MS = 300, STEADY = 1024 * 1024;     // bytes a second: slower than the test
+export const FILE_BYTES = 8 * 1024 * 1024, PIECE = 64 * 1024;
+const DOWN_MS = 300, STEADY = 1024 * 1024;      // bytes a second: slower than the test
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export async function testServerStop({ base, cookie, call, check, folder }) {
@@ -46,7 +47,7 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
   await call('DELETE', `/api/files?path=${encodeURIComponent(folder)}&recursive=1`);
 }
 
-function openRequest(base, method, path, headers, onAnswer) {
+export function openRequest(base, method, path, headers, onAnswer) {
   let end;
   const ended = new Promise((done) => { end = done; });
   const request = http.request(base + path, { method, headers, agent: false }, (answer) => {
@@ -73,17 +74,19 @@ async function listen(url, cookie) {
   return { got: (topic) => within3s(() => topics.includes(topic)), wasClosed: () => within3s(() => isClosed), close: () => socket.close() };
 }
 
-// Reads steadily, so that the server is always about to read the next piece of the file.
-async function testDownload({ check, open, url, big, linkWentDownAndUp }) {
-  const get = open('GET', url(big), {}, (answer) => {
-    const start = Date.now();
-    let bytes = 0;
-    answer.on('data', (data) => {
-      bytes += data.length;
-      const ahead = bytes / STEADY * 1000 - (Date.now() - start);
-      if (ahead > 0) { answer.pause(); setTimeout(() => answer.resume(), ahead); }
-    });
+// The server is always about to read the next piece of the file.
+export function readSteadily(answer) {
+  const start = Date.now();
+  let bytes = 0;
+  answer.on('data', (data) => {
+    bytes += data.length;
+    const ahead = bytes / STEADY * 1000 - (Date.now() - start);
+    if (ahead > 0) { answer.pause(); setTimeout(() => answer.resume(), ahead); }
   });
+}
+
+async function testDownload({ check, open, url, big, linkWentDownAndUp }) {
+  const get = open('GET', url(big), {}, readSteadily);
   get.end();
   await pause(100);
   const isBack = await linkWentDownAndUp();
@@ -172,13 +175,16 @@ async function testFirmwareUpdate({ check, open, linkStaysUp, linkWentDownAndUp 
 }
 
 // As when its thread does not let go of a connection. Nothing known makes it do that (web_server_stop.h).
-async function testServerThatDoesNotStop({ call, check, count, events, lines, small, url, linkWentDownAndUp }) {
+async function testServerThatDoesNotStop({ call, check, count, events, lines, small, url, linkStaysUp, linkWentDownAndUp }) {
   const times = async (how) => (await lines()).filter((line) => how.test(line)).length;
   const RUNS_ON = '[web] the server runs on without a network: The web desktop does not stop. Try again.';
-  const before = await count(RUNS_ON), desktop = await events();
+  const before = await count(RUNS_ON);
+  await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
+  check('a server that does not stop keeps the link up when it is asked', await linkStaysUp('The web desktop does not stop. Try again.'));
+  const desktop = await events();
   await call('POST', '/api/_dev/refuse', { resource: 'Web server' });
   check('a server that does not stop runs on, and the log says so', await linkWentDownAndUp({ unasked: true }) && await count(RUNS_ON) === before + 1);
-  check('...and how long each part took', await times(/^\[web\] the server did not stop after \d+ ms: requests \d+, server \d+ \(limit\)$/) === 1);
+  check('...and how long each part took', await times(/^\[web\] the server did not stop after \d+ ms: requests \d+, server \d+ \(limit\)$/) === 2);
   check('...it has lost its connections', await desktop.wasClosed());
   const again = await events();
   await call('PUT', url(small), 'new', { raw: true });

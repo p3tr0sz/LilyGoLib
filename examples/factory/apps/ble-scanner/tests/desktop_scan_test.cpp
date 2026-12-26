@@ -46,6 +46,18 @@ TEST(ble_desktop_scan_keeps_the_last_result_while_it_scans_again)
     EXPECT_TRUE(says(scan, "\"ts\":200,\"devices\":[]"));
 }
 
+TEST(ble_desktop_scan_that_gives_up_keeps_the_last_result)
+{
+    DesktopScan scan;
+    scan.begin(5);
+    scan.finish({ device("before", -40) }, 100);
+    scan.begin(5);
+    scan.give_up();
+    EXPECT_TRUE(says(scan, "\"scanning\":false,\"ts\":100"));
+    EXPECT_TRUE(says(scan, "before"));
+    EXPECT_TRUE(scan.begin(5));
+}
+
 TEST(ble_desktop_scan_runs_once_for_two_tasks_while_a_third_reads)
 {
     DesktopScan scan;

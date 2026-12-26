@@ -257,6 +257,7 @@ void loop()
 #endif
     hw_wifi_poll();
     wifi_station_keep(millis());
+    wifi_retry(millis());
     hw_steps_poll();
     memory_tracking::poll(millis());
     board_lock_give();

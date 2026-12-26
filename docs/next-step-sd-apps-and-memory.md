@@ -484,9 +484,9 @@ Then the resource rules:
      for 2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`. When the server has let go,
      mDNS and `httpd_stop()` come on top. They have no limit. `httpd_stop()` has nothing left to wait for by then; how
      long mDNS takes was never measured. The log shows both.
-   - When a Bluetooth app opens, the server can refuse it only for its requests, before anything has changed. If its task
-     does not let go after that, Wi-Fi is already on its way down: the app opens, no notice comes, only the log says
-     "[web] the server runs on without a network", and the server's RAM stays taken while the app is open.
+   - When a Bluetooth app opens, or one that pauses the web desktop, the server stops before Wi-Fi goes down, so it can
+     still refuse, for a request and for its own task: the app does not open, a notice says why, and what was paused before
+     comes back. Only the browsers have lost their connections; they connect again by themselves.
    - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
      server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
      held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By
@@ -499,6 +499,57 @@ Then the resource rules:
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
      Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
      Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
+
+   *What does not come back is tried again.* Wi-Fi that did not start after a pause, for lack of memory for example,
+   stayed off until the next switch. Now the main loop tries again every 5 s, and stops when it runs, when nobody
+   wants it any more, or at the next pause. `/api/logs` has one line for the failure and one for the return.
+
+   *Background scans* (`services/background_scans/`) are the scans of the desktop, its channel list, the target list of
+   Deauth Flood, Sentinel and Wardrive. Each asks before it starts, and looks every 100 ms whether it has to end, a
+   Bluetooth scan also while it waits for its turn. The task that scans ends its own scan; the UI task only waits, for
+   half a second at most, and then the app is refused: "A scan for the web desktop is running. Try again." What the scan
+   had heard so far is dropped, and the desktop keeps its last result. Two limits:
+
+   - A Bluetooth chip that does not answer takes about 3 s to end a scan, so the app is refused then and can be opened
+     once the scan has ended. How long Bluetooth takes to shut down on the watch after a scan was never measured. The
+     pause waits for that too: at more than about 400 ms the first try is refused.
+   - Wardrive, Deauth Flood and Sentinel scan through the same worker when they are open on the watch. If they paused the
+     background scans they would stop their own, so they must not declare it as it is.
+
+   *Audio* means sound. It is no running service but a task that comes with a sound and goes after 10 s of silence, so a
+   pause takes the speaker, ends what plays, refuses new sounds and waits until the task with its 16 KB stack is gone,
+   also 20 ms when none runs, as it may be on its way out.
+   Nothing plays on by itself afterwards. Recordings of the desktop go on: a recording is worth more, as decided on
+   2026-12-25. Alarms only vibrate, so they are not affected.
+
+   *Web desktop* means its connection: the server with its task, mDNS and the watch's own access point. Tools, automation
+   rules, the PIN and the paired browsers stay, and Wi-Fi stays for the app. *Wi-Fi* takes the desktop with it. Both
+   pauses ask first (a Wi-Fi tool holds the radio, for example Evil Portal, whose page needs the server; a firmware
+   update is written), then tell the desktop
+   (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, stop its server, which can still refuse, and
+   only then turn anything else off. A server that does
+   not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back
+   within about 5 s after it has closed (`web/js/link.js`, `web/js/api.js`).
+
+   *How an app asks for it* (`lifecycle/paused_services.h`): as the first entry of its list of resources.
+
+       static constexpr PausedServices quiet(Service::WebDesktop | Service::BackgroundScans);
+       const app_resource_t *const scanner_app_resources[] = { &quiet.while_open, &bluetooth_resource, NULL };
+
+   The order is fixed: scans, audio, web desktop, Wi-Fi, and back in reverse, because each uses only those after it. All
+   questions come before the first pause. When one refuses, the app does not open and what was paused comes back. Wi-Fi
+   goes off and on between two such apps, as it does between two Bluetooth apps. `paused_services_problem()` finds a list
+   that pauses what the app uses itself, or a pause that is not first; the API test asks it about every app of the
+   simulator, because only a whole firmware has all the lists.
+
+   *Which apps should use it* is not decided. No app does today. To suggest to the user:
+
+   | Apps | Pause | Why |
+   |---|---|---|
+   | BLE Scanner, BLE HID | background scans | a desktop scan and the app share one scanner of the Bluetooth stack |
+   | WiFi, WiFi Analyzer | background scans | both use the one Wi-Fi scan of the radio |
+   | Wardrive, Deauth Flood, Sentinel | background scans, once their own scans are told from those of the desktop | the same |
+   | NES, LoRaWAN, Recorder | web desktop, for its memory | only if numbers from the watch show the need |
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

@@ -18,6 +18,7 @@
 #include <mutex>
 #include <random>
 #include <thread>
+#include <vector>
 
 namespace {
 
@@ -54,6 +55,7 @@ void worker_task(threaded_worker *t)
 {
     int message = 0;
     for (;;) {
+        if (worker_has_to_leave(&t->worker)) break;
         if (t->wait_for_a_message()) {
             if (!worker_take(&t->worker, &message)) continue;
             t->taken++;
@@ -166,6 +168,41 @@ TEST(no_request_is_lost_while_workers_come_and_go)
     EXPECT_EQ(t.exits.load(), t.starts.load());          /* every worker left by itself */
     EXPECT_EQ(t.deletes.load(), 0);
     EXPECT_TRUE(t.queue.empty());
+}
+
+TEST(no_worker_runs_during_a_pause_while_others_make_requests)
+{
+    threaded_worker t;
+    std::atomic<int> refused{0};
+    std::atomic<bool> stop{false};
+    std::vector<std::thread> producers;
+    for (unsigned seed = 1; seed <= 2; seed++) {
+        producers.emplace_back([&t, &refused, &stop, seed] {
+            std::minstd_rand random(seed);
+            for (int message = 0; !stop; message++) {
+                if (worker_request(&t.worker, &message) == WORKER_PAUSED) refused++;
+                std::this_thread::sleep_for(std::chrono::microseconds(random() % 100));
+            }
+        });
+    }
+    const int wake_up = -1;
+    for (int round = 0; round < 100; round++) {
+        worker_pause(&t.worker, &wake_up);
+        while (worker_running(&t.worker)) std::this_thread::yield();
+        const int starts = t.starts;
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+        EXPECT_EQ(t.starts.load(), starts);
+        EXPECT_FALSE(worker_running(&t.worker));
+        EXPECT_TRUE(t.queue.empty());
+        worker_resume(&t.worker);
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+    }
+    stop = true;
+    for (auto &producer : producers) producer.join();
+    if (t.task.joinable()) t.task.join();
+    EXPECT_TRUE(refused > 0);
+    EXPECT_TRUE(t.starts > 1);                  /* it plays again after a pause */
+    EXPECT_EQ(t.exits.load(), t.starts.load());
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

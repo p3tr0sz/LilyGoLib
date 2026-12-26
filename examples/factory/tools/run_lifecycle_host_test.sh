@@ -21,7 +21,7 @@ OUT="$BUILD/test"
 WEB_BLOCKS=( "$ROOT"/web_{requests,server_stop,stop_times,control_port,event_outbox}.cpp )
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp "$ROOT"/apps/*/application/*.cpp
          "$ROOT/services/board/sim/board_lock.cpp" "${WEB_BLOCKS[@]}"
-         "$ROOT/lifecycle/resources/wifi_yields_to_bluetooth.cpp" )
+         "$ROOT"/lifecycle/resources/{wifi_yields_to_bluetooth,wifi_pause}.cpp )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
@@ -78,7 +78,7 @@ done
 
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
         "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
-        "$ROOT"/services/notifications/tests/*_test.cpp "$ROOT"/services/bluetooth_scan/tests/*_test.cpp
+        "$ROOT"/services/{notifications,bluetooth_scan,background_scans}/tests/*_test.cpp
         "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within}_test.cpp
         "$ROOT"/tools/lifecycle_test_{recallable_part,worker_state_threads,ui_job_queue}.cpp
         "$ROOT"/tools/lifecycle_test_web_{requests,server_stop,event_outbox}.cpp )
