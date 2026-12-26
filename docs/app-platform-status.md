@@ -442,8 +442,10 @@ With a real card: none yet.
   card. For every file in `config/`.
 - `httpd_stop()` ignores that its message was refused and then waits for ever. That needs all memory to be used up at that moment.
 - Structure check: `ui/`, the shell and services may include headers from `tests/` folders; `apps/<id>/description/` or `list/` would get the
-  rules of `app_description` and `app_list`. Services that include inner headers of other services are refused now; the 15
-  places from before (4 of them `board_lock.h`) are in the exceptions.
+  rules of `app_description` and `app_list`. Services that include inner headers of other services are refused now; the 14
+  places from before and a new one (`background_task.cpp` with `board_lock.h`, as 3 of the others) are in the exceptions.
+- On the watch, every wait for a `std::condition_variable` takes about 100 bytes of internal RAM for as long as it lasts, and
+  the library does not look whether it got them: without any the watch restarts. Read in the library's machine code only.
 - `ui_kit/made.h` says that LVGL returns nullptr without memory; on the watch it restarts. BLE Scanner opens its sub-pages without
   `ui_made()`.
 - The API test, run twice against one mock, fails two checks the second time (Terminal log, alarm of Faro). A fresh mock passes.

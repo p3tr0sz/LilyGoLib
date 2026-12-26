@@ -229,8 +229,8 @@ close does nothing until an app is opened again.
      does not answer. The shell logs each closing over 0.5 s with the app's name.
    - It waits for its own tasks only through `services/background_task`. The UI thread holds the board lock while an app opens,
      answers or closes; a task that uses the card or the sound chip needs that lock too, so a plain wait in the destructor
-     would run into its limit. `BackgroundTask` gives the lock back while it waits.
-   - A task that has the board lock touches neither LVGL nor an object of the app.
+     would run into its limit. `BackgroundTask` gives the lock back while it waits. All tasks of an app together get 4 s.
+   - A task has the board lock for one short access at a time, and meanwhile touches neither LVGL nor an object of the app.
    - Work that cannot end in this time belongs to a service.
    - Stopping its own parts is idempotent: stopping what never started or has already stopped does nothing.
    - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.
