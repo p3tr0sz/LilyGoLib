@@ -10,6 +10,7 @@
 #include "fake_wifi_scan.h"
 #include "services/wifi/shared_wifi_scan.h"
 
+#include <optional>
 #include <thread>
 
 namespace {
@@ -75,6 +76,42 @@ TEST(wifi_scan_that_waits_for_another_ends_when_it_has_to_and_the_other_goes_on)
     EXPECT_TRUE(tasks.first_end == WifiScanEnd::Complete);
 }
 
+/* The radio's list takes one allocation, the copy for those who wait another, and their own one a third. */
+TEST(wifi_scan_without_memory_for_the_copy_fails_only_for_whoever_waits)
+{
+    for (size_t enough_for : { 1, 2 }) {
+        TwoTasks tasks;
+        std::optional<NoMemory> no_memory;
+        tasks.radio.log.reserve(200);
+        tasks.radio.networks.resize(1);
+        tasks.radio.on_take = [&] { no_memory.emplace(enough_for); };
+        tasks.run();
+        no_memory.reset();
+        EXPECT_TRUE(tasks.first_end == WifiScanEnd::Complete);
+        EXPECT_EQ(tasks.first.size(), 1u);
+        EXPECT_TRUE(tasks.second_end == WifiScanEnd::Failed);
+        EXPECT_TRUE(tasks.second.empty());
+        tasks.radio.on_take = [] {};
+        tasks.radio.on_sleep = [] {};
+        EXPECT_TRUE(tasks.shared.scan(tasks.second, NEVER) == WifiScanEnd::Complete);
+    }
+}
+
+/* What is held at the end shows as the peak of one more block, larger than all before it together. */
+TEST(two_wifi_scans_at_once_leave_no_copy_of_the_networks_behind)
+{
+    constexpr size_t MANY = 1000, LARGE = 10 * MANY * sizeof(WifiNetwork);
+    TwoTasks tasks;
+    tasks.radio.networks.assign(MANY, network_of("one of many", -50));
+    const PeakMemory peak;
+    tasks.run();
+    EXPECT_EQ(tasks.second.size(), MANY);
+    for (std::vector<WifiNetwork> *found : { &tasks.first, &tasks.second }) std::vector<WifiNetwork>().swap(*found);
+    EXPECT_TRUE(peak.so_far() < LARGE);
+    const std::vector<char> large(LARGE);
+    EXPECT_TRUE(peak.so_far() - LARGE < MANY * sizeof(WifiNetwork) / 2);
+}
+
 TEST(wifi_scans_one_after_the_other_each_use_the_radio)
 {
     FakeWifiScan radio;
@@ -99,6 +136,7 @@ TEST(wifi_scan_without_memory_for_its_networks_has_failed_and_the_next_one_works
     }
     EXPECT_TRUE(end == WifiScanEnd::Failed);
     EXPECT_TRUE(found.empty());
+    EXPECT_EQ(radio.log, "start take forget ");         /* the radio's own list is freed */
     EXPECT_TRUE(shared.scan(found, NEVER) == WifiScanEnd::Complete);
 }
 
