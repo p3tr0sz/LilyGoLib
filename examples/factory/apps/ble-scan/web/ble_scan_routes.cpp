@@ -7,6 +7,7 @@
 
 #if FACTORY_WEB
 
+#include "../application/app_id.h"
 #include "../application/desktop_scan.h"
 #include "core/memory/memory_room.h"
 
@@ -18,7 +19,7 @@ using ble_scan::DesktopDevice;
 using ble_scan::DesktopScan;
 
 /* Apps that need Bluetooth for themselves. */
-static const char *const BLUETOOTH_APPS[] = { "ble-scan", "ble-hid", NULL };
+static const char *const BLUETOOTH_APPS[] = { ble_scan::APP_ID, "ble-hid", NULL };
 
 /* More than 64 devices with long names and data take. */
 static constexpr size_t REPORT_ROOM = 64 * 1024;

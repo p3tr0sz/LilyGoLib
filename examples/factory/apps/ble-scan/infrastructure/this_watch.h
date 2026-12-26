@@ -11,7 +11,7 @@ namespace ble_scan {
 /* From any task. Starts again at 0 after 49 days, and does not jump when the time of day is set. */
 uint32_t milliseconds();
 
-/* The options live on until the watch restarts. */
-ScanOptionsStore &options_until_restart();
+/* In <flash>/config, with a copy on the card (hw_config.h). UI thread. */
+ScanOptionsStore &saved_options();
 
 }   // namespace ble_scan

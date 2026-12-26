@@ -101,9 +101,9 @@ pio run -e twatch_ultra -t erase -t upload      # erase first (after partition c
 pio device monitor -e twatch_ultra              # serial log (115200)
 ```
 
-**Where settings live.** Settings, saved Wi-Fi networks, the app order and the compass calibration
-are JSON files in `config/` on the internal flash (`/flash/config` in the web desktop:
-`settings.json`, `wifi.json`, `app_order.json`, `compass.json`). Every save is also copied to
+**Where settings live.** Settings, saved Wi-Fi networks, the app order, the compass calibration and
+the options of BLE Scanner are JSON files in `config/` on the internal flash (`/flash/config` in the web
+desktop: `settings.json`, `wifi.json`, `app_order.json`, `compass.json`, `ble-scan.json`). Every save is also copied to
 `/sd/config/` when a card is in. At boot the flash copy wins. If it's missing (new watch, chip erase,
 partition change), the SD copy is restored. Reflashing the firmware never touches them, not even the
 merged image at `0x0`. Older firmware kept settings in NVS; the first boot of this one moves them

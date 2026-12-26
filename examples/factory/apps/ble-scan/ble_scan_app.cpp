@@ -5,6 +5,7 @@
  * domain/ reads and sorts the devices, application/ scans, ui/ has a screen for the watch and one for other boards,
  * web/ is the scan of the desktop.
  */
+#include "application/app_id.h"
 #include "core/app/app_description.h"
 #include "infrastructure/this_watch.h"
 #include "services/board/board.h"
@@ -37,7 +38,7 @@ static AppInstance create(const AppContext &context)
     static_assert(std::is_trivially_copyable<FoundDevice>::value, "plain data only: it lies in memory of the shell");
     const ScannerMemory memory = { static_cast<FoundDevice *>(context.memory.buffer(0)),
                                    static_cast<FoundDevice *>(context.memory.buffer(1)) };
-    const ScannerParts parts = { bluetooth_scanner(), options_until_restart(), milliseconds, memory };
+    const ScannerParts parts = { bluetooth_scanner(), saved_options(), milliseconds, memory };
     AppInstance instance;
 #if FACTORY_WATCH_UI
     instance.screen = create_watch_screen(parts);
@@ -60,7 +61,7 @@ static constexpr AppBuffer BUFFERS[] = {
 };
 
 constexpr AppDescription ble_scan_app = {
-    "ble-scan", "BLE Scanner",
+    ble_scan::APP_ID, "BLE Scanner",
     "List nearby Bluetooth Low Energy devices the watch can see.",
     AppCategory::Bluetooth, ICON, CREATE, AppFrame::TitledPage, IS_AVAILABLE, bluetooth_app_resources,
     BUFFERS, sizeof(BUFFERS) / sizeof(BUFFERS[0]),

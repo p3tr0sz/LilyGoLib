@@ -1,20 +1,22 @@
 #include "this_watch.h"
 
-#include "services/kept_until_restart/kept_until_restart.h"
+#include "apps/ble-scan/application/app_id.h"
+#include "apps/ble-scan/application/saved_options.h"
+#include "hw_config.h"
 
 #include <chrono>
 
 namespace ble_scan {
 
-static constexpr const char *APP_ID = "ble-scan";
-
 namespace {
 
-class OptionsUntilRestart final : public ScanOptionsStore {
+class ConfigFile final : public OptionsFile {
 public:
-    ScanOptions load() const override { return kept_until_restart(APP_ID, ScanOptions()); }
-    /* Without memory for it the options only last until the app closes. */
-    void save(const ScanOptions &options) override { keep_until_restart(APP_ID, options); }
+    bool read(std::string &text) override { return hw_config_read(name().c_str(), text); }
+    bool write(const std::string &text) override { return hw_config_write(name().c_str(), text); }
+
+private:
+    static std::string name() { return std::string(APP_ID) + ".json"; }
 };
 
 }   // namespace
@@ -25,10 +27,11 @@ uint32_t milliseconds()
     return static_cast<uint32_t>(duration_cast<std::chrono::milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-ScanOptionsStore &options_until_restart()
+ScanOptionsStore &saved_options()
 {
-    static OptionsUntilRestart store;       /* holds nothing itself */
-    return store;
+    static ConfigFile file;                                 /* both hold nothing themselves */
+    static SavedOptions options(file, kept_values());
+    return options;
 }
 
 }   // namespace ble_scan

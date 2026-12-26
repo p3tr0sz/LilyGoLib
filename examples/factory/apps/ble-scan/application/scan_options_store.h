@@ -1,6 +1,6 @@
 /**
  * @file  scan_options_store.h
- * @brief Where the options stay while the app is closed.
+ * @brief Where the options stay while the app is closed and the watch is off.
  */
 #pragma once
 
