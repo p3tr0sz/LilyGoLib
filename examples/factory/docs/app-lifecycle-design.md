@@ -112,7 +112,7 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `res_bluetooth.cpp` | `res_ble_stack` (counted `ble_guard`) and `res_bluetooth` (chain: coex + stack) | no |
 | `res_wifi.cpp` | The Wi-Fi gate and its runner chain: driver, rejoin, web link | no |
 | `res_nfc.cpp` | `res_nfc` (counted: power on / `hw_stop_nfc`) | no |
-| `audio_worker.cpp` | `app/play` started by its first request, exits after 10 s idle | no |
+| `audio_worker.cpp` | `app/play` started by its first request, exits after 10 s idle, or at once for a pause of the audio | no |
 | `res_sim.cpp` | Simulator fakes for the concrete resources, plus `/api/_dev/resources` | no (POSIX) |
 
 ```c

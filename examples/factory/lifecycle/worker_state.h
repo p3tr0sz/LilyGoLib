@@ -13,6 +13,7 @@
  * The worker task's loop:
  *
  *   for (;;) {
+ *       if (worker_has_to_leave(&worker)) break;   // paused: no worker runs until the pause is over
  *       if (receive(&message, idle_timeout)) { run(&message); continue; }
  *       if (worker_idle_exit(&worker)) break;      // nothing came: no worker runs from now on
  *   }
@@ -38,16 +39,18 @@ typedef struct {
 typedef struct {
     const worker_platform_t *platform;
     bool running;   /* a worker task exists and looks at the queue again before it exits */
+    bool paused;    /* requests are refused, and the worker leaves when it is done with its message */
 } worker_state_t;
 
 /* static worker_state_t player = WORKER_STATE_STOPPED(&player_platform); */
-#define WORKER_STATE_STOPPED(platform) { (platform), false }
+#define WORKER_STATE_STOPPED(platform) { (platform), false, false }
 
 typedef enum {
     WORKER_POSTED,          /* queued for the worker that runs */
     WORKER_STARTED,         /* a worker was started for it, and it is queued */
     WORKER_START_FAILED,    /* no worker could start: dropped, and the next request tries again */
     WORKER_QUEUE_FULL,      /* the queue is full: dropped */
+    WORKER_PAUSED,          /* dropped */
 } worker_request_result_t;
 
 /* Any thread: starts a worker if none runs, then queues the message. */
@@ -56,6 +59,15 @@ worker_request_result_t worker_request(worker_state_t *worker, const void *messa
 /* The worker, when its wait for a message timed out. true: exit now; from here on no worker runs,
  * so the next request starts a new one. false: a message came while it decided; take it. */
 bool worker_idle_exit(worker_state_t *worker);
+
+/* Refuses every request until worker_resume(), drops the queued ones and asks a running worker to leave. `wake_up`
+ * is a message without work, for a worker that waits for one. Wait until worker_running() says false; if that takes
+ * too long, resume: the worker goes on as if nothing had happened. */
+void worker_pause(worker_state_t *worker, const void *wake_up);
+void worker_resume(worker_state_t *worker);
+
+/* The worker, before it waits for a message. true: exit now, as after worker_idle_exit(). */
+bool worker_has_to_leave(worker_state_t *worker);
 
 /* Deletes the worker task wherever it is and drops every queued message (before deep sleep); the
  * next request starts a new worker. A worker that has already decided to exit is left to finish.

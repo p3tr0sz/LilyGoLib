@@ -479,6 +479,11 @@ Then the resource rules:
      `unit/ble-scanner` is merged: then the pause takes the scanner over as the open app does, which ends the scan.
    - Wardrive and Deauth Flood scan through the same worker when they are open on the watch. If they paused the
      background scans they would stop their own, so they must not declare it as it is.
+
+   *Audio* means sound. It is no running service but a task that comes with a sound and goes after 10 s of silence, so a
+   pause takes the speaker, ends what plays, refuses new sounds and waits until the task with its 16 KB stack is gone.
+   Nothing plays on by itself afterwards. Recordings of the desktop go on: a recording is worth more, as decided on
+   2026-12-25. Alarms only vibrate, so they are not affected.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

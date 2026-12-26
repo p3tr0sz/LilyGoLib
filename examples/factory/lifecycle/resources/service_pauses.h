@@ -9,3 +9,7 @@
 
 /* Scans of the desktop, Sentinel and Wardrive (services/background_scans/). */
 extern const app_resource_t background_scans_paused;
+
+/* Every sound: the music of the web desktop ends, short sounds are refused, and the player task with its 16 KB stack is
+ * gone (platform/audio_pause.h). Takes the speaker, so an app that plays itself must not pause it. */
+extern const app_resource_t audio_paused;

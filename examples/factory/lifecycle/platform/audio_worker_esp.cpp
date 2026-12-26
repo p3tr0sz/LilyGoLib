@@ -6,6 +6,7 @@
  *
  *   audio worker started (-16740): free_internal=35912 largest_internal=21504
  *   audio worker exits after 10 s idle (its 16 KB stack is freed next): free_internal=35940 ...
+ *   audio worker exits for a pause (its 16 KB stack is freed next): free_internal=35940 ...
  *   audio worker can't start (no room for its 16 KB stack, request dropped): free_internal=...
  */
 #ifdef ARDUINO
@@ -22,11 +23,12 @@
 
 #define AUDIO_WORKER_STACK_KB  16   /* a beep's 4 KB AudioOutputLilyGo lives on it */
 #define AUDIO_WORKER_PRIORITY  12
-#define AUDIO_WORKER_IDLE_S    10   /* nothing to play for this long: the task exits */
+#define AUDIO_WORKER_IDLE_S    10   /* nothing to play for this long: the task exits (the log says so in words) */
 
 static QueueHandle_t s_requests = NULL;
 static TaskFunction_t s_player_task = NULL;
 static SemaphoreHandle_t s_decisions = NULL;   /* worker_state's lock */
+static const char *s_why_it_exits = "";       /* only the player task uses it */
 static TaskHandle_t s_task = NULL;             /* the running task; stale once it has exited */
 
 /* "audio worker <event>: free_internal=… largest_internal=…" */
@@ -113,18 +115,25 @@ bool audio_worker_send(const audio_params_t *request)
 bool audio_worker_next(audio_params_t *request)
 {
     for (;;) {
+        if (worker_has_to_leave(&s_worker)) {
+            s_why_it_exits = "for a pause";
+            return false;
+        }
         if (xQueueReceive(s_requests, request, pdMS_TO_TICKS(AUDIO_WORKER_IDLE_S * 1000)) == pdPASS) {
             return true;
         }
-        if (worker_idle_exit(&s_worker)) return false;
+        if (worker_idle_exit(&s_worker)) {
+            s_why_it_exits = "after 10 s idle";
+            return false;
+        }
     }
 }
 
 void audio_worker_exit(void)
 {
     /* A task's own stack is freed after it is gone, so free_internal is still without it here. */
-    log_ram(internal_ram_now(), "exits after %u s idle (its %u KB stack is freed next)",
-            (unsigned)AUDIO_WORKER_IDLE_S, (unsigned)AUDIO_WORKER_STACK_KB);
+    log_ram(internal_ram_now(), "exits %s (its %u KB stack is freed next)", s_why_it_exits,
+            (unsigned)AUDIO_WORKER_STACK_KB);
     vTaskDelete(NULL);
 }
 
@@ -132,6 +141,19 @@ void audio_worker_stop(void)
 {
     if (!s_decisions) return;
     if (worker_stop(&s_worker)) log_ram(internal_ram_now(), "stopped");
+}
+
+void audio_worker_pause(void)
+{
+    if (!s_decisions || !s_requests) return;
+    audio_params_t nothing = {};
+    nothing.event = APP_EVENT_RECOVER;
+    worker_pause(&s_worker, &nothing);
+}
+
+void audio_worker_resume(void)
+{
+    if (s_decisions) worker_resume(&s_worker);
 }
 
 bool audio_worker_running(void)

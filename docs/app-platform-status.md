@@ -231,6 +231,8 @@ On the watch:
 
 - `unit/exclusive-mode`: a Wi-Fi scan of the desktop ends when an app pauses the background scans, and the next scan works
   again. How long `esp_wifi_scan_stop()` takes is only known from the documentation.
+- `unit/exclusive-mode`: audio paused while the desktop plays music and while a beep sounds. `/api/logs` has "audio worker
+  exits for a pause" and its 16 KB are free before the app opens. The simulator has no player task.
 
 With a real card: none yet.
 

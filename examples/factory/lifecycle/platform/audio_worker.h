@@ -33,8 +33,8 @@ void audio_worker_init(QueueHandle_t requests, TaskFunction_t player_task);
  * nothing plays, as when the player is busy. */
 bool audio_worker_send(const audio_params_t *request);
 
-/* The player task: the next request, waiting up to 10 s for it. false: none came; the task's
- * next and last call is audio_worker_exit(). */
+/* The player task: the next request, waiting up to 10 s for it. false: none came, or audio is paused; the
+ * task's next and last call is audio_worker_exit(). */
 bool audio_worker_next(audio_params_t *request);
 
 /* The player task's last call: logs and deletes the task. */
@@ -43,6 +43,11 @@ void audio_worker_exit(void);
 /* Deletes the player task wherever it is and drops queued requests (hw_sleep, before deep sleep);
  * the caller resets the player's event bits. The next request starts a new task. */
 void audio_worker_stop(void);
+
+/* Refuses every sound until audio_worker_resume() and tells the player task to leave once it has nothing to play. The
+ * caller stops what plays now and waits until audio_worker_running() says false. */
+void audio_worker_pause(void);
+void audio_worker_resume(void);
 
 /* A player task exists: playing, or waiting for its next request. */
 bool audio_worker_running(void);
