@@ -296,13 +296,18 @@ With a real card: none yet.
   show it. Older than this work. Fixed first in `unit/exclusive-mode`.
 - `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
   (`handle_input()` in `web_screen.cpp`). Older than this work.
-- Simulator only, seen once: the UI hung for good after Power opened, because LVGL's pool of 576 KB there was used up.
-- Solved, no fault of Terminal: at the end of a run of random input (`storm.mjs`) it "could not be closed", because about 1,750
-  gestures still waited in the queue of `/api/input`. With the queue emptied one swipe closes it; `dev` does the same. Left for
-  a small unit: the queue in `web_screen.cpp` has no limit, so the watch can go on playing old input for more than a minute.
-- Simulator, same script with LVGL's memory used up: it crashes while an app that failed to open is taken down. Very likely only
-  there, because LVGL has a pool of its own in the simulator, which the reserve for closing cannot fill; on the watch both
-  use PSRAM. To confirm, and to change in the simulator.
+- **Random input (`storm.mjs`), explained on 2026-12-26.** Scripts to repeat all of it: `review-tests/random-input/`. Three units of
+  their own, none started:
+  1. **Queue of `/api/input`**, on the watch too, in `dev` too: gestures are queued without a limit (`s_steps` in `web_screen.cpp`),
+     so a script that sends faster than they are played keeps the watch busy for minutes, and an app seems not to close. Terminal has
+     no fault. Fix: 503 while more than about 2 s of gestures wait, and 503 instead of 400 when the UI thread does not answer; the
+     queue as a small class with a host test; `storm.mjs` waits until its gestures are played.
+  2. **Memory of LVGL in the simulator.** It has a pool of its own of 576 KB there, so an app that fails to open for want of memory can
+     crash or hang it, which the reserve for closing prevents once LVGL takes its memory from the simulated PSRAM as on the watch
+     (140 rounds without a fault; without the reserve it crashes again). `LV_MEM_CUSTOM=1` in `platformio.ini` does nothing in LVGL 9:
+     set `LV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM`, with "free" and "largest" as two figures, and end the program at a failed LVGL check.
+  3. **LVGL 9.6.0 in the simulator**, as on the watch. 9.5.0 retries for ever in `draw_buf_flush` when a picture layer does not fit:
+     scroll the app list, then open Music Eyes. Screenshots may change.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
   in the rewrite of Mic.
 - Hold bug: a back swipe that is too short and starts on "Restart" in Power still fires the hold and restarts the watch.
