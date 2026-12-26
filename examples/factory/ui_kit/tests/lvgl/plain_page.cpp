@@ -22,7 +22,6 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, nullptr);
     lv_label_set_text(lv_label_create(bar), title);
     lv_obj_t *content = full_size(page);
-    lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);         /* no widget covers another */
     lv_obj_set_user_data(content, page);
     ui_enable_page_back(page, back);
     return content;
