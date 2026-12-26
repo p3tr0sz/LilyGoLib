@@ -13,6 +13,9 @@
  * the access point) goes while the radio still runs, and the rejoin reads the station before the
  * radio goes off. Each platform defines the first three: wifi_resource_esp.cpp on the watch,
  * wifi_resource_sim.cpp in the simulator; the notice is shared (wifi_pause_notice.cpp).
+ *
+ * Down cannot fail, so whoever hushes the gate takes web_requests_ended first (also per platform): refused while the
+ * server is in a request that does not end in time or must not be cut, with the link still up (web_requests.h).
  */
 #pragma once
 
@@ -22,3 +25,4 @@ extern const app_resource_t wifi_radio;
 extern const app_resource_t wifi_rejoin;
 extern const app_resource_t wifi_web_link;
 extern const app_resource_t wifi_pause_notice;
+extern const app_resource_t web_requests_ended;

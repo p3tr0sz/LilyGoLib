@@ -136,6 +136,26 @@ TEST(holder_that_cannot_be_asked_is_not_asked)
     EXPECT_EQ(s_let_go_calls, 0);
 }
 
+TEST(newcomer_that_takes_it_only_if_free_asks_nobody)
+{
+    nfc_like f;
+    app_lease_t web = APP_LEASE_EMPTY;
+    s_web_lease = &web;
+    const app_resource_t if_free = { "NFC", owner_claim_acquire_if_free, owner_claim_release, &f.app_claim };
+    resource_error_t error = {};
+    EXPECT_TRUE(app_lease_acquire(&web, f.web, &error));
+    EXPECT_FALSE(if_free.acquire(&if_free, &error));
+    EXPECT_STREQ(error.message, "NFC is in use by the web desktop.");
+    EXPECT_EQ(s_let_go_calls, 0);
+    EXPECT_TRUE(app_lease_holds(&web));
+    app_lease_release(&web);
+    EXPECT_TRUE(if_free.acquire(&if_free, &error));         /* the holder was done by itself */
+    EXPECT_TRUE(f.owner.holder == &f.app_claim);
+    if_free.release(&if_free);
+    EXPECT_TRUE(f.owner.holder == nullptr);
+    EXPECT_STREQ(fake_calls(), "+F -F +F -F");
+}
+
 TEST(release_by_an_owner_without_the_resource_does_nothing)
 {
     nfc_like f;

@@ -37,7 +37,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `link.espnow` | `web_tool_link.cpp` | enable/peers/transfer; incoming-file event |
 | `usb.hid` | `web_tool_hid.cpp` | host-availability gating; type/script line counters |
 | `sensors.imu`, `gnss.fix` | `web_tool_sensors.cpp` | reading shape + event stream |
-| `audio.play`, `recorder` | `web_tool_audio.cpp` | playback/record state; file written |
+| `audio.play`, `recorder` | `web_tool_audio.cpp`, `web_tool_recorder.cpp` | playback/record state; file written |
 | `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
 | `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
 | `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |

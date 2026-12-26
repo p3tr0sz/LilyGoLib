@@ -13,8 +13,11 @@ LV_IMG_DECLARE(img_mic);
 LV_IMG_DECLARE(img_face);
 LV_IMG_DECLARE(img_game);
 
-/* lifecycle/resources/: what the app holds while it is open. */
-extern const app_resource_t *const wifi_app_resources[];
+/* lifecycle/watch_parts.h and lifecycle/resources/: what the app holds while it is open. */
+extern const app_resource_t *const listening_app_resources[];
+extern const app_resource_t *const recording_app_resources[];
+extern const app_resource_t *const speaker_app_resources[];
+extern const app_resource_t *const net_radio_app_resources[];
 
 extern const AppDescription player_app,
     net_radio_app,
@@ -28,7 +31,7 @@ extern const AppDescription player_app,
 static constexpr OldAppCode player_code = LEFT_OUT;
 #else
 extern app_t ui_music_player_main;
-static constexpr OldAppCode player_code = built_in<ui_music_player_main>();
+static constexpr OldAppCode player_code = built_in<ui_music_player_main>(nullptr, speaker_app_resources);
 #endif
 constexpr AppDescription player_app = old_app(
     "player", "Player",
@@ -39,7 +42,7 @@ constexpr AppDescription player_app = old_app(
 static constexpr OldAppCode net_radio_code = LEFT_OUT;
 #else
 extern app_t ui_net_radio_main;
-static constexpr OldAppCode net_radio_code = built_in<ui_net_radio_main>(nullptr, wifi_app_resources);
+static constexpr OldAppCode net_radio_code = built_in<ui_net_radio_main>(nullptr, net_radio_app_resources);
 #endif
 constexpr AppDescription net_radio_app = old_app(
     "net-radio", "Net Radio",
@@ -50,7 +53,7 @@ constexpr AppDescription net_radio_app = old_app(
 static constexpr OldAppCode recorder_code = LEFT_OUT;
 #else
 extern app_t ui_recorder_main;
-static constexpr OldAppCode recorder_code = built_in<ui_recorder_main>();
+static constexpr OldAppCode recorder_code = built_in<ui_recorder_main>(nullptr, recording_app_resources);
 #endif
 constexpr AppDescription recorder_app = old_app(
     "recorder", "Recorder",
@@ -61,7 +64,7 @@ constexpr AppDescription recorder_app = old_app(
 static constexpr OldAppCode microphone_code = LEFT_OUT;
 #else
 extern app_t ui_microphone_main;
-static constexpr OldAppCode microphone_code = built_in<ui_microphone_main>();
+static constexpr OldAppCode microphone_code = built_in<ui_microphone_main>(nullptr, listening_app_resources);
 #endif
 constexpr AppDescription microphone_app = old_app(
     "microphone", "Mic",
@@ -72,7 +75,7 @@ constexpr AppDescription microphone_app = old_app(
 static constexpr OldAppCode i2s_test_code = LEFT_OUT;
 #else
 extern app_t ui_i2s_test_main;
-static constexpr OldAppCode i2s_test_code = built_in<ui_i2s_test_main>();
+static constexpr OldAppCode i2s_test_code = built_in<ui_i2s_test_main>(nullptr, speaker_app_resources);
 #endif
 constexpr AppDescription i2s_test_app = old_app(
     "i2s-test", "I2S Test",
@@ -80,7 +83,7 @@ constexpr AppDescription i2s_test_app = old_app(
     AppCategory::Media, &img_music, i2s_test_code);
 
 extern app_t ui_music_eyes_main;
-static constexpr OldAppCode music_eyes_code = built_in<ui_music_eyes_main>();
+static constexpr OldAppCode music_eyes_code = built_in<ui_music_eyes_main>(nullptr, listening_app_resources);
 constexpr AppDescription music_eyes_app = old_app(
     "music-eyes", "Music Eyes",
     "An audio-reactive animated display.",
@@ -90,7 +93,7 @@ constexpr AppDescription music_eyes_app = old_app(
 static constexpr OldAppCode nes_code = LEFT_OUT;
 #else
 extern app_t ui_nes_main;
-static constexpr OldAppCode nes_code = built_in<ui_nes_main>();
+static constexpr OldAppCode nes_code = built_in<ui_nes_main>(nullptr, speaker_app_resources);
 #endif
 constexpr AppDescription nes_app = old_app(
     "nes", "NES",

@@ -17,6 +17,7 @@
 #include "display_speed.h"
 #include "lifecycle/boot_marks.h"
 #include "memory_wiring.h"
+#include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include <WiFi.h>
 #include "event_define.h"
@@ -36,31 +37,10 @@ extern void ui_ws2812_init(void);
 
 static const char *ntpServer1 = "pool.ntp.org";
 static const char *ntpServer2 = "time.nist.gov";
-static SemaphoreHandle_t xSemaphore = NULL;
 
 #if defined(USING_BHI260_SENSOR)
 static TaskHandle_t bhi260InitTaskHandle = NULL;
 #endif
-
-void instanceLockTake()
-{
-    if (xSemaphore != NULL) {
-        if (xSemaphoreTakeRecursive(xSemaphore, portMAX_DELAY) != pdTRUE) {
-            LILYGO_LOG_E("Failed to take semaphore");
-            assert(0);
-        }
-    }
-}
-
-void instanceLockGive()
-{
-    if (xSemaphore != NULL) {
-        if (xSemaphoreGiveRecursive(xSemaphore) != pdTRUE) {
-            LILYGO_LOG_E("Failed to give semaphore");
-            assert(0);
-        }
-    }
-}
 
 #if defined(USING_BHI260_SENSOR)
 static void deferredBhi260InitTask(void *param)
@@ -69,13 +49,13 @@ static void deferredBhi260InitTask(void *param)
     LILYGO_LOG_I("Deferred BHI260 init start");
 
     bool ok = false;
-    instanceLockTake();
+    board_lock_take();
     if ((instance.getDeviceProbe() & HW_BHI260AP_ONLINE) == 0) {
         ok = instance.initSensor();
     } else {
         ok = true;
     }
-    instanceLockGive();
+    board_lock_give();
 
     LILYGO_LOG_I("Deferred BHI260 init %s", ok ? "succeeded" : "failed");
     bhi260InitTaskHandle = NULL;
@@ -144,11 +124,7 @@ void setup()
     web_log_begin();
 #endif
 
-    xSemaphore = xSemaphoreCreateRecursiveMutex();
-    if (xSemaphore == NULL) {
-        LILYGO_LOG_E("Failed to create mutex");
-        assert(0);
-    }
+    board_lock_create();
 
     sntp_set_time_sync_notification_cb(time_available);
 
@@ -258,7 +234,7 @@ void loop()
     static uint32_t perf_loops;
     uint64_t perf_t0 = esp_timer_get_time();
 #endif
-    instanceLockTake();
+    board_lock_take();
 #if defined(LILYGO_DISP_PERF)
     static uint64_t perf_lock_us, perf_board_us;
     uint64_t perf_ta = esp_timer_get_time();
@@ -283,7 +259,7 @@ void loop()
     wifi_station_keep(millis());
     hw_steps_poll();
     memory_tracking::poll(millis());
-    instanceLockGive();
+    board_lock_give();
 #if defined(LILYGO_DISP_PERF)
     /* Where a second of loop() goes: board + NFC, LVGL, Wi-Fi + steps polls. */
     uint64_t perf_t3 = esp_timer_get_time();

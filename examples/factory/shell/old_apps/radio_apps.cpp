@@ -12,6 +12,11 @@ LV_IMG_DECLARE(img_si4735);
 LV_IMG_DECLARE(img_lorawan);
 LV_IMG_DECLARE(img_walkie);
 
+/* lifecycle/watch_parts.h: what the app holds while it is open. */
+extern const app_resource_t *const recording_app_resources[];
+extern const app_resource_t *const fm_radio_app_resources[];
+extern const app_resource_t *const lora_app_resources[];
+
 extern const AppDescription nrf24_app,
     mi_light_bar_app,
     fm_radio_app,
@@ -46,7 +51,7 @@ constexpr AppDescription mi_light_bar_app = old_app(
 static constexpr OldAppCode fm_radio_code = LEFT_OUT;
 #else
 extern app_t ui_si4735_radio_wf_main;
-static constexpr OldAppCode fm_radio_code = built_in<ui_si4735_radio_wf_main>();
+static constexpr OldAppCode fm_radio_code = built_in<ui_si4735_radio_wf_main>(nullptr, fm_radio_app_resources);
 #endif
 constexpr AppDescription fm_radio_app = old_app(
     "fm-radio", "Radio",
@@ -57,7 +62,7 @@ constexpr AppDescription fm_radio_app = old_app(
 static constexpr OldAppCode sub_ghz_code = LEFT_OUT;
 #else
 extern app_t ui_cc1101_tool_main;
-static constexpr OldAppCode sub_ghz_code = built_in<ui_cc1101_tool_main>(board_has_lora_radio);
+static constexpr OldAppCode sub_ghz_code = built_in<ui_cc1101_tool_main>(board_has_lora_radio, lora_app_resources);
 #endif
 constexpr AppDescription sub_ghz_app = old_app(
     "sub-ghz", "Sub-G",
@@ -68,7 +73,7 @@ constexpr AppDescription sub_ghz_app = old_app(
 static constexpr OldAppCode lora_hub_code = LEFT_OUT;
 #else
 extern app_t ui_lora_hub_main;
-static constexpr OldAppCode lora_hub_code = built_in<ui_lora_hub_main>(board_has_lora_radio);
+static constexpr OldAppCode lora_hub_code = built_in<ui_lora_hub_main>(board_has_lora_radio, lora_app_resources);
 #endif
 constexpr AppDescription lora_hub_app = old_app(
     "lora-hub", "LoRa Hub",
@@ -79,7 +84,7 @@ constexpr AppDescription lora_hub_app = old_app(
 static constexpr OldAppCode lorawan_code = LEFT_OUT;
 #else
 extern app_t ui_lorawan_lr1121_main;
-static constexpr OldAppCode lorawan_code = built_in<ui_lorawan_lr1121_main>(board_has_lora_radio);
+static constexpr OldAppCode lorawan_code = built_in<ui_lorawan_lr1121_main>(board_has_lora_radio, lora_app_resources);
 #endif
 constexpr AppDescription lorawan_app = old_app(
     "lorawan", "LoRaWAN",
@@ -90,7 +95,7 @@ constexpr AppDescription lorawan_app = old_app(
 static constexpr OldAppCode walkie_talkie_code = LEFT_OUT;
 #else
 extern app_t ui_walkie_main;
-static constexpr OldAppCode walkie_talkie_code = built_in<ui_walkie_main>();
+static constexpr OldAppCode walkie_talkie_code = built_in<ui_walkie_main>(nullptr, recording_app_resources);
 #endif
 constexpr AppDescription walkie_talkie_app = old_app(
     "walkie-talkie", "Walkie Talkie",

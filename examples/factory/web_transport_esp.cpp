@@ -8,6 +8,11 @@
  */
 #include "web_internal.h"
 #include "hw_config.h"
+#include "services/board/board_lock.h"
+#include "web_control_port.h"
+#include "web_event_outbox.h"
+#include "web_requests.h"
+#include "web_server_stop.h"
 #include "lifecycle/resources/wifi_station.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
@@ -38,9 +43,6 @@
 #include <string>
 #include <vector>
 
-extern void instanceLockTake();
-extern void instanceLockGive();
-
 /* One lean httpd configuration, whatever is free when it starts. Its task stack and sessions take
  * internal RAM, which Wi-Fi and Bluetooth need too, and with Wi-Fi up only ~40 KB is free: this is
  * the configuration the watch has always run with Wi-Fi up (12 KB and 12 sockets were taken only
@@ -53,14 +55,23 @@ extern void instanceLockGive();
 #define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
-static httpd_handle_t s_server = NULL;
-static std::mutex s_ws_lock;
+static httpd_handle_t s_server = NULL;          /* UI thread */
+
+/* Events come from any thread, also while the UI thread stops the server and frees it. */
+static std::mutex s_ws_lock;                    /* guards the two below */
+static httpd_handle_t s_event_server = NULL;    /* NULL: no server, or about to stop */
 static std::set<int> s_ws_fds;
+static EventOutbox s_outbox;
+
+static void ask_server_thread(uintptr_t message);
+static OpenSockets s_sockets;
+static ServerQueue s_queue(ask_server_thread);
 
 /* ---------------------------------------------------------------- request adapter */
 
 struct esp_req_t {
     httpd_req_t *req;
+    const WebRequest *running;
     long long left;
     std::string status;
     std::string type;
@@ -77,7 +88,7 @@ static int esp_read(web_req_t *r, char *buf, size_t n)
     esp_req_t *e = (esp_req_t *)r->ctx;
     if (e->left <= 0) return 0;
     if ((long long)n > e->left) n = (size_t)e->left;
-    for (int tries = 0; tries < 5; tries++) {
+    for (int tries = 0; tries < 5 && !e->running->is_broken_off(); tries++) {
         int k = httpd_req_recv(e->req, buf, n);
         if (k == HTTPD_SOCK_ERR_TIMEOUT) continue;
         if (k <= 0) return -1;
@@ -147,7 +158,7 @@ static bool esp_write(web_req_t *r, const char *d, size_t n)
         e->buffer.append(d, n);
         return true;
     }
-    if (httpd_resp_send_chunk(e->req, d, n) != ESP_OK) e->failed = true;
+    if (e->running->is_broken_off() || httpd_resp_send_chunk(e->req, d, n) != ESP_OK) e->failed = true;
     return !e->failed;
 }
 
@@ -189,10 +200,13 @@ static int hexv(char c)
 
 static esp_err_t http_handler(httpd_req_t *req)
 {
+    const WebRequest running(httpd_req_to_sockfd(req));
+    if (!running) return ESP_FAIL;          /* closes the connection */
     /* Big buffers (paths, query, headers) live on the heap, not the httpd task's stack. */
     std::unique_ptr<web_req_t> r(new web_req_t());
     esp_req_t e;
     e.req = req;
+    e.running = &running;
     e.left = req->content_len;
 
     snprintf(r->method, sizeof(r->method), "%s", method_name(req->method));
@@ -235,6 +249,8 @@ static esp_err_t http_handler(httpd_req_t *req)
 static esp_err_t ws_handler(httpd_req_t *req)
 {
     int fd = httpd_req_to_sockfd(req);
+    const WebRequest running(fd);
+    if (!running) return ESP_FAIL;
     if (req->method == HTTP_GET) {
         /* The handshake is done; refuse unpaired browsers by closing. */
         char cookie[320];
@@ -261,40 +277,56 @@ static esp_err_t ws_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-struct ws_job_t {
-    int fd;
-    std::string text;
-};
-
-static void ws_send_work(void *arg)
+static bool ws_send(httpd_handle_t server, const EventOutbox::Event &event)
 {
-    ws_job_t *job = (ws_job_t *)arg;
     httpd_ws_frame_t f = {};
     f.type = HTTPD_WS_TYPE_TEXT;
     f.final = true;
-    f.payload = (uint8_t *)job->text.data();
-    f.len = job->text.size();
-    if (s_server) httpd_ws_send_frame_async(s_server, job->fd, &f);
-    delete job;
+    f.payload = (uint8_t *)event.text.data();
+    f.len = event.text.size();
+    return httpd_ws_send_frame_async(server, event.connection, &f) == ESP_OK;
+}
+
+/* On the server's thread. */
+static void send_events(void *server)
+{
+    EventOutbox::Event event;
+    while (s_outbox.take(&event)) {
+        if (ws_send(server, event)) continue;
+        /* Perhaps half of it went out, so nothing can follow it. The server closes what is shut down; a message to do so
+         * could get lost. */
+        s_outbox.forget(event.connection);
+        s_sockets.shut_down(event.connection);
+    }
 }
 
 bool web_transport_ws_send(int conn, const char *text, size_t len)
 {
-    {
-        std::lock_guard<std::mutex> lk(s_ws_lock);
-        if (!s_server || !s_ws_fds.count(conn)) return false;
-    }
-    ws_job_t *job = new ws_job_t { conn, std::string(text, len) };
-    if (httpd_queue_work(s_server, ws_send_work, job) != ESP_OK) {
-        delete job;
-        return false;
-    }
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    if (!s_event_server || !s_ws_fds.count(conn) || !s_outbox.put(conn, text, len)) return false;
+    /* If this message is lost, the queue is full of others like it, and one of them finds the event. */
+    httpd_queue_work(s_event_server, send_events, s_event_server);
     return true;
 }
 
 void web_transport_ws_close(int conn)
 {
-    if (s_server) httpd_sess_trigger_close(s_server, conn);
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    if (s_event_server) httpd_sess_trigger_close(s_event_server, conn);
+}
+
+static void ask_server_thread(uintptr_t message)
+{
+    const auto answer = [](void *taken) { s_queue.was_taken((uintptr_t)taken); };
+    httpd_queue_work(s_server, answer, (void *)message);
+}
+
+/* Never an error: IDF 4.4 would close the socket twice and count one session too few. */
+static esp_err_t on_open(httpd_handle_t hd, int fd)
+{
+    (void)hd;
+    s_sockets.add(fd);
+    return ESP_OK;
 }
 
 static void on_close(httpd_handle_t hd, int fd)
@@ -304,19 +336,26 @@ static void on_close(httpd_handle_t hd, int fd)
     {
         std::lock_guard<std::mutex> lk(s_ws_lock);
         was_ws = s_ws_fds.erase(fd) > 0;
+        s_outbox.forget(fd);
     }
     if (was_ws) web_api_ws_closed(fd);
+    s_sockets.remove(fd);
     close(fd);
 }
 
 /* ---------------------------------------------------------------- start / stop */
+
+static void let_events_use(httpd_handle_t server)
+{
+    std::lock_guard<std::mutex> lk(s_ws_lock);
+    s_event_server = server;
+}
 
 bool web_transport_start(uint16_t port)
 {
     if (s_server) return true;
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = port;
-    cfg.ctrl_port = 32770;                  /* away from other httpd instances */
     cfg.max_open_sockets = WEB_ESP_MAX_SOCKETS;
     /* No LRU purge: it would close the desktop's idle event socket first. */
     cfg.lru_purge_enable = false;
@@ -326,6 +365,7 @@ bool web_transport_start(uint16_t port)
     cfg.stack_size = WEB_ESP_STACK_SIZE;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 10;
+    cfg.open_fn = on_open;
     cfg.close_fn = on_close;
 
     size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -334,7 +374,13 @@ bool web_transport_start(uint16_t port)
                  (unsigned)port, (unsigned)free_int, (unsigned)big_int,
                  (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
 
-    esp_err_t _hs = httpd_start(&s_server, &cfg);
+    s_sockets.allow();
+    esp_err_t _hs = ESP_FAIL;
+    start_on_a_control_port([&](uint16_t control_port) {
+        cfg.ctrl_port = control_port;
+        _hs = httpd_start(&s_server, &cfg);
+        return _hs == ESP_FAIL;             /* a socket did not open or bind; every other error has a code of its own */
+    });
     if (_hs != ESP_OK) {
         web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
                      (unsigned)_hs,
@@ -343,6 +389,7 @@ bool web_transport_start(uint16_t port)
         s_server = NULL;
         return false;
     }
+    let_events_use(s_server);
     httpd_uri_t ws = {};
     ws.uri = "/api/events";
     ws.method = HTTP_GET;
@@ -363,14 +410,20 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
-void web_transport_stop(void)
+bool web_transport_stop(StopTimes &times)
 {
-    if (!s_server) return;
-    MDNS.end();
-    httpd_stop(s_server);
+    if (!s_server) return true;
+    let_events_use(NULL);
+    if (!end_connections(s_sockets, s_queue, times)) {
+        let_events_use(s_server);
+        return false;
+    }
+    times.measure("mDNS", [] { MDNS.end(); return true; });
+    times.measure("httpd_stop", [] { httpd_stop(s_server); return true; });
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();
+    return true;
 }
 
 /* ---------------------------------------------------------------- platform (watch) */
@@ -679,12 +732,12 @@ int web_plat_download(const char *url, const char *path, std::function<void(long
 
 void web_plat_io_lock(void)
 {
-    instanceLockTake();
+    board_lock_take();
 }
 
 void web_plat_io_unlock(void)
 {
-    instanceLockGive();
+    board_lock_give();
 }
 
 #endif /* FACTORY_WEB && ARDUINO */

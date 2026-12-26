@@ -87,12 +87,17 @@ static void timer_cb(lv_timer_t *t)
 static void switch_cb(lv_event_t *e)
 {
     lv_obj_t *sw = lv_event_get_target_obj(e);
-    bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
-    web_server_set_enabled(on);
-    if (on) web_server_set_pairing(true);
-    if (on && !web_server_running()) {
-        lv_obj_remove_state(sw, LV_STATE_CHECKED);
-        ui_toast("The web server could not start");
+    resource_error_t why;
+    if (lv_obj_has_state(sw, LV_STATE_CHECKED)) {
+        web_server_turn_on();
+        web_server_set_pairing(true);
+        if (!web_server_running()) {
+            lv_obj_remove_state(sw, LV_STATE_CHECKED);
+            ui_toast("The web server could not start");
+        }
+    } else if (!web_server_turn_off(&why)) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+        ui_toast(why.message);
     }
     refresh();
 }

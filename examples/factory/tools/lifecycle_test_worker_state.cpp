@@ -148,6 +148,45 @@ TEST(stop_after_a_failed_start_leaves_nothing_behind)
     EXPECT_EQ(f.request(2), WORKER_STARTED);
 }
 
+/* Music that is still being opened: a stop finds an empty queue, and must not take it for silence. */
+TEST(taken_request_counts_as_work_until_it_is_finished)
+{
+    fake_worker f;
+    int message = 0;
+    f.request(1);
+    EXPECT_FALSE(worker_is_working(&f.worker));   /* only queued: it can still be dropped */
+    EXPECT_TRUE(worker_take(&f.worker, &message));
+    EXPECT_EQ(message, 1);
+    EXPECT_TRUE(f.queue.empty());
+    EXPECT_TRUE(worker_is_working(&f.worker));
+    f.request(2);
+    worker_finished(&f.worker);
+    EXPECT_FALSE(worker_is_working(&f.worker));
+    EXPECT_TRUE(worker_take(&f.worker, &message));
+    EXPECT_EQ(message, 2);
+    EXPECT_TRUE(worker_is_working(&f.worker));
+}
+
+TEST(request_dropped_before_the_worker_takes_it_is_no_work)
+{
+    fake_worker f;
+    int message = 0;
+    f.request(1);
+    f.queue.clear();                              /* a stop, after the worker saw the request */
+    EXPECT_FALSE(worker_take(&f.worker, &message));
+    EXPECT_FALSE(worker_is_working(&f.worker));
+}
+
+TEST(stop_ends_the_work_too)
+{
+    fake_worker f;
+    int message = 0;
+    f.request(1);
+    worker_take(&f.worker, &message);
+    EXPECT_TRUE(worker_stop(&f.worker));
+    EXPECT_FALSE(worker_is_working(&f.worker));
+}
+
 TEST(the_fake_reports_a_call_made_without_the_lock)
 {
     fake_worker f;

@@ -106,6 +106,8 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `coex_wifi_yields.{h,cpp}` | Coexistence policy: Bluetooth quiets the Wi-Fi gate | yes (owner query injected) |
 | `worker_state.{h,cpp}` | On-demand worker: spawn on request, exit after idle, race-free | yes |
 | `background_jobs.{h,cpp}` | Jobs on a capped number of worker tasks: past the cap they wait, a failed start is retried, none is dropped | yes |
+| `core/lifecycle/pausable_work.{h,cpp}` | Work other tasks may only do while it is not paused; a pause waits for what runs, then breaks it off | yes |
+| `core/lifecycle/lock_break.{h,cpp}` | Gives a lock back completely while its holder waits, however often it was taken | yes |
 | `boot_marks.{h,cpp}` | Internal RAM after each step of start-up, logged and listed in `/api/monitor` | yes |
 | `station_recovery.{h,cpp}` | When the station joins its network again, and when the watch opens its own access point | yes |
 | `station_log.{h,cpp}` | Which Wi-Fi failures are worth a line of the log | yes |
@@ -150,6 +152,11 @@ const resource_t res_bluetooth = { "Bluetooth", res_chain_acquire, res_chain_rel
   while it is on.
 - `web_server_link_down/up` is new in `web_core.cpp`. It stops and starts the transport, mDNS and
   the AP only. It keeps the tools timer, the paired seat and the PIN, and up resets the idle clock.
+- Before the link goes down the open requests end (`web_requests.h`): 0.3 s to finish by themselves, then their
+  sockets are shut down, 0.7 s more. A firmware upload is not cut off. If one runs, or a request does not end, the
+  Bluetooth app is refused and Wi-Fi stays. The server is stopped with the board lock given back, because its
+  requests need that lock to finish. Each wait for it has a limit (`web_stop_times.h`): when its thread does not let go
+  in time, the server runs on, and turning the web desktop off is refused.
 
 **How an app declares its resources.** Add one field at the end of `app_t`:
 `const resource_t *const *needs;`. It is a NULL-terminated list, and NULL means a light app. Every

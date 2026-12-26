@@ -15,6 +15,7 @@
 #include "../../web_server.h"
 #if FACTORY_WEB
 #include "../../web_provision.h"
+#include "../../web_requests.h"
 #include "../../web_tools.h"
 #endif
 
@@ -320,5 +321,28 @@ static void link_down(const app_resource_t *self)
 }
 
 const app_resource_t wifi_web_link = { "Web desktop link", link_up, link_down, NULL };
+
+/* ---------------------------------------------------------------- requests, before a pause */
+
+static bool requests_end(const app_resource_t *self, resource_error_t *error)
+{
+    (void)self;
+#if FACTORY_WEB
+    return web_requests_end(error);
+#else
+    (void)error;
+    return true;
+#endif
+}
+
+static void requests_allow(const app_resource_t *self)
+{
+    (void)self;
+#if FACTORY_WEB
+    web_requests_allow();
+#endif
+}
+
+const app_resource_t web_requests_ended = { "Web desktop requests", requests_end, requests_allow, NULL };
 
 #endif /* ARDUINO */
