@@ -19,6 +19,9 @@
 
 #include <memory>
 
+/* Only this board has it. */
+LV_FONT_DECLARE(font_latin_48)
+
 static constexpr uint32_t kRefreshMs = 5000;
 
 namespace {
@@ -67,7 +70,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_t *column = box(parent, LV_PCT(50), LV_FLEX_FLOW_COLUMN);
     lv_obj_t *number = ui_made(lv_label_create(column));
     lv_label_set_text(number, "");
-    lv_obj_set_style_text_font(number, look::kNumberFont, 0);
+    lv_obj_set_style_text_font(number, &font_latin_48, 0);
     lv_obj_set_style_text_color(number, look::text(), 0);
 
     lv_obj_t *key = box(column, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
