@@ -5,7 +5,8 @@
  *
  * Modelled after the sources that belong to Arduino 2.0.17: IDF 4.4.7 and its esp-lwip a45be9e4. Look them up again when
  * the core is updated:
- *   - netif_loop_output(), src/core/netif.c: asks lwIP's task only when its queue was empty, and ignores a refusal
+ *   - netif_loop_output(), src/core/netif.c: refuses a message that gets no memory or no place; asks lwIP's task only when
+ *     its queue was empty, and ignores a refusal of that question
  *   - tcpip_try_callback(), src/api/tcpip.c: refuses when the box is full or there is no memory
  *   - timer_process_alarm(), esp_timer/src/esp_timer.c: what was missed is made up for, unless it may be skipped
  */
@@ -18,8 +19,6 @@
 #include <list>
 #include <string.h>
 
-FakeWatch watch;
-
 struct pbuf {
     pbuf *next;
     int message;
@@ -30,18 +29,17 @@ struct esp_timer {
     int64_t alarm, period;                  /* 0: does not run */
 };
 
+static std::list<pbuf> s_messages;          /* also those that arrived: here no address comes twice */
 static netif s_loopback;
 static int s_loopback_places_taken;
 static std::list<esp_timer *> s_timers;
 static int64_t s_now_us;
 
+FakeWatch watch;                            /* after what its constructor uses */
+
 FakeWatch::FakeWatch()
 {
-    while (s_loopback.loop_first) {
-        pbuf *const first = s_loopback.loop_first;
-        s_loopback.loop_first = first->next;
-        delete first;
-    }
+    s_messages.clear();
     s_loopback = {};
     s_loopback_places_taken = 0;
 }
@@ -50,7 +48,7 @@ FakeWatch::FakeWatch()
 
 err_t tcpip_try_callback(void (*function)(void *arg), void *arg)
 {
-    if (!watch.has_memory || watch.box.size() >= BOX_PLACES) return ERR_MEM;
+    if (!watch.has_memory || !watch.has_memory_for_questions || watch.box.size() >= BOX_PLACES) return ERR_MEM;
     watch.box.push_back({ function, arg });
     return ERR_OK;
 }
@@ -69,15 +67,15 @@ void netif_poll(netif *netif)
         if (!netif->loop_first) netif->loop_last = nullptr;
         s_loopback_places_taken--;
         watch.arrived.push_back(first->message);
-        delete first;
     }
 }
 
 bool FakeWatch::send(int message)
 {
-    if (s_loopback_places_taken >= LOOPBACK_PLACES) return false;
+    if (!has_memory || s_loopback_places_taken >= LOOPBACK_PLACES) return false;
     s_loopback_places_taken++;
-    pbuf *const last = new pbuf{ nullptr, message };
+    s_messages.push_back({ nullptr, message });
+    pbuf *const last = &s_messages.back();
     const bool was_empty = !s_loopback.loop_first;
     if (was_empty) s_loopback.loop_first = last;
     else s_loopback.loop_last->next = last;

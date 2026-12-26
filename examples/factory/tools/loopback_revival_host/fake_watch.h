@@ -19,7 +19,7 @@ struct FakeWatch {
 
     FakeWatch();                            /* a watch that has just started */
 
-    /* One message of the web server to itself. false: lwIP refuses it. */
+    /* One message of the web server to itself. false: lwIP refuses it, and says so. */
     bool send(int message);
     void fill_box();
     void lwip_answers_one();
@@ -32,7 +32,8 @@ struct FakeWatch {
 
     std::deque<Question> box;
     std::vector<int> arrived;
-    bool has_memory = true, timers_start = true, has_loopback = true;
+    bool has_memory = true, has_memory_for_questions = true;
+    bool timers_start = true, has_loopback = true;
     int timers = 0;                         /* that exist */
     int timer_calls = 0;
     int polls = 0;                          /* how often lwIP's queue was emptied */

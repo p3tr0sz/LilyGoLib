@@ -72,15 +72,28 @@ TEST(those_behind_a_forgotten_message_arrive_in_their_order_and_later_ones_by_th
     EXPECT_EQ(revival.worth_telling(), 1);
 }
 
-TEST(a_message_forgotten_for_lack_of_memory_is_delivered_too)
+TEST(a_message_without_memory_is_refused_and_not_forgotten)
 {
     LoopbackRevival &revival = new_watch();
     revival.start();
     watch.has_memory = false;
-    watch.send(1);
+    EXPECT_FALSE(watch.send(1));
+    watch.has_memory = true;
+    EXPECT_TRUE(watch.send(2));
+    watch.lwip_works();
+    EXPECT_TRUE(watch.arrived == Messages({ 2 }));
+    EXPECT_EQ(revival.worth_telling(), 0);
+}
+
+TEST(a_message_that_got_the_last_memory_so_that_its_question_got_none_is_delivered_too)
+{
+    LoopbackRevival &revival = new_watch();
+    revival.start();
+    watch.has_memory_for_questions = false;
+    EXPECT_TRUE(watch.send(1));
     watch.time_passes_while_lwip_works(10 * LOOK_MS);
     EXPECT_TRUE(watch.arrived.empty());
-    watch.has_memory = true;
+    watch.has_memory_for_questions = true;
     watch.time_passes_while_lwip_works(LOOK_MS);
     EXPECT_TRUE(watch.arrived == Messages({ 1 }));
 }
@@ -124,6 +137,26 @@ TEST(a_message_on_its_way_behind_a_look_is_not_taken_for_a_forgotten_one)
         EXPECT_EQ((int)watch.arrived.size(), message);
     }
     EXPECT_EQ(revival.worth_telling(), 0);
+    send_and_forget(51);
+    watch.time_passes_while_lwip_works(LOOK_MS);
+    EXPECT_EQ((int)watch.arrived.size(), 51);
+}
+
+TEST(a_message_forgotten_between_the_two_looks_is_left_to_the_next_look)
+{
+    LoopbackRevival &revival = new_watch();
+    revival.start();
+    watch.time_passes(LOOK_MS);
+    watch.send(1);
+    watch.lwip_answers_one();               /* the look, which finds 1 */
+    watch.lwip_answers_one();               /* lwIP's own question */
+    EXPECT_TRUE(watch.arrived == Messages({ 1 }));
+    send_and_forget(2);                     /* the second look finds 2 in place of 1 */
+    EXPECT_TRUE(watch.arrived == Messages({ 1 }));
+    EXPECT_EQ(revival.worth_telling(), 0);
+    watch.time_passes_while_lwip_works(LOOK_MS);
+    EXPECT_TRUE(watch.arrived == Messages({ 1, 2 }));
+    EXPECT_EQ(revival.worth_telling(), 1);
 }
 
 TEST(a_look_that_finds_nothing_leaves_lwip_alone)
