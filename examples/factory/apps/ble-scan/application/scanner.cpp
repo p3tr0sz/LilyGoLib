@@ -13,7 +13,8 @@ static constexpr uint32_t REDRAW_MS = 3000;
 
 Scanner::Scanner(const ScannerParts &parts)
     : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), letters_(parts.letters),
-      devices_(parts.memory.heard), copy_(parts.memory.shown), options_(parts.store.load())
+      devices_(parts.memory.heard), copy_(parts.memory.shown), saved_(parts.store.load()),
+      options_(saved_.value_or(ScanOptions()))
 {
     shown_.devices = copy_;
 }
@@ -102,13 +103,13 @@ void Scanner::tick()
     if (!is_scanning_) write_waiting(options_, plan_, now_(), scan_line_);
 }
 
-/* Also of a scan whose end never came. */
+/* Also of a scan whose end never came: nobody knows what it missed. */
 std::optional<Scanner::End> Scanner::end_of_scan()
 {
     const std::optional<End> end = take_end();
     if (end || now_() - started_ms_ <= LATEST_END_MS) return end;
     bluetooth_.stop(*this);
-    return End{ ScanEnd::Finished, now_() };
+    return End{ ScanEnd::Interrupted, now_() };
 }
 
 std::optional<Scanner::End> Scanner::take_end()
@@ -191,7 +192,7 @@ void Scanner::change_options(const ScanOptions &wanted)
     if (!can_scan()) return;
     const ScanOptions before = options_;
     options_ = wanted;
-    store_.save(options_);
+    if (saved_) store_.save(options_);
     if (wanted.is_active != before.is_active) mode_changed();
     if (wanted.is_auto_refresh != before.is_auto_refresh) auto_refresh_changed();
     if (wanted.is_named_only != before.is_named_only) filter_changed();

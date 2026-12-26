@@ -113,6 +113,7 @@ private:
 
     FoundDevice *const copy_;
     ShownDevices shown_;
+    const std::optional<ScanOptions> saved_;    /* at the start; none: they could not be read, and are not saved over */
     ScanOptions options_;
     ScanPlan plan_;
     std::optional<DeviceId> selected_;

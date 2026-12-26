@@ -15,7 +15,7 @@ namespace ble_scan {
 class OptionsFile {
 public:
     virtual bool read(std::string &text) = 0;           /* false: there is none that can be read */
-    virtual bool write(const std::string &text) = 0;    /* false: not written, or not everywhere it should be */
+    virtual bool write(const std::string &text) = 0;    /* false: not written to the flash; the copy on the card does not count */
 
 protected:
     ~OptionsFile() = default;
@@ -26,7 +26,7 @@ class SavedOptions final : public ScanOptionsStore {
 public:
     SavedOptions(OptionsFile &file, KeptValues &kept) : file_(file), kept_(kept) {}
 
-    ScanOptions load() const noexcept override { return last().options; }
+    std::optional<ScanOptions> load() const noexcept override;
 
     /* Writes only what is new, or what could not be written before. */
     void save(const ScanOptions &options) noexcept override;
@@ -37,7 +37,7 @@ private:
         bool has_to_be_written = false;
     };
 
-    Choice last() const noexcept;
+    std::optional<Choice> last() const noexcept;       /* none: no memory to read the file */
     bool write(const ScanOptions &options) noexcept;
 
     OptionsFile &file_;

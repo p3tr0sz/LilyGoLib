@@ -56,6 +56,25 @@ TEST(ble_name_with_accents_keeps_them_on_the_watch_only)
     EXPECT_EQ(on_watch("Zoe\xCC\x88"), "Zoe");                                  /* the accent as a letter of its own */
 }
 
+static std::string utf8(uint32_t code)
+{
+    if (code < 0x800) return { static_cast<char>(0xC0 | code >> 6), static_cast<char>(0x80 | (code & 0x3F)) };
+    return { static_cast<char>(0xE0 | code >> 12), static_cast<char>(0x80 | (code >> 6 & 0x3F)),
+             static_cast<char>(0x80 | (code & 0x3F)) };
+}
+
+/* Exactly what tools/gen_latin_fonts.py puts into the watch's fonts: one more would be an empty box. */
+TEST(ble_name_on_the_watch_keeps_the_letters_of_its_font_and_no_others)
+{
+    for (const uint32_t code : { 0xA1, 0x17F, 0x2013, 0x2014, 0x2018, 0x2019, 0x201A, 0x201C, 0x201D, 0x201E, 0x2026,
+                                 0x20AC }) {
+        EXPECT_EQ(on_watch("a" + utf8(code)), "a" + utf8(code));
+    }
+    for (const uint32_t code : { 0xA0, 0x180, 0x2012, 0x2015, 0x2017, 0x201B, 0x201F, 0x2025, 0x2027, 0x20AB, 0x20AD }) {
+        EXPECT_FALSE(on_watch("a" + utf8(code)) == "a" + utf8(code));
+    }
+}
+
 TEST(ble_name_has_one_question_mark_for_letters_nobody_can_show)
 {
     for (const Letters letters : { Letters::Latin, Letters::Ascii }) {

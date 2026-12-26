@@ -47,9 +47,11 @@ enum class ScanEnd : uint8_t {
     BluetoothOff,   /* early: Bluetooth was switched off */
 };
 
+/* A device is reported once in a scan, as both kinds, however often it advertises: the chip remembers the last 100
+ * devices and passes each on only once. With more of them around it forgets some, and those are reported again. */
 struct BluetoothReport {
     enum class Kind : uint8_t {
-        First,      /* of a device in this scan, however often it advertises; an answer may follow */
+        First,      /* heard; an answer may follow */
         Complete,   /* the same again, with the answer if one came */
     };
 

@@ -139,6 +139,7 @@ TEST(ble_scanner_goes_on_when_the_end_never_comes)
     open.run(500);
     EXPECT_FALSE(open.scanner->is_scanning());
     EXPECT_FALSE(open.bluetooth.is_scanning());
+    EXPECT_EQ(open.status(), "Scan interrupted.");
     EXPECT_EQ(open.line(), "Next scan in 30s");
 }
 

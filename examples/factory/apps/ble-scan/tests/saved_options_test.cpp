@@ -37,7 +37,7 @@ public:
 
 /* The app is opened again with each call. */
 struct Watch {
-    ScanOptions load() { return SavedOptions(file, *kept).load(); }
+    std::optional<ScanOptions> load() { return SavedOptions(file, *kept).load(); }
     void save(const ScanOptions &options) { SavedOptions(file, *kept).save(options); }
     void restart() { kept = std::make_unique<KeptValues>(); }
 
@@ -116,13 +116,24 @@ TEST(ble_saved_options_of_a_damaged_file_are_its_good_part_and_a_change_mends_it
 {
     Watch watch;
     watch.file.text = "{\"active\":false,\"named_only\":fal";
-    ScanOptions options = watch.load();
+    ScanOptions options = watch.load().value();
     EXPECT_FALSE(options.is_active);
     EXPECT_TRUE(options.is_named_only);
     EXPECT_EQ(watch.file.writes, 0);
     options.is_named_only = false;
     watch.save(options);
     EXPECT_EQ(*watch.file.text, write_scan_options(options));
+}
+
+TEST(ble_saved_options_that_cannot_be_read_for_lack_of_memory_are_none_and_not_the_defaults)
+{
+    Watch watch;
+    watch.file.text = std::string(100, ' ') + write_scan_options(passive_every_minute());   /* too long to need no memory */
+    {
+        const NoMemory shortage;
+        EXPECT_FALSE(watch.load().has_value());
+    }
+    EXPECT_TRUE(watch.load() == passive_every_minute());
 }
 
 /* On the watch the exception itself may end the firmware, see allocation_control.h; here it is caught. */
@@ -136,7 +147,7 @@ TEST(ble_saved_options_without_memory_throw_nothing_and_keep_what_they_can)
             watch.load();
             watch.save(passive_every_minute());
         }
-        const ScanOptions kept = watch.load();
+        const ScanOptions kept = watch.load().value();
         EXPECT_TRUE(kept == passive_every_minute() || kept == ScanOptions());
         watch.save(passive_every_minute());
         watch.restart();
