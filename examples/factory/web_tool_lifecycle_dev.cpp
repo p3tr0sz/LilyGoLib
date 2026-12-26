@@ -5,9 +5,9 @@
  *
  *            GET  /api/_dev/resources        → {app, held, holders, gates, wifi_switch, message_open}:
  *                                              the open app, what its lease holds, the holders of
- *                                              each shared resource, the state of each gate (Wi-Fi)
- *                                              and of the user's Wi-Fi switch, and whether a pop-up
- *                                              message is on the screen
+ *                                              each shared resource, the state of each gate (Wi-Fi,
+ *                                              the web desktop's link) and of the user's Wi-Fi
+ *                                              switch, and whether a pop-up message is on the screen
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails
@@ -36,6 +36,7 @@
 #include "lifecycle/resource_counter.h"
 #include "lifecycle/resources/bluetooth_resource.h"
 #include "lifecycle/resources/nfc_resource.h"
+#include "lifecycle/resources/web_link_gate.h"
 #include "lifecycle/resources/wifi_resource.h"
 #include "lifecycle/watch_parts.h"
 
@@ -67,6 +68,7 @@ template <typename T, typename Fn> static bool on_ui_thread(const std::shared_pt
 /* The gates (resource_gate) whose state the hook reports, named after their runner. */
 static resource_gate_t *const GATES[] = {
     &wifi_gate,
+    &web_link_gate,
     NULL,
 };
 

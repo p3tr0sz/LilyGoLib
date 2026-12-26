@@ -2,12 +2,12 @@
  * @file  wifi_resource.h
  * @brief The Wi-Fi gate (lifecycle/resource_gate.h): Wi-Fi runs while the user's Wi-Fi switch
  *        or the web desktop wants it, or a Wi-Fi app requires it, and nothing hushes it. Its
- *        runner is the radio, the rejoin of the newest saved network and the web desktop's network
- *        link (wifi_runner.h).
+ *        runner is the radio, the rejoin of the newest saved network and a want for the web desktop's
+ *        network link (wifi_runner.h).
  *
  * With nothing wanting it the radio is off, which gives its internal RAM back. A hush stops it
  * while held: the Bluetooth coexistence policy's, while a Bluetooth watch app is open
- * (wifi_yields_to_bluetooth). UI thread.
+ * (wifi_yields_to_bluetooth), or that of an app that asks for it (service_pauses.h). UI thread.
  */
 #pragma once
 
@@ -47,8 +47,8 @@ bool wifi_switch_is_on(void);
  * (light sleep with the screen off, the router letting go). Does nothing in the simulator. */
 void wifi_station_keep(uint32_t now_ms);
 
-/* Main loop: starts Wi-Fi again when it is wanted but did not start, for example after a Bluetooth app that left
- * little memory. */
+/* Main loop: starts Wi-Fi or the web desktop's link again when it is wanted but did not start, for example after a
+ * Bluetooth app that left little memory. */
 void wifi_retry(uint32_t now_ms);
 
 /* The web desktop's soft want, held from web_server_start() to web_server_stop(). */

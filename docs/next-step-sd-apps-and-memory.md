@@ -484,6 +484,12 @@ Then the resource rules:
    pause takes the speaker, ends what plays, refuses new sounds and waits until the task with its 16 KB stack is gone.
    Nothing plays on by itself afterwards. Recordings of the desktop go on: a recording is worth more, as decided on
    2026-12-25. Alarms only vibrate, so they are not affected.
+
+   *Web desktop* means its connection: the server with its task, mDNS and the watch's own access point. Tools, automation
+   rules, the PIN and the paired browsers stay, and Wi-Fi stays for the app. *Wi-Fi* takes the desktop with it. Both
+   pauses ask first (a Wi-Fi tool holds the radio, a firmware update is written), then tell the desktop
+   (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, and only then stop anything. A server that does
+   not start again afterwards leaves Wi-Fi up and is tried again every 5 s.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

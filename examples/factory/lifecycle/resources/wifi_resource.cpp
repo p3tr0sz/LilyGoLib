@@ -5,15 +5,23 @@
  */
 #include "wifi_resource.h"
 
+#include "web_link_gate.h"
 #include "wifi_runner.h"
 #include "../app_lease.h"
 #include "../lifecycle_log.h"
+#include "../pause_log.h"
 #include "../resource_chain.h"
 
 #include <stdio.h>
 
-static const app_resource_t *const wifi_runner_parts[] = { &wifi_radio, &wifi_rejoin, &wifi_web_link,
-                                                           &wifi_pause_notice, NULL };
+static const app_resource_t s_web_link_wanted = { "Web desktop link", resource_gate_want_acquire,
+                                                  resource_gate_want_release, &web_link_gate };
+
+static PauseLog s_log = { "wifi", &wifi_gate, "" };
+static const app_resource_t s_logged = { "Wi-Fi pause log", pause_log_back, pause_log_stopping, &s_log };
+
+static const app_resource_t *const wifi_runner_parts[] = { &wifi_radio, &wifi_rejoin, &s_web_link_wanted, &s_logged,
+                                                           NULL };
 static const app_resource_t wifi_runner = { "Wi-Fi", resource_chain_acquire, resource_chain_release,
                                             (void *)wifi_runner_parts };
 
@@ -52,4 +60,5 @@ void wifi_unwant_for_web_desktop(void)
 void wifi_retry(uint32_t now_ms)
 {
     resource_gate_retry(&wifi_gate, now_ms);
+    resource_gate_retry(&web_link_gate, now_ms);
 }

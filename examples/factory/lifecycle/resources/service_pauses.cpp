@@ -4,6 +4,11 @@
  */
 #include "service_pauses.h"
 
+#include "pause_messages.h"
+#include "web_link_gate.h"
+#include "wifi_pause.h"
+#include "wifi_resource.h"
+#include "../announced_pause.h"
 #include "../platform/audio_pause.h"
 #include "../resource_chain.h"
 #include "../watch_parts.h"
@@ -50,3 +55,16 @@ static const app_resource_t *const s_audio_parts[] = { &speaker_part.for_apps, &
 
 const app_resource_t audio_paused = { "Audio paused", resource_chain_acquire, resource_chain_release,
                                       (void *)s_audio_parts };
+
+/* ---------------------------------------------------------------- network */
+
+/* In log lines and refusals: "Wi-Fi stayed off after the open app: ...". */
+static constexpr const char *HOLDER = "the open app";
+
+static constexpr AnnouncedPause s_web_desktop(&web_link_gate, HOLDER, &web_link_may_drop, tell_desktop_it_pauses,
+                                              &web_link_requests_ended);
+static constexpr AnnouncedPause s_wifi(&wifi_gate, HOLDER, &wifi_may_pause, tell_desktop_wifi_pauses,
+                                       &wifi_requests_ended);
+
+const app_resource_t web_desktop_paused = s_web_desktop.as_resource("Web desktop paused");
+const app_resource_t wifi_paused = s_wifi.as_resource("Wi-Fi paused");

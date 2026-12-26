@@ -46,6 +46,9 @@ public:
     UncutRequest &operator=(const UncutRequest &) = delete;
 };
 
+/* UI thread: false, with the reason, while a request must not be cut. Only a question: it changes nothing. */
+bool web_requests_may_end(resource_error_t *error);
+
 /* UI thread: refuses new requests and ends the running ones. Each may finish for a moment, then its socket is shut
  * down. false: one must not be cut, or did not end in time; every request is allowed again, and `error` says why. */
 bool web_requests_end(resource_error_t *error);

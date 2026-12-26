@@ -455,7 +455,9 @@ The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with noth
   web Wi-Fi tool claim ("Stop Wi-Fi Sniffer first."), the end of the desktop's open requests (since
   2026-12-26, see "Exclusive mode" in `docs/next-step-sd-apps-and-memory.md`), the Wi-Fi gate's hush in Bluetooth's name].
   The runner's new last part `wifi_pause_notice` publishes `system.wifi.pausing {by, app}` while the
-  link is still up and logs `wifi: paused for '<app>' (Bluetooth)` / `wifi: back after '<app>'`;
+  link is still up and logs `wifi: paused for '<app>' (Bluetooth)` / `wifi: back after '<app>'`
+  (since 2026-12-26 the event is a step of the pause, before the requests end: `announced_pause`,
+  and `pause_log` writes the lines; the link has a gate of its own, `web_link_gate`);
   `open_app_lease` now records its app's name for it. The web BLE tools keep the stack alone. The
   desktop puts a "Wi-Fi paused" note in its tray and names the app in the reconnect banner.
   Tests: host `stop_first` (5) and lease names (3); sim API 476/476 (pause, event, return,

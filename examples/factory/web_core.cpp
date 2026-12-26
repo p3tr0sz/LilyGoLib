@@ -1255,11 +1255,17 @@ static uint16_t server_port(void)
 #endif
 }
 
+/* It is tried every few seconds until it works (web_link_gate.h): the log says once that it did not. */
 static bool start_transport(uint16_t port)
 {
+    static bool is_failure_logged = false;
     web_requests_allow();
-    if (web_transport_start(port)) return true;
-    web_plat_log("[web] server did not start on port %u", (unsigned)port);
+    if (web_transport_start(port)) {
+        is_failure_logged = false;
+        return true;
+    }
+    if (!is_failure_logged) web_plat_log("[web] server did not start on port %u", (unsigned)port);
+    is_failure_logged = true;
     return false;
 }
 

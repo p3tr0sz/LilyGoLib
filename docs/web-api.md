@@ -506,7 +506,8 @@ Beacon campaign `progress` entries contain `{ssid, state, accepted, failed, goal
 | `presence.csi` | CSI calibration, per-zone motion/presence and Faro link transitions | P9/P9.5 |
 | `presence.alarm` | Arming, armed, triggered, disarm and timeout transitions | P9.5 |
 | `presence.faro` | Faro transmitter start/stop | P9.5 |
-| `system.wifi.pausing` | `{by, app}`, e.g. `{"by":"Bluetooth","app":"BLE Scanner"}`: a Bluetooth watch app opened, so the watch turns Wi-Fi off. Sent just before the link goes down; the desktop reconnects (no PIN) when the app closes | lifecycle |
+| `system.wifi.pausing` | `{by, app}`, e.g. `{"by":"Bluetooth","app":"BLE Scanner"}`: a Bluetooth watch app opened, so the watch turns Wi-Fi off. `by` is `the open app` when the app itself asks for Wi-Fi to be off. Sent just before the link goes down; the desktop reconnects (no PIN) when the app closes. A request that does not end can still stop the pause after this event: then the connection stays and the app does not open | lifecycle |
+| `system.desktop.pausing` | `{app}`, e.g. `{"app":"Sample"}`: a watch app opened that needs the web desktop off the network. Wi-Fi stays on. Otherwise as `system.wifi.pausing`. No app of today asks for it | lifecycle |
 
 ## Static files
 

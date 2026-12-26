@@ -333,21 +333,29 @@ bool web_transport_start(uint16_t port)
     cfg.send_wait_timeout = 10;
     cfg.close_fn = on_close;
 
+    /* A start that fails is tried again every few seconds (web_link_gate.h); the log has the first one. */
+    static bool is_failing = false;
     size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     size_t big_int  = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
-    web_plat_log("[web] httpd start port=%u free_int=%u largest_int=%u stack=%u socks=%u",
-                 (unsigned)port, (unsigned)free_int, (unsigned)big_int,
-                 (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
+    if (!is_failing) {
+        web_plat_log("[web] httpd start port=%u free_int=%u largest_int=%u stack=%u socks=%u",
+                     (unsigned)port, (unsigned)free_int, (unsigned)big_int,
+                     (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
+    }
 
     esp_err_t _hs = httpd_start(&s_server, &cfg);
     if (_hs != ESP_OK) {
-        web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
-                     (unsigned)_hs,
-                     (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        if (!is_failing) {
+            web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
+                         (unsigned)_hs,
+                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        }
+        is_failing = true;
         s_server = NULL;
         return false;
     }
+    is_failing = false;
     httpd_uri_t ws = {};
     ws.uri = "/api/events";
     ws.method = HTTP_GET;
