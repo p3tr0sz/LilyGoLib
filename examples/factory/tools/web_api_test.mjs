@@ -573,7 +573,7 @@ if (caps.includes('ble.scan')) {
   console.log('ble scan');
   // GET shape is well-formed whatever the scan state (scanning flag, device list, ts present).
   r = await call('GET', '/api/ble/scan');
-  check('GET /api/ble/scan shape', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.devices) && 'ts' in r.json, r.json);
+  check('GET /api/ble/scan shape', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.devices) && 'ts' in r.json && 'outcome' in r.json, r.json);
   r = await call('POST', '/api/ble/scan', { seconds: 99 });
   check('ble scan: bad seconds 400', r.status === 400, r.status);
   r = await call('POST', '/api/ble/scan', { seconds: 0 });
@@ -596,7 +596,7 @@ if (caps.includes('ble.scan')) {
   check('ble: still a single scan running (not restarted)', r.status === 200 && r.json?.scanning === true, r.json);
   const ev = await waitMsg((m) => m.t === 'ble.scan' && m.d.scanning === false, 15000);
   const d = ev?.d?.devices || [];
-  check('ble.scan event with devices', ev && typeof ev.d.ts === 'number' &&
+  check('ble.scan event with devices', ev && ev.d.outcome === 'complete' && typeof ev.d.ts === 'number' &&
     d.every((x) => typeof x.addr === 'string' && typeof x.name === 'string' && typeof x.rssi === 'number' &&
       typeof x.mfr === 'string' && Array.isArray(x.services) && x.services.every((s) => typeof s === 'string') &&
       typeof x.connectable === 'boolean'), ev?.d);
@@ -605,6 +605,24 @@ if (caps.includes('ble.scan')) {
   // After the scan the result is kept for later GETs (idle, same device list as the event).
   r = await call('GET', '/api/ble/scan');
   check('GET /api/ble/scan keeps the result', r.status === 200 && r.json?.scanning === false && r.json.devices.length === d.length && typeof r.json.ts === 'number', r.json);
+  // How the next scan ends can only be chosen on the mock. The watch's own code for it has host tests (desktop_scan_test.cpp).
+  const scanThatEnds = async (how) => {
+    const hook = await call('POST', '/api/_dev/ble-scan', how);
+    if (hook.status !== 200) return null;
+    const from = msgs.length;
+    await call('POST', '/api/ble/scan', { seconds: 1 });
+    return (await waitMsg((m) => msgs.indexOf(m) >= from && m.t === 'ble.scan' && m.d.scanning === false, 5000))?.d;
+  };
+  const failed = await scanThatEnds({ outcome: 'failed' });
+  if (failed) {
+    check('ble: a scan that fails says so and keeps the last result', failed.outcome === 'failed' && failed.ts === ev.d.ts && failed.devices.length === d.length, failed);
+    const stopped = await scanThatEnds({ outcome: 'stopped' });
+    check('ble: a scan that an app on the watch ends says so and keeps the last result', stopped?.outcome === 'stopped' && stopped.ts === ev.d.ts && stopped.devices.length === d.length, stopped);
+    const empty = await scanThatEnds({ outcome: 'complete', empty: true });
+    check('ble: a scan that hears nothing is a complete one without devices', empty?.outcome === 'complete' && empty.ts >= ev.d.ts && empty.devices.length === 0, empty);
+    const again = await scanThatEnds({ outcome: 'complete' });
+    check('ble: ...and the next one lists devices again', again?.outcome === 'complete' && again.devices.length === d.length, again);
+  }
 }
 
 if (caps.includes('link.espnow')) {

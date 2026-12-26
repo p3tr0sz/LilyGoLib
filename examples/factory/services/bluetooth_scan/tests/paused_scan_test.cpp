@@ -22,11 +22,11 @@ struct InsideTheLoop {
     ~InsideTheLoop() { board_lock_give(); background_scans_resume(); }
 };
 
-/* As Sentinel and the desktop do it. false: paused, or broken off. */
-bool scan_in_the_background(SharedScanner &scanner, uint32_t duration_ms = 20000)
+/* As Sentinel and the desktop do it. Failed: paused, or broken off. */
+WaitedScan scan_in_the_background(SharedScanner &scanner, uint32_t duration_ms = 20000)
 {
     const BackgroundScan scan;
-    if (!scan) return false;
+    if (!scan) return WaitedScan::Failed;
     BluetoothScanSettings settings;
     settings.duration_ms = duration_ms;
     std::vector<StoredReport> found;
@@ -47,13 +47,13 @@ TEST(paused_scans_end_the_one_that_hears_and_the_one_that_waits_for_its_turn)
     SharedScanner scanner(radio);
     Gate hears, waits;
     radio.during_start = [&] { hears.open(); };
-    bool desktop_ran = true, sentinel_ran = true;
-    std::thread desktop([&] { desktop_ran = scan_in_the_background(scanner); });
+    WaitedScan desktop_end = WaitedScan::Complete, sentinel_end = WaitedScan::Complete;
+    std::thread desktop([&] { desktop_end = scan_in_the_background(scanner); });
     hears.wait();
     std::thread sentinel([&] {
         const BackgroundScan scan;
         std::vector<StoredReport> found;
-        sentinel_ran = scan_and_wait(scanner, BluetoothScanSettings(), found, ScanWaits(), [&] {
+        sentinel_end = scan_and_wait(scanner, BluetoothScanSettings(), found, ScanWaits(), [&] {
             waits.open();
             return scan.is_broken_off();
         });
@@ -63,8 +63,8 @@ TEST(paused_scans_end_the_one_that_hears_and_the_one_that_waits_for_its_turn)
     EXPECT_TRUE(is_free(scanner));
     desktop.join();
     sentinel.join();
-    EXPECT_FALSE(desktop_ran);
-    EXPECT_FALSE(sentinel_ran);
+    EXPECT_TRUE(desktop_end == WaitedScan::Failed);
+    EXPECT_TRUE(sentinel_end == WaitedScan::Failed);
     EXPECT_EQ(radio.log, "start cancel ");
 }
 
@@ -75,12 +75,12 @@ TEST(paused_scans_end_the_one_that_slips_in_before_its_start)
     FakeRadio radio;
     SharedScanner scanner(radio);
     Gate has_looked;
-    bool ran = true;
+    WaitedScan end = WaitedScan::Complete;
     std::thread desktop([&] {
         const BackgroundScan scan;
         std::vector<StoredReport> found;
         int looks = 0;
-        ran = scan_and_wait(scanner, BluetoothScanSettings(), found, ScanWaits(), [&] {
+        end = scan_and_wait(scanner, BluetoothScanSettings(), found, ScanWaits(), [&] {
             if (looks++ > 0) return scan.is_broken_off();
             has_looked.open();
             while (!background_scans_are_paused()) std::this_thread::yield();
@@ -91,7 +91,7 @@ TEST(paused_scans_end_the_one_that_slips_in_before_its_start)
     EXPECT_TRUE(background_scans_pause());
     EXPECT_TRUE(is_free(scanner));
     desktop.join();
-    EXPECT_FALSE(ran);
+    EXPECT_TRUE(end == WaitedScan::Failed);
     EXPECT_EQ(radio.log, "start cancel ");
 }
 

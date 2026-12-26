@@ -17,6 +17,7 @@
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
 //               POST /api/_dev/memory {free, largest | psram, psram_largest? | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/pauses {services, open_ms}      an app pauses the desktop or Wi-Fi: see docs/web-api.md
+//               POST /api/_dev/ble-scan {outcome, empty?}      how the desktop's next Bluetooth scan ends: see docs/web-api.md
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -37,6 +38,7 @@ import { promises as fsp, existsSync, mkdirSync, statfsSync, createReadStream } 
 import { join, normalize, extname, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { createMockBleScan } from './web_mock_ble_scan.mjs';
 import { createMockMemory } from './web_mock_memory.mjs';
 import { createMockPauses } from './web_mock_pauses.mjs';
 
@@ -1619,7 +1621,7 @@ function wardriveCsv() {
   }
   return { csv: lines.join('\n') + '\n', rows: lines.length - 2, skipped };
 }
-const bleScan = { state: { scanning: false, ts: null, devices: [] } };
+const bleScan = createMockBleScan(BLE, publish);
 
 
 // ================= P5 tools =================
@@ -1974,22 +1976,14 @@ async function toolsRoute(req, res, url, path) {
     }
     return json(res, 202, { ok: true });
   }
-  if (path === '/api/ble/scan' && m === 'GET') return json(res, 200, bleScan.state);
+  if (path === '/api/ble/scan' && m === 'GET') return json(res, 200, bleScan.result());
   if (path === '/api/ble/scan' && m === 'POST') {
     if (busy(res, 'ble')) return;
     const b = await readJSON(req);
     if (!b || typeof b !== 'object') return fail(res, 400, 'bad_request', 'bad JSON');
     const secs = b.seconds === undefined ? 5 : b.seconds;
     if (!isInt(secs, 1, 15)) return fail(res, 400, 'bad_request', 'seconds: 1-15');
-    if (!bleScan.state.scanning) {
-      bleScan.state.scanning = true;
-      log(`[ble] scan ${secs} s`);
-      setTimeout(() => {
-        const devices = BLE.map(([name, addr, rssi, connectable, mfr, services]) => ({ addr, name, rssi: rssi + Math.round(Math.random() * 4 - 2), connectable, mfr, services }));
-        bleScan.state = { scanning: false, ts: nowEpoch(), devices: devices.sort((x, y) => y.rssi - x.rssi) };
-        publish('ble.scan', bleScan.state);
-      }, Math.min(secs * 1000, 1000));
-    }
+    if (bleScan.start(secs)) log(`[ble] scan ${secs} s`);
     return json(res, 202, { ok: true });
   }
 
@@ -2637,6 +2631,9 @@ const server = createServer(async (req, res) => {
       watchApp = b.name;
       watchAppOpened();
       return ok(res);
+    }
+    if (DEV && path === '/api/_dev/ble-scan' && req.method === 'POST') {
+      return bleScan.endNextWith(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'outcome: complete, stopped, failed; empty: true or false');
     }
     if (DEV && path === '/api/_dev/lora' && req.method === 'POST') {
       const b = await readJSON(req);

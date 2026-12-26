@@ -117,7 +117,7 @@ async function testBluetoothScan({ call, check, until, start, isOpen, state }) {
   const during = await result();
   check('an app that pauses scans opens during a Bluetooth scan of 15 s, which ends',
     long.status === 202 && open?.paused.join() === 'background_scans' && during.scanning === false && open.holders.Bluetooth === 0, { open, during });
-  check('...the result before it stays', before.devices.length > 0 && during.ts === before.ts && during.devices.length === before.devices.length, during);
+  check('...the result before it stays, and the answer says that an app ended the scan', before.outcome === 'complete' && during.outcome === 'stopped' && before.devices.length > 0 && during.ts === before.ts && during.devices.length === before.devices.length, during);
   const refused = await scan(1);
   check('...the desktop starts no new one', isRefused(refused), refused.json);
   await app.ended();

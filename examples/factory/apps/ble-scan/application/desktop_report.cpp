@@ -53,9 +53,21 @@ static std::string device_json(const DesktopDevice &device)
     return json + "]}";
 }
 
+static const char *outcome_json(DesktopOutcome outcome)
+{
+    switch (outcome) {
+    case DesktopOutcome::None:     break;
+    case DesktopOutcome::Complete: return "\"complete\"";
+    case DesktopOutcome::Stopped:  return "\"stopped\"";
+    case DesktopOutcome::Failed:   return "\"failed\"";
+    }
+    return "null";
+}
+
 std::string desktop_report(const DesktopResult &result)
 {
     std::string json = std::string("{\"scanning\":") + (result.is_scanning ? "true" : "false")
+                       + ",\"outcome\":" + outcome_json(result.outcome)
                        + ",\"ts\":" + (result.ended_at ? std::to_string(result.ended_at) : "null") + ",\"devices\":[";
     for (size_t i = 0; i < result.devices.size(); i++) json += (i ? "," : "") + device_json(result.devices[i]);
     return json + "]}";

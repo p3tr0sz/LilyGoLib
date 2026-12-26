@@ -31,8 +31,13 @@ struct ScanWaits {
 /* true: whoever scans has to end now. Asked on its own task about every 100 ms, while it waits for its turn too. */
 typedef std::function<bool()> HasToEnd;
 
-/* Never on the UI thread. Each device once, in the order they were first heard; no more than settings.most_devices.
- * true: the scan ran, maybe not to its end, because the open app took the scanner. false: it could not start, it
- * was interrupted, or it had to end. */
-bool scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings, std::vector<StoredReport> &found,
-                   const ScanWaits &waits = {}, const HasToEnd &has_to_end = nullptr);
+enum class WaitedScan : uint8_t {
+    Complete,
+    TakenOver,      /* by the open app, before its end: what was heard until then is there */
+    Failed,         /* it could not start, was interrupted, or had to end */
+};
+
+/* Never on the UI thread. Each device once, in the order they were first heard; no more than settings.most_devices. */
+WaitedScan scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings,
+                         std::vector<StoredReport> &found, const ScanWaits &waits = {},
+                         const HasToEnd &has_to_end = nullptr);

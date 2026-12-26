@@ -142,7 +142,7 @@ static void scan_task(void *)
         std::lock_guard<std::mutex> lk(s_dev_mx);
         if (end == WebScanEnd::Failed) {
             snprintf(s_error, sizeof(s_error), "%s", "BLE scan failed; retrying");
-        } else if (end == WebScanEnd::Heard) {
+        } else if (end != WebScanEnd::Paused) {
             s_error[0] = 0;
             for (const auto &result : results) {
                 bool separated = false;
