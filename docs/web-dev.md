@@ -24,7 +24,7 @@ The single most common mistake: **`pio run` must run from `LilyGoLib-PlatformIO`
 Two Node tests in `examples/factory/tools/` (need **Node 22+**, and **Google Chrome** for the UI test):
 `web_api_test.mjs` checks the API; `web_ui_test.mjs` drives the desktop in headless Chrome (pairing, OS
 shell, Files, SD removal, Settings, Screen, every tool app, phone layout). A third, `web_desktop_test.mjs`,
-checks the watch-installs-itself flow.
+checks the watch-installs-itself flow. A Chrome that does not answer for a minute ends `web_ui_test.mjs` with an error.
 
 | Target | Serves | Port | Run it |
 |---|---|---|---|

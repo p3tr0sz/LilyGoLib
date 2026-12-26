@@ -8,21 +8,19 @@
 // It creates and removes /sd/ui-test on the server.
 // Not in run_checks.sh: needs the mock watch or a simulator, and Google Chrome.
 
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const BASE = opt('--url', 'http://localhost:5620').replace(/\/$/, '');
 const SHOTS = opt('--png-dir');
-const CHROME = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium']
-  .find((p) => existsSync(p));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let passed = 0, failed = 0;
 const check = (name, ok, detail) => {
@@ -49,36 +47,18 @@ await call('DELETE', '/api/files?path=%2Fsd%2Fui-test&recursive=1');
 await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fnotes%2Ftodo.txt', 'Shopping: milk, bread', true);
 await call('PUT', '/api/files/content?path=%2Fsd%2Fui-test%2Fsettings.json', '{"a":1,"b":[1,2]}', true);
 
+const hadDesktop = (await call('GET', '/api/files/content?path=%2Fsd%2Fweb%2Fmanifest.json')).ok;
+const hadData = (await call('GET', '/api/files?path=%2Fsd%2Fdata')).ok;
+const made = [];          // files the P4 checks leave on the card, removed at the end
+
 // ---- Chrome
-const profile = mkdtempSync(join(tmpdir(), 'web-ui-test-'));
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run',
-  '--window-size=1280,800', 'about:blank'], { stdio: 'ignore' });
-let wsUrl;
-for (let i = 0; i < 300 && !wsUrl; i++) {
-  await sleep(100);
-  try {
-    const [port, path] = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n');
-    if (port && path) wsUrl = `ws://127.0.0.1:${port}${path}`;
-  } catch {}
-}
-if (!wsUrl) { chrome.kill(); console.log('Chrome did not start'); process.exit(2); }
-const ws = new WebSocket(wsUrl);
-await new Promise((r) => { ws.onopen = r; });
-let id = 0;
-const pending = new Map();
 const errors = [];
-ws.onmessage = (e) => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-  else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description?.split('\n')[0]);
-  else if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+const onEvent = ({ method, params }) => {
+  if (method === 'Runtime.exceptionThrown') errors.push(params.exceptionDetails.exception?.description?.split('\n')[0]);
+  else if (method === 'Runtime.consoleAPICalled' && params.type === 'error') errors.push(params.args.map((a) => a.value ?? a.description).join(' '));
 };
-const send = (method, params = {}, sessionId) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
-const { result: { targetId } } = await send('Target.createTarget', { url: 'about:blank' });
-const { result: { sessionId } } = await send('Target.attachToTarget', { targetId, flatten: true });
-const S = (m, p) => send(m, p, sessionId);
-await S('Runtime.enable');
-await S('Page.enable');
+const chrome = await HeadlessChrome.start({ onEvent }).catch((e) => { console.log(e.message); process.exit(2); });
+const S = (method, params) => chrome.send(method, params);
 
 const js = async (expr) => {
   const r = await S('Runtime.evaluate', { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
@@ -88,7 +68,7 @@ const js = async (expr) => {
 const waitFor = async (expr, ms = 4000) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    try { if (await js(`return !!(${expr});`)) return true; } catch {}
+    try { if (await js(`return !!(${expr});`)) return true; } catch (e) { if (e instanceof ChromeIsGone) throw e; }
     await sleep(100);
   }
   return false;
@@ -140,9 +120,6 @@ const go = async (hash = '') => {
   await js(PAGE);
 };
 
-const hadDesktop = (await call('GET', '/api/files/content?path=%2Fsd%2Fweb%2Fmanifest.json')).ok;
-const hadData = (await call('GET', '/api/files?path=%2Fsd%2Fdata')).ok;
-const made = [];          // files the P4 checks leave on the card, removed at the end
 try {
   console.log(`web desktop UI test: ${BASE}`);
 
@@ -976,10 +953,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   await call('PATCH', '/api/settings', { brightness: 60 }).catch(() => {});
   await call('POST', '/api/_dev/theme', { preset: 0 }).catch(() => {});
   await call('POST', '/api/auth/logout', {}).catch(() => {});
-  ws.close();
-  chrome.kill();
-  await sleep(300);
-  try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  await chrome.stop();
 }
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
