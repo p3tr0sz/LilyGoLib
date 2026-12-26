@@ -16,12 +16,15 @@ FILES = {
     "services/radio/esp/driver.h": "",
     "apps/qr/domain/code.h": "",
     "apps/qr/ui/screen.h": "",
+    "apps/qr/infrastructure/file.h": "",
+    "apps/qr/web/routes.h": "",
     "apps/other/domain/thing.h": "",
     "apps/other/ui/screen.h": "",
     "apps/scan/application/scanner.h": "",
     "ui_kit/tests/lvgl/scripted_screen.h": "",
     "shell/app_host.h": "",
     "web_tools.h": "",
+    "web_server.h": "",
     "hal_interface.h": "",
 }
 
@@ -55,6 +58,19 @@ class ArchitectureRules(unittest.TestCase):
             self.assertEqual(len(self.refused(f"apps/qr/{folder}/a.cpp", '"../../other/domain/thing.h"')), 1, folder)
         self.assertEqual(len(self.refused("apps/qr/qr_app.cpp", '"../other/domain/thing.h"')), 1)
 
+    def test_application_reaches_hardware_only_through_services(self):
+        self.assertEqual(self.refused("apps/qr/application/a.cpp", '"../domain/code.h"', '"core/time/clock.h"'), [])
+        self.assertEqual(self.refused("apps/qr/application/a.cpp", '"hal_interface.h"', "<WiFi.h>", "<lvgl.h>",
+                                      '"../infrastructure/file.h"', '"../ui/screen.h"', '"../web/routes.h"'),
+                         ["hal_interface.h", "WiFi.h", "lvgl.h", "../infrastructure/file.h", "../ui/screen.h", "../web/routes.h"])
+
+    def test_infrastructure_has_hardware_but_no_screen(self):
+        self.assertEqual(self.refused("apps/qr/infrastructure/file.cpp", '"file.h"', '"../domain/code.h"', "<SD.h>",
+                                      '"hal_interface.h"', '"services/radio/radio.h"'), [])
+        self.assertEqual(self.refused("apps/qr/infrastructure/file.cpp", "<lvgl.h>", '"../ui/screen.h"', '"../web/routes.h"',
+                                      '"ui_kit/card.h"'),
+                         ["lvgl.h", "../ui/screen.h", "../web/routes.h", "ui_kit/card.h"])
+
     def test_only_the_public_header_of_a_service(self):
         self.assertEqual(self.refused("apps/qr/application/a.cpp", '"../../../services/radio/radio.h"',
                                       '"../../../services/radio/esp/driver.h"'),
@@ -64,6 +80,17 @@ class ArchitectureRules(unittest.TestCase):
         self.assertEqual(self.refused("apps/qr/ui/screen.cpp", "<lvgl.h>", '"../../../ui_kit/card.h"', "<WiFi.h>",
                                       '"../../../hal_interface.h"', '"../../../web_tools.h"'),
                          ["WiFi.h", "../../../hal_interface.h", "../../../web_tools.h"])
+
+    def test_ui_does_not_reach_around_the_application(self):
+        for name in ("apps/qr/ui/screen.cpp", "apps/scan/ui/screen.cpp"):
+            with self.subTest(name):
+                app = name.rsplit("/", 2)[0]
+                for folder in ("infrastructure", "web"):
+                    header = checker.ROOT / app / folder / "part.h"
+                    header.parent.mkdir(parents=True, exist_ok=True)
+                    header.write_text("")
+                self.assertEqual(self.refused(name, '"../infrastructure/part.h"', '"../web/part.h"'),
+                                 ["../infrastructure/part.h", "../web/part.h"])
 
     def test_ui_uses_a_service_itself_only_in_an_app_without_application(self):
         headers = ('"services/radio/radio.h"', '"services/radio/esp/driver.h"')
@@ -78,11 +105,12 @@ class ArchitectureRules(unittest.TestCase):
                                               '"core/memory/ram_ledger.h"'), ["core/memory/ram_ledger.h"])
 
     def test_web_is_a_client_of_services_without_a_screen_or_hardware(self):
-        self.assertEqual(self.refused("apps/qr/web/routes.cpp", '"web_tools.h"', '"../domain/code.h"', '"core/time/clock.h"',
-                                      '"services/radio/radio.h"'), [])
+        self.assertEqual(self.refused("apps/qr/web/routes.cpp", '"web_tools.h"', '"web_server.h"', '"../domain/code.h"',
+                                      '"core/time/clock.h"', '"services/radio/radio.h"'), [])
         self.assertEqual(self.refused("apps/qr/web/routes.cpp", '"services/radio/esp/driver.h"', "<lvgl.h>", "<WiFi.h>",
-                                      '"hal_interface.h"', '"../ui/screen.h"'),
-                         ["services/radio/esp/driver.h", "lvgl.h", "WiFi.h", "hal_interface.h", "../ui/screen.h"])
+                                      '"hal_interface.h"', '"../ui/screen.h"', '"../infrastructure/file.h"'),
+                         ["services/radio/esp/driver.h", "lvgl.h", "WiFi.h", "hal_interface.h", "../ui/screen.h",
+                          "../infrastructure/file.h"])
 
     def test_only_tests_with_lvgl_operate_the_screens_of_their_app(self):
         headers = ('"apps/qr/ui/screen.h"', '"ui_kit/card.h"', '"ui_kit/tests/lvgl/scripted_screen.h"')
@@ -93,6 +121,12 @@ class ArchitectureRules(unittest.TestCase):
                          ["apps/other/ui/screen.h", "shell/app_host.h", "hal_interface.h"])
         self.assertEqual(len(self.refused("apps/qr/tests/code_test.cpp", *headers)), 3)
 
+    def test_tests_of_an_app_may_play_a_service(self):
+        for name in ("apps/qr/tests/code_test.cpp", "apps/qr/tests/no_screens.cpp", "apps/qr/tests/lvgl/screen_test.cpp"):
+            with self.subTest(name):
+                self.assertEqual(self.refused(name, '"services/radio/radio.h"', '"services/radio/esp/driver.h"'),
+                                 ["services/radio/esp/driver.h"])
+
     def test_core_knows_nothing_else(self):
         self.assertEqual(self.refused("core/app/registry.cpp", '"app_description.h"', "<lvgl.h>", "<esp_log.h>",
                                       '"../../services/radio/radio.h"'),
@@ -100,8 +134,8 @@ class ArchitectureRules(unittest.TestCase):
 
     def test_services_have_hardware_but_no_screen(self):
         self.assertEqual(self.refused("services/radio/esp/driver.cpp", "<WiFi.h>", '"../../../hal_interface.h"',
-                                      "<lvgl.h>", '"../../../apps/qr/domain/code.h"'),
-                         ["lvgl.h", "../../../apps/qr/domain/code.h"])
+                                      "<lvgl.h>", '"../../../apps/qr/domain/code.h"', '"ui_kit/card.h"', '"shell/app_host.h"'),
+                         ["lvgl.h", "../../../apps/qr/domain/code.h", "ui_kit/card.h", "shell/app_host.h"])
 
     def test_function_length_ignores_classes_and_nesting(self):
         long_body = "    a();\n" * checker.MAX_FUNCTION_LINES

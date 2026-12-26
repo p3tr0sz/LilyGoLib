@@ -117,11 +117,12 @@ ALLOWED = {
     "app_ui/no_application": rule(**SCREEN, service_interfaces=True),
     "app_web": rule({"standard"}, folders=("core/",), own=("domain/", "application/", "web/"),
                     service_interfaces=True, headers=WEB_SERVER_HEADERS),
+    # A test hands its app a service of its own, so it needs the public header.
     "app_tests": rule({"standard", "system"}, folders=("core/", "tools/"),
-                      own=("domain/", "application/", "tests/")),
+                      own=("domain/", "application/", "tests/"), service_interfaces=True),
     # tests/lvgl/: screens on real LVGL, which comes with ui_kit/ (tools/run_lvgl_host_test.sh).
     "app_tests/lvgl": rule({"standard", "system"}, folders=("core/", "tools/", "ui_kit/"),
-                             own=("domain/", "application/", "ui/", "tests/")),
+                           own=("domain/", "application/", "ui/", "tests/"), service_interfaces=True),
     "unknown": lambda layer, include: False,       # an app folder the plan does not name
     "legacy": rule({"standard", "system", "lvgl", "old_hardware", "log"}, folders=("",)),
 }
