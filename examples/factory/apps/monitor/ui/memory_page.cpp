@@ -4,23 +4,16 @@
  */
 #include "memory_page.h"
 
-/* The only board whose shared widgets have pages over pages. */
+/* Laid out for the screen of this board. */
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
 
 #include "apps/monitor/application/memory_page_data.h"
 #include "apps/monitor/application/memory_words.h"
-#include "memory_graph_view.h"
-#include "row_list.h"
-#include "shared_widgets.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
-#include "ui_kit/page.h"
-
-#include <memory>
-
-/* Only this board has it. */
-LV_FONT_DECLARE(font_latin_48)
+#include "ui_kit/theme.h"
 
 static constexpr uint32_t kRefreshMs = 5000;
 
@@ -28,12 +21,7 @@ namespace {
 
 lv_obj_t *paragraph(lv_obj_t *card, const char *text)
 {
-    lv_obj_t *label = ui_made(lv_label_create(card));
-    lv_label_set_text(label, text);
-    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(label, LV_PCT(100));
-    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
-    lv_obj_set_style_text_color(label, look::quiet_text(), 0);
+    lv_obj_t *label = ui_made(ui_create_note(card, text));
     lv_obj_set_style_pad_bottom(label, 8, 0);
     return label;
 }
@@ -42,7 +30,7 @@ lv_obj_t *paragraph(lv_obj_t *card, const char *text)
 lv_obj_t *statement(lv_obj_t *card)
 {
     lv_obj_t *label = paragraph(card, "");
-    lv_obj_set_style_text_color(label, look::text(), 0);
+    lv_obj_set_style_text_color(label, UI_COLOR_TEXT_PRIMARY, 0);
     return label;
 }
 
@@ -70,8 +58,8 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_t *column = box(parent, LV_PCT(50), LV_FLEX_FLOW_COLUMN);
     lv_obj_t *number = ui_made(lv_label_create(column));
     lv_label_set_text(number, "");
-    lv_obj_set_style_text_font(number, &font_latin_48, 0);
-    lv_obj_set_style_text_color(number, look::text(), 0);
+    lv_obj_set_style_text_font(number, ui_number_font(), 0);
+    lv_obj_set_style_text_color(number, UI_COLOR_TEXT_PRIMARY, 0);
 
     lv_obj_t *key = box(column, LV_SIZE_CONTENT, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(key, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -80,10 +68,7 @@ lv_obj_t *headline(lv_obj_t *parent, const char *name, lv_color_t color, int32_t
     lv_obj_set_height(mark, mark_height);
     lv_obj_set_style_bg_color(mark, color, 0);
     lv_obj_set_style_bg_opa(mark, LV_OPA_COVER, 0);
-    lv_obj_t *label = ui_made(lv_label_create(key));
-    lv_label_set_text(label, name);
-    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
-    lv_obj_set_style_text_color(label, look::quiet_text(), 0);
+    ui_made(ui_create_caption(key, name));
     return number;
 }
 
@@ -97,9 +82,9 @@ lv_obj_t *busy_message(lv_obj_t *content)
     lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(message, LV_PCT(90));
     lv_obj_set_style_text_font(message, ui_caption_font(), 0);
-    lv_obj_set_style_text_color(message, look::text(), 0);
+    lv_obj_set_style_text_color(message, UI_COLOR_TEXT_PRIMARY, 0);
     lv_obj_set_style_text_align(message, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_bg_color(message, look::message(), 0);
+    lv_obj_set_style_bg_color(message, UI_COLOR_CARD_FOCUS, 0);
     lv_obj_set_style_bg_opa(message, LV_OPA_COVER, 0);
     lv_obj_set_style_radius(message, 28, 0);
     lv_obj_set_style_pad_hor(message, 28, 0);
@@ -108,35 +93,7 @@ lv_obj_t *busy_message(lv_obj_t *content)
     return message;
 }
 
-struct TimerDeleter {
-    void operator()(lv_timer_t *timer) const { lv_timer_delete(timer); }
-};
-
-class MemoryPage {
-public:
-    void build(lv_obj_t *content, const MemoryPageData &data);
-
-private:
-    void build_graph_card(lv_obj_t *content);
-    void refresh();
-    void show(const MemoryPageData &data);
-    void show_failures(const MemoryPageData &data);
-    void show_apps(const MemoryPageData &data);
-
-    lv_obj_t *busy_ = nullptr;
-    lv_obj_t *free_ = nullptr;
-    lv_obj_t *largest_ = nullptr;
-    MemoryGraphView graph_;
-    lv_obj_t *lowest_ = nullptr;
-    lv_obj_t *no_failures_ = nullptr;
-    lv_obj_t *about_failures_ = nullptr;
-    lv_obj_t *not_recorded_ = nullptr;
-    RowList failures_;
-    lv_obj_t *no_apps_ = nullptr;
-    lv_obj_t *about_apps_ = nullptr;
-    RowList apps_;
-    std::unique_ptr<lv_timer_t, TimerDeleter> timer_;
-};
+}  // namespace
 
 void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
 {
@@ -152,9 +109,7 @@ void MemoryPage::build(lv_obj_t *content, const MemoryPageData &data)
     apps_.start(card);
     busy_ = busy_message(content);
     show(data);
-    timer_.reset(ui_made(lv_timer_create([](lv_timer_t *timer) {
-        static_cast<MemoryPage *>(lv_timer_get_user_data(timer))->refresh();
-    }, kRefreshMs, this)));
+    refresh_ = ui_start_timer(refresh_cb, kRefreshMs, this);
 }
 
 void MemoryPage::build_graph_card(lv_obj_t *content)
@@ -162,12 +117,17 @@ void MemoryPage::build_graph_card(lv_obj_t *content)
     lv_obj_t *card = ui_made(ui_create_card(content, nullptr));
     lv_obj_t *numbers = box(card, LV_PCT(100), LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_bottom(numbers, 12, 0);
-    free_ = headline(numbers, memory_words::kFree, look::text(), 3);
-    largest_ = headline(numbers, memory_words::kLargest, look::accent(), 14);
+    free_ = headline(numbers, memory_words::kFree, UI_COLOR_TEXT_PRIMARY, 3);
+    largest_ = headline(numbers, memory_words::kLargest, UI_COLOR_ACCENT, 14);
     graph_.build(card);
     lv_obj_set_style_pad_top(paragraph(card, memory_words::kBluetooth), 8, 0);
     lowest_ = paragraph(card, "");
     paragraph(card, memory_words::kGraphHelp);
+}
+
+void MemoryPage::refresh_cb(lv_timer_t *timer)
+{
+    static_cast<MemoryPage *>(lv_timer_get_user_data(timer))->refresh();
 }
 
 /* From a timer of LVGL, which knows no exceptions. */
@@ -218,38 +178,18 @@ void MemoryPage::show_apps(const MemoryPageData &data)
     }
 }
 
-/* The page ends with its content: swiped away, or deleted with the Monitor below it. */
-void content_deleted_cb(lv_event_t *event)
+/* From a tap, where no exception may leave. */
+void MemoryPage::open(lv_obj_t *from)
 {
-    const std::unique_ptr<MemoryPage> page(static_cast<MemoryPage *>(lv_event_get_user_data(event)));
-}
-
-void slide_in(lv_obj_t *from, const MemoryPageData &data)
-{
-    auto owned = std::make_unique<MemoryPage>();
-    lv_obj_t *content = ui_made(ui_push_page(from, "Memory"));
-    MemoryPage *const page = owned.release();
-    lv_obj_add_event_cb(content, content_deleted_cb, LV_EVENT_DELETE, page);
+    MemoryPageData data;
+    bool is_read = false;
     try {
-        page->build(content, data);
-    } catch (const std::bad_alloc &) {
-        ui_pop_page(content);               /* half a page tells nothing */
-        throw;
-    }
-}
-
-}  // namespace
-
-void open_memory_page(lv_obj_t *from)
-{
-    try {
-        MemoryPageData data;
-        if (read_memory_page(data)) return slide_in(from, data);
+        is_read = read_memory_page(data);
     } catch (const std::bad_alloc &) {
         /* Another task was faster. */
     }
-    /* With even less there is no way to say so: the page just does not open. */
-    if (has_room_for_a_message()) ui_toast("Not enough memory");
+    if (!is_read) return ui_say_no_memory();
+    page_.open(from, "Memory", [&](lv_obj_t *content) { build(content, data); }, kMemoryPageRoom);
 }
 
 #endif /* ARDUINO_T_WATCH_S3_ULTRA */
