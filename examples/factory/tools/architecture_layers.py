@@ -2,14 +2,14 @@
 
 The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new
 folders are "legacy": they may include anything of ours, but a hardware library is a finding.
-Wider than the table in two places: a service may include every header of another service, not only its public one, and
-infrastructure/ hw_radio_log.h too, as all of OLD_HARDWARE_LAYER.
+Wider than the table in one place: infrastructure/ may include hw_radio_log.h too, as all of OLD_HARDWARE_LAYER.
 """
 from collections import namedtuple
 from pathlib import Path, PurePosixPath
 import posixpath
 
-Layer = namedtuple("Layer", "kind app")          # app: the folder below apps/, or None
+# app: the folder below apps/, or None. service: the folder below services/, for a file that is no test.
+Layer = namedtuple("Layer", "kind app service", defaults=(None,))
 Include = namedtuple("Include", "kind path")     # path: relative to examples/factory, project files only
 
 STANDARD = set("""
@@ -32,7 +32,9 @@ LOG_MACROS = "LilyGoLog.h"
 def layer_of(name):
     parts = PurePosixPath(name).parts
     if parts[0] in ("core", "shell", "ui_kit", "services") and len(parts) > 1:
-        return Layer("tests" if "tests" in parts else parts[0], None)
+        if "tests" in parts:
+            return Layer("tests", None)
+        return Layer(parts[0], None, parts[1] if parts[0] == "services" and len(parts) > 2 else None)
     if parts[0] == "apps" and parts[2:4] == ("tests", "lvgl") and len(parts) > 4:
         return Layer("app_tests/lvgl", parts[1])
     if parts[0] == "apps" and len(parts) > 2:
@@ -51,17 +53,18 @@ def including_layer(root, name):
     return layer
 
 
-def project_path(root, name, header):
-    """The included file relative to examples/factory, or None when it is not one of ours."""
+def project_path(root, name, header, quote):
+    """The included file relative to examples/factory, or None when it is not one of ours. With <...> the compiler does
+    not look beside the including file, but still in examples/factory."""
     beside = posixpath.normpath(posixpath.join(posixpath.dirname(name), header))
-    for candidate in (beside, posixpath.normpath(header)):
+    for candidate in (beside, posixpath.normpath(header))[quote == "<":]:
         if not candidate.startswith("..") and (Path(root) / candidate).is_file():
             return candidate
     return None
 
 
 def classify_include(root, name, header, quote):
-    path = project_path(root, name, header) if quote == '"' else None
+    path = project_path(root, name, header, quote)
     if path in OLD_HARDWARE_LAYER:
         return Include("old_hardware", path)
     if path:
@@ -84,12 +87,14 @@ def is_service_interface(path):
 
 
 def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
-    """A layer may include these kinds, everything below `folders`, the `own` folders of its app,
-    the public headers of services, and the single `headers`."""
+    """A layer may include these kinds, everything below `folders`, the `own` folders of its app, a service its own
+    folder, the public headers of services, and the single `headers`."""
     def allowed(layer, include):
         if include.kind != "project":
             return include.kind in kinds
         own_folders = tuple(f"apps/{layer.app}/{folder}" for folder in own)
+        if layer.service:
+            own_folders += (f"services/{layer.service}/",)
         return (include.path.startswith(tuple(folders) + own_folders)
                 or include.path in headers
                 or service_interfaces and is_service_interface(include.path))
@@ -103,7 +108,7 @@ SCREEN = {"kinds": {"standard", "lvgl"}, "folders": ("core/app/", "core/time/", 
 ALLOWED = {
     "core": rule({"standard"}, folders=("core/",)),
     "tests": rule({"standard", "system"}, folders=("core/", "services/", "ui_kit/", "shell/", "tools/")),
-    "services": rule(HARDWARE, folders=("core/", "services/")),
+    "services": rule(HARDWARE, folders=("core/",), service_interfaces=True),
     "ui_kit": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/")),
     "shell": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/", "shell/"), service_interfaces=True),
     "app_list": rule({"standard"}, folders=("core/app/",)),

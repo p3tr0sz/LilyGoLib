@@ -145,6 +145,18 @@ class ArchitectureRules(unittest.TestCase):
                                       "<lvgl.h>", '"../../../apps/qr/domain/code.h"', '"ui_kit/card.h"', '"shell/app_host.h"'),
                          ["lvgl.h", "../../../apps/qr/domain/code.h", "ui_kit/card.h", "shell/app_host.h"])
 
+    def test_a_service_uses_only_the_public_header_of_another(self):
+        headers = ('"services/radio/radio.h"', '"services/radio/esp/driver.h"', '"core/time/clock.h"')
+        self.assertEqual(self.refused("services/scan/scan.cpp", *headers), ["services/radio/esp/driver.h"])
+        for name in ("services/radio/radio.cpp", "services/radio/esp/driver.cpp", "services/scan/tests/scan_test.cpp"):
+            self.assertEqual(self.refused(name, *headers), [], name)
+
+    def test_our_headers_are_ours_in_angle_brackets_too(self):
+        self.assertEqual(self.refused("apps/qr/application/a.cpp", "<core/time/clock.h>", "<services/radio/radio.h>"), [])
+        self.assertEqual(self.refused("apps/qr/application/a.cpp", "<hal_interface.h>", "<services/radio/esp/driver.h>"),
+                         ["hal_interface.h", "services/radio/esp/driver.h"])
+        self.assertEqual(self.refused("core/app/a.cpp", "<shell/app_host.h>"), ["shell/app_host.h"])
+
     def test_function_length_ignores_classes_and_nesting(self):
         long_body = "    a();\n" * checker.MAX_FUNCTION_LINES
         code = f"namespace n {{\nclass C {{\n  void f() {{\n    if (x) {{\n{long_body}    }}\n  }}\n  void g() {{ }}\n}};\n}}\n"
