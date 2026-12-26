@@ -44,6 +44,9 @@ ADDS_A_CALLBACK = re.compile(r"\blv_obj_add_event_cb\s*\(")
 # What may stand in an event filter and names no event. A filter of only this is LV_EVENT_ALL.
 NAMES_NO_EVENT = re.compile(r"\b(?:static_cast|lv_event_code_t|LV_EVENT_PREPROCESS|0[xX0uU]*)\b|\W")
 
+# With LVGL 9.6 both read the widget they are asked about, also a deleted one.
+READS_A_DELETED_WIDGET = re.compile(r"\b(lv_obj_is_valid|lv_obj_is_in_widget_tree)\b")
+
 
 def without_comments_and_strings(text):
     """The code only, with every line still at its own number."""
@@ -143,16 +146,22 @@ def check_has_test(name):
         yield f"untested {name} needs {test.as_posix()} with a TEST()"
 
 
+def check_lvgl(name, code):
+    for word in sorted(set(READS_A_DELETED_WIDGET.findall(code))):
+        yield f"reads-a-deleted-widget {name} {word}: ask ui_exists() of ui_kit/widget_life.h"
+
+
 def findings():
     for name, text in source_files():
         yield from check_size(name, text)
         if Path(name).suffix not in FIRMWARE_SUFFIXES:
             continue
         yield from check_includes(name, text)
+        code = without_comments_and_strings(text)
+        yield from check_lvgl(name, code)
         layer = layer_of(name)
         if layer.kind == "legacy":
             continue
-        code = without_comments_and_strings(text)
         yield from check_name(name)
         yield from check_has_test(name)
         yield from check_functions(name, code)

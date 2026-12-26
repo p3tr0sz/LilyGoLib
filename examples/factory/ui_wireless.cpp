@@ -8,6 +8,7 @@
  */
 #include "ui_define.h"
 #include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
+#include "ui_kit/widget_life.h"
 #include "web_provision.h"
 
 #include <algorithm>
@@ -320,7 +321,7 @@ static void leave_password_textarea(lv_obj_t *ta)
     }
     password_editing = false;
     hide_keyboard();
-    if (connect_panel && lv_obj_is_valid(connect_panel) &&
+    if (connect_panel && ui_exists(connect_panel) &&
             lv_obj_get_parent(connect_panel) == connect_overlay) {
         lv_obj_center(connect_panel);
     }

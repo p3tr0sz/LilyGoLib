@@ -3,22 +3,7 @@
 #include "lifted_widget.h"
 #include "widget_life.h"
 
-#include <lvgl_private.h>       /* the field a keyboard types into, when that is gone */
-
-/* Also for a pointer to a widget that is gone, which lv_obj_is_valid() would read with LVGL 9.6. */
-static bool exists(lv_obj_t *widget)
-{
-    struct Search {
-        lv_obj_t *widget;
-        bool is_found;
-    } search{ widget, false };
-    lv_obj_tree_walk(nullptr, [](lv_obj_t *candidate, void *data) {
-        Search &search = *static_cast<Search *>(data);
-        if (candidate == search.widget) search.is_found = true;
-        return search.is_found ? LV_OBJ_TREE_WALK_END : LV_OBJ_TREE_WALK_NEXT;
-    }, &search);
-    return search.is_found;
-}
+#include <lvgl_private.h>       /* the field a keyboard types into */
 
 static lv_obj_t *&field_of(lv_obj_t *keyboard) { return reinterpret_cast<lv_keyboard_t *>(keyboard)->ta; }
 
@@ -48,7 +33,7 @@ static void keyboard_deleted_cb(lv_event_t *e)
 static void type_into(lv_obj_t *keyboard, lv_obj_t *textarea)
 {
     lv_obj_t *&field = field_of(keyboard);
-    if (!exists(field)) field = nullptr;            /* one that the app set with LVGL's own function */
+    if (!ui_exists(field)) field = nullptr;         /* one that the app set with LVGL's own function */
     if (field) stop_listening(keyboard, field);
     lv_keyboard_set_textarea(keyboard, textarea);
     if (!textarea) return;
@@ -62,7 +47,7 @@ void ui_soft_keyboard_restore(ui_soft_keyboard_lift_t *lift)
 
     lv_obj_t *obj = lift->lifted_obj;
     lv_obj_t *parent = lift->original_parent;
-    if (exists(obj) && exists(parent) && lv_obj_get_parent(obj) != parent && ui_put_back(obj)) {
+    if (ui_exists(obj) && ui_exists(parent) && lv_obj_get_parent(obj) != parent && ui_put_back(obj)) {
         if (lift->original_index >= 0) {
             lv_obj_move_to_index(obj, lift->original_index);
         }
@@ -77,7 +62,7 @@ void ui_soft_keyboard_restore(ui_soft_keyboard_lift_t *lift)
 void ui_soft_keyboard_show(lv_obj_t *keyboard, lv_obj_t *textarea,
                            lv_obj_t *lift_obj, ui_soft_keyboard_lift_t *lift)
 {
-    if (!ui_soft_keyboard_should_open() || !textarea || !exists(keyboard)) return;
+    if (!ui_soft_keyboard_should_open() || !textarea || !ui_exists(keyboard)) return;
     if (ui_is_being_deleted(keyboard) || ui_is_being_deleted(textarea)) return;
 
     ui_lift(keyboard);
@@ -106,7 +91,7 @@ void ui_soft_keyboard_show(lv_obj_t *keyboard, lv_obj_t *textarea,
 
 void ui_soft_keyboard_hide(lv_obj_t *keyboard, ui_soft_keyboard_lift_t *lift)
 {
-    if (exists(keyboard)) {
+    if (ui_exists(keyboard)) {
         type_into(keyboard, NULL);
         lv_obj_add_flag(keyboard, LV_OBJ_FLAG_HIDDEN);
     }

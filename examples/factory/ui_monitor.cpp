@@ -7,6 +7,7 @@
  *
  */
 #include "ui_define.h"
+#include "apps/monitor/ui/memory_page.h"
 #include <math.h>
 
 typedef enum {
@@ -489,6 +490,12 @@ void ui_monitor_enter(lv_obj_t *parent)
         monitor_add_row(card, ROW_NTC, LV_SYMBOL_SETTINGS, FACTORY_WATCH_UI ? "Battery sensor" : "NTC", "--");
         monitor_add_row(card, ROW_CHARGE_FAULT, LV_SYMBOL_WARNING, FACTORY_WATCH_UI ? "Charge fault" : "Fault", "--");
     }
+
+#if FACTORY_WATCH_UI
+    ui_create_menu_row(page_container, LV_SYMBOL_DRIVE, "Memory", [](lv_event_t *e) {
+        open_memory_page(lv_event_get_current_target_obj(e));
+    }, NULL);
+#endif
 
     monitor_update_rows(snapshot);
 

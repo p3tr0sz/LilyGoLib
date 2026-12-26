@@ -5,9 +5,9 @@
 #   tools/run_checks.sh [ref]   ref: also refuse structure exceptions that ref does not have
 #
 # Tests are found by their names: *_test.py, run_*_test.sh and *_test.mjs in tools/, and *_test.mjs in the tests/ folder
-# of an app. One that needs something not
-# every computer has, such as a simulator, says so in a comment line of its own, "Not in run_checks.sh: <what it
-# needs>.", and is only listed at the end. A test without that line runs here, so forgetting it is noticed.
+# of an app. One that needs something not every computer has, such as a simulator, says so in a comment line of its own,
+# "Not in run_checks.sh: <what it needs>.", and is only listed at the end. A test without that line runs here, so
+# forgetting it is noticed.
 set -euo pipefail
 
 TOOLS="$(cd "$(dirname "$0")" && pwd)"

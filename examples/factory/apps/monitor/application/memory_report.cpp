@@ -4,6 +4,8 @@
  */
 #include "memory_report.h"
 
+#include "worst_first.h"
+
 #include <algorithm>
 #include <cstdio>
 
@@ -91,9 +93,7 @@ std::string app_ram_json(const AppRamRow &app)
 std::string memory_report_json(const MemorySnapshot &memory)
 {
     std::vector<AppRamRow> apps = memory.apps;
-    std::sort(apps.begin(), apps.end(), [](const AppRamRow &a, const AppRamRow &b) {
-        return a.worst_free != b.worst_free ? a.worst_free < b.worst_free : a.worst_largest < b.worst_largest;
-    });
+    std::sort(apps.begin(), apps.end(), lost_more);
     std::string json = "{";
     add(json, "uptime_s", std::to_string(memory.uptime_s));
     add(json, "free", std::to_string(memory.now.free));
