@@ -17,12 +17,15 @@ public:
     static constexpr int LONGEST_S = 15;
     static constexpr int USUAL_S = 5;
 
-    /* false: one is running already. After a true the caller scans, and calls finish() whatever happens. */
+    /* false: one is running already. After a true the caller scans, and calls finish() or give_up() whatever happens. */
     bool begin(int seconds);
     int seconds() const;
 
     /* The strongest device goes first. Takes no memory. */
     void finish(std::vector<DesktopDevice> &&found, long long now);
+
+    /* An app on the watch has paused the scans: the last result stays. */
+    void give_up();
 
     std::string report() const;             /* may throw std::bad_alloc */
 

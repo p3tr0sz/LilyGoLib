@@ -259,9 +259,8 @@ typedef struct {
     bool connectable;
     std::vector<std::string> services;
 } web_hw_ble_t;
-bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
-/* The same, unless an app on the watch has paused the background scans. web_background_ble_scan.cpp. */
-bool web_background_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
+enum class WebScanEnd { Heard, Failed, Paused };        /* Paused: by an app on the watch, before it or in the middle */
+WebScanEnd web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
 
 /* ---------------------------------------------------------------- P5 hardware (web_tools_hw2.cpp) */
 

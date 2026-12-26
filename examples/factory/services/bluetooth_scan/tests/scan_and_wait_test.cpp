@@ -170,6 +170,46 @@ TEST(scan_and_wait_starts_once_the_other_scan_is_over)
     EXPECT_EQ(app.log, "finished ");
 }
 
+TEST(scan_and_wait_ends_its_scan_when_it_has_to)
+{
+    Bench bench;
+    bool has_to_end = false;
+    BluetoothScanSettings settings;
+    settings.duration_ms = 20000;
+    bench.radio.during_start = [&] {
+        bench.radio.hear(1);
+        has_to_end = true;
+    };
+    EXPECT_FALSE(scan_and_wait(bench.scanner, settings, bench.found, ScanWaits(), [&] { return has_to_end; }));
+    EXPECT_EQ(bench.radio.log, "start cancel ");
+}
+
+TEST(scan_and_wait_starts_nothing_when_it_has_to_end_before_its_turn)
+{
+    Bench bench;
+    FakeListener app;
+    bench.scanner.start(for_the_app(), app);
+    int looks = 0;
+    EXPECT_FALSE(scan_and_wait(bench.scanner, short_scan(), bench.found, ScanWaits(), [&] { return ++looks == 3; }));
+    EXPECT_EQ(looks, 3);
+    EXPECT_EQ(bench.radio.log, "start ");
+    bench.radio.hear(1);
+    EXPECT_EQ(app.log, "1 ");
+}
+
+TEST(scan_and_wait_that_need_not_end_hears_everything)
+{
+    Bench bench;
+    int looks = 0;
+    bench.radio.during_start = [&] {
+        bench.radio.hear(1);
+        bench.radio.end();
+    };
+    EXPECT_TRUE(scan_and_wait(bench.scanner, short_scan(), bench.found, NO_WAIT, [&] { return ++looks < 0; }));
+    EXPECT_TRUE(looks > 0);
+    EXPECT_EQ(bench.found.size(), 1u);
+}
+
 TEST(scan_and_wait_without_memory_starts_nothing)
 {
     Bench bench;

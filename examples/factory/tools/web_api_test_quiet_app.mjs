@@ -36,6 +36,7 @@ export async function testQuietApp({ base, cookie, call, check, waitFor, folder 
   await call('PUT', contentOf(watch.tune), silence(5), { raw: true });
   await testLists(watch);
   await testScansAndAudio(watch);
+  await testBluetoothScan(watch);
   await testDesktopDuringDownload(watch);
   await testWifi(watch);
   await testEverythingWithBluetooth(watch);
@@ -96,6 +97,28 @@ async function testScansAndAudio({ call, check, state, start, isOpen, isPlaying,
   check('...and does both again after it closed', again[0].status === 202 && again[1].status === 200, again.map((r) => r.json));
   await call('POST', '/api/audio/stop', {});
   check('...with nothing left paused', isAllBack(await state()), await state());
+}
+
+async function testBluetoothScan({ call, check, until, start, isOpen, state }) {
+  const scan = (seconds) => call('POST', '/api/ble/scan', { seconds });
+  const result = async () => (await call('GET', '/api/ble/scan')).json;
+  const end = () => until(result, (r) => r.scanning === false, 5000);
+  await scan(1);
+  const before = await end();
+  const long = await scan(15);
+  const app = await start(['background_scans'], { open_ms: 1000 });
+  const open = await isOpen();
+  const during = await result();
+  check('an app that pauses scans opens during a Bluetooth scan of 15 s, which ends',
+    long.status === 202 && open?.paused.join() === 'background_scans' && during.scanning === false && open.holders.Bluetooth === 0, { open, during });
+  check('...the result before it stays', before.devices.length > 0 && during.ts === before.ts && during.devices.length === before.devices.length, during);
+  const refused = await scan(1);
+  check('...the desktop starts no new one', isRefused(refused), refused.json);
+  await app.ended();
+  const again = await scan(1);
+  const after = await end();
+  check('...and scans again after the app closed', again.status === 202 && after.ts > before.ts && after.devices.length > 0, after);
+  check('...with nothing left paused', isAllBack(await until(state, isAllBack, 2000)), await state());
 }
 
 async function testDesktopDuringDownload({ check, open, seat, start, state, big }) {

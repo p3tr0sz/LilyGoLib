@@ -136,13 +136,13 @@ static void expire_devices(long long now)
 static void scan_task(void *)
 {
     std::vector<web_hw_ble_t> results;
-    bool ok = web_background_ble_scan(3, results, false);       /* passive: no scan requests */
+    const WebScanEnd end = web_hw_ble_scan(3, results, false);  /* passive: no scan requests */
     long long now = tools_epoch();
     if (s_active) {
         std::lock_guard<std::mutex> lk(s_dev_mx);
-        if (!ok) {
-            if (!background_scans_are_paused()) snprintf(s_error, sizeof(s_error), "%s", "BLE scan failed; retrying");
-        } else {
+        if (end == WebScanEnd::Failed) {
+            snprintf(s_error, sizeof(s_error), "%s", "BLE scan failed; retrying");
+        } else if (end == WebScanEnd::Heard) {
             s_error[0] = 0;
             for (const auto &result : results) {
                 bool separated = false;

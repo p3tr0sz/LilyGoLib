@@ -11,6 +11,7 @@
 #include "core/memory/memory_room.h"
 
 #include <new>
+#include <optional>
 #include <string.h>
 
 using ble_scanner::DesktopDevice;
@@ -29,10 +30,11 @@ static DesktopScan &desktop_scan()
     return scan;
 }
 
-static std::vector<DesktopDevice> hear(int seconds)
+/* Nothing: an app on the watch has paused the scans. */
+static std::optional<std::vector<DesktopDevice>> hear(int seconds)
 {
     std::vector<web_hw_ble_t> heard;
-    web_hw_ble_scan(seconds, heard);
+    if (web_hw_ble_scan(seconds, heard) == WebScanEnd::Paused) return std::nullopt;
     std::vector<DesktopDevice> found;
     found.reserve(heard.size());
     for (web_hw_ble_t &device : heard) {
@@ -52,17 +54,21 @@ static void publish_result()
     }
 }
 
-/* finish() comes whatever happens, or the desktop could not scan again until the watch restarts. */
+/* finish() or give_up() comes whatever happens, or the desktop could not scan again until the watch restarts. */
 static void scan_job(void *)
 {
-    std::vector<DesktopDevice> found;
+    std::optional<std::vector<DesktopDevice>> found(std::in_place);
     try {
         found = hear(desktop_scan().seconds());
     } catch (const std::bad_alloc &) {
         web_plat_log("[web] BLE scan: no memory for the devices");
     }
-    web_plat_log("[web] BLE scan: %u devices", (unsigned)found.size());
-    desktop_scan().finish(std::move(found), tools_epoch());
+    if (found) {
+        web_plat_log("[web] BLE scan: %u devices", (unsigned)found->size());
+        desktop_scan().finish(std::move(*found), tools_epoch());
+    } else {
+        desktop_scan().give_up();
+    }
     publish_result();
 }
 
@@ -92,7 +98,7 @@ static void start_scan(web_req_t *r)
         web_resp_error(r, 400, "bad_request", "seconds: 1-15");
         return;
     }
-    if (tools_busy(r, BLUETOOTH_APPS)) return;
+    if (tools_busy(r, BLUETOOTH_APPS) || tools_scans_paused(r)) return;
     if (desktop_scan().begin(static_cast<int>(seconds))) web_spawn(scan_job, NULL);
     web_resp_json(r, 202, "{\"ok\":true}");
 }

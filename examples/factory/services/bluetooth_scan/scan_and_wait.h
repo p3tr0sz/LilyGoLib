@@ -6,6 +6,7 @@
 
 #include "bluetooth_scan.h"
 
+#include <functional>
 #include <vector>
 
 /* The last report of a device, with its bytes. */
@@ -27,8 +28,11 @@ struct ScanWaits {
     std::chrono::milliseconds past_the_end{ 3000 };         /* the end should have come */
 };
 
+/* true: whoever scans has to end now. Asked on its own task about every 100 ms, while it waits for its turn too. */
+typedef std::function<bool()> HasToEnd;
+
 /* Never on the UI thread. Each device once, in the order they were first heard; no more than settings.most_devices.
- * true: the scan ran, maybe not to its end, because the open app took the scanner. false: it could not start, or
- * Bluetooth was lost. */
+ * true: the scan ran, maybe not to its end, because the open app took the scanner. false: it could not start, Bluetooth
+ * was lost, or it had to end. */
 bool scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings, std::vector<StoredReport> &found,
-                   const ScanWaits &waits = {});
+                   const ScanWaits &waits = {}, const HasToEnd &has_to_end = nullptr);

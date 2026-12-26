@@ -808,9 +808,8 @@ static web_hw_ble_t described(const StoredReport &report)
     return device;
 }
 
-bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
+static bool hear_devices(const BackgroundScan &scan, int seconds, std::vector<web_hw_ble_t> &out, bool active)
 {
-    out.clear();
     /* Bluetooth for this scan only: shared with a watch app that may hold it too, and given back
      * at the end of the scope (scans run in their own task; the stack resource is locked). */
     ResourceScope bluetooth(bluetooth_web_tool_resources);
@@ -822,23 +821,26 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
     settings.mode = active ? ScanMode::Active : ScanMode::Passive;
     settings.duration_ms = (uint32_t)seconds * 1000;
     std::vector<StoredReport> found;
-    if (!scan_and_wait(bluetooth_scanner(), settings, found)) return false;
+    const auto has_to_end = [&scan] { return scan.is_broken_off(); };
+    if (!scan_and_wait(bluetooth_scanner(), settings, found, ScanWaits(), has_to_end)) return false;
     for (const StoredReport &report : found) out.push_back(described(report));
     return true;
 }
 
 #else
 
-bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
+static bool hear_devices(const BackgroundScan &scan, int seconds, std::vector<web_hw_ble_t> &out, bool active)
 {
     (void)active;
-    out.clear();
     ResourceScope bluetooth(bluetooth_web_tool_resources);   /* as on the watch */
     if (!bluetooth.ok()) {
         web_plat_log("[web] BLE scan: %s", bluetooth.error());
         return false;
     }
-    sleep_ms((uint32_t)seconds * 1000);
+    for (int waited = 0; waited < seconds * 1000; waited += 100) {
+        if (scan.is_broken_off()) return false;
+        sleep_ms(100);
+    }
     out = {
         { "c8:2b:96:11:04:7e", "Mi Band 7", "5701", -63, true, { "0xfee0" } },
         { "e4:5f:01:a2:33:90", "", "4c0012190010", -72, false, {} },
@@ -850,5 +852,14 @@ bool web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
 }
 
 #endif
+
+WebScanEnd web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active)
+{
+    out.clear();
+    const BackgroundScan scan;
+    const bool have_heard = scan && hear_devices(scan, seconds, out, active);
+    if (!scan || scan.is_broken_off()) return WebScanEnd::Paused;
+    return have_heard ? WebScanEnd::Heard : WebScanEnd::Failed;
+}
 
 #endif /* FACTORY_WEB */

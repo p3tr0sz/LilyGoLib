@@ -505,12 +505,15 @@ Then the resource rules:
    wants it any more, or at the next pause. `/api/logs` has one line for the failure and one for the return.
 
    *Background scans* (`services/background_scans/`) are the scans of the desktop, its channel list, the target list of
-   Deauth Flood, Sentinel and Wardrive. Each asks before it starts. A pause ends a running Wi-Fi scan within half a
-   second; if a scan does not end, the app is refused. Two limits:
+   Deauth Flood, Sentinel and Wardrive. Each asks before it starts, and looks every 100 ms whether it has to end, a
+   Bluetooth scan also while it waits for its turn. The task that scans ends its own scan; the UI task only waits, for
+   half a second at most, and then the app is refused: "A scan for the web desktop is running. Try again." What the scan
+   had heard so far is dropped, and the desktop keeps its last result. Two limits:
 
-   - A Bluetooth scan cannot be ended yet, so such an app is refused until the scan is over, 15 s at most. Open until
-     `unit/ble-scanner` is merged: then the pause takes the scanner over as the open app does, which ends the scan.
-   - Wardrive and Deauth Flood scan through the same worker when they are open on the watch. If they paused the
+   - A Bluetooth chip that does not answer takes about 3 s to end a scan, so the app is refused then and can be opened
+     once the scan has ended. How long Bluetooth takes to shut down on the watch after a scan was never measured. The
+     pause waits for that too: at more than about 400 ms the first try is refused.
+   - Wardrive, Deauth Flood and Sentinel scan through the same worker when they are open on the watch. If they paused the
      background scans they would stop their own, so they must not declare it as it is.
 
    *Audio* means sound. It is no running service but a task that comes with a sound and goes after 10 s of silence, so a
@@ -540,9 +543,9 @@ Then the resource rules:
 
    | Apps | Pause | Why |
    |---|---|---|
-   | BLE Scanner, BLE HID, Sentinel | background scans | a desktop scan and the app share one scanner of the Bluetooth stack |
+   | BLE Scanner, BLE HID | background scans | a desktop scan and the app share one scanner of the Bluetooth stack |
    | WiFi, WiFi Analyzer | background scans | both use the one Wi-Fi scan of the radio |
-   | Wardrive, Deauth Flood | background scans, once their own scans are told from those of the desktop | the same |
+   | Wardrive, Deauth Flood, Sentinel | background scans, once their own scans are told from those of the desktop | the same |
    | NES, LoRaWAN, Recorder | web desktop, for its memory | only if numbers from the watch show the need |
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
