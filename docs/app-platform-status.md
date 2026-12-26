@@ -289,6 +289,12 @@ With a real card: none yet.
 - Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
   `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
   display or the radio on the shared bus. Read in the code only.
+- Some answers of the web server say "ok" although nothing happened, older than `unit/exclusive-mode`: `web_ui_call()`
+  gives up when the UI task is busy for 3 to 10 s, and its `false` is ignored. `handle_sd_mount()` in `web_core.cpp`
+  then answers "ok" and publishes a card that was not mounted; 38 calls in the web files ignore
+  it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
+- `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
+  without one it fails in places that have nothing to do with the change under test.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took
