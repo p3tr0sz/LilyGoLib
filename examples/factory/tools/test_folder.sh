@@ -16,3 +16,16 @@ end_of_test() {     # <exit status so far>
     exit "$1"
 }
 trap 'end_of_test $?' EXIT
+
+run_tests() {       # <program>; fails also when a TEST() in its sources is not among those that ran
+    "$1" | tee "$BUILD/said"
+    sed -nE 's/^  (ok  |FAIL) //p' "$BUILD/said" | LC_ALL=C sort > "$BUILD/ran"
+    LC_ALL=C sort "$1.tests" > "$BUILD/in_the_sources"         # written by build_host_program.py
+    LC_ALL=C comm -23 "$BUILD/in_the_sources" "$BUILD/ran" > "$BUILD/did_not_run"
+    if [ -s "$BUILD/did_not_run" ]; then
+        echo "In the sources, but did not run (is a macro around them never set?):" >&2
+        sed 's/^/  /' "$BUILD/did_not_run" >&2
+        return 1
+    fi
+    [ -s "$BUILD/ran" ] || { echo "$(basename "$0"): no test ran" >&2; return 1; }
+}

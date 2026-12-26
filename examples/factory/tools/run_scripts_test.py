@@ -14,6 +14,8 @@ ARGUMENTS = {"run_app_tests.sh": ["sample"], "run_lvgl_host_test.sh": ["."]}    
 FAULTS = {"a variable that is not set": ('echo "$NOT_SET_ANYWHERE"', "NOT_SET_ANYWHERE: unbound variable"),
           "a syntax error": ("if true; then fi", "syntax error near unexpected token"),
           "a command that fails": ("ls /not/there", "/not/there: No such file")}
+STARTS_A_PROGRAM = re.compile(r'^\s*(?:\w+=\S+ )*"\$(?:OUT|\{?BUILD)[^"]*"\s*$', re.M)
+OWN_TEST_RUNNER = {"run_fido2_host_test.sh"}           # has no TEST() to compare
 SETS_A_TRAP = re.compile(r"^(?:trap |\. .*/test_folder\.sh).*\n", re.M)
 
 
@@ -49,6 +51,12 @@ class RunScripts(unittest.TestCase):
                     self.assertIn(message, said)
                     self.assertNotEqual(status, 0, said)
                     self.assertEqual(list(self.left.iterdir()), [])
+
+    def test_each_asks_whether_all_its_tests_ran(self):
+        for script in [*SCRIPTS, TOOLS / "lvgl_program.sh"]:
+            with self.subTest(script=script.name):
+                started = STARTS_A_PROGRAM.findall(script.read_text())
+                self.assertEqual(bool(started), script.name in OWN_TEST_RUNNER, "start it with run_tests")
 
     def test_a_fault_in_what_two_of_them_share(self):
         shared = self.tools / "lvgl_program.sh"

@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from architecture_layers import ALLOWED, classify_include, layer_of
+from cpp_text import A_TEST, without_comments_and_strings
 
 ROOT = Path(__file__).resolve().parent.parent
 EXCEPTIONS = ROOT / "tools" / "architecture_exceptions.txt"
@@ -30,14 +31,10 @@ MAX_FUNCTION_LINES = 60
 VAGUE_NAMES = {"utils", "util", "helpers", "helper", "common", "manager", "misc"}
 
 INCLUDE = re.compile(r'^\s*#\s*include\s*([<"])([^>"]+)[>"]', re.M)
-# A number comes first, or the separators of two numbers would look like a character between them.
-NUMBER_COMMENT_OR_STRING = re.compile(r"\b(?P<number>\d[\w.]*(?:'\w+)+)|"
-                                      r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
 NOT_A_FUNCTION = re.compile(r"\b(namespace|class|struct|union|enum|extern)\b[^()]*$")
 MANUAL_MEMORY = re.compile(r"\b(malloc|calloc|realloc|free|lv_malloc|lv_free)\s*\(|\bnew\s+[A-Za-z_(]|\bdelete\s+[A-Za-z_*\[]")
 LEAVES_BY_ITSELF = re.compile(r"\b(menu_show|ui_launch_app)\s*\(")
 NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
-A_TEST = re.compile(r"^TEST\(", re.M)
 # What LVGL still does with a page after its app is destroyed (core/app/app_instance.h, "Closing").
 CALLED_AFTER_THE_END = re.compile(r"\b(LV_EVENT_DELETE|LV_EVENT_ALL|lv_obj_null_on_delete|lv_anim_set_deleted_cb)\b")
 ADDS_A_CALLBACK = re.compile(r"\blv_obj_add_event_cb\s*\(")
@@ -46,11 +43,6 @@ NAMES_NO_EVENT = re.compile(r"\b(?:static_cast|lv_event_code_t|LV_EVENT_PREPROCE
 
 # With LVGL 9.6 both read the widget they are asked about, also a deleted one.
 READS_A_DELETED_WIDGET = re.compile(r"\b(lv_obj_is_valid|lv_obj_is_in_widget_tree)\b")
-
-
-def without_comments_and_strings(text):
-    """The code only, with every line still at its own number."""
-    return NUMBER_COMMENT_OR_STRING.sub(lambda m: m["number"] or re.sub(r"[^\n]", " ", m.group()), text)
 
 
 def without_disabled_lines(code):
@@ -150,7 +142,10 @@ def check_app_code(name, code):
 
 
 def check_has_test(name):
-    """name.cpp needs tests/name_test.cpp with a TEST(): the name is easy to look for, and says what to write."""
+    """name.cpp needs tests/name_test.cpp with a TEST(): the name is easy to look for, and says what to write.
+
+    Whether it runs, or a macro leaves it out, is seen when it should: run_tests in test_folder.sh.
+    """
     parts = Path(name).parts
     in_layer = layer_of(name).kind in ("core", "app_domain", "app_application")
     in_service = layer_of(name).kind == "services" and not NEEDS_THE_WATCH.intersection(parts)

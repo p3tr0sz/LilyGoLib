@@ -11,6 +11,9 @@ host_object.py says when one is used again. The program is linked anew each time
 nothing else, unless two of them have a type of the same name, also one in a library built by this script
 (host_type_clash.py says what is not found). HOST_TEST_JOBS: how many files at once, 4 unless set, as others work on the
 same computer.
+
+Beside the program, FILE.tests names every TEST() in its sources and libraries, one a line, for run_tests in
+test_folder.sh: one that a macro leaves out would not be missed otherwise.
 """
 import argparse
 import fcntl
@@ -23,6 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import host_type_clash
+from cpp_text import test_names
 from host_object import Compiler, FileContents, HostObject, IncludeFolders
 
 WORKTREE = Path(__file__).resolve().parents[3]
@@ -108,6 +112,17 @@ def types_file(library):
     return Path(f"{library}.types")
 
 
+def tests_file(out):
+    return Path(f"{out}.tests")
+
+
+def name_tests(out, sources, more):
+    names = [name for source in sources if not source.endswith(".c")
+             for name in test_names(Path(source).read_text(errors="replace"))]
+    in_libraries = [tests_file(library).read_text() for library in more if tests_file(library).exists()]
+    tests_file(out).write_text("".join([*(f"{name}\n" for name in names), *in_libraries]))
+
+
 def types_are_unique(objects, more):
     """Also compared with those of the libraries, of which nobody knows yet what the linker takes."""
     if not host_type_clash.DUMP:
@@ -149,6 +164,7 @@ def build(options, flags, sources, more, folder):
         return False
     if not options.out:
         return True
+    name_tests(options.out, sources, more)
     return types_are_unique(objects, more) and link(options.out, programs["c++"], flags, objects, more)
 
 

@@ -15,5 +15,5 @@ OUT="$BUILD/test"
     -DDISPLAY_SPEED_HOST_TEST -I"$ROOT" -- \
     "$ROOT/display_speed.cpp" "$ROOT/tools/display_speed_host_test.cpp"
 
-"$OUT"
+run_tests "$OUT"
 REACHED_THE_END=yes

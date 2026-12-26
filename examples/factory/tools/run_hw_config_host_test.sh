@@ -13,5 +13,5 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/tools/hw_config_host_test.cpp" \
     "$ROOT/core/memory/tests/allocation_control.cpp"
 
-TWATCH_SIM_FLASH="$BUILD/flash" TWATCH_SIM_SD="$BUILD/card" "$BUILD/test"
+TWATCH_SIM_FLASH="$BUILD/flash" TWATCH_SIM_SD="$BUILD/card" run_tests "$BUILD/test"
 REACHED_THE_END=yes

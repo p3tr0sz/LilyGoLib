@@ -27,9 +27,11 @@ if [ -n "$plan" ]; then {plan}; elif [ -n "$source" ]; then echo "$(basename "$s
 exec c++ "$@"
 """
 SCRIPT = """set -euo pipefail
+. "{tools}/test_folder.sh"
 "{tools}/build_host_program.py" --out "{folder}/program" -- -DLIFECYCLE_HOST_TEST -I"{tools}" -- \\
     "{tools}/lifecycle_host_test.cpp" "{folder}/src/sum_test.cpp"
-"{folder}/program"
+run_tests "{folder}/program"
+REACHED_THE_END=yes
 """
 FILES = {
     "main.cpp": '#include "value.h"\nint other();\nchar value[] = "value " VALUE;\nint main() { return other(); }\n',
@@ -263,15 +265,52 @@ class BuildHostProgram(unittest.TestCase):
             self.assertEqual(self.build(more=[library])[1], 0)
             self.assertIn(part.encode(), program.read_bytes())
 
-    def test_a_script_fails_as_soon_as_a_test_does(self):
+    def run_script(self, tests):
+        """Runs a test script with these tests; (exit status, what it said)"""
+        self.write("sum_test.cpp", f'#include "host_test.h"\n{tests}\n')
         script = self.folder / "run_sum_test.sh"
         script.write_text(SCRIPT.format(tools=TOOLS, folder=self.folder))
-        for expected, status in ((2, 0), (3, 1), (2, 0)):
-            self.write("sum_test.cpp", f'#include "host_test.h"\nTEST(sum) {{ EXPECT_EQ({expected}, 1 + 1); }}\n')
-            run = subprocess.run(["bash", script], env={**os.environ, "HOST_TEST_BUILD": str(self.folder / "build")},
-                                 capture_output=True, text=True)
-            self.assertEqual(run.returncode, status, run.stdout + run.stderr)
-            self.assertIn(f"2 tests, {status} failed", run.stdout)
+        run = subprocess.run(["bash", script], env={**os.environ, "HOST_TEST_BUILD": str(self.folder / "build")},
+                             capture_output=True, text=True)
+        return run.returncode, run.stdout + run.stderr
+
+    def test_a_script_fails_as_soon_as_a_test_does(self):
+        for expected, failed in ((2, 0), (3, 1), (2, 0)):
+            status, said = self.run_script(f"TEST(sum) {{ EXPECT_EQ({expected}, 1 + 1); }}")
+            self.assertEqual(status, failed, said)
+            self.assertIn(f"2 tests, {failed} failed", said)
+
+    def test_a_script_fails_when_a_test_is_left_out(self):
+        two = "TEST(first) {}\n%s\n  TEST( second )\n{}\n#endif\n// TEST(third)\n/*\nTEST(fourth)\n*/"
+        status, said = self.run_script(two % "#if defined(LIFECYCLE_HOST_TEST)")
+        self.assertEqual(status, 0, said)
+        self.assertIn("3 tests, 0 failed", said)
+        for condition in ("#if defined(NEVER_SET)", "#if 0"):
+            status, said = self.run_script(two % condition)
+            self.assertEqual(status, 1, said)
+            self.assertIn("2 tests, 0 failed", said)
+            self.assertRegex(said, r"did not run \(.*\n  second\n$")
+
+    def test_a_test_of_which_another_file_has_the_name_too(self):
+        test = "#ifdef {}\nTEST(passing_checks_do_not_fail) {{}}\n#endif"        # lifecycle_host_test.cpp has one
+        self.assertEqual(self.run_script(test.format("LIFECYCLE_HOST_TEST"))[0], 0)
+        status, said = self.run_script(test.format("NEVER_SET"))
+        self.assertEqual(status, 1, said)
+        self.assertIn("did not run", said)
+
+    def test_the_tests_before_a_crash_are_named(self):
+        status, said = self.run_script("TEST(crashes) { __builtin_trap(); }")
+        self.assertNotEqual(status, 0)
+        self.assertIn("ok   passing_checks_do_not_fail", said)
+
+    def test_a_library_with_a_test_that_is_not_linked(self):
+        for name in ("a", "b"):
+            self.write(f"{name}_test.cpp", f'#include "host_test.h"\nTEST({name}) {{}}\n')
+        program, self.program = self.program, self.folder / "parts.a"
+        self.assertEqual(self.build(f"-I{TOOLS}", sources=["a_test.cpp"])[1], 0)
+        library, self.program = self.program, program
+        self.assertEqual(self.build(f"-I{TOOLS}", sources=[*ALL, "b_test.cpp"], more=[library])[1], 0)
+        self.assertEqual(Path(f"{program}.tests").read_text().split(), ["b", "a"])
 
     def test_two_types_of_one_name_until_one_is_renamed(self):
         watch = "struct {} {{ int a; int tick() {{ return a++; }} }};\nint {}() {{ return {}{{}}.tick(); }}\n"

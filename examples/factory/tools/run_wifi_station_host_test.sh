@@ -33,5 +33,5 @@ done
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DARDUINO -DWIFI_STATION_HOST_TEST -I"$LINKS" -I"$HOST" -- "${SOURCES[@]}"
 
-"$BUILD/test"
+run_tests "$BUILD/test"
 REACHED_THE_END=yes

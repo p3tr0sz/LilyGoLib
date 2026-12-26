@@ -41,5 +41,5 @@ run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
     "$ROOT/tools/build_host_program.py" --out "$BUILD/lvgl_test" -- "${flags[@]}" -- \
         "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/core/app/*.cpp "${SOURCES[@]}" -- "${link[@]}"
     echo "LVGL $version:"
-    "$BUILD/lvgl_test"
+    run_tests "$BUILD/lvgl_test"
 }

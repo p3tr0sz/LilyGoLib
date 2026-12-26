@@ -51,7 +51,7 @@ if "$OUT" --deliberate-failure > /dev/null; then
 fi
 echo "  ok   harness_reports_failure"
 
-"$OUT"
+run_tests "$OUT"
 
 "$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- \
     -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" -- \
@@ -61,5 +61,5 @@ echo "  ok   harness_reports_failure"
     "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
     "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp"
 echo "FailureRing, LineRing and Notifications under the thread sanitizer:"
-"$OUT.threads"
+run_tests "$OUT.threads"
 REACHED_THE_END=yes

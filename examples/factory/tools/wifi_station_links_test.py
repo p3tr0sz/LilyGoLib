@@ -27,6 +27,7 @@ for argument in sys.argv[1:]:
 program = Path(sys.argv[sys.argv.index("--out") + 1])
 program.write_text("#!/bin/sh\\necho '  ok   a_test'\\n")
 program.chmod(0o755)
+Path(f"{program}.tests").write_text("a_test\\n")
 """
 
 

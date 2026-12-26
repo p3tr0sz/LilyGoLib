@@ -23,7 +23,7 @@ run_on()
         -std=c++17 -O0 -Wall -Wextra -Werror -DLIFECYCLE_HOST_TEST -DAPP_TABLE_BOARD="$board" "$@" \
         -DARDUINO=10819 -DLILYGO_FACTORY_ENABLE_WALKIE=1 -DLILYGO_FACTORY_ENABLE_INA219=1 \
         -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" -I"$ROOT/shell/tests/full_board" -- "${SOURCES[@]}"
-    "$OUT"
+    run_tests "$OUT"
 }
 
 run_on WATCH -DARDUINO_T_WATCH_S3_ULTRA -DARDUINO_LILYGO_LORA_SX1262

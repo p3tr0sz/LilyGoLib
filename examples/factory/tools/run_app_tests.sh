@@ -54,7 +54,7 @@ without_lvgl() {
     add_existing "$APP"/domain/*.cpp "$APP"/application/*.cpp "$APP"/tests/*.cpp
     if [ -f "$APP/tests/no_screens.cpp" ]; then add_existing "$APP"/*_app.cpp; fi
     "$ROOT/tools/build_host_program.py" --out "$BUILD/test" -- "${FLAGS[@]}" -- "${SOURCES[@]}" -- "$BUILD/shared.a"
-    "$BUILD/test"
+    run_tests "$BUILD/test"
 }
 
 with_lvgl() {       # [<LVGL folder>...]
