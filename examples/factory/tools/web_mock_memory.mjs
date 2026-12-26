@@ -4,7 +4,15 @@
 import { DAY_UPTIME_S, sampleDay } from './memory_sample_day.mjs';
 
 const RECENT = 16;
-const isCount = (value) => Number.isInteger(value) && value >= 0 && value <= 0xffffffff;
+
+// As the simulator reads them (web_tool_memory_dev.cpp): a number from 0 to 2^32 - 1, rounded down. null: it is none.
+const count = (value) => typeof value === 'number' && value >= 0 && value <= 0xffffffff ? Math.floor(value) : null;
+
+// null: one of them is no number, or more is in one piece than is free.
+function figures(freeValue, largestValue) {
+  const free = count(freeValue), largest = count(largestValue);
+  return free === null || largest === null || largest > free ? null : { free, largest };
+}
 
 export function createMockMemory(uptimeMs, openApp) {
   const failures = [];
@@ -27,20 +35,22 @@ export function createMockMemory(uptimeMs, openApp) {
 
   // false: a field is missing or out of range, and nothing after it was applied.
   function change(body) {
-    if (!body || !['free', 'largest', 'psram', 'psram_largest', 'fail', 'settle_ms'].some((key) => key in body)) return false;
+    if (typeof body !== 'object' || body === null) return false;
+    if (!['free', 'largest', 'psram', 'psram_largest', 'fail', 'settle_ms'].some((key) => key in body)) return false;
     if ('free' in body || 'largest' in body) {
-      if (!isCount(body.free) || !isCount(body.largest) || body.largest > body.free) return false;
-      ram = { free: body.free, largest: body.largest };
+      const set = figures(body.free, body.largest);
+      if (!set) return false;
+      ram = set;
     }
     if ('psram' in body || 'psram_largest' in body) {
       const { psram, psram_largest = psram } = body;
-      if (!isCount(psram) || !isCount(psram_largest) || psram_largest > psram) return false;
+      if (!figures(psram, psram_largest)) return false;
     }
-    if ('settle_ms' in body && !isCount(body.settle_ms)) return false;
+    if ('settle_ms' in body && count(body.settle_ms) === null) return false;
     if (!('fail' in body)) return true;
-    if (!isCount(body.fail?.size) || !isCount(body.fail?.caps)) return false;
-    failures.push({ size: body.fail.size, caps: body.fail.caps, function: 'heap_caps_malloc', task: 'sim-task',
-      app: openApp(), uptime_ms: uptime(), ...ram });
+    const size = count(body.fail?.size), caps = count(body.fail?.caps);
+    if (size === null || caps === null) return false;
+    failures.push({ size, caps, function: 'heap_caps_malloc', task: 'sim-task', app: openApp(), uptime_ms: uptime(), ...ram });
     if (failures.length > RECENT) failures.shift();
     return true;
   }

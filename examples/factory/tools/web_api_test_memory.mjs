@@ -22,6 +22,7 @@ export async function testMemory({ call, check, dev }) {
   await testReport(call, check);
   if (!dev) return;
   await testBadHooks(set, check);
+  await testFractions(set, memory, check);
 
   await set({ fail: { size: 4321, caps: 2052 } });
   const failed = (m) => m.failures.some((f) => f.size === 4321);
@@ -59,10 +60,19 @@ async function testBadHooks(set, check) {
   const bad = [{}, { free: 1000 }, { largest: 1000 }, { free: 1000, largest: 2000 }, { free: -1, largest: 0 },
     { free: 'x', largest: 1 }, { fail: {} }, { fail: { size: 10 } }, { fail: { size: -1, caps: 0 } }, { fail: 7 },
     { settle_ms: 'soon' }, { settle_ms: 1e12 }, { psram: -1 }, { psram: 'x' }, { psram_largest: 1000 },
-    { psram: 1000, psram_largest: 2000 }, { psram: 1000, psram_largest: 'x' }, { psram: 1000, psram_largest: -1 }];
+    { psram: 1000, psram_largest: 2000 }, { psram: 1000, psram_largest: 'x' }, { psram: 1000, psram_largest: -1 },
+    { free: 4294967295.5, largest: 0 }, { psram: 1000, psram_largest: null }, { fail: null }, 7, 'psram', true, null, [], [7]];
   const answers = [];
   for (const body of bad) answers.push((await set(body)).status);
   check('memory hook: missing or bad fields 400', answers.every((status) => status === 400), answers);
+}
+
+// Both figures round to the same number, so the second is not the larger one.
+async function testFractions(set, memory, check) {
+  const { status } = await set({ free: 60000.2, largest: 60000.8 });
+  const { free, largest } = await memory();
+  check('memory hook: fractions are rounded down', status === 200 && free === 60000 && largest === 60000, { status, free, largest });
+  await set(DEFAULT_RAM);
 }
 
 async function closeApp({ call, until }) {
