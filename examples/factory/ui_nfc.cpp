@@ -9,7 +9,7 @@
 #include <LilyGoLog.h>
 #include "psram_static.h"
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* wifi_switch_turn_on */
+#include "services/wifi/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC)
 

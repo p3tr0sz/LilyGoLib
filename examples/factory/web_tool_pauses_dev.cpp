@@ -14,8 +14,8 @@
 #if FACTORY_WEB && !defined(ARDUINO)
 
 #include "apps/sample/sample_app.h"
-#include "lifecycle/paused_services.h"
-#include "lifecycle/resources/bluetooth_resource.h"
+#include "core/lifecycle/paused_services.h"
+#include "services/bluetooth/bluetooth_resource.h"
 #include "shell/app_host.h"
 #include "ui_define.h"
 #include "ui_watch_shell.h"

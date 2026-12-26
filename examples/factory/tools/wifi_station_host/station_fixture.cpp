@@ -4,7 +4,7 @@
  * @brief The firmware around the station file, and the runner of its tests (station_fixture.h).
  */
 #include "station_fixture.h"
-#include "lifecycle/lifecycle_log.h"
+#include "core/lifecycle/lifecycle_log.h"
 
 #include <sys/wait.h>
 #include <unistd.h>

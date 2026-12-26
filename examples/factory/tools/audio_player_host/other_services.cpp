@@ -3,10 +3,10 @@
  * @file  other_services.cpp
  * @brief What service_pauses.cpp pauses besides audio. Only its names are needed here.
  */
-#include "lifecycle/resources/pause_messages.h"
-#include "lifecycle/resources/web_link_gate.h"
-#include "lifecycle/resources/wifi_pause.h"
-#include "lifecycle/resources/wifi_resource.h"
+#include "services/web_desktop/pause_messages.h"
+#include "services/web_desktop/web_link_gate.h"
+#include "services/wifi/wifi_pause.h"
+#include "services/wifi/wifi_resource.h"
 #include "services/background_scans/background_scans.h"
 
 bool background_scans_pause(void) { return true; }

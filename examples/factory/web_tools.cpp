@@ -11,7 +11,7 @@
 #include "apps/monitor/web/memory_routes.h"
 #include "ui_define.h"
 #include "core/app/app_past_names.h"
-#include "lifecycle/open_app_lease.h"
+#include "core/lifecycle/open_app_lease.h"
 #include "services/background_scans/background_scans.h"
 #include "shell/app_catalog.h"
 #include <lvgl.h>

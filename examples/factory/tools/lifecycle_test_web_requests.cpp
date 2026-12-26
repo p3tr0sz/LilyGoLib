@@ -9,7 +9,7 @@
 #include "host_test.h"
 #include "host_test_gate.h"
 
-#include "../lifecycle/ui_job_queue.h"
+#include "../core/lifecycle/ui_job_queue.h"
 #include "../services/board/board_lock.h"
 #include "../web_requests.h"
 

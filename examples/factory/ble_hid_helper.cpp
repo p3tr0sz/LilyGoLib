@@ -8,7 +8,7 @@
  */
 #include "ble_hid_helper.h"
 #include "hal_interface.h"
-#include "ble_guard.h"
+#include "services/bluetooth/esp/ble_guard.h"
 
 #if defined(ARDUINO) && !defined(EXCLUDE_BLE_HID)
 

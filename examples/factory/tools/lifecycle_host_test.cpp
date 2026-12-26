@@ -3,7 +3,7 @@
  * @file  lifecycle_host_test.cpp
  * @brief Entry point of the app-lifecycle host tests (tools/run_lifecycle_host_test.sh).
  *
- * Each block's tests live in their own tools/lifecycle_test_<block>.cpp and register themselves
+ * Each block's tests live in their own tests/<block>_test.cpp and register themselves
  * with TEST(); this file only runs them. `--deliberate-failure` runs one failing check instead, and
  * `--deliberate-hang` hangs, so the script can prove that either makes the run exit non-zero.
  */

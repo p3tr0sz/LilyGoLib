@@ -11,8 +11,8 @@
 #include "hw_config.h"
 #include "web_server.h"
 #include "services/board/board_lock.h"
-#include "lifecycle/refusal_switch.h"
-#include "lifecycle/resources/wifi_station.h"
+#include "core/lifecycle/refusal_switch.h"
+#include "services/wifi/wifi_station.h"
 #include <math.h>
 #include <time.h>
 #include <stdlib.h>
@@ -947,7 +947,7 @@ size_t getArduinoLoopTaskStackSize(void)
 #include <AudioGeneratorWAV.h>
 #include <AudioLogger.h>
 #include <AudioOutput.h>
-#include "lifecycle/platform/audio_worker.h"
+#include "services/audio/esp/audio_worker.h"
 
 #define NETWORK_AUDIO_CONFIG_PATH "/radio_streams.txt"
 #define NETWORK_AUDIO_PREFILL_TIMEOUT_MS 5000

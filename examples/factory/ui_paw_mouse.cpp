@@ -15,7 +15,7 @@
 #ifdef ARDUINO
 #include <Arduino.h>
 #include <NimBLEDevice.h>
-#include "ble_guard.h"
+#include "services/bluetooth/esp/ble_guard.h"
 #include <NimBLEHIDDevice.h>
 #include <NimBLEAdvertising.h>
 #include <NimBLEAdvertisementData.h>

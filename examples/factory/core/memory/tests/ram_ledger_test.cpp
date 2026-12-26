@@ -7,7 +7,7 @@
 
 #include "allocation_control.h"
 #include "core/memory/ram_ledger.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 
 #include <cstdint>
 #include <string>

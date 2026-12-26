@@ -11,7 +11,7 @@
 #include "host_test.h"
 #include "../display_speed.h"
 #include "../hw_config.h"
-#include "../lifecycle/lifecycle_log.h"
+#include "../core/lifecycle/lifecycle_log.h"
 
 #include <stdlib.h>
 #include <string>

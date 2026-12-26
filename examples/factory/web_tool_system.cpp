@@ -6,7 +6,7 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/boot_marks.h"
+#include "core/lifecycle/boot_marks.h"
 #include "core/log/line_ring.h"
 #include "core/log/log_tail.h"
 #include "core/memory/memory_probe.h"

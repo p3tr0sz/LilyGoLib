@@ -10,8 +10,8 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/app_lease.h"
-#include "lifecycle/resources/nfc_resource.h"
+#include "core/lifecycle/app_lease.h"
+#include "services/nfc/nfc_resource.h"
 
 #include <string.h>
 #include <stdio.h>

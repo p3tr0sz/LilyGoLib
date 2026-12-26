@@ -12,7 +12,7 @@
 
 #include <stddef.h>
 
-typedef struct app_resource app_resource_t;     /* lifecycle/app_resource.h */
+typedef struct app_resource app_resource_t;     /* core/lifecycle/app_resource.h */
 
 /* What the shell gives an app when it opens. The two objects are valid until the app
  * is destroyed; the struct itself only during create(). */

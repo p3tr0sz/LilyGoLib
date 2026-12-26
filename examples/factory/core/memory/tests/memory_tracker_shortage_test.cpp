@@ -7,7 +7,7 @@
 
 #include "allocation_control.h"
 #include "temporary_folder.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 #include "tracker_bench.h"
 
 #include <algorithm>

@@ -59,7 +59,7 @@ From top to bottom, on one page titled "Recorder":
 | Task "rec", stack 4,096, priority 1 (:479) | 4 KB internal | reads 320 bytes per round (:307) | recording ends |
 | Task "play", stack 4,096, priority 1 (:495) | 4 KB internal | one blocking `playWAV` | sound ends |
 | Timer 100 ms (:778) | – | time, level, states | closing |
-| Microphone, speaker | – | `recording_app_resources` (`lifecycle/watch_parts.cpp`) | closing |
+| Microphone, speaker | – | `recording_app_resources` (`core/lifecycle/watch_parts.cpp`) | closing |
 | Statics :40-79 | about 110 bytes in total | flash image: 5.4 KB code | always |
 
 All statics must become members. Nothing is stored. Not sure: whether the volume survives a restart; no code that stores it was found in `hw_set_volume`.

@@ -50,9 +50,9 @@ full runs. See the `web-testing-gotchas` memory.
 **This is where ~80% of bugs live** (state machines, JSON shape, UI wiring) and they're caught in seconds.
 
 ### App resource lifecycle ([app-lifecycle-plan.md](app-lifecycle-plan.md))
-- **Host (pure blocks, seconds):** `tools/run_lifecycle_host_test.sh` builds every `lifecycle/*.cpp`
-  with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
-  (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
+- **Host (pure blocks, seconds):** `tools/run_lifecycle_host_test.sh` builds every `core/lifecycle/*.cpp`
+  with its `core/lifecycle/tests/*_test.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
+  (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the other `tests/` folders of
   `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
   firmware build. Only changed files are compiled again (`tools/build_host_program.py`); that no change is missed is
   checked by `tools/build_host_program_test.py`, on a small program in a temporary folder. For one app alone:

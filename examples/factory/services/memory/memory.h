@@ -24,7 +24,7 @@ struct Callbacks {
 void begin(const Callbacks &callbacks);
 void poll(uint32_t now_ms);
 
-/* For lifecycle/ram_watch, which knows when apps open and close. */
+/* For core/lifecycle/ram_watch, which knows when apps open and close. */
 AppRamObserver &app_observer();
 
 /* false: no memory for the copy. */

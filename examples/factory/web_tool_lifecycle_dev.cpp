@@ -38,15 +38,15 @@
 
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "lifecycle/open_app_lease.h"
-#include "lifecycle/paused_services.h"
-#include "lifecycle/refusal_switch.h"
-#include "lifecycle/resource_counter.h"
-#include "lifecycle/resources/bluetooth_resource.h"
-#include "lifecycle/resources/nfc_resource.h"
-#include "lifecycle/resources/web_link_gate.h"
-#include "lifecycle/resources/wifi_resource.h"
-#include "lifecycle/watch_parts.h"
+#include "core/lifecycle/open_app_lease.h"
+#include "core/lifecycle/paused_services.h"
+#include "core/lifecycle/refusal_switch.h"
+#include "core/lifecycle/resource_counter.h"
+#include "services/bluetooth/bluetooth_resource.h"
+#include "services/nfc/nfc_resource.h"
+#include "services/web_desktop/web_link_gate.h"
+#include "services/wifi/wifi_resource.h"
+#include "core/lifecycle/watch_parts.h"
 
 #include <chrono>
 #include <memory>

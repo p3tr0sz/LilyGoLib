@@ -394,8 +394,8 @@ With a real card: none yet.
 - **Setting the clock changes how long some waits last.** `condition_variable::wait_for()` with a condition counts in the
   time of day on the watch (libstdc++ 8.4): set back by an hour during the wait, for example by NTP, the limit comes an
   hour later. Read in the toolchain's headers, never seen. `core/lifecycle/wait_within.h` waits without that, and
-  `PausableWork` and the stop of the web server use it. Still to change: `lifecycle/ui_job_queue.cpp`,
-  `lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
+  `PausableWork` and the stop of the web server use it. Still to change: `core/lifecycle/ui_job_queue.cpp`,
+  `core/lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
 - `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
   check refuses the old name.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than

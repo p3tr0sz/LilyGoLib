@@ -14,6 +14,7 @@
 #pragma once
 
 #include "web_server.h"
+#include "services/wifi/wifi_other_users.h"       /* web_provision_busy */
 
 #if FACTORY_WEB
 
@@ -39,8 +40,6 @@ bool web_provision_start(void);
 void web_provision_stop(void);
 
 bool web_provision_active(void);
-/* Active or in the middle of starting: the SoftAP is spoken for. */
-bool web_provision_busy(void);
 web_prov_state_t web_provision_state(void);
 
 /* The setup AP's name and PIN (its WPA2 passphrase), and the address the page lives at,

@@ -12,7 +12,7 @@ LV_IMG_DECLARE(img_tools);
 LV_IMG_DECLARE(img_bluetooth);
 LV_IMG_DECLARE(img_nfc);
 
-/* lifecycle/resources/: what the app holds while it is open. */
+/* services/: what the app holds while it is open. */
 extern const app_resource_t *const wifi_app_resources[];
 extern const app_resource_t *const wifi_list_app_resources[];
 extern const app_resource_t *const bluetooth_app_resources[];

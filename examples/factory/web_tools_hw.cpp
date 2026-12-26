@@ -14,9 +14,9 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"
-#include "lifecycle/resource_scope.h"
+#include "core/lifecycle/resource_scope.h"
 #include "shell/app_catalog.h"
-#include "lifecycle/resources/bluetooth_resource.h"
+#include "services/bluetooth/bluetooth_resource.h"
 #include "services/background_scans/background_scans.h"
 #include "services/bluetooth_scan/scan_and_wait.h"
 #include <string.h>

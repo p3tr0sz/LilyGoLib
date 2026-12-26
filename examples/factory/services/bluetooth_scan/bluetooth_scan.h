@@ -3,7 +3,8 @@
  * @brief The watch's one Bluetooth scanner, shared by the open app and what runs in the background.
  *
  * One scan runs at a time. The open app wins: its scan ends a background scan early, and a background scan cannot
- * start while the app scans. Whoever scans holds Bluetooth itself (lifecycle/) from before start() until after stop().
+ * start while the app scans. Whoever scans holds Bluetooth itself (services/bluetooth/) from before start() until
+ * after stop().
  *
  * Locks, or the watch hangs:
  *  1. A listener is called on the Bluetooth task, or on the task that takes the scanner over. It may take a mutex of

@@ -1,5 +1,8 @@
 # App lifecycle refactor — handoff (2026-11-29)
 
+> Paths are those of the time it was written. `lifecycle/` is now in `core/lifecycle/` and `services/`, its
+> tests are in the `tests/` folders there.
+
 Plan: [`app-lifecycle-plan.md`](app-lifecycle-plan.md) (status line, "Done as" notes per step,
 "Findings outside the steps"). Design: [`app-lifecycle-design.md`](app-lifecycle-design.md).
 

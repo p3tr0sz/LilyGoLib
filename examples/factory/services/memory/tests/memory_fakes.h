@@ -1,7 +1,7 @@
 /**
  * @file  memory_fakes.h
  * @brief The watch around memory tracking, for host tests: where flash is, and the heap that reports failures.
- *        Its figures come from tools/lifecycle_test_platform.h.
+ *        Its figures come from core/lifecycle/tests/fake_platform.h.
  */
 #pragma once
 

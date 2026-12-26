@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds and runs only the tests of one app, for quick work on it: domain/, application/ and tests/, and with
 # LVGL ui/ and tests/lvgl/. Everything else it gets as a library, of which the linker takes what is asked for: core/,
-# lifecycle/, the services without their hardware, and the fakes of their tests. An app that needs more does not link:
-# it is not isolated.
+# the services without their hardware, and the fakes of their tests. An app that needs more does not link: it is not
+# isolated.
 #
 #   tools/run_app_tests.sh <id> [<LVGL folder>...]
 #
@@ -46,8 +46,8 @@ has_tests() {       # <file>...
 
 without_lvgl() {
     SOURCES=()
-    add_existing "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp
-    add_fakes "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/tools/lifecycle_test_*.cpp
+    add_existing "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
+    add_fakes "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp
     if [ -f "$APP/tests/no_screens.cpp" ]; then        # the lists of resources that its description may name
         "$ROOT/tools/old_app_stubs.sh" > "$BUILD/resource_lists.cpp"
         SOURCES+=( "$BUILD/resource_lists.cpp" )

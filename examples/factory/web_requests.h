@@ -15,7 +15,7 @@
 #pragma once
 
 #include "core/lifecycle/pausable_work.h"
-#include "lifecycle/app_resource.h"
+#include "core/lifecycle/app_resource.h"
 #include "web_stop_times.h"
 
 #include <functional>

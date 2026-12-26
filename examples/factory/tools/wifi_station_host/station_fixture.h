@@ -10,9 +10,10 @@
 #include "../host_test.h"
 #include "WiFi.h"
 #include "firmware_stubs.h"
-#include "lifecycle/resources/wifi_resource.h"
-#include "lifecycle/resources/wifi_runner.h"
-#include "lifecycle/resources/wifi_station.h"
+#include "services/wifi/wifi_resource.h"
+#include "services/wifi/wifi_other_users.h"
+#include "services/wifi/wifi_runner.h"
+#include "services/wifi/wifi_station.h"
 
 struct FakeFirmware {
     bool wanted = false, phone_setup = false, switched_on = true;

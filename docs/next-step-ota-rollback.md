@@ -31,8 +31,8 @@ that returns to the previous firmware.
    extern "C" bool verifyRollbackLater() { return true; }
    ```
 
-2. **Decide when to confirm.** Add `lifecycle/image_confirm.{h,cpp}`: a small platform-free unit, like
-   the others in `lifecycle/`. Inputs: is the image pending, and the current time on each loop turn.
+2. **Decide when to confirm.** Add `core/lifecycle/image_confirm.{h,cpp}`: a small platform-free unit, like
+   the others in `core/lifecycle/`. Inputs: is the image pending, and the current time on each loop turn.
    The 20 s count from the first turn of `loop()`, not from boot. A failed confirm is retried after 5 s.
 
 3. **Do it.** Next to `hw_ui_watchdog_feed()` in `loop()`, call a new `hw_image_confirm_poll()`. When

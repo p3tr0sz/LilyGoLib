@@ -44,7 +44,7 @@ second look if it stays; that is a guess, not a measurement.
 | 6 | About 30 lines per app only to leave it out of a build | `qr_code_app.cpp:18-47`, P2 `ble_scanner_app.cpp:20-53`; the old apps have a helper, `shell/old_apps/old_app.h` | `core/app/` | 6 |
 | 7 | An owner for an LVGL timer, written three times; one for an object, once | `apps/sample/ui/sample_screen.h:48`, `apps/monitor/ui/memory_page.cpp:107`, P2 `ui/scanner_controls.h:45`; `apps/qr-code/ui/editor_screen.h:20` | `ui_kit/` | 4 |
 | 8 | A clock as function pointer, and its real version in the app | P2 `application/scanner.h:31`, `infrastructure/this_watch.cpp:22` | `core/time/` | 6 |
-| 9 | A timed wait that does not jump when the time is set: `steady_wait.h`. The compiler's `wait_for()` uses the system clock (`condition_variable:67, :143` of GCC 8.4) | P2 `services/bluetooth_scan/steady_wait.h`. The fault is still in `apps/sample/application/background_work.cpp:13, :62`, `lifecycle/ui_job_queue.cpp:31`, EX `core/lifecycle/pausable_work.cpp:12, :14`, `lifecycle/recallable_part.cpp:23` | `core/time/` | 6 |
+| 9 | A timed wait that does not jump when the time is set: `steady_wait.h`. The compiler's `wait_for()` uses the system clock (`condition_variable:67, :143` of GCC 8.4) | P2 `services/bluetooth_scan/steady_wait.h`. The fault is still in `apps/sample/application/background_work.cpp:13, :62`, `core/lifecycle/ui_job_queue.cpp:31`, EX `core/lifecycle/pausable_work.cpp:12, :14`, `core/lifecycle/recallable_part.cpp:23` | `core/time/` | 6 |
 | 10 | Declared buffers are cast to `FoundDevice *`, a type with default values, and never constructed | P2 `ble_scanner_app.cpp:36-37` | `core/app/` | 6 |
 | 11 | Sub-page: no notice when the person swipes it away. Pilot 2 went round it with LVGL subjects | P2 `ui/detail_rows.*`; `ui_push_page()` in `ui_watch_pages.cpp:83` tells nobody | `ui_kit/` | 4 |
 | 12 | A page opened from a callback cannot use `ui_made()`, because callbacks must not throw, so nothing checks it | P2 `ui/watch_screen.cpp:69-71, :81` | `ui_kit/` | 4 |
@@ -63,7 +63,7 @@ second look if it stays; that is a guess, not a measurement.
 | Light sleep | `group-clock.md` 2.5; `ui_watch_shell.cpp:354` | The shell asks `services/clock` for the next wake-up. No general registry until a second service needs one |
 | Work that cannot be stopped: a LoRaWAN join | `lorawan.md`, `group-radio.md` 1 | The service holds the radio itself and gives it back when its work ends. Changes 1 and 2. What the person sees is question 7 |
 | Several apps on one domain | Stopwatch, Timer, Alarm; Recorder and Mic | The rules live in the service, because they work while the app is closed. An app keeps only the texts of its screen |
-| Sound | `recorder.md`, `group-radio.md` 1 | `services/microphone/` before Mic, a small `services/speaker/` before Recorder. Owners come from EX `lifecycle/watch_parts.h`. Not needed in M4 |
+| Sound | `recorder.md`, `group-radio.md` 1 | `services/microphone/` before Mic, a small `services/speaker/` before Recorder. Owners come from EX `core/lifecycle/watch_parts.h`. Not needed in M4 |
 | Sensors with one owner | `motion-sensor.md` 6 | Not one owner but counted users: a subscription as object, off when the last one is destroyed. `services/motion/` |
 | Background work of an app | Recorder, SD Card's test, MAX30102, LoRaWAN | `services/background_task/`. The sample's `BackgroundWork` must not be copied as it is, see below |
 | Settings that survive a restart | Vibration, Alarm, Timer, LoRa Hub | One table that says where what is kept. Change 1 |
@@ -82,7 +82,7 @@ second look if it stays; that is a guess, not a measurement.
    so also while an app is destroyed. Other threads take it for each access to the card or the sound chip. A destructor that waits
    for such a task runs into its limit as soon as the task wants the lock, and the task is left behind. Neither pilot could show it,
    because no task of theirs takes the lock. EX met it with the player task and has the cure (`core/lifecycle/lock_break.h`, used in
-   `lifecycle/platform/audio_pause_esp.cpp:18`). The contract does not mention it, and an app may not include `board_lock.h`.
+   `services/audio/esp/audio_pause_esp.cpp:18`). The contract does not mention it, and an app may not include `board_lock.h`.
    The LoRa radio has a lock of its own, `lockSPI()` (`src/LilyGoWatchUltra.cpp:1417`); LoRaWAN holds it for a whole join
    (`ui_lorawan.cpp:864-876`), so nobody may wait for it without a limit on the UI thread.
 

@@ -1,5 +1,8 @@
 # Activity manager: design
 
+> Paths are those of the time it was written. `lifecycle/` is now in `core/lifecycle/` and `services/`, its
+> tests are in the `tests/` folders there.
+
 Status: **design only, nothing implemented** (written 2026-12-23).
 Related: `app-lifecycle-design.md`, `app-lifecycle-handoff.md` (Memory headroom roadmap).
 

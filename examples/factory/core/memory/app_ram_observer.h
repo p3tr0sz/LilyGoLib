@@ -1,7 +1,7 @@
 /**
  * @file  app_ram_observer.h
  * @brief Who wants to know that an app opened, was refused or closed, with the internal RAM there was before
- *        it took anything. lifecycle/ram_watch reports; the memory tracker listens.
+ *        it took anything. core/lifecycle/ram_watch reports; the memory tracker listens.
  */
 #pragma once
 

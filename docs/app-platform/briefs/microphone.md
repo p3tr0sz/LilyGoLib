@@ -45,7 +45,7 @@ If reading fails later, the wave stops; there is no message.
 | `wave_history` (:31) | 768 bytes | internal, static |
 | `s_pcm_buffer` (`hal_microphone_waveform.cpp:15`) | 2,048 bytes | internal, static, shared with Music Eyes |
 | Timer 50 ms | – | reads on the UI thread, blocking for up to 100 ms (limit of the driver) |
-| Microphone | – | `listening_app_resources` (`lifecycle/watch_parts.cpp`) |
+| Microphone | – | `listening_app_resources` (`core/lifecycle/watch_parts.cpp`) |
 
 Size today: 5.5 KB code, 903 bytes internal for the app and 2,049 for the shared file. No task, no file, no radio.
 The app does not set the gain; Music Eyes does (`ui_music_eyes.cpp:550-584`). Not sure whether its value stays for Mic afterwards.

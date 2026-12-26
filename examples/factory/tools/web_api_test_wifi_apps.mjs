@@ -81,14 +81,19 @@ async function testWardriveScansItself({ call, check, launch, closeApp, wardrive
 }
 
 async function testScanThatDoesNotEnd(watch) {
-  const { call, check, launch, scan } = watch;
+  const { call, check, launch, scan, scanEnded } = watch;
   for (const name of ['WiFi', 'WiFi Analyzer']) {
     await call('POST', '/api/_dev/refuse', { resource: 'Background scans paused' });
     const state = await launch(name);
     const lines = (await call('GET', '/api/logs')).json.lines.map((line) => line.text);
-    check(`${name} is refused when a scan does not end, says why, and nothing stays paused`,
-      state?.app === '' && state.paused.length === 0 && state.gates['Wi-Fi'].required === 0 && (await scan()).status === 202 &&
+    check(`${name} is refused when a scan does not end, and says why`,
+      state?.app === '' && state.paused.length === 0 && state.gates['Wi-Fi'].required === 0 &&
         lines.at(-1) === `refused '${name}': A scan for the web desktop is running. Try again.`, { state, lines: lines.slice(-3) });
     await closeMessage(watch);
+    const before = await scanEnded();
+    await pause(1100);
+    await scan();                                   // 202 also while scans are paused with no app open, so only a result counts
+    const after = await scanEnded();
+    check('...and the scans are not left paused: the desktop gets a new result', after.ts > before.ts && after.networks.length > 0, after);
   }
 }

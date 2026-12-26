@@ -10,7 +10,7 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/watch_parts.h"
+#include "core/lifecycle/watch_parts.h"
 
 #include <string.h>
 #include <strings.h>

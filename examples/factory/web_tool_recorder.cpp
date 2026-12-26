@@ -11,8 +11,8 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/recallable_part.h"
-#include "lifecycle/watch_parts.h"
+#include "core/lifecycle/recallable_part.h"
+#include "core/lifecycle/watch_parts.h"
 
 #include <string.h>
 #include <strings.h>

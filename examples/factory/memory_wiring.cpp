@@ -5,8 +5,8 @@
 #include "memory_wiring.h"
 
 #include "hal_interface.h"
-#include "lifecycle/lifecycle_log.h"
-#include "lifecycle/ram_watch.h"
+#include "core/lifecycle/lifecycle_log.h"
+#include "core/lifecycle/ram_watch.h"
 #include "services/memory/memory.h"
 #if FACTORY_WEB
 #include "web_tools.h"

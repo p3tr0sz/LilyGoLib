@@ -12,7 +12,7 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/background_jobs.h"
+#include "core/lifecycle/background_jobs.h"
 
 #define WEB_WORKERS_MAX 2
 

@@ -8,7 +8,7 @@
 #pragma once
 
 #include "hal_interface.h"
-#include "lifecycle/app_resource.h"
+#include "core/lifecycle/app_resource.h"
 
 #if FACTORY_WEB
 
@@ -37,7 +37,7 @@ bool web_server_start_quick(void);
 bool web_server_stop(resource_error_t *error);
 bool web_server_running(void);
 
-/* The network side alone, for when Wi-Fi pauses (the Wi-Fi gate, lifecycle/resources/). Down
+/* The network side alone, for when Wi-Fi pauses (the Wi-Fi gate, services/wifi/). Down
  * stops the transport (the HTTP server and the desktop's socket), mDNS and the watch's own access
  * point; everything else keeps running: the tools and their timer (automation rules still fire),
  * the paired browsers and the PIN. While it is down the monitor raises no access point and the
