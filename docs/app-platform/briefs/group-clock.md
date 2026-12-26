@@ -67,13 +67,14 @@ left by a swipe. Alarm needs it most (three sub-pages, and the list below is ref
 
 ## 5. Order and what can run at the same time
 
-1. **First, one unit, by one agent:** `services/clock`, `services/haptics`, ring page in the shell, the `ui_kit` parts above, and the notice for sub-pages. `ui_watch_clock.cpp`
-   keeps the three pages, now on the service; best already cut in three files, because then the next agents share none. Behaviour stays, tests come with the service.
+1. **First, one unit, by one agent** (B3 in [`contract-review.md`](contract-review.md), section 7): `services/haptics`, `services/clock`, ring page in the shell.
+   `hw_feedback()` and `hw_haptic()` then call the service. `ui_watch_clock.cpp` is cut into one file per page, on the new service, so the next agents share none. Behaviour
+   stays, tests come with the service. The `ui_kit` parts above and the notice for sub-pages are a unit beside it (B2).
 2. **Before it:** the missing screenshots with the old program (`baseline/program`), see point 8 of each file. Ring pages too.
 3. **Then at the same time:** Stopwatch, Timer, Alarm, Vibration. Each writes only `apps/<id>/` and deletes its old file.
 4. **Compass** needs nothing from step 1 but the message box, and touches `ui_compass.cpp` and `sensor_apps.cpp` only. See question 8 first.
 
-Vibration can start before the clock service is done, as soon as `services/haptics` and the pill exist.
+Vibration can start before the clock service is done, as soon as B1, B2 and `services/haptics` are merged. Its agent does not build that service.
 
 Files that several of them would touch; the coordinator changes these at the merge:
 - `shell/old_apps/clock_apps.cpp` (Stopwatch, Timer, Alarm, Clock Tools), `hardware_test_apps.cpp` (Vibration), `sensor_apps.cpp` (Compass)
