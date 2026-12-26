@@ -5,7 +5,7 @@
 
 namespace sample {
 
-#if defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)
+#if (defined(ARDUINO_T_WATCH_S3_ULTRA) && !defined(ARDUINO)) || defined(LVGL_HOST_TEST)
 
 static constexpr uint32_t REFRESH_MS = 50;
 
