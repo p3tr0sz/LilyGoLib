@@ -33,8 +33,8 @@ UpdateStart FirmwareUpdate::begin(size_t size, uint8_t first_byte)
     /* The spare slot may be the chosen one already: then the watch runs the other only because it found no firmware
      * there, and would start this upload although nobody commits it. */
     if (!keeps_running_slot()) return fail(NOT_CERTAIN), UpdateStart::Refused;
-    slots_.remember_upload();
     if (!slots_.open()) return fail(NOT_OPENED), UpdateStart::Refused;
+    slots_.remember_upload();               /* before the first byte is written */
     state_ = UpdateState::Writing;
     return UpdateStart::Started;
 }

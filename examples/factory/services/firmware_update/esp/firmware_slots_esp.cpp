@@ -54,7 +54,7 @@ public:
 
     bool choose_next_start(FirmwareSlot slot) override { return esp_ota_set_boot_partition(at(slot)) == ESP_OK; }
 
-    /* Erases as it writes. To erase the whole slot first would hold up the watch for many seconds. */
+    /* Erases as it writes, so nothing here. To erase the whole slot first would hold up the watch for many seconds. */
     bool open() override { return spare_ && esp_ota_begin(spare_, OTA_WITH_SEQUENTIAL_WRITES, &upload_) == ESP_OK; }
 
     bool write(const uint8_t *data, size_t length) override { return esp_ota_write(upload_, data, length) == ESP_OK; }

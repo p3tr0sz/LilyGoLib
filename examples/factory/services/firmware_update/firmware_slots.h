@@ -25,7 +25,8 @@ public:
     /* false: it was refused or could not be written. What starts next then has to be read back. */
     virtual bool choose_next_start(FirmwareSlot slot) = 0;
 
-    /* An upload into the spare slot, from its first byte to its last. After a true, end it with close() or abort(). */
+    /* An upload into the spare slot, from its first byte to its last. After a true, end it with close() or abort().
+     * open() itself writes nothing. */
     virtual bool open() = 0;
     virtual bool write(const uint8_t *data, size_t length) = 0;
     /* Checks the whole image. false: it is not one the watch could start. */

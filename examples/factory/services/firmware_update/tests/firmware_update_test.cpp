@@ -280,6 +280,40 @@ TEST(firmware_does_not_roll_back_to_an_upload_also_after_a_restart)
     EXPECT_TRUE(after_the_restart.roll_back() == SlotChange::NothingThere);
 }
 
+/* Not a byte of the slot was touched, so what worked there still does. */
+TEST(firmware_can_still_roll_back_when_the_upload_could_not_even_begin)
+{
+    Watch watch;
+    watch.slots.opens = false;
+    EXPECT_TRUE(watch.begin() == UpdateStart::Refused);
+    EXPECT_TRUE(watch.can_roll_back());
+    EXPECT_TRUE(watch.update.roll_back() == SlotChange::Done);
+}
+
+/* A good upload waits for its commit, and somebody picks a wrong file next. */
+TEST(firmware_that_is_ready_stays_so_when_a_wrong_file_follows)
+{
+    Watch watch;
+    watch.upload();
+    EXPECT_TRUE(watch.update.begin(SIZE, 'P') == UpdateStart::NoFirmware);
+    EXPECT_TRUE(watch.state() == UpdateState::Ready);
+    EXPECT_TRUE(watch.update.commit() == SlotChange::Done);
+    EXPECT_TRUE(watch.error().empty());
+}
+
+/* It was committed, crashed at its start, and the bootloader took the other one again. */
+TEST(firmware_that_did_not_start_can_be_replaced_and_is_not_rolled_back_to)
+{
+    Watch watch;
+    watch.upload();
+    EXPECT_TRUE(watch.update.commit() == SlotChange::Done);
+    watch.slots.worked[1] = false;
+    watch.slots.next = 0;
+    FirmwareUpdate after_the_restart(watch.slots);
+    EXPECT_FALSE(after_the_restart.status().can_roll_back);
+    EXPECT_TRUE(after_the_restart.begin(SIZE, IMAGE) == UpdateStart::Started);
+}
+
 TEST(firmware_rolls_back_again_after_a_commit)
 {
     Watch watch;
