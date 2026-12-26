@@ -158,6 +158,17 @@ TEST(haptics_before_the_settings_are_read_play_the_default_and_write_nothing)
     EXPECT_EQ(store.effects, Numbers{ 9 });
 }
 
+TEST(haptics_stay_muted_when_the_settings_are_read)
+{
+    FakeMotor motor;
+    FakeStore store;
+    SharedHaptics haptics(motor, store);
+    haptics.mute();
+    haptics.start({ 5, true });
+    haptics.play(Haptic::Alert);
+    EXPECT_TRUE(motor.played().empty());
+}
+
 TEST(haptics_without_a_motor_still_keep_the_choices)
 {
     NoMotor motor;

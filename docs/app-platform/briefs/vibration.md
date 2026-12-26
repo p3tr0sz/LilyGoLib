@@ -67,6 +67,7 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
 | `ui/` | One screen, `vibration_screen`: card "Tap feel", row "Effect", pill "Play", the note. It uses the public header of `services/haptics/` itself |
 | `tests/lvgl/` | Works the screen with a service of the test, and closes it with `closes_properly<Screen>()`: just opened, after another effect, after "Play" |
 | `tests/vibration_screen_test.mjs` | For the level page, which `tests/lvgl/` does not have: `emulator_watch_ultra` closes it with back and not the app, the next back closes the app, and the simulator quits cleanly while it is open. As `apps/qr-code/tests/qr_code_screen_test.mjs` does with its list, and `apps/ble-scan/tests/ble_scanner_screen_test.mjs` when it quits |
+| The same test | It also takes over the cases of `review-tests/haptics/haptics_on_the_simulator.mjs`, because nothing tests the way of `services/haptics/` to `settings.json`: an effect is saved and there after a restart, a refused write is used and written along later, the switch in Settings, alert with the switch off. The simulator prints `[haptics] effect <n>`; `withWatchOn()` in `tools/fresh_watch.mjs` needs a way to read that |
 | `tests/no_screens.cpp` | Empty stand-ins for `create_vibration_screen()` and the function that returns the service |
 
 - No `domain/`, `application/`, `infrastructure/` or `web/`: there is nothing to calculate, no state beyond the widgets, and no route.
@@ -104,4 +105,6 @@ Faults of today:
 ## 8. Screenshots
 
 - `vibration-0.png`: the watch's page with effect 1. Equal in both runs.
-- Missing: the level page "Effect", and the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).
+- `vibration-effect.png`, `-effect-plus`, `-effect-dragged`, `-after-effect`, `-played`: the level page, made with the old program and the steps in
+  `tools/app_screens/vibration.json`. Equal in two runs.
+- Missing: the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).

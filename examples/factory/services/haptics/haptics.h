@@ -2,7 +2,9 @@
  * @file  haptics.h
  * @brief What the watch says by vibrating: one vibration for each meaning, and the effect a person chose for taps.
  *
- * Any task may play, mute and ask. Choosing the effect and the switch write settings.json: UI thread only.
+ * Any task may play, mute and ask. Playing waits for the board lock, which the UI thread has for each round of its loop:
+ * so not from an interrupt or a timer callback, and not while holding a lock that the UI thread may want.
+ * Choosing the effect and the switch write settings.json: UI thread only.
  */
 #pragma once
 
