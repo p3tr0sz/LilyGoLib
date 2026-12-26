@@ -6,12 +6,8 @@
 #include <stdio.h>
 #include <utility>
 
-namespace {
-
 /* The page's back callback carries no user data; only one app is open at a time. */
-AppHost *s_page_owner = nullptr;
-
-}   // namespace
+static AppHost *s_page_owner = nullptr;
 
 /* false: the app threw. Exceptions end here, before they reach LVGL. */
 template <typename Call> bool AppHost::call_app(Call call)
@@ -79,7 +75,7 @@ lv_obj_t *AppHost::make_page(lv_obj_t *area)
 void AppHost::build(lv_obj_t *area)
 {
     page_ = make_page(area);
-    instance_ = app_->create({ memory_.buffers(), *this });
+    instance_ = app_->create({ memory_.buffers(), *this, installed_ });
     if (!instance_.screen) throw std::bad_alloc();
     if (instance_.buttons) log_unheard_buttons();
     instance_.screen->build(page_ ? page_ : area);
@@ -161,8 +157,9 @@ void AppHost::screen_on()
  * and that happens first, while the app is there to hear it: as in every call into the app, a close asked
  * now changes nothing. Deleting the page then only tells its widgets that they are deleted, which
  * check_architecture.py does not let an app listen to. */
-void AppHost::destroy_app()
+ClosingTime AppHost::destroy_app()
 {
+    ClosingTime closing(*app_, clock_);
     memory_.free_reserve();     /* first of all: letting go of the page already takes memory of LVGL */
     if (page_) call_app([this] { ui_release_app_page(page_); });
     app_ = nullptr;             /* whatever asks for a close looks at it first */
@@ -174,27 +171,28 @@ void AppHost::destroy_app()
     screen.reset();
     in_app_ = false;
     if (page_) ui_destroy_app_page(std::exchange(page_, nullptr));
+    closing.app_is_gone();
+    return closing;
 }
 
 /* The buffers only now that the page is gone: a canvas on it may still have pointed into one. */
-void AppHost::return_to_launcher()
+void AppHost::return_to_launcher(const ClosingTime &closing)
 {
     memory_.give_back();
     stage_.give_back_resources();
     stage_.show_launcher();
+    closing.launcher_is_back(stage_);
 }
 
 void AppHost::leave()
 {
-    destroy_app();
-    return_to_launcher();
+    return_to_launcher(destroy_app());
 }
 
 void AppHost::fail()
 {
-    const AppDescription &app = *app_;
-    destroy_app();
+    const ClosingTime closing = destroy_app();
     stage_.clear_area();
-    return_to_launcher();
-    stage_.say_app_stopped(app);
+    return_to_launcher(closing);
+    stage_.say_app_stopped(closing.app);
 }
