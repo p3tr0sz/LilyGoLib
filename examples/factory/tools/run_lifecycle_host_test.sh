@@ -70,7 +70,7 @@ echo "  ok   harness_ends_a_test_that_hangs"
     "$ROOT"/lifecycle/{recallable_part,part_hold,watch_parts,one_owner_part,owner_claim,resource_counter}.cpp \
     "$ROOT"/lifecycle/{refusal_switch,resource_chain,app_lease,app_resource}.cpp \
     "$ROOT/tools/lifecycle_test_recallable_part.cpp" \
-    "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT/core/lifecycle/tests/pausable_work_test.cpp" \
+    "$ROOT"/core/lifecycle/{pausable_work,lock_break}.cpp "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within}_test.cpp \
     "$ROOT/lifecycle/ui_job_queue.cpp" "$ROOT/tools/lifecycle_test_ui_job_queue.cpp" \
     "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" "$ROOT/tools/lifecycle_test_web_requests.cpp" \
     "$ROOT/web_server_stop.cpp" "$ROOT/tools/lifecycle_test_web_server_stop.cpp" \
