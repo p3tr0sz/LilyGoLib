@@ -14,6 +14,9 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
+
+import build_host_program
 
 TOOLS = Path(__file__).resolve().parent
 BUILDER = TOOLS / "build_host_program.py"
@@ -306,17 +309,45 @@ class BuildHostProgram(unittest.TestCase):
         self.assertEqual([run.returncode for run in runs], [0, 0, 0])
         self.assertEqual(sorted(self.log.read_text().split()), sorted(ALL * 2))
 
-    def test_what_a_stopped_run_left(self):
-        self.use_compiler(meanwhile="exec sleep 60")
+    def start_and_wait_for_a_compiler(self):
         run = self.start()
         while not self.log.exists() or not self.log.read_text():
             self.assertIsNone(run.poll(), "ended before it compiled anything")
             time.sleep(0.01)
+        return run
+
+    def test_what_a_stopped_run_left(self):
+        self.use_compiler(meanwhile="exec sleep 60")
+        run = self.start_and_wait_for_a_compiler()
         os.killpg(run.pid, signal.SIGKILL)
         run.communicate()
         self.use_compiler()
         self.assert_builds(ALL)
         self.assertEqual({path.suffix for path in (self.folder / "build/objects").iterdir()}, {".o", ".json"})
+
+    def test_compilers_that_go_on_when_only_the_builder_is_killed(self):
+        busy = self.write("busy", "")
+        self.use_compiler(meanwhile=f"""cd "{self.folder}/build/objects"
+            while [ -e "{busy}" ]; do touch $$.{{1..300}}.tmp; rm -f $$.*.tmp; done; exit 1""")
+        run = self.start_and_wait_for_a_compiler()
+        os.kill(run.pid, signal.SIGKILL)
+        run.wait()
+        try:
+            self.use_compiler()
+            self.assert_builds(ALL)
+            for _ in range(10):
+                self.assert_builds([])
+        finally:
+            busy.unlink()
+            run.communicate()                          # until those compilers have ended too
+
+    def test_files_gone_before_they_are_looked_at(self):
+        gone = [self.folder / name for name in ("a.1.tmp", "a.1.uses", "a.o")]
+        old, new = self.write("old.o", ""), self.write("new.o", "")
+        os.utime(old, (0, 0))
+        with mock.patch.object(Path, "iterdir", return_value=[*gone, old, new]):
+            build_host_program.remove_unused(self.folder)
+        self.assertEqual((old.exists(), new.exists()), (False, True))
 
 
 def run(test):

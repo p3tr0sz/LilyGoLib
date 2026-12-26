@@ -26,7 +26,7 @@ import host_type_clash
 from host_object import Compiler, FileContents, HostObject, IncludeFolders
 
 WORKTREE = Path(__file__).resolve().parents[3]
-UNUSED_DAYS = 7
+UNUSED_DAYS = 1
 
 
 def split_arguments(arguments):
@@ -58,16 +58,26 @@ def lock(folder):
 
 
 def remove_unused(objects):
-    """Objects of deleted files and old flags, and what a stopped run left behind."""
+    """Objects of deleted files and old flags, and what a stopped run left behind.
+
+    When only the builder was killed its compilers may still run, so a file can be gone by the time it is looked at.
+    """
     long_ago = time.time() - UNUSED_DAYS * 24 * 3600
     for path in objects.iterdir():
         if path.suffix in (".tmp", ".uses"):
-            path.unlink()
+            path.unlink(missing_ok=True)
         elif path.suffix == ".o":
             record = path.with_suffix(".json")
-            if (record if record.exists() else path).stat().st_mtime < long_ago:
-                path.unlink()
+            if last_used(record if record.exists() else path) < long_ago:
+                path.unlink(missing_ok=True)
                 record.unlink(missing_ok=True)
+
+
+def last_used(path):
+    try:
+        return path.stat().st_mtime
+    except FileNotFoundError:
+        return time.time()
 
 
 def keep_generated(folder, name, text):
