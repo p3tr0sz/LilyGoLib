@@ -7,25 +7,25 @@
  */
 #pragma once
 
-#include <cstdint>
+#include "core/time/clock.h"
+#include "core/time/elapsed_time.h"
 
 class LongClock {
 public:
-    explicit LongClock(uint32_t (*short_clock)()) : short_clock_(short_clock), last_(short_clock()) {}
+    explicit LongClock(Clock short_clock) : short_clock_(short_clock) { since_last_.start(short_clock()); }
     LongClock(const LongClock &) = delete;
     LongClock &operator=(const LongClock &) = delete;
 
     uint64_t now_ms()
     {
         const uint32_t now = short_clock_();
-        const uint32_t step = now - last_;
-        last_ = now;
-        if (step <= INT32_MAX) total_ += step;
+        total_ += since_last_.elapsed(now);
+        since_last_.start(now);
         return total_;
     }
 
 private:
-    uint32_t (*const short_clock_)();
-    uint32_t last_;
+    const Clock short_clock_;
+    ElapsedTime since_last_;
     uint64_t total_ = 0;
 };

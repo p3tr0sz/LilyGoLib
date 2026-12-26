@@ -1,28 +1,17 @@
 /**
  * @file  clock_hal.cpp
- * @brief The one clock service, on millis(), the RTC and settings.json, which hal_interface.cpp reads and writes.
+ * @brief The one clock service, on the RTC and settings.json, which hal_interface.cpp reads and writes.
  */
 #include "../whole_clock.h"
 
 #include "hal_interface.h"
 
-#include <chrono>
 #include <new>
 
 static_assert(Alarms::SLOTS == WATCH_ALARM_COUNT && Countdown::MOST_RECENT == WATCH_TIMER_RECENT_COUNT &&
               Countdown::LONGEST_S == WATCH_TIMER_MAX_SECONDS, "settings.json keeps as many as clock.h says");
 
 namespace {
-
-uint32_t milliseconds()
-{
-#ifdef ARDUINO
-    return millis();
-#else
-    using namespace std::chrono;
-    return static_cast<uint32_t>(duration_cast<std::chrono::milliseconds>(steady_clock::now().time_since_epoch()).count());
-#endif
-}
 
 class Rtc final : public TimeOfDay {
 public:
@@ -86,7 +75,7 @@ WholeClock &whole_clock()
 {
     static Rtc rtc;
     static SettingsFile file;
-    static WholeClock clock(milliseconds, rtc, file);
+    static WholeClock clock(milliseconds_since_start, rtc, file);
     return clock;
 }
 

@@ -9,7 +9,7 @@
 
 struct WholeClock {
     template <typename Store>
-    WholeClock(uint32_t (*milliseconds)(), TimeOfDay &rtc, Store &store)
+    WholeClock(Clock milliseconds, TimeOfDay &rtc, Store &store)
         : clock(milliseconds), time(rtc, clock), snooze(clock), stopwatch(clock), countdown(clock, store),
           alarms(store, time, snooze), ringing(clock, countdown, snooze, alarms),
           service{ stopwatch, countdown, alarms, ringing } {}

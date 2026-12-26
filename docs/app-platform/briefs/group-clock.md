@@ -42,7 +42,7 @@ line numbers with `WC` are those of commit 0cacce3.
 - `ringing` (`Ringing`): for the shell only.
 - `write()`, `remove()` and `remember_length()` say when nothing was saved. The old pages do not tell the person yet; the new ones can.
 - The RTC is read once a minute, only while an alarm is on, and after sleep or when somebody set the clock. So an alarm rings up to about a second after its minute began.
-- Interfaces for the milliseconds, the RTC and the store; `hal/clock_hal.cpp` has them on `millis()`, `hw_get_date_time()` and settings.json, whose form did not change.
+- Interfaces for the milliseconds, the RTC and the store; `hal/clock_hal.cpp` has them on `milliseconds_since_start()` (`core/time/clock.h`), `hw_get_date_time()` and settings.json, whose form did not change.
 - Tests: `services/clock/tests/`, on a watch whose time the test moves (`fake_clock_parts.h`). An app's own tests write a fake of the interface it uses.
 
 **The ring page is `shell/ring_page.*`**, connected in `ring_wiring.cpp`. It lies on LVGL's top layer over every app, asks the service each 250 ms, wakes the
