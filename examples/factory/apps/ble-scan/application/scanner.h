@@ -11,6 +11,8 @@
 
 #include "apps/ble-scan/domain/device_list.h"
 #include "apps/ble-scan/domain/shown_devices.h"
+#include "core/app/typed_buffer.h"
+#include "core/time/clock.h"
 #include "scan_options_store.h"
 #include "scan_status.h"
 #include "services/bluetooth_scan/bluetooth_scan.h"
@@ -20,22 +22,16 @@
 
 namespace ble_scan {
 
-/* Each has room for DeviceList::MOST devices. */
-struct ScannerMemory {
-    static constexpr size_t BYTES = DeviceList::MOST * sizeof(FoundDevice);
-
-    FoundDevice *heard;         /* shared with the Bluetooth task */
-    FoundDevice *shown;         /* the screen's copy */
-};
-
-typedef uint32_t (*Clock)();    /* milliseconds, from any task */
+/* What the app declares: the devices the Bluetooth task fills in, and the screen's copy of them. */
+inline constexpr TypedBuffer<FoundDevice> HEARD_DEVICES = { 0, "device list", DeviceList::MOST, MemoryKind::Large };
+inline constexpr TypedBuffer<FoundDevice> SHOWN_DEVICES = { 1, "device list copy", DeviceList::MOST, MemoryKind::Large };
 
 /* What the app gets from outside. All of it outlives the Scanner. */
 struct ScannerParts {
     BluetoothScanner &bluetooth;
-    ScanOptionsStore &store;
+    const ScanOptionsStore &store;
     Clock now;
-    ScannerMemory memory;
+    const AppMemory &memory;    /* with the two buffers above */
     Letters letters;            /* for the names */
 };
 
@@ -103,15 +99,16 @@ private:
     void interval_changed();
 
     BluetoothScanner &bluetooth_;
-    ScanOptionsStore &store_;
+    const ScanOptionsStore &store_;
     const Clock now_;
     const Letters letters_;
 
-    std::mutex mutex_;                  /* for these two */
-    DeviceList devices_;
+    std::mutex mutex_;                  /* for these three */
+    BufferObjects<FoundDevice> places_;
+    DeviceList devices_;                /* in these places */
     std::optional<End> end_;
 
-    FoundDevice *const copy_;
+    BufferObjects<FoundDevice> copy_;
     ShownDevices shown_;
     const std::optional<ScanOptions> saved_;    /* at the start; none: they could not be read, and are not saved over */
     ScanOptions options_;

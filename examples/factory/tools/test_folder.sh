@@ -4,6 +4,9 @@
 # a variable that is not set; $? is 0 in the trap too. So a script says with its last line, REACHED_THE_END=yes, that it
 # got there; without that it fails.
 
+# Files of the simulator that need nothing but the computer, so the host tests use them as they are. Below examples/factory.
+SIMULATED=( services/board/sim/board_lock.cpp services/background_task/sim/start_task_sim.cpp )
+
 BUILD="$(mktemp -d "${TMPDIR:-/tmp}/$(basename "$0" .sh).XXXXXX")"
 REACHED_THE_END=no
 

@@ -8,8 +8,8 @@
  */
 #pragma once
 
+#include "core/time/elapsed_time.h"
 #include "soak_results.h"
-#include "stopwatch.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +103,6 @@ private:
     unsigned close_attempt_ = 0;
     uint32_t usual_settle_ms_ = 0;
     bool stopping_ = false;
-    Stopwatch held_;
-    Stopwatch since_close_;        /* the last close attempt */
+    ElapsedTime held_;
+    ElapsedTime since_close_;        /* the last close attempt */
 };

@@ -121,6 +121,25 @@ TEST(work_that_waits_for_something_is_broken_off)
     EXPECT_EQ(waiting.times_broken_off, 1);
 }
 
+/* Only that nothing comes too early: on a busy computer it may come late. */
+TEST(pause_breaks_off_after_the_first_limit_and_gives_up_after_the_second)
+{
+    using std::chrono::steady_clock;
+    constexpr milliseconds LIMIT(100);
+    static steady_clock::time_point s_broken_off;
+    const auto break_off = [](void *) { s_broken_off = steady_clock::now(); };
+    PausableWork work;
+    const PausableWork::Run run(work, break_off, nullptr);
+    steady_clock::time_point start = steady_clock::now();
+    EXPECT_FALSE(work.pause({ LIMIT, milliseconds(0) }));
+    EXPECT_TRUE(s_broken_off - start >= LIMIT);
+
+    PausableWork other_work;
+    const PausableWork::Run other_run(other_work, break_off, nullptr);
+    EXPECT_FALSE(other_work.pause({ milliseconds(0), LIMIT }));
+    EXPECT_TRUE(steady_clock::now() - s_broken_off >= LIMIT);
+}
+
 TEST(work_that_does_not_end_in_time_is_not_paused_and_may_start_again)
 {
     PausableWork work;

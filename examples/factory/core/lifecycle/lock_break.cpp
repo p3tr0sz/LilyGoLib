@@ -6,13 +6,17 @@
 
 #include <assert.h>
 
-LockBreak::LockBreak(const RecursiveLock &lock) : lock_(lock)
+LockBreakIfHeld::LockBreakIfHeld(const RecursiveLock &lock) : lock_(lock)
 {
     while (lock_.give()) times_held_++;
-    assert(times_held_ > 0 && "only the thread that holds the lock can give it back");
 }
 
-LockBreak::~LockBreak()
+LockBreakIfHeld::~LockBreakIfHeld()
 {
     for (; times_held_ > 0; times_held_--) lock_.take();
+}
+
+LockBreak::LockBreak(const RecursiveLock &lock) : break_(lock)
+{
+    assert(break_.was_held() && "only the thread that holds the lock can give it back");
 }

@@ -17,22 +17,22 @@ namespace {
 
 class FakeFile final : public OptionsFile {
 public:
-    bool read(std::string &out) override
+    bool read(std::string &out) const override
     {
         if (text) out = *text;
         return text.has_value();
     }
 
-    bool write(const std::string &with) override
+    bool write(const std::string &with) const override
     {
         writes++;
         if (is_writable) text = with;
         return is_writable;
     }
 
-    std::optional<std::string> text;
+    mutable std::optional<std::string> text;
     bool is_writable = true;
-    int writes = 0;
+    mutable int writes = 0;
 };
 
 /* The app is opened again with each call. */

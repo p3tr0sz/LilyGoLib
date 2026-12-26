@@ -56,9 +56,9 @@ static const char *at_the_right_time(const char *what, Memory expected)
 }
 
 /* Used on the UI thread only, as is everything it keeps. */
-class Probe final : public SampleProbe {
+class Probe final : public sample::SampleProbe {
 public:
-    void building(SampleControls &controls) override
+    void building(sample::SampleControls &controls) override
     {
         controls_ = &controls;
         note("build");
@@ -83,7 +83,7 @@ public:
         is_without_memory_ = is_without_memory;
     }
 
-    SampleControls *controls() const { return controls_; }
+    sample::SampleControls *controls() const { return controls_; }
     const std::vector<std::string> &trace() const { return trace_; }
 
     /* What the shell shows apps on; empty when none is open. */
@@ -96,7 +96,7 @@ private:
     }
 
     std::vector<std::string> trace_;
-    SampleControls *controls_ = nullptr;        /* nullptr when the app is closed */
+    sample::SampleControls *controls_ = nullptr;        /* nullptr when the app is closed */
     LvglMemory memory_;
     bool is_without_memory_ = false;
 };
@@ -158,7 +158,7 @@ static const Opening *find_opening(const std::string &action)
 
 static const char *work_state()
 {
-    const SampleControls *controls = s_probe.controls();
+    const sample::SampleControls *controls = s_probe.controls();
     return controls ? controls->work_state() : "closed";
 }
 
@@ -215,7 +215,7 @@ static void answer_trace(web_req_t *r)
 }
 
 /* The second tap finds the app about to close, and changes nothing. */
-static void tap_close_twice(SampleControls &controls)
+static void tap_close_twice(sample::SampleControls &controls)
 {
     controls.tap_close();
     controls.tap_close();
@@ -223,12 +223,12 @@ static void tap_close_twice(SampleControls &controls)
 
 static const struct {
     const char *action;
-    void (*run)(SampleControls &controls);
+    void (*run)(sample::SampleControls &controls);
 } s_actions[] = {
-    { "page", [](SampleControls &controls) { controls.push_page(); } },
-    { "field", [](SampleControls &controls) { controls.enter_field(); } },
-    { "work", [](SampleControls &controls) { controls.start_work(); } },
-    { "fail", [](SampleControls &controls) { controls.start_failing_work(); } },
+    { "page", [](sample::SampleControls &controls) { controls.push_page(); } },
+    { "field", [](sample::SampleControls &controls) { controls.enter_field(); } },
+    { "work", [](sample::SampleControls &controls) { controls.start_work(); } },
+    { "fail", [](sample::SampleControls &controls) { controls.start_failing_work(); } },
     { "close", tap_close_twice },
 };
 
@@ -237,7 +237,7 @@ static bool run_action(const std::string &action)
     for (const auto &known : s_actions) {
         if (action != known.action) continue;
         const auto run = known.run;
-        web_ui_run([run] { if (SampleControls *controls = s_probe.controls()) run(*controls); });
+        web_ui_run([run] { if (sample::SampleControls *controls = s_probe.controls()) run(*controls); });
         return true;
     }
     return false;

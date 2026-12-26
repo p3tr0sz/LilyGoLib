@@ -1,6 +1,7 @@
 /**
  * @file  bluetooth_scan.h
- * @brief The watch's one Bluetooth scanner, shared by the open app and what runs in the background.
+ * @brief The watch's one Bluetooth scanner, shared by the open app and what runs in the background, among it the scan of
+ *        the desktop (desktop_scan.h).
  *
  * One scan runs at a time. The open app wins: its scan ends a background scan early, and a background scan cannot
  * start while the app scans. Whoever scans holds Bluetooth itself (services/bluetooth/) from before start() until
@@ -16,6 +17,7 @@
 #pragma once
 
 #include "advertisement.h"
+#include "desktop_scan.h"
 
 #include <array>
 #include <chrono>

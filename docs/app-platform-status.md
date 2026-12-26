@@ -268,7 +268,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done, 337 exceptions |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 341 exceptions, 20 of them with the rules added on 2026-12-26 |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -447,13 +447,14 @@ With a real card: none yet.
 - `hw_config.cpp:79` leaves the file open when the memory runs out while it reads. A damaged file on the flash wins over a good copy on the
   card. For every file in `config/`.
 - `httpd_stop()` ignores that its message was refused and then waits for ever. That needs all memory to be used up at that moment.
-- `run_app_tests.sh`: an app with `is_available = board_has_…` and a test directly in `tests/` cannot pass it and
-  `run_app_table_host_test.sh` both: one lacks the function, the other has it twice. Probably `run_app_tests.sh` has to take
-  `shell/tests/fake_board.cpp`. Needed before the first app of that kind with logic of its own.
 - Structure check: `ui/`, the shell and services may include headers from `tests/` folders; `apps/<id>/description/` or `list/` would get the
-  rules of `app_description` and `app_list`; services include inner headers of other services (14 places in 10 files).
+  rules of `app_description` and `app_list`. Services that include inner headers of other services are refused now; the 14
+  places from before and two new ones (`background_task.cpp` and `haptic_motor_esp.cpp` with `board_lock.h`, as 3 of the others)
+  are in the exceptions.
+- On the watch, every wait for a `std::condition_variable` takes about 100 bytes of internal RAM for as long as it lasts, and
+  the library does not look whether it got them: without any the watch restarts. Read in the library's machine code only.
 - `ui_kit/made.h` says that LVGL returns nullptr without memory; on the watch it restarts. BLE Scanner opens its sub-pages without
-  `ui_made()`. `wait_within()` and `steady_wait()` do the same.
+  `ui_made()`.
 - The API test, run twice against one mock, fails two checks the second time (Terminal log, alarm of Faro). A fresh mock passes.
 - A network stream request that is dropped from the play queue leaks its two strings, a few dozen bytes each time (`hal_interface.cpp`,
   `drop_queued` of `worker_state`). Older than `unit/exclusive-mode`.
@@ -464,11 +465,6 @@ With a real card: none yet.
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
   refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
-- **Setting the clock changes how long some waits last.** `condition_variable::wait_for()` with a condition counts in the
-  time of day on the watch (libstdc++ 8.4): set back by an hour during the wait, for example by NTP, the limit comes an
-  hour later. Read in the toolchain's headers, never seen. `core/lifecycle/wait_within.h` waits without that, and
-  `PausableWork` and the stop of the web server use it. Still to change: `core/lifecycle/ui_job_queue.cpp`,
-  `core/lifecycle/recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. Older than this work.
 - `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
   check refuses the old name.
 - With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than

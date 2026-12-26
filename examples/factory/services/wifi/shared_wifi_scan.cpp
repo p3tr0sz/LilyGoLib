@@ -1,6 +1,6 @@
 #include "shared_wifi_scan.h"
 
-#include "core/lifecycle/wait_within.h"
+#include "core/time/steady_wait.h"
 #include "wifi_scan_and_wait.h"
 
 #include <new>
@@ -51,7 +51,7 @@ WifiScanEnd SharedWifiScan::wait_for_the_other(std::unique_lock<std::mutex> &loc
     WifiScanEnd end = WifiScanEnd::Stopped;
     waiting_++;
     while (!has_to_end()) {
-        if (!wait_within(LOOK_EVERY, changed_, lock, [&] { return scans_ended_ != before; })) continue;
+        if (!steady_wait(changed_, lock, LOOK_EVERY, [&] { return scans_ended_ != before; })) continue;
         end = last_end_;
         try {
             if (end == WifiScanEnd::Complete) found = last_found_;

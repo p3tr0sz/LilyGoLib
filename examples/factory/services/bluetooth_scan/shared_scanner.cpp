@@ -1,6 +1,6 @@
 #include "shared_scanner.h"
 
-#include "steady_wait.h"
+#include "core/time/steady_wait.h"
 
 ScanStart SharedScanner::start(const BluetoothScanSettings &settings, BluetoothScanListener &listener)
 {

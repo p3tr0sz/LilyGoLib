@@ -11,4 +11,4 @@
 /* `create` calls create_sample() with a probe; `resources` are what the app holds while it is open. */
 AppDescription sample_app(AppInstance (*create)(const AppContext &), const app_resource_t *const *resources);
 
-AppInstance create_sample(const AppContext &context, SampleProbe &probe);
+AppInstance create_sample(const AppContext &context, sample::SampleProbe &probe);
