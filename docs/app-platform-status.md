@@ -126,6 +126,9 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   checks passed (`main/checks/other-boards/`), also the pager firmware. `order_restart` and `hold_rows` failed and the UI test on the
   mock hung on the first try, while the Mac had no free network ports left (EADDRNOTAVAIL, thousands of server stops ran beside
   them); each passed when repeated.
+- `unit/sim-memory`: merged on 2026-12-26 (5630458, LilyGoLib-PlatformIO 2fd6496) after one review. All merge checks passed on the first
+  try (`main/checks/sim-memory/`), firmware size unchanged. Its work folder now holds `unit/leak-count` (no app leaks LVGL blocks today:
+  36 apps, 6 openings each; Mic left out, its error screen has no way back).
 - **Soak run on the watch, finished on 2026-12-26 at 12:40: the baseline of M1.** All 39 planned apps, 20 rounds each, in two builds with
   the measuring flag; no crash since the idle tasks have 2 KB of stack, no opening refused or failed. Free internal RAM after an
   app is closed against before, in bytes: in the last round between -352 (QR Code) and +144, so nothing keeps growing. Worst single
@@ -214,7 +217,7 @@ Next, in this order:
 | 2 | One owner per shared part | Reviewed, nothing serious; minor findings being fixed, `unit/owners` |
 | 2 | Exclusive mode | In progress, `unit/exclusive-mode` |
 | 3 | QR Code | Done |
-| 3 | BLE Scanner | In progress, `unit/ble-scanner` |
+| 3 | BLE Scanner | In review, `unit/ble-scanner`. Watch and pager builds, and a run on the watch, are open |
 | 3 | The other apps | Open |
 
 ## Sizes

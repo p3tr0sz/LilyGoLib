@@ -7,6 +7,7 @@
 
 #if FACTORY_WEB
 
+#include "apps/ble-scanner/web/ble_scan_routes.h"
 #include "apps/monitor/web/memory_routes.h"
 #include "ui_define.h"
 #include "core/app/app_past_names.h"
