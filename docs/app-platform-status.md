@@ -17,7 +17,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 | Milestone | Contents | State |
 |---|---|---|
-| M1 | Step 1: preparation, memory tracking, Monitor screens | Code done and merged. Open: the soak run on the watch |
+| M1 | Step 1: preparation, memory tracking, Monitor screens | Done: merged, soak run finished on 2026-12-26 |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | In progress |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | QR Code merged; BLE Scanner in progress, started early |
 | M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. Inventories of the first apps are being written |
@@ -126,9 +126,14 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   checks passed (`main/checks/other-boards/`), also the pager firmware. `order_restart` and `hold_rows` failed and the UI test on the
   mock hung on the first try, while the Mac had no free network ports left (EADDRNOTAVAIL, thousands of server stops ran beside
   them); each passed when repeated.
-- Soak run, quiet apps: 14 apps, 20 rounds each, no crash, nothing left in the last round apart from 108 bytes of Vibration. Over
-  1 KB in at least one round: GNSS 16.7 KB (it keeps a 16 KB block for some seconds after closing, see the first watch run below)
-  and Track Log 2.3 KB. Radio and sound apps are running.
+- **Soak run on the watch, finished on 2026-12-26 at 12:40: the baseline of M1.** All 39 planned apps, 20 rounds each, in two builds with
+  the measuring flag; no crash since the idle tasks have 2 KB of stack, no opening refused or failed. Free internal RAM after an
+  app is closed against before, in bytes: in the last round between -352 (QR Code) and +144, so nothing keeps growing. Worst single
+  round: GNSS -16760 (it keeps a 16 KB block for some seconds, see the first watch run below), Track Log -2276, Display Test -2188,
+  Timer -2144, QR Code -2056, BLE Scanner -1004, all others above -550. These five are over the script's limit of 1024 and were
+  back near zero in the last round. Least free stack after 2 hours: idle tasks 1092 and 1200 of 2048, web server 1788, UI 6988. Results:
+  `device/run/soak-20261226-2-end.json`, `soak-rest-quiet.json`, `soak-rest-radio-and-sound.json`. Not in the run: apps that
+  attack networks.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
