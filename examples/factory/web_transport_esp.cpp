@@ -418,7 +418,7 @@ bool web_transport_stop(StopTimes &times)
         let_events_use(s_server);
         return false;
     }
-    MDNS.end();
+    times.measure("mDNS", [] { MDNS.end(); return true; });
     times.measure("httpd_stop", [] { httpd_stop(s_server); return true; });
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);

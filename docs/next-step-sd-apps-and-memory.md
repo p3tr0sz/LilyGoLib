@@ -462,15 +462,15 @@ Then the resource rules:
    code and never seen on a watch; the simulator, which now has a real board lock, hangs the same way without the fix.
    How to try it on the watch: start a download of 20 MB from the desktop and open BLE Scanner. It has to open within
    about 1 s, and the download breaks off. The log, on the serial line and in `/api/logs`, says how long each part of
-   the stop took and which limits it reached: "[web] the server stopped after 431 ms: requests 0, answer 300 (limit),
-   sockets 4, queue 2, httpd_stop 125".
+   the stop took and which limits it reached, for example: "[web] the server stopped after 440 ms: requests 0,
+   answer 300 (limit), sockets 4, queue 2, mDNS 9, httpd_stop 125".
 
    - Requests get 0.3 s to end by themselves, then their sockets are shut down and they get 0.7 s more. If one still
      runs, the app is refused with "The web desktop is busy. Try again.", and the desktop goes on. The requests that
      were cut do not come back: the browser sees a broken connection.
-   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (10 s for
-     each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the seventh without a word,
-     even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
+   - The server's task can also stand in a connection without a request: an event for a browser that sleeps (by the
+     code 20 to 30 s for each), a request that arrives byte by byte. Its queue holds six messages, and IDF loses the
+     seventh without a word, even the one to stop. So `web_transport_stop()` first gives an answer on its way 0.3 s, then shuts down every
      socket, waits until those are closed, and then until the queue is empty (`web_server_stop.h`). The order matters:
      to close a WebSocket that was shut down, IDF's server sends itself a message in every round until it is closed, and
      that can fill the queue again. Tried with IDF's own server (4.4.7) on the Mac: without this it still stood
@@ -480,8 +480,13 @@ Then the resource rules:
      late would fill the queue again: without this, 54 of 240 tries hung.
    - Each of the two waits after the shutdown ends after 0.5 s. Nothing known makes them last that long. If it happens,
      `httpd_stop()` is not called, because it could wait for ever: the server runs on, takes new connections and sends
-     events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI stands still for
-     2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`.
+     events again, and the stop is refused with "The web desktop does not stop. Try again." So the UI waits for the server
+     for 2.3 s at most, 1 s of it for the requests. All limits are in `web_stop_times.h`. When the server has let go,
+     mDNS and `httpd_stop()` come on top. They have no limit. `httpd_stop()` has nothing left to wait for by then; how
+     long mDNS takes was never measured. The log shows both.
+   - When a Bluetooth app opens, the server can refuse it only for its requests, before anything has changed. If its task
+     does not let go after that, Wi-Fi is already on its way down: the app opens, no notice comes, only the log says
+     "[web] the server runs on without a network", and the server's RAM stays taken while the app is open.
    - The server's messages carry pointers into the server, so one that arrives after a stop must not reach the next
      server. Every start takes another control port, 32770 to 32785 (`web_control_port.h`). Tried on the Mac with messages
      held back for 1.2 s: on the same port the next server used freed memory, on another one it did not notice them. By

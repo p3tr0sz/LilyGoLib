@@ -32,8 +32,8 @@ bool web_server_start(void);
 /* The same, without reading the SD card's free space up front (slow on a large card). */
 bool web_server_start_quick(void);
 /* false: a request is still running or must not be cut (web_requests.h), or the server's thread does not let go; the
- * server goes on, and `error` says why. The UI stands still meanwhile, for 0.1 to 0.6 s, and for 2.3 s at most
- * (web_stop_times.h). UI thread. */
+ * server goes on, and `error` says why. The UI stands still meanwhile, for 0.1 to 0.6 s on the Mac. It waits for the
+ * server for 2.3 s at most (web_stop_times.h); the ends of mDNS and httpd_stop() come on top. UI thread. */
 bool web_server_stop(resource_error_t *error);
 bool web_server_running(void);
 

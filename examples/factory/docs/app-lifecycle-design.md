@@ -155,7 +155,8 @@ const resource_t res_bluetooth = { "Bluetooth", res_chain_acquire, res_chain_rel
 - Before the link goes down the open requests end (`web_requests.h`): 0.3 s to finish by themselves, then their
   sockets are shut down, 0.7 s more. A firmware upload is not cut off. If one runs, or a request does not end, the
   Bluetooth app is refused and Wi-Fi stays. The server is stopped with the board lock given back, because its
-  requests need that lock to finish and the stop waits for them without a limit.
+  requests need that lock to finish. Each wait for it has a limit (`web_stop_times.h`): when its thread does not let go
+  in time, the server runs on, and turning the web desktop off is refused.
 
 **How an app declares its resources.** Add one field at the end of `app_t`:
 `const resource_t *const *needs;`. It is a NULL-terminated list, and NULL means a light app. Every

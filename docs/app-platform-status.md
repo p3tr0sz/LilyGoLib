@@ -312,11 +312,11 @@ On the watch:
   file. LoRa Hub and LoRaWAN keep the frequency they set for longer than 2 s after the desktop listened, and the
   desktop receives again afterwards. LoRaWAN, Recorder, Player and Net Radio are not in the simulator.
 
-- `unit/exclusive-mode`: a download of 20 MB from the desktop while BLE Scanner opens. Before, the watch could stand
+- `unit/lock-break`: a download of 20 MB from the desktop while BLE Scanner opens. Before, the watch could stand
   still there and restart after 20 s: read in the code and shown in the simulator, never seen on a watch. Now the app
-  opens within about 1 s and the download breaks off. `/api/logs` says "[web] the server took … ms to stop" when the
-  stop takes over 0.5 s. The same with a page that is open and idle, with the screen mirrored, and with a firmware
-  upload (BLE Scanner is refused).
+  opens within about 1 s and the download breaks off. The serial line and `/api/logs` say after every stop
+  "[web] the server stopped after … ms: requests …", with the time of each part. The same with a page that is open and
+  idle, with the screen mirrored, and with a firmware upload (BLE Scanner is refused).
 
 With a real card: none yet.
 
@@ -412,8 +412,8 @@ With a real card: none yet.
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
 - LVGL needs memory while it deletes a page (14 to 15 requests with 9.6). If there is still none then, the watch restarts.
-- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s, not "up to 10 s"
-  (`docs/web-api.md`, `web_event_outbox.h`), because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
+- Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s,
+  because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
   message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
 - A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
   makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after

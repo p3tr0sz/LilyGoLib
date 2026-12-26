@@ -21,7 +21,7 @@ public:
         std::string text;
     };
 
-    /* While a browser does not read, the server's thread stands in its socket for up to 10 s. */
+    /* While a browser does not read, the server's thread stands in its socket, by the code for 20 to 30 s. */
     static constexpr size_t PLACES = 16;
 
     /* false: full, and this event is dropped. */
