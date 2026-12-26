@@ -336,4 +336,3 @@ forbidden-include web_transport_esp.cpp esp_heap_caps.h
 forbidden-include web_transport_esp.cpp esp_http_server.h
 forbidden-include web_transport_esp.cpp esp_random.h
 forbidden-include web_transport_esp.cpp rom/miniz.h
-untested core/memory/soak_results.cpp needs core/memory/tests/soak_results_test.cpp with a TEST()
