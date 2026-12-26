@@ -5,6 +5,7 @@
  */
 #include "scripted_app.h"
 #include "core/app/app_registry.h"
+#include "services/background_task/background_task.h"
 
 namespace {
 
@@ -66,6 +67,28 @@ TEST(closing_that_is_slow_because_of_the_app_says_so_once)
     watch.app_ms = 3000;
     watch.open_and_close();
     EXPECT_EQ(times_traced("Sample closed in 3000, 3000"), 1u);
+}
+
+TEST(closing_begins_before_the_app_hears_that_its_page_goes)
+{
+    SlowWatch watch;
+    s_while_releasing = [] { s_now += 600; };
+    watch.open_and_close();
+    EXPECT_EQ(times_traced("Sample closed in 600, 600"), 1u);
+}
+
+TEST(closing_has_one_limit_for_all_tasks_of_the_app_and_none_afterwards)
+{
+    constexpr std::chrono::hours LONG(1);
+    SlowWatch watch;
+    std::chrono::milliseconds while_releasing = LONG, while_destroyed = LONG;
+    s_while_releasing = [&] { while_releasing = SharedStopLimit::for_this_thread(LONG); };
+    s_script.on_destroy = [&] { while_destroyed = SharedStopLimit::for_this_thread(LONG); };
+    watch.open_and_close();
+    EXPECT_TRUE(while_releasing <= BackgroundTask::LONGEST_STOP);
+    EXPECT_TRUE(while_destroyed <= while_releasing);
+    EXPECT_TRUE(while_destroyed > std::chrono::milliseconds(0));
+    EXPECT_TRUE(SharedStopLimit::for_this_thread(LONG) == LONG);
 }
 
 TEST(closing_while_the_clock_starts_again_at_zero_is_measured_right)

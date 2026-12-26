@@ -1,5 +1,6 @@
 #include "app_host.h"
 
+#include "services/background_task/background_task.h"
 #include "ui_kit/page.h"
 
 #include <new>
@@ -153,13 +154,13 @@ void AppHost::screen_on()
     if (!is_wrong_thread("screen_on") && instance_.power) tell_app([&] { instance_.power->screen_on(); });
 }
 
-/* The app's callbacks get pointers into the app. LVGL calls them when a widget loses the focus or the finger,
- * and that happens first, while the app is there to hear it: as in every call into the app, a close asked
- * now changes nothing. Deleting the page then only tells its widgets that they are deleted, which
- * check_architecture.py does not let an app listen to. */
+/* The app's callbacks get pointers into the app. LVGL calls them when a widget loses the focus or the finger, and that
+ * happens first, while the app is there to hear it: as in every call into the app, a close asked now changes nothing.
+ * Deleting the page then only tells its widgets so, which check_architecture.py does not let an app listen to. */
 ClosingTime AppHost::destroy_app()
 {
     ClosingTime closing(*app_, clock_);
+    const SharedStopLimit for_all_its_tasks(BackgroundTask::LONGEST_STOP);
     memory_.free_reserve();     /* first of all: letting go of the page already takes memory of LVGL */
     if (page_) call_app([this] { ui_release_app_page(page_); });
     app_ = nullptr;             /* whatever asks for a close looks at it first */
