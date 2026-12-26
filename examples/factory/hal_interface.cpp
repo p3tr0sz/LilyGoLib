@@ -12,6 +12,7 @@
 #include "web_server.h"
 #include "services/board/board_lock.h"
 #include "core/lifecycle/refusal_switch.h"
+#include "services/haptics/haptics.h"
 #include "services/wifi/wifi_station.h"
 #include <math.h>
 #include <time.h>
@@ -33,9 +34,6 @@ extern "C" void lilygo_power_menu_request(void);
 #define ROTARY_STEP_DIVIDER_MAX 4
 static constexpr uint32_t APP_SETTINGS_MAGIC = 0x53455431; // SET1
 static constexpr uint16_t APP_SETTINGS_VERSION = 1;
-static constexpr uint8_t HAPTIC_EFFECT_MIN = 1;
-static constexpr uint8_t HAPTIC_EFFECT_MAX = 117;
-static constexpr uint8_t HAPTIC_EFFECT_DEFAULT = 1;
 static constexpr uint8_t KEYBOARD_NAV_ENABLED = 1;
 static constexpr uint8_t KEYBOARD_NAV_DISABLED = 2;
 
@@ -75,7 +73,6 @@ static bool nav_auto_hide_enabled = false;
 static uint8_t rotary_step_divider = 1;
 static uint8_t audio_jack_mode = AUDIO_JACK_MODE_CTIA;
 static uint8_t mic_input_source = MIC_INPUT_SOURCE_INTERNAL;
-static uint8_t haptic_effect = HAPTIC_EFFECT_DEFAULT;
 static bool touch_guide_dismissed = false;
 static bool keyboard_navigation_enabled = true;
 static uint8_t keyboard_layout = KEYBOARD_LAYOUT_QWERTY;
@@ -141,14 +138,6 @@ static uint8_t clamp_audio_jack_mode(uint8_t mode)
 static uint8_t clamp_mic_input_source(uint8_t source)
 {
     return source == MIC_INPUT_SOURCE_JACK ? MIC_INPUT_SOURCE_JACK : MIC_INPUT_SOURCE_INTERNAL;
-}
-
-static uint8_t clamp_haptic_effect(uint8_t effect)
-{
-    if (effect < HAPTIC_EFFECT_MIN || effect > HAPTIC_EFFECT_MAX) {
-        return HAPTIC_EFFECT_DEFAULT;
-    }
-    return effect;
 }
 
 typedef struct {
@@ -350,7 +339,7 @@ static void set_default_app_settings(app_settings_storage_t &settings)
     settings.nav_auto_hide_enabled = false;
     settings.audio_jack_mode = AUDIO_JACK_MODE_CTIA;
     settings.mic_input_source = MIC_INPUT_SOURCE_INTERNAL;
-    settings.haptic_effect = HAPTIC_EFFECT_DEFAULT;
+    settings.haptic_effect = DEFAULT_TAP_EFFECT;
     settings.touch_guide_dismissed = false;
     settings.keyboard_navigation_mode = KEYBOARD_NAV_ENABLED;
 #ifdef ARDUINO
@@ -376,7 +365,7 @@ static void normalize_app_settings(app_settings_storage_t &settings)
     settings.rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
     settings.audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
     settings.mic_input_source = clamp_mic_input_source(settings.mic_input_source);
-    settings.haptic_effect = clamp_haptic_effect(settings.haptic_effect);
+    settings.haptic_effect = valid_tap_effect(settings.haptic_effect);
     settings.touch_guide_dismissed = settings.touch_guide_dismissed ? 1 : 0;
     settings.keyboard_navigation_mode =
         settings.keyboard_navigation_mode == KEYBOARD_NAV_DISABLED ?
@@ -400,7 +389,7 @@ static void apply_app_settings(const app_settings_storage_t &settings)
     rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
     audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
     mic_input_source = clamp_mic_input_source(settings.mic_input_source);
-    haptic_effect = clamp_haptic_effect(settings.haptic_effect);
+    start_haptics({ settings.haptic_effect, !settings.watch_haptics_off });
     touch_guide_dismissed = settings.touch_guide_dismissed != 0;
     keyboard_navigation_enabled = settings.keyboard_navigation_mode != KEYBOARD_NAV_DISABLED;
 }
@@ -635,11 +624,11 @@ static void app_settings_from_json(const std::string &j, app_settings_storage_t 
     GET("rotary_step_divider", s.rotary_step_divider);
     GET("audio_jack_mode", s.audio_jack_mode);
     GET("mic_input_source", s.mic_input_source);
-    GET("haptic_effect", s.haptic_effect);
     GET("touch_guide_dismissed", s.touch_guide_dismissed);
     GET("watch_lock_mode", s.watch_lock_mode);
     GET("keyboard_accents", s.watch_keyboard_accents);
 #undef GET
+    if (cfg_json_num(j, "haptic_effect", &v)) s.haptic_effect = valid_tap_effect(v);
     if (cfg_json_num(j, "keyboard_navigation", &v)) {
         s.keyboard_navigation_mode = v ? KEYBOARD_NAV_ENABLED : KEYBOARD_NAV_DISABLED;
     }
@@ -2312,16 +2301,14 @@ void hw_stop_nfc_discovery()
     hw_stop_nfc();
 }
 
-static bool _feedback_enable = true;
-
 void hw_disable_feedback()
 {
-    _feedback_enable = false;
+    haptics().mute();
 }
 
 void hw_enable_feedback()
 {
-    _feedback_enable = true;
+    haptics().unmute();
 }
 
 #if defined(ARDUINO) && defined(USING_INPUT_DEV_KEYBOARD)
@@ -2365,13 +2352,7 @@ void hw_init()
 #ifdef USING_INPUT_DEV_KEYBOARD
     instance.attachKeyboardFeedback(true, 1);
 
-    instance.setFeedbackCallback([](void *) {
-
-        if (!_feedback_enable) {
-            return;
-        }
-        instance.vibrator();
-    });
+    instance.setFeedbackCallback([](void *) { haptics().play(Haptic::Tap); });
 
     // Register ALT+B brightness toggle via new KeyComboManager API.
     // This migrates the previously hardcoded ALT+B brightness handling
@@ -2390,9 +2371,6 @@ void hw_init()
     }
 
     apply_app_settings(app_settings);
-#if defined(ARDUINO) && FACTORY_HAS_HAPTIC_DRV
-    instance.setHapticEffects(haptic_effect);
-#endif
     apply_rotary_step_divider(rotary_step_divider);
     apply_audio_jack_mode(audio_jack_mode);
     // Restore the persisted timezone for localtime()/mktime() after reboot.
@@ -2587,14 +2565,18 @@ void hw_set_watch_keyboard_accents(uint8_t language)
 
 bool hw_get_watch_haptics(void)
 {
-    return !app_settings.watch_haptics_off;
+    return haptics().is_on();
 }
 
 void hw_set_watch_haptics(bool on)
 {
-    if (on == hw_get_watch_haptics()) return;
+    on ? haptics().switch_on() : haptics().switch_off();
+}
+
+bool hw_save_watch_haptics(bool on)
+{
     app_settings.watch_haptics_off = on ? 0 : 1;
-    save_app_settings();
+    return save_app_settings();
 }
 
 uint32_t hw_get_watch_timer_recent(uint8_t index)
@@ -4873,66 +4855,33 @@ uint8_t hw_get_keyboard_layout()
 
 void hw_feedback()
 {
-#if defined(ARDUINO) && FACTORY_HAS_HAPTIC_FEEDBACK
-#if FACTORY_WATCH_UI
-    if (app_settings.watch_haptics_off) return;
-#endif
-    if (_feedback_enable) {
-        instance.vibrator();
-    }
-#endif
+    haptics().play(Haptic::Tap);
 }
+
+static_assert((int)HW_HAPTIC_TAP == (int)Haptic::Tap && (int)HW_HAPTIC_SUCCESS == (int)Haptic::Success &&
+              (int)HW_HAPTIC_FAILURE == (int)Haptic::Failure && (int)HW_HAPTIC_START == (int)Haptic::Start &&
+              (int)HW_HAPTIC_STOP == (int)Haptic::Stop && (int)HW_HAPTIC_ALERT == (int)Haptic::Alert,
+              "hw_haptic() passes the number on");
 
 void hw_haptic(hw_haptic_t kind)
 {
-#if defined(ARDUINO) && FACTORY_HAS_HAPTIC_FEEDBACK
-    if (!_feedback_enable) return;
-#if FACTORY_WATCH_UI
-    /* Settings > Vibration turns all of them off, except alarms and timers
-     * ringing: those are what the person asked to be woken by. */
-    if (app_settings.watch_haptics_off && kind != HW_HAPTIC_ALERT) return;
-#endif
-#if FACTORY_HAS_HAPTIC_DRV
-    /* DRV2605 ROM library 1 waveforms, each a different feel: */
-    uint8_t effect;
-    switch (kind) {
-    case HW_HAPTIC_SUCCESS: effect = 10; break;   /* Double click 100 % */
-    case HW_HAPTIC_FAILURE: effect = 12; break;   /* Triple click 100 % */
-    case HW_HAPTIC_START:   effect = 17; break;   /* Strong click 1 100 % */
-    case HW_HAPTIC_STOP:    effect = 27; break;   /* Short double click strong 1 */
-    case HW_HAPTIC_ALERT:   effect = 15; break;   /* 750 ms alert 100 % */
-    case HW_HAPTIC_TAP:
-    default:                instance.vibrator(); return;
-    }
-    uint8_t chosen = instance.getHapticEffects();
-    instance.setHapticEffects(effect);
-    instance.vibrator();
-    instance.setHapticEffects(chosen);
-#else
-    (void)kind;
-    instance.vibrator();
-#endif
-#else
-    (void)kind;
-#endif
+    haptics().play(static_cast<Haptic>(kind));
 }
 
 uint8_t hw_get_haptic_effect()
 {
-    return haptic_effect;
+    return haptics().tap_effect();
 }
 
 bool hw_set_haptic_effect(uint8_t effect)
 {
-    effect = clamp_haptic_effect(effect);
-    haptic_effect = effect;
+    return haptics().choose_tap_effect(effect);
+}
+
+bool hw_save_haptic_effect(uint8_t effect)
+{
     app_settings.haptic_effect = effect;
-#if defined(ARDUINO) && FACTORY_HAS_HAPTIC_DRV
-    instance.setHapticEffects(effect);
     return save_app_settings();
-#else
-    return true;
-#endif
 }
 
 /* ── Crash recovery ── */
