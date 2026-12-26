@@ -2,6 +2,7 @@
  * LVGL's reports that the control is still pressed. */
 #include "hold_to_confirm.h"
 
+#include "core/memory/memory_room.h"
 #include "hold_press.h"
 #include "press_end.h"
 
@@ -11,6 +12,9 @@ static const uint32_t HOLD_CONFIRM_MS = 800;
 /* Twice the 10 px at which LVGL starts to scroll and a page starts to follow a back swipe: a resting finger
  * has to stay below those anyway. On the T-Watch Ultra (315 px per inch) it is 1.6 mm. */
 static const int32_t HOLD_REACH_PX = 20;
+/* More than the state with its event handlers takes, and more than the fill. LVGL ends the firmware when it finds no
+ * memory, so both are asked for first. */
+static const size_t HOLD_ROOM = 4 * 1024;
 
 struct HoldState {
     lv_obj_t *obj;
@@ -36,6 +40,7 @@ static void hold_fill_start(HoldState *state)
 {
     lv_obj_t *obj = state->obj;
     hold_fill_remove(state);
+    if (!memory_has_room_for(HeapToAsk::kPsram, HOLD_ROOM)) return;     /* the hold counts without it */
     lv_obj_update_layout(obj);
     int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
     state->fill = lv_obj_create(obj);
@@ -150,11 +155,19 @@ static void hold_event_cb(lv_event_t *e)
     }
 }
 
+/* Without the hold a plain tap would do what can't be undone, so nothing may reach the control. A handler that stops the
+ * click would itself need memory. */
+static void hold_refuse(lv_obj_t *obj)
+{
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    lv_group_remove_obj(obj);
+}
+
 void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &surroundings)
 {
     if (!obj) return;
-    void *memory = lv_malloc(sizeof(HoldState));
-    if (!memory) return;
+    void *memory = memory_has_room_for(HeapToAsk::kPsram, HOLD_ROOM) ? lv_malloc(sizeof(HoldState)) : nullptr;
+    if (!memory) return hold_refuse(obj);
     HoldState *state = new (memory) HoldState{ obj, NULL, hint, &surroundings, HoldPress(HOLD_CONFIRM_MS, HOLD_REACH_PX) };
     lv_obj_add_event_cb(obj, hold_event_cb,
                         (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), state);

@@ -13,6 +13,7 @@
  * actions that can't be undone.
  */
 #include "ui_define.h"
+#include "ui_kit/feedback.h"
 #include "word_list.h"
 #include "ui_kit/hold_to_confirm.h"
 #include "ui_kit/pills.h"
@@ -1306,7 +1307,7 @@ void ui_require_hold(lv_obj_t *obj)
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint)
 {
     static const HoldSurroundings surroundings = {
-        []() { hw_haptic(HW_HAPTIC_SUCCESS); },
+        []() { ui_feedback(Feedback::Success); },
         ui_toast,
         ui_swipe_back_is_moving,
     };
