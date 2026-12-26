@@ -207,12 +207,18 @@ export const api = {
 
 // ---------------------------------------------------------------- events
 
+// Said just before the watch drops the connection while an app is open (docs/web-api.md, Events).
+const PAUSING = ['system.wifi.pausing', 'system.desktop.pausing'];
+// The app may close at any moment, and a watch that is off the network answers nothing at all: a browser would wait
+// for a minute or more. So a try gets 2 s, and the next one comes 2 s later at most.
+const PAUSED_TRY_MS = 2000, PAUSED_WAIT_MS = 2000;
+
 // One event socket for the whole desktop. Reconnects with backoff, except after seat.lost
 // (another desktop took over) until reconnect() is called.
 export const events = (() => {
   const topics = new Map();
   const state = new Set();
-  let ws = null, retry = 0, timer = null, seatLost = false, wanted = false, status = 'closed';
+  let ws = null, retry = 0, timer = null, tryTimer = null, seatLost = false, isPaused = false, wanted = false, status = 'closed';
 
   const setStatus = (s) => { status = s; state.forEach((fn) => fn(s)); };
   const emit = (t, d) => {
@@ -225,21 +231,37 @@ export const events = (() => {
     if (!wanted || seatLost) return;
     const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/events`;
     try { ws = new WebSocket(url); } catch { schedule(); return; }
+    const socket = ws;
     setStatus('connecting');
-    ws.onopen = () => { retry = 0; };
+    if (isPaused) tryTimer = setTimeout(leave, PAUSED_TRY_MS);
+    ws.onopen = () => { retry = 0; clearTimeout(tryTimer); };
     ws.onmessage = (e) => {
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m.t === 'hello') setStatus('open');
+      if (m.t === 'hello') { isPaused = false; setStatus('open'); }
       if (m.t === 'seat.lost') { seatLost = true; setStatus('seat-lost'); }
       emit(m.t, m.d || {});
+      if (PAUSING.includes(m.t)) { isPaused = true; leave(); }
     };
-    ws.onclose = () => { ws = null; if (!seatLost) { setStatus('closed'); schedule(); } };
+    ws.onclose = () => { if (ws === socket) closed(); };       // not when a newer one has taken its place
     ws.onerror = () => {};
+  }
+  function closed() {
+    clearTimeout(tryTimer);
+    ws = null;
+    if (!seatLost) { setStatus('closed'); schedule(); }
+  }
+  // Without waiting for the other side, which may be gone.
+  function leave() {
+    const socket = ws;
+    if (!socket) return;
+    socket.onopen = socket.onmessage = socket.onclose = null;
+    socket.close();
+    closed();
   }
   function schedule() {
     if (!wanted || seatLost) return;
     retry = Math.min(retry + 1, 6);
-    timer = setTimeout(open, 500 * 2 ** retry);
+    timer = setTimeout(open, Math.min(500 * 2 ** retry, isPaused ? PAUSED_WAIT_MS : Infinity));
   }
   return {
     start() { wanted = true; if (!ws) open(); },

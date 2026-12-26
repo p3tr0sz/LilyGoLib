@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { testPauses } from './web_ui_test_pauses.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -902,28 +903,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     }
   }
 
-  // ---- Wi-Fi pause (simulator only: the mock has no watch apps). A Bluetooth app opening on the
-  // watch pauses Wi-Fi; the desktop hears why (system.wifi.pausing) before its link goes down.
-  if ((await call('GET', '/api/_dev/resources')).ok) {
-    console.log('Wi-Fi pause');
-    await go('');
-    await waitFor('document.querySelector(".tray-btn")');
-    await call('POST', '/api/_dev/launch', { name: 'BLE Scanner' });
-    let told = false;
-    for (const end = Date.now() + 4000; !told && Date.now() < end; await sleep(200)) {
-      told = await js(`document.querySelector('.tray-btn').click();
-        const ok = [...document.querySelectorAll('.tray-panel .note')].some((n) =>
-          n.querySelector('b')?.textContent === 'Wi-Fi paused' && /BLE Scanner on the watch needs Bluetooth/.test(n.textContent));
-        if (document.querySelector('.tray-panel')) document.querySelector('.tray-btn').click();
-        return ok;`);
-    }
-    check('a Bluetooth app on the watch: the tray says Wi-Fi paused, and for which app', told);
-    for (let i = 0; i < 3; i++) {          // back on the watch, once its open slide is over
-      await sleep(400);
-      await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
-      if ((await (await call('GET', '/api/_dev/resources')).json())?.app === '') break;
-    }
-  }
+  await testPauses({ js, go, call, check, waitFor });
 
   // ---- phone
   console.log('phone layout');
