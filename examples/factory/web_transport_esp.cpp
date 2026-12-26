@@ -34,6 +34,7 @@
 #endif
 #include <functional>
 #include <LilyGoLib_Version.h>
+#include "services/web_desktop/esp/loopback_revival.h"
 #include <stdarg.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -55,7 +56,8 @@
 #define WEB_ESP_MAX_SOCKETS     4               /* the desktop's event socket and 3 requests at once */
 #define WEB_ESP_BUFFERED_MAX    (64 * 1024)     /* answers up to this size get a Content-Length */
 
-static httpd_handle_t s_server = NULL;          /* UI thread */
+static httpd_handle_t s_server = NULL;          /* UI thread, like the next one */
+static LoopbackRevival s_loopback_revival;      /* runs for as long as the server */
 
 /* Events come from any thread, also while the UI thread stops the server and frees it. */
 static std::mutex s_ws_lock;                    /* guards the two below */
@@ -378,6 +380,11 @@ bool web_transport_start(uint16_t port)
                      (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
     }
 
+    if (!s_loopback_revival.start()) {
+        if (!is_failing) web_plat_log("[web] no timer for the loopback, so the server does not start");
+        is_failing = true;
+        return false;
+    }
     s_sockets.allow();
     esp_err_t _hs = ESP_FAIL;
     start_on_a_control_port([&](uint16_t control_port) {
@@ -386,6 +393,7 @@ bool web_transport_start(uint16_t port)
         return _hs == ESP_FAIL;             /* a socket did not open or bind; every other error has a code of its own */
     });
     if (_hs != ESP_OK) {
+        s_loopback_revival.stop();
         if (!is_failing) {
             web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
                          (unsigned)_hs,
@@ -418,6 +426,12 @@ bool web_transport_start(uint16_t port)
     return true;
 }
 
+static void log_revived_messages(void)
+{
+    const int times = s_loopback_revival.worth_telling();
+    if (times) web_plat_log("[web] lwIP had forgotten a message to the server: revived, about %d since the watch started", times);
+}
+
 bool web_transport_stop(StopTimes &times)
 {
     if (!s_server) return true;
@@ -428,6 +442,8 @@ bool web_transport_stop(StopTimes &times)
     }
     times.measure("mDNS", [] { MDNS.end(); return true; });
     times.measure("httpd_stop", [] { httpd_stop(s_server); return true; });
+    s_loopback_revival.stop();              /* not earlier: the message to stop can be forgotten too */
+    log_revived_messages();
     s_server = NULL;
     std::lock_guard<std::mutex> lk(s_ws_lock);
     s_ws_fds.clear();
@@ -605,6 +621,7 @@ static void open_access_point(void)
 void web_plat_net_tick(bool server_running)
 {
     if (!server_running) return;
+    log_revived_messages();
     switch (wifi_station_access_point_step(access_point_now())) {
         case AccessPointStep::Keep:
             break;
