@@ -36,6 +36,7 @@ private:
     void let_rows_answer();
 
     DevicePicker &picker_;
+    lv_obj_t *more_ = nullptr;          /* above the box: an encoder goes from row to row and never below the last */
     lv_obj_t *box_ = nullptr;
     std::array<Row, MOST_ROWS> rows_ = {};
 };

@@ -11,6 +11,8 @@ namespace ble_scan {
 
 void DeviceTable::build(lv_obj_t *card)
 {
+    more_ = ui_made(create_note(card, ""));
+    lv_obj_add_flag(more_, LV_OBJ_FLAG_HIDDEN);
     box_ = ui_made(lv_obj_create(card));
     lv_obj_set_size(box_, LV_PCT(100), is_small_screen() ? 162 : 218);
     lv_obj_set_style_bg_opa(box_, LV_OPA_TRANSP, 0);
@@ -52,6 +54,10 @@ void DeviceTable::create_rows(const Scanner &scanner)
 {
     const ShownDevices &shown = scanner.shown();
     if (!shown.count) create_note(box_, scanner.empty_list_text());
+    MoreText more;
+    write_more(shown, rows_.size(), more);
+    show_text(more_, more);
+    lv_obj_set_flag(more_, LV_OBJ_FLAG_HIDDEN, !more[0]);
     const uint32_t now = scanner.now_ms();
     for (size_t i = 0; i < std::min(shown.count, rows_.size()); i++) {
         lv_obj_t *widget = create_row(shown.devices[i], now);

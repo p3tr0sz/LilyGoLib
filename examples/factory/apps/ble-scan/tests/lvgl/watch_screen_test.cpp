@@ -105,6 +105,20 @@ TEST(ble_watch_screen_shows_24_of_the_devices)
     EXPECT_TRUE(watch.shows("30 found, 30 named"));
     EXPECT_TRUE(watch.shows("Lamp 23"));
     EXPECT_FALSE(watch.shows("Lamp 24"));
+    EXPECT_TRUE(watch.shows("Only 24 of 30 named devices listed."));
+}
+
+TEST(ble_watch_screen_says_nothing_about_more_when_all_are_listed)
+{
+    OpenWatch watch;
+    for (int i = 0; i < 48; i++) watch.bluetooth.hear(static_cast<uint8_t>(i), i < 24 ? "Lamp" : "");
+    watch.finish_scan();
+    EXPECT_TRUE(watch.shows("48 found, 24 named"));
+    EXPECT_FALSE(watch.shows("Only 24 of 24 named devices listed."));
+    EXPECT_FALSE(watch.shows("Only 24 of 48 devices listed."));
+    watch.open_options();
+    watch.turn("Named only", false);
+    EXPECT_TRUE(watch.shows("Only 24 of 48 devices listed."));
 }
 
 TEST(ble_watch_screen_opens_the_device_of_the_row_also_when_the_order_has_changed)

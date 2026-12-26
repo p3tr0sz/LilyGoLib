@@ -21,6 +21,13 @@ public:
 
     /* The row of the list, not the lines about the selected device. */
     lv_obj_t *row_of(const char *name) { return lv_obj_get_parent(lv_obj_get_parent(find_text(box(), name))); }
+    /* The line above the list has this text and is not hidden. */
+    bool is_seen(const char *text)
+    {
+        lv_obj_t *line = lv_obj_get_child(card("Nearby Devices"), -2);
+        return !lv_obj_has_flag(line, LV_OBJ_FLAG_HIDDEN) && std::string(lv_label_get_text(line)) == text;
+    }
+
     bool is_marked(const char *name) { return lv_obj_get_style_border_width(row_of(name), LV_PART_MAIN) == 1; }
     std::string selected(const char *title)
     {
@@ -176,6 +183,20 @@ TEST(ble_board_screen_draws_24_rows)
     board.finish_scan();
     EXPECT_EQ(board.value("Shown"), "48");
     EXPECT_EQ(lv_obj_get_child_count(board.box()), 24u);
+    EXPECT_TRUE(board.is_seen("Only 24 of 48 named devices listed."));
+}
+
+TEST(ble_board_screen_says_how_many_are_listed_only_when_some_are_not)
+{
+    OpenBoard board;
+    for (int i = 0; i < 40; i++) board.bluetooth.hear(static_cast<uint8_t>(i), i < 24 ? "Lamp" : "");
+    board.finish_scan();
+    EXPECT_FALSE(board.is_seen(""));
+    board.turn("Named Only", false);
+    EXPECT_TRUE(board.is_seen("Only 24 of 40 devices listed."));
+    board.turn("Named Only", true);
+    EXPECT_FALSE(board.is_seen("Only 24 of 40 devices listed."));
+    EXPECT_FALSE(board.is_seen(""));
 }
 
 TEST(ble_board_screen_says_why_no_scan_runs)
