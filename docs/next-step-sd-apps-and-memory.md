@@ -63,7 +63,8 @@ Names are those in the app descriptions; some apps exist only on other boards, a
 ## The UI stays the same
 
 The work is behind the screens: memory, resources, packages. Launcher, app screens, gestures, themes and the
-desktop's look do not change. Only these are added:
+desktop's look do not change, with one exception, decided by the user on 2026-12-26: a small app gets the watch's
+screen on every board ("A small app is small"), so on the T-Watch S3 and the pager its look may change. Only these are added:
 
 | Where | Added |
 |---|---|
@@ -243,8 +244,10 @@ close does nothing until an app is opened again.
    other rules, idempotence included, hold for them too.
 
 Each row and each rule has a unit test. For rule 5 every rewritten app has its own tests, one per state above, and is
-opened and closed 20 times in the simulator: afterwards its tasks, timers and resources are gone, and free memory is
-back to where it settled after the first rounds.
+opened and closed 20 times: afterwards its tasks, timers and resources are gone, and free memory is back to where it
+settled after the first rounds. For an app without a radio, task, file or other hardware of its own it is enough to do this with
+`closes_properly<Screen>()` (`ui_kit/tests/lvgl/app_on_page.h`) in its `tests/lvgl/`. Every other app also gets a
+simulator test of its own. `tools/app_leaks_test.mjs` opens and closes every app but Mic in the simulator anyway.
 
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
@@ -325,10 +328,15 @@ examples/factory/
 ```
 
 The folder is the id, and everything in it is in a namespace with that name, `-` written as `_`: `apps/ble-scan/`, `namespace ble_scan`. The id is
-written once, in the description.
+written once, in the description. An app that stores something gets its id from one constant in its own header, and the
+description uses the same one: `apps/ble-scan/application/app_id.h`.
 
-**A small app is small.** Required are `<id>_app.cpp`, `ui/` with one screen, and a test in `tests/lvgl/` that closes it from every state it
-has. Everything else needs a reason:
+File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only the `AppDescription` and what
+`web_tools.cpp` names, such as `web_tool_ble_scan`.
+
+**A small app is small.** Required are `<id>_app.cpp`, `ui/` with one screen, a test in `tests/lvgl/` that closes it from every state it
+has, and `tests/no_screens.cpp`: empty stand-ins for the functions `<id>_app.cpp` calls, because the tests of the app
+list link the description without LVGL and hardware. Everything else needs a reason:
 
 | Folder | Only when |
 |---|---|
@@ -336,6 +344,9 @@ has. Everything else needs a reason:
 | `application/` | there is a state that is more than its widgets, or the screen and the web use the same steps |
 | `infrastructure/` | it needs something from outside that no service offers |
 | `web/` | it has routes |
+
+One screen means the same one on every board: the watch's, if it works in the simulators of the T-Watch S3 and the pager. An
+app gets a second look only when its brief names it.
 
 Without `application/` the screen uses the public headers of services itself; `create()` hands it the service by reference, so a test can
 give it another one. An app of about 100 lines should stay below 200 without its tests. When an app grows to more than twice
@@ -443,8 +454,8 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
   examples, the "before" screenshots, and the app's list of behaviours to keep.
 - **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
   `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
-  has); screenshots match; flash and static RAM before and after are reported; files and lines, old and new, are
-  reported; old code is deleted.
+  has); screenshots match (for a small app that gets the watch's screen on other boards too, those of the Ultra); flash and
+  static RAM before and after are reported; files and lines, old and new, are reported; old code is deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.
 - No agent flashes the watch, pushes or commits to `dev`. One-line commit messages, one app per commit series.
@@ -977,6 +988,6 @@ one moves:
 
 - Simulator and mock tests first; every step also needs a run on the watch before it counts as fully done.
 - The must-have rules apply to every step, including packages, store and desktop code where they fit.
-- No visible change outside the table in "The UI stays the same".
+- No visible change outside the table in "The UI stays the same" and the exception above it.
 - No step may lower the largest free block with the desktop on (43 KB) without a written reason.
 - When this lands on `dev`, note the new decision in `docs/eval-loadable-native-apps.md` and the web roadmap.
