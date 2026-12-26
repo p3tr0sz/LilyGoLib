@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
 import { fetchWithin, NoAnswer } from './fetch_within.mjs';
 
-const SOON_MS = 200, LONG_MS = 10000;
+const SOON_MS = 1000, LONG_MS = 60000;
 const ANSWERS = {
   '/good': (request, response) => response.end(`${request.method} ${request.headers.cookie}`),
   '/hangs': () => {},
@@ -29,7 +29,7 @@ test('an answer in time is passed on, and so are the options', async () => {
 
 test('no answer is an error that names the request', async () => {
   await assert.rejects(fetchWithin(SOON_MS, `${address}/hangs?path=1`, { method: 'DELETE' }),
-    (error) => error instanceof NoAnswer && error.message === 'the watch did not answer DELETE /hangs within 0.2 s');
+    (error) => error instanceof NoAnswer && error.message === 'the watch did not answer DELETE /hangs within 1 s');
 });
 
 test('an answer that stops in the middle is an error too', async () => {

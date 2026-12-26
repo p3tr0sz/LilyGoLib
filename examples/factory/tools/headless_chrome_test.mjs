@@ -17,7 +17,6 @@ import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 const profile = process.argv.find((a) => a.startsWith('--user-data-dir=')).split('=')[1];
-writeFileSync(STARTED, process.pid + ' ' + profile);
 if (FAULT === 'ends at once') process.exit(1);
 if (FAULT === 'ignores the end') process.on('SIGTERM', () => {});
 const say = (socket, message) => {
@@ -53,17 +52,20 @@ if (FAULT !== 'does not listen') server.listen(0, '127.0.0.1', () => writeFileSy
 else setInterval(() => {}, 1000);
 `;
 
+// On a busy computer the stand-in takes seconds to start. So only a test that waits for a limit has a short one, and the
+// shell notes the process before the rest of the stand-in is loaded.
+const LONG_MS = 60000, SILENT_START_MS = 3000, SILENCE_MS = 2000;
 let made = 0;
 function standIn(fault = '') {
   const name = join(folder, `chrome${++made}`), started = `${name}.started`;
-  writeFileSync(`${name}.mjs`, `const FAULT = ${JSON.stringify(fault)}, STARTED = ${JSON.stringify(started)};\n${STAND_IN}`);
-  writeFileSync(name, `#!/bin/sh\nexec '${process.execPath}' '${name}.mjs' "$@"\n`, { mode: 0o755 });
-  return { program: name, startsMs: 3000, answersMs: 300, started };
+  writeFileSync(`${name}.mjs`, `const FAULT = ${JSON.stringify(fault)};\n${STAND_IN}`);
+  writeFileSync(name, `#!/bin/sh\necho "$$ $*" > '${started}'\nexec '${process.execPath}' '${name}.mjs' "$@"\n`, { mode: 0o755 });
+  return { program: name, startsMs: LONG_MS, answersMs: LONG_MS, started };
 }
 
 const runs = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 function assertNothingIsLeft({ started }) {
-  const [pid, profile] = readFileSync(started, 'utf8').split(' ');
+  const [, pid, profile] = readFileSync(started, 'utf8').match(/^(\d+) .*--user-data-dir=(\S+)/);
   assert.equal(runs(+pid), false, 'it still runs');
   assert.equal(existsSync(profile), false, 'its profile is still there');
 }
@@ -80,12 +82,12 @@ test('a command is answered, on the page that was opened, and events are told', 
 
 test('a command without an answer fails after the time limit, and every one after it at once', async () => {
   const chrome = standIn();
-  const page = await HeadlessChrome.start(chrome);
-  const silence = { name: 'Error', message: 'Chrome did not answer Test.silence within 0.3 s' };
+  const page = await HeadlessChrome.start({ ...chrome, answersMs: SILENCE_MS });
+  const silence = { name: 'Error', message: 'Chrome did not answer Test.silence within 2 s' };
   await assert.rejects(Promise.all([page.send('Test.silence'), page.send('Test.silence')]), silence);
   const before = Date.now();
   const error = await page.send('Test.anything').catch((e) => e);
-  assert.ok(error instanceof ChromeIsGone && Date.now() - before < 100);
+  assert.ok(error instanceof ChromeIsGone && Date.now() - before < SILENCE_MS / 2);
   assert.equal(error.message, silence.message);
   await page.stop();
   assertNothingIsLeft(chrome);
@@ -93,7 +95,7 @@ test('a command without an answer fails after the time limit, and every one afte
 
 test('a Chrome that ends is noticed before the time limit', async () => {
   const chrome = standIn();
-  const page = await HeadlessChrome.start({ ...chrome, answersMs: 60000 });
+  const page = await HeadlessChrome.start(chrome);
   await assert.rejects(page.send('Test.end'), ChromeIsGone);
   await page.stop();
   assertNothingIsLeft(chrome);
@@ -106,11 +108,12 @@ test('a Chrome that does not end when it is asked to is killed', async () => {
   assertNothingIsLeft(chrome);
 });
 
-for (const [fault, reason] of [['does not listen', /did not start within 1 s/], ['does not connect', /did not start within 1 s/],
-  ['hangs up', /closed the connection/], ['ends at once', /ended/]]) {
+for (const [fault, reason, startsMs] of [
+  ['does not listen', /did not start within 3 s/, SILENT_START_MS], ['does not connect', /did not start within 3 s/, SILENT_START_MS],
+  ['hangs up', /closed the connection/, LONG_MS], ['ends at once', /ended/, LONG_MS]]) {
   test(`a Chrome that ${fault} did not start`, async () => {
     const chrome = standIn(fault);
-    await assert.rejects(HeadlessChrome.start({ ...chrome, startsMs: 1000 }), (e) => e instanceof ChromeIsGone && reason.test(e.message));
+    await assert.rejects(HeadlessChrome.start({ ...chrome, startsMs }), (e) => e instanceof ChromeIsGone && reason.test(e.message));
     assertNothingIsLeft(chrome);
   });
 }
