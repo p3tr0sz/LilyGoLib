@@ -21,11 +21,11 @@
 #include "examples/lv_examples.h"
 
 #include "hal_interface.h"
-#include "lifecycle/boot_marks.h"
+#include "core/lifecycle/boot_marks.h"
 #include "memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
-#include "lifecycle/resources/wifi_resource.h"
+#include "services/wifi/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
 extern void web_sim_toggle_sd(void);

@@ -3,10 +3,10 @@
  * @file  wifi_station_host_test.cpp
  * @brief The watch's own wifi_resource_esp.cpp on a fake core and driver (fake_wifi.cpp): that it
  *        passes the right events on, and joins only when it may. When to join is tested in
- *        lifecycle_test_station_recovery.cpp.
+ *        station_recovery_test.cpp.
  */
 #include "station_fixture.h"
-#include "lifecycle/resources/web_link_gate.h"
+#include "services/web_desktop/web_link_gate.h"
 
 /* ---------------------------------------------------------------- a loss */
 

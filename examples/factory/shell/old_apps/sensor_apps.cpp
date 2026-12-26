@@ -15,7 +15,7 @@ LV_IMG_DECLARE(img_temperature);
 LV_IMG_DECLARE(img_monitoring);
 LV_IMG_DECLARE(img_gyroscope);
 
-/* lifecycle/resources/: what the app holds while it is open. */
+/* services/: what the app holds while it is open. */
 extern const app_resource_t *const wifi_app_resources[];
 
 extern const AppDescription gnss_app,

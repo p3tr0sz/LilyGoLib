@@ -7,7 +7,7 @@
 
 #include "allocation_control.h"
 #include "core/memory/memory_room.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 
 #include <cstdint>
 

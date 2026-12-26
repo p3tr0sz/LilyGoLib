@@ -16,7 +16,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
+#include "services/wifi/wifi_resource.h"   /* the saved Wi-Fi switch */
 
 #if FACTORY_WATCH_UI
 

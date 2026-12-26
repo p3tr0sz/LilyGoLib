@@ -13,7 +13,7 @@ LV_IMG_DECLARE(img_mic);
 LV_IMG_DECLARE(img_face);
 LV_IMG_DECLARE(img_game);
 
-/* lifecycle/watch_parts.h and lifecycle/resources/: what the app holds while it is open. */
+/* core/lifecycle/watch_parts.h and services/: what the app holds while it is open. */
 extern const app_resource_t *const listening_app_resources[];
 extern const app_resource_t *const recording_app_resources[];
 extern const app_resource_t *const speaker_app_resources[];

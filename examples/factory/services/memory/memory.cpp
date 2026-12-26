@@ -16,7 +16,7 @@
 namespace {
 
 /* How long after an app closed its RAM is compared. The slowest things to come and go are the audio task, which
- * exits after 10 s without sound (lifecycle/platform/audio_worker.h, 16 KB), and Wi-Fi rejoining after a
+ * exits after 10 s without sound (services/audio/esp/audio_worker.h, 16 KB), and Wi-Fi rejoining after a
  * pause, a few seconds. */
 constexpr uint32_t kSettleMs = 15 * 1000;
 constexpr size_t kRecoveredBy = 4 * 1024;

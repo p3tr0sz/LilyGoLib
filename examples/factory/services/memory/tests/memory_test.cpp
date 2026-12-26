@@ -11,7 +11,7 @@
 #include "core/memory/tests/temporary_folder.h"
 #include "memory_fakes.h"
 #include "services/memory/memory.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 
 static std::string s_logged, s_warned;
 static bool s_message_open = false;

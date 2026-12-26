@@ -5,7 +5,7 @@
  */
 #pragma once
 
-#include "lifecycle/app_resource.h"
+#include "core/lifecycle/app_resource.h"
 
 #define FACTORY_WEB 1
 

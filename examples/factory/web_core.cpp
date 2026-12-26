@@ -10,8 +10,8 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"          /* the watch's theme: ui_active_accent, ui_theme_presets */
-#include "lifecycle/resources/wifi_resource.h"
-#include "lifecycle/ui_job_queue.h"
+#include "services/wifi/wifi_resource.h"
+#include "core/lifecycle/ui_job_queue.h"
 
 #include <lvgl.h>
 #include <string.h>
@@ -103,7 +103,7 @@ static uint32_t now_ms(void)
 
 /* ---------------------------------------------------------------- UI thread queue */
 
-/* The queue itself is lifecycle/ui_job_queue: web_ui_run may run a job late, web_ui_call takes
+/* The queue itself is core/lifecycle/ui_job_queue: web_ui_run may run a job late, web_ui_call takes
  * a late one back (web_internal.h). */
 bool web_ui_run(std::function<void()> fn, uint32_t timeout_ms)
 {

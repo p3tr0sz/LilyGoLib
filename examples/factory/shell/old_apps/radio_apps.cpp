@@ -12,7 +12,7 @@ LV_IMG_DECLARE(img_si4735);
 LV_IMG_DECLARE(img_lorawan);
 LV_IMG_DECLARE(img_walkie);
 
-/* lifecycle/watch_parts.h: what the app holds while it is open. */
+/* core/lifecycle/watch_parts.h: what the app holds while it is open. */
 extern const app_resource_t *const recording_app_resources[];
 extern const app_resource_t *const fm_radio_app_resources[];
 extern const app_resource_t *const lora_app_resources[];

@@ -4,7 +4,7 @@
  */
 #include "display_speed.h"
 #include "hw_config.h"
-#include "lifecycle/lifecycle_log.h"
+#include "core/lifecycle/lifecycle_log.h"
 #include <stdio.h>
 
 #define DISPLAY_SPEED_FILE "display.json"

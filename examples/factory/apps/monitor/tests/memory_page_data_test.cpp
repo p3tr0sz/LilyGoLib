@@ -7,7 +7,7 @@
 
 #include "apps/monitor/application/memory_page_data.h"
 #include "core/memory/tests/allocation_control.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 
 #include <string>
 

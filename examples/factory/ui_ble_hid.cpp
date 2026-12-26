@@ -11,7 +11,7 @@
 #include <LilyGoLog.h>
 #include "ble_hid_helper.h"
 #include "ui_define.h"
-#include "lifecycle/resources/bluetooth_resource.h"
+#include "services/bluetooth/bluetooth_resource.h"
 
 #if !defined(EXCLUDE_BLE_HID)
 

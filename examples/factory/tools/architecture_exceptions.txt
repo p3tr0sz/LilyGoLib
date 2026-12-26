@@ -82,8 +82,6 @@ file-too-long web_tools_hw.cpp over 400 lines
 file-too-long web_tools_hw2.cpp over 400 lines
 file-too-long web_transport_esp.cpp over 400 lines
 file-too-long web_transport_posix.cpp over 400 lines
-forbidden-include ble_guard.cpp NimBLEDevice.h
-forbidden-include ble_guard.cpp esp_heap_caps.h
 forbidden-include ble_hid_helper.cpp Arduino.h
 forbidden-include ble_hid_helper.cpp NimBLEAdvertisementData.h
 forbidden-include ble_hid_helper.cpp NimBLEAdvertising.h
@@ -163,12 +161,6 @@ forbidden-include hw_si4735.cpp patch_init.h
 forbidden-include hw_sx1262.cpp LilyGoLib.h
 forbidden-include hw_sx1262.cpp modules/SX126x/patches/SX126x_patch_scan.h
 forbidden-include hw_sx1280.cpp LilyGoLib.h
-forbidden-include lifecycle/platform/audio_worker.h freertos/FreeRTOS.h
-forbidden-include lifecycle/platform/audio_worker.h freertos/queue.h
-forbidden-include lifecycle/platform/audio_worker.h freertos/task.h
-forbidden-include lifecycle/platform/audio_worker_esp.cpp freertos/semphr.h
-forbidden-include lifecycle/platform/lifecycle_platform_esp.cpp esp_log.h
-forbidden-include lifecycle/resources/wifi_resource_esp.cpp WiFi.h
 forbidden-include main.cpp SDL2/SDL.h
 forbidden-include main.cpp demos/lv_demos.h
 forbidden-include main.cpp drivers/sdl/lv_sdl_keyboard.h

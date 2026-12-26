@@ -12,7 +12,9 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 SCRIPT = "run_wifi_station_host_test.sh"
 COPIED = [TOOLS / SCRIPT, TOOLS / "test_folder.sh", *sorted((TOOLS / "wifi_station_host").iterdir()),
-          *sorted((TOOLS.parent / "lifecycle").glob("*.*")), *sorted((TOOLS.parent / "lifecycle/resources").glob("wifi_*"))]
+          *sorted((TOOLS.parent / "core/lifecycle").glob("*.*")), *sorted((TOOLS.parent / "services/wifi").glob("*.*")),
+          *sorted((TOOLS.parent / "services/wifi").glob("*/wifi_*")),
+          TOOLS.parent / "services/web_desktop/web_link_gate.h", TOOLS.parent / "web_link_gate.cpp"]
 BUILDER = """#!/usr/bin/env python3
 import os, subprocess, sys
 from pathlib import Path
@@ -55,7 +57,7 @@ class WifiStationLinks(unittest.TestCase):
         run = subprocess.run([one / "tools" / SCRIPT], env=settings, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         used = {line.removeprefix("uses ") for line in run.stdout.splitlines() if line.startswith("uses ")}
-        self.assertIn(str(one / "lifecycle/resources/wifi_resource_esp.cpp"), used)
+        self.assertIn(str(one / "services/wifi/esp/wifi_resource_esp.cpp"), used)
         self.assertEqual([path for path in used if not path.startswith(f"{one}/")], [])
 
 

@@ -6,7 +6,7 @@
  *
  * While the UI thread waits for another thread it gives the lock back (core/lifecycle/lock_break.h), in the middle of an
  * LVGL event. So **another thread that has the lock must touch neither LVGL nor anything that belongs to the UI
- * thread**: for that it hands the UI thread a job (lifecycle/ui_job_queue.h).
+ * thread**: for that it hands the UI thread a job (core/lifecycle/ui_job_queue.h).
  */
 #pragma once
 

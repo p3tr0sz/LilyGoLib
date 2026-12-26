@@ -15,7 +15,7 @@
 
 extern const AppDescription ble_scan_app;
 
-/* lifecycle/resources/: Bluetooth is on from before create() until after the app is destroyed. */
+/* services/bluetooth/: Bluetooth is on from before create() until after the app is destroyed. */
 extern const app_resource_t *const bluetooth_app_resources[];
 
 typedef AppInstance (*Create)(const AppContext &context);

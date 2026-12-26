@@ -16,7 +16,7 @@
 #include "apps/app_list.h"
 #include "core/app/app_arranging.h"
 #include "ui_kit/press_end.h"
-#include "lifecycle/app_groups.h"
+#include "core/app/app_groups.h"
 #include "services/saved_app_order/saved_app_order.h"
 
 #if FACTORY_WATCH_UI

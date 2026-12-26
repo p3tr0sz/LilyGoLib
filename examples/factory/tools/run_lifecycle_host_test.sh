@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
-# Build and run the host tests: the building blocks in lifecycle/, core/, the shell with the real app list, and
-# the parts of services/ and apps/ that need neither a watch nor LVGL. Run from anywhere.
+# Build and run the host tests: core/, the shell with the real app list, and the parts of services/ and apps/
+# that need neither a watch nor LVGL. Run from anywhere.
 #
-# Every .cpp directly in lifecycle/ is a pure block (no ESP-IDF, Arduino or LVGL) and is built here;
-# platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not, except for the chain a
-# Bluetooth app takes. Their tests are tools/lifecycle_test_*.cpp with a fake platform half
-# (tools/lifecycle_test_platform.cpp). Newer code keeps its tests beside it, in the tests/ folder of its part of core/,
-# shell/, services/ and apps/, and is found there.
+# The tests are beside the code, in the tests/ folder of its part of core/, shell/, services/ and apps/, and are found
+# there. Those of the web server are tools/lifecycle_test_web_*.cpp, as its files are not in such a part yet.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
-# except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
+# except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with, and wifi_pause.cpp, a
+# part of the chain a Bluetooth app takes.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
 # listed at the end, and the apps whose tests start tasks (apps_with_threads.sh) also run under the thread sanitizer.
 # Only what changed is compiled again (build_host_program.py).
@@ -19,10 +17,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$BUILD/test"
 
 WEB_BLOCKS=( "$ROOT"/web_{requests,server_stop,stop_times,control_port,event_outbox}.cpp )
-BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp "$ROOT"/apps/*/application/*.cpp
-         "$ROOT/services/board/sim/board_lock.cpp" "${WEB_BLOCKS[@]}"
-         "$ROOT"/lifecycle/resources/{wifi_yields_to_bluetooth,wifi_pause}.cpp )
-TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
+BLOCKS=( "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp "$ROOT"/apps/*/application/*.cpp
+         "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/services/wifi/hal/wifi_pause.cpp" "${WEB_BLOCKS[@]}" )
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_web_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
 # The shell and the services include headers of several parts at once: two of them must not define the same name.
@@ -69,9 +66,9 @@ run_tests "$OUT"
 # library, as in run_app_tests.sh, so such an app needs no change here.
 FLAGS=( -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA
         -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" )
-LIBRARY=( "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp
+LIBRARY=( "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
           "$ROOT/services/board/sim/board_lock.cpp" "${WEB_BLOCKS[@]}" )
-for SOURCE in "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/tools/lifecycle_test_*.cpp; do
+for SOURCE in "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp; do
     if ! grep -q '^TEST(' "$SOURCE"; then LIBRARY+=( "$SOURCE" ); fi
 done
 "$ROOT/tools/build_host_program.py" --out "$BUILD/threads.a" -- "${FLAGS[@]}" -- "${LIBRARY[@]}"
@@ -79,8 +76,8 @@ done
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
         "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
         "$ROOT"/services/{notifications,bluetooth_scan,background_scans}/tests/*_test.cpp
-        "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within}_test.cpp
-        "$ROOT"/tools/lifecycle_test_{recallable_part,worker_state_threads,ui_job_queue}.cpp
+        "$ROOT"/core/lifecycle/tests/{pausable_work,wait_within,recallable_part,worker_state_threads}_test.cpp
+        "$ROOT/core/lifecycle/tests/ui_job_queue_test.cpp"
         "$ROOT"/tools/lifecycle_test_web_{requests,server_stop,event_outbox}.cpp )
 APPS=""
 "$ROOT/tools/apps_with_threads.sh" "$ROOT/apps" > "$BUILD/apps_with_threads"

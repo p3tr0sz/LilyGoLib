@@ -8,13 +8,13 @@
 #include "tools/host_test.h"
 
 #include "core/memory/memory_probe.h"
-#include "lifecycle/app_lease.h"
-#include "lifecycle/lifecycle_log.h"
-#include "lifecycle/part_hold.h"
-#include "lifecycle/platform/audio_pause.h"
-#include "lifecycle/platform/audio_worker.h"
-#include "lifecycle/resources/service_pauses.h"
-#include "lifecycle/watch_parts.h"
+#include "core/lifecycle/app_lease.h"
+#include "core/lifecycle/lifecycle_log.h"
+#include "core/lifecycle/part_hold.h"
+#include "services/audio/audio_pause.h"
+#include "services/audio/esp/audio_worker.h"
+#include "services/service_pauses/service_pauses.h"
+#include "core/lifecycle/watch_parts.h"
 #include "services/board/board_lock.h"
 
 #include <atomic>

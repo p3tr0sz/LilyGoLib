@@ -7,7 +7,7 @@
 #pragma once
 
 #include "web_server.h"
-#include "lifecycle/platform/web_log.h"
+#include "services/web_desktop/web_log.h"
 
 #if FACTORY_WEB
 
@@ -159,7 +159,7 @@ void web_workers_count(web_workers_t *out);
 
 /* Run fn on the LVGL/UI thread and wait for it (up to timeout_ms). false on timeout, and the job
  * still runs later: only for jobs that use nothing of the caller's frame (no [&]) — a reboot, a
- * stop, a static. lifecycle/ui_job_queue.h. */
+ * stop, a static. core/lifecycle/ui_job_queue.h. */
 bool web_ui_run(std::function<void()> fn, uint32_t timeout_ms = 3000);
 /* The same for a job that uses the caller's locals ([&]): one that has not started by the
  * timeout is taken back and never runs, so it can't write to a returned frame (false); one the

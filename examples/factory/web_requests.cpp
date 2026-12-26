@@ -5,7 +5,7 @@
 #include "web_requests.h"
 
 #include "core/lifecycle/lock_break.h"
-#include "lifecycle/ui_job_queue.h"
+#include "core/lifecycle/ui_job_queue.h"
 #include "services/board/board_lock.h"
 
 #include <sys/socket.h>

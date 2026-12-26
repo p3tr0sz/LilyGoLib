@@ -25,7 +25,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include <time.h>
 #include <string.h>
 #include "hal_interface.h"
-#include "lifecycle/app_resource.h"
+#include "core/lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
 #include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"

@@ -9,10 +9,11 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOST="$ROOT/tools/audio_player_host"            # before ROOT: its hal_interface.h takes the place of the real one
 
 SOURCES=( "$HOST"/*.cpp "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/services/board/esp/board_lock.cpp"
-          "$ROOT/core/lifecycle/lock_break.cpp" "$ROOT"/lifecycle/platform/audio_{worker,pause}_esp.cpp
-          "$ROOT"/lifecycle/{announced_pause,app_lease,app_resource,one_owner_part,owner_claim,part_hold}.cpp
-          "$ROOT"/lifecycle/{refusal_switch,resource_chain,resource_counter,resource_gate,watch_parts,worker_state}.cpp
-          "$ROOT/lifecycle/resources/service_pauses.cpp" )
+          "$ROOT/core/lifecycle/lock_break.cpp" "$ROOT"/services/audio/esp/audio_{worker,pause}_esp.cpp
+          "$ROOT"/core/lifecycle/{announced_pause,app_lease,app_resource,one_owner_part,owner_claim,part_hold}.cpp
+          "$ROOT"/core/lifecycle/{refusal_switch,resource_chain,resource_counter,resource_gate}.cpp
+          "$ROOT"/core/lifecycle/{watch_parts,worker_state}.cpp
+          "$ROOT/services/service_pauses/hal/service_pauses.cpp" )
 for SANITIZERS in address,undefined thread; do
     echo "with the sanitizers: $SANITIZERS"
     "$ROOT/tools/build_host_program.py" --out "$BUILD/$SANITIZERS" -- \

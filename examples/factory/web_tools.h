@@ -24,8 +24,8 @@
 
 #if FACTORY_WEB
 
-#include "lifecycle/part_hold.h"
-#include "lifecycle/resources/wifi_other_users.h"       /* tools_wifi_owner */
+#include "core/lifecycle/part_hold.h"
+#include "services/wifi/wifi_other_users.h"       /* tools_wifi_owner */
 
 #include <string>
 #include <vector>
@@ -124,7 +124,7 @@ bool tools_scans_paused(web_req_t *r);
 /* For the task of a scan that failed: "Close WiFi on the watch to use it here", or "" when no app has paused it. */
 std::string tools_scan_pause_reason(void);
 
-/* Why the desktop cannot use a part of the watch that one owner at a time uses (lifecycle/watch_parts.h). */
+/* Why the desktop cannot use a part of the watch that one owner at a time uses (core/lifecycle/watch_parts.h). */
 typedef struct {
     std::string app;                    /* the app that has it, or "" when it is not an app */
     resource_error_t error;             /* the reason in words; both are empty when nothing was refused */

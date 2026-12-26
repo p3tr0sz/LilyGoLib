@@ -7,7 +7,7 @@
 #include "tools/host_test.h"
 
 #include "apps/monitor/application/current_memory.h"
-#include "tools/lifecycle_test_platform.h"
+#include "core/lifecycle/tests/fake_platform.h"
 
 TEST(current_memory_is_what_the_probe_says_now)
 {

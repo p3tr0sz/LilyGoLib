@@ -7,8 +7,8 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "apps/sample/sample_app.h"
-#include "lifecycle/app_resource.h"
-#include "lifecycle/watch_parts.h"
+#include "core/lifecycle/app_resource.h"
+#include "core/lifecycle/watch_parts.h"
 #include "services/memory/memory.h"
 #include "shell/app_host.h"
 

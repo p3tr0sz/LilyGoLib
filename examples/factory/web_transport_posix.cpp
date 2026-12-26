@@ -11,7 +11,7 @@
 #include "web_internal.h"
 #include "services/board/board_lock.h"
 #include "web_requests.h"
-#include "lifecycle/refusal_switch.h"
+#include "core/lifecycle/refusal_switch.h"
 
 #if FACTORY_WEB && !defined(ARDUINO)
 

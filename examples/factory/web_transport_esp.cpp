@@ -13,7 +13,7 @@
 #include "web_event_outbox.h"
 #include "web_requests.h"
 #include "web_server_stop.h"
-#include "lifecycle/resources/wifi_station.h"
+#include "services/wifi/wifi_station.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -601,7 +601,7 @@ static void open_access_point(void)
     }
 }
 
-/* When: lifecycle/station_recovery.h. */
+/* When: services/wifi/station_recovery.h. */
 void web_plat_net_tick(bool server_running)
 {
     if (!server_running) return;

@@ -14,7 +14,7 @@
 #pragma once
 
 #include "web_server.h"
-#include "lifecycle/resources/wifi_other_users.h"       /* web_provision_busy */
+#include "services/wifi/wifi_other_users.h"       /* web_provision_busy */
 
 #if FACTORY_WEB
 

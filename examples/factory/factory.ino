@@ -15,14 +15,14 @@
 #include "hal_interface.h"
 #include "psram_static.h"
 #include "display_speed.h"
-#include "lifecycle/boot_marks.h"
+#include "core/lifecycle/boot_marks.h"
 #include "memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
-#include "lifecycle/resources/wifi_resource.h"
+#include "services/wifi/wifi_resource.h"
 #if defined(LILYGO_USB_FIDO_HID)
 #include "fido2_device.h"
 #endif

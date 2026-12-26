@@ -7,7 +7,7 @@
  * 
  */
 #include "ui_define.h"
-#include "lifecycle/resources/wifi_resource.h"   /* the saved Wi-Fi switch */
+#include "services/wifi/wifi_resource.h"   /* the saved Wi-Fi switch */
 #include "ui_kit/widget_life.h"
 #include "web_provision.h"
 
