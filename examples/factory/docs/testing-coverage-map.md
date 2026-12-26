@@ -89,6 +89,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
 
+### Vibrating (`services/haptics/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** which effect each meaning has, the range 1 to 117, switched off, muted, without a
+  motor, before the settings are read, an effect that cannot be saved, and no second write of the same one. Tasks that play while
+  an effect is chosen, also under the thread sanitizer.
+- **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
+- **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
+
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never
   hands out zeroed memory (`core/app/tests/fake_heap.h`; it fails a test that gives a block back twice or never): all buffers or none, both

@@ -1254,6 +1254,8 @@ void hw_set_keyboard_layout(uint8_t layout);
 /** Return the currently selected character layout. */
 uint8_t hw_get_keyboard_layout();
 
+/* Vibrating is services/haptics/, which new code uses. The functions from here to hw_enable_feedback(), and
+ * hw_get/set_watch_haptics(), only call it, for the old apps. */
 /**
  * @brief Provide hardware feedback.
  *
@@ -1278,6 +1280,10 @@ uint8_t hw_get_haptic_effect();
 
 /** Set and persist the DRV2605 ROM waveform effect (1-117). */
 bool hw_set_haptic_effect(uint8_t effect);
+
+/* For services/haptics/hal/ only: they write settings.json and change nothing else. false: not written. */
+bool hw_save_haptic_effect(uint8_t effect);
+bool hw_save_watch_haptics(bool on);
 
 /**
  * @brief Disable hardware feedback.

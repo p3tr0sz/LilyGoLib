@@ -425,6 +425,8 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
+  1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or
