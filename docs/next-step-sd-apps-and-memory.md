@@ -296,6 +296,7 @@ describes the part.
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
+| `services/haptics/` (B3 in section 7 there) | Vibration stays an old app |
 | The log line for a closing over 0.5 s (2) | Nothing measures it |
 | `installed` in `AppContext`; button events, `services/display/`, ending the watch through the shell (9) | Help, Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
@@ -360,6 +361,7 @@ File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only:
 - in `<id>_app.cpp` the `AppDescription` and what it is made of: `create()`, `ICON`, `CREATE`, `IS_AVAILABLE`, `BUFFERS`
 - what `web_tools.cpp` names, such as `web_tool_ble_scan`
 - in `tests/no_screens.cpp` the stand-ins for functions of services, such as `bluetooth_scanner()`
+- in the other files of `tests/` each `TEST()` and its helpers, those in a namespace without a name
 
 **A small app is small.** Required are `<id>_app.cpp`, `ui/` with one screen, a test in `tests/lvgl/` that closes it from every state it
 has, and `tests/no_screens.cpp`: empty stand-ins for the functions `<id>_app.cpp` calls, because the tests of the app

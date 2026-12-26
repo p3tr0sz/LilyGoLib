@@ -71,7 +71,7 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
 
 - No `domain/`, `application/`, `infrastructure/` or `web/`: there is nothing to calculate, no state beyond the widgets, and no route.
 - **`services/haptics/` is not built by the agent of this app.** It comes before from a unit of its own (B3 in
-  [`contract-review.md`](contract-review.md), section 7), and the agent starts after its merge. That unit may change the haptics in
+  [`contract-review.md`](contract-review.md), section 7), and the agent starts when B1, B2 and `services/haptics/` are merged. That unit may change the haptics in
   `hal_interface.cpp`: `hw_feedback()` and `hw_haptic()` then call the service, and stay until the old apps are gone; nobody changes 74 places now.
 - What the service offers: `play(kind)`, the chosen tap effect (get, set with result), on or off, muted while the display is off, and a way
   to play although vibration is off in Settings. The range 1 to 117 belongs to it. The clock apps, `ui_kit`'s hold and the
