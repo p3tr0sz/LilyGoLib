@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_architecture as checker
 
@@ -120,6 +121,19 @@ class ArchitectureRules(unittest.TestCase):
         code = "wait(1'000); listen(LV_EVENT_DELETE); wait(0xFF'FF);"
         self.assertEqual(checker.without_comments_and_strings(code), code)
         self.assertEqual(checker.without_comments_and_strings("f(u8'a', '\\'', 1'0, 'b');"), "f(u8   ,     , 1'0,    );")
+
+    def test_nothing_asks_lvgl_about_a_deleted_widget(self):
+        for word in ("lv_obj_is_valid", "lv_obj_is_in_widget_tree"):
+            for name in ("ui_gnss.cpp", "ui_kit/widget_life.cpp", "ui_kit/tests/lvgl/widget_life_test.cpp"):
+                with self.subTest(word, name=name):
+                    self.assertEqual([finding.split()[:3] for finding in checker.check_lvgl(name, f"if ({word}(row)) return;")],
+                                     [["reads-a-deleted-widget", name, f"{word}:"]])
+        self.assertEqual(list(checker.check_lvgl("ui_gnss.cpp", "if (ui_exists(row) && is_valid(row)) return;")), [])
+
+    def test_old_files_are_not_excused_from_that(self):
+        files = [("ui_gnss.cpp", "/* lv_obj_is_valid() */ bool gone = !lv_obj_is_valid(row);\n"), ("ui_radio.cpp", "// lv_obj_is_valid()\n")]
+        with mock.patch.object(checker, "source_files", return_value=files):
+            self.assertEqual([finding.split()[1] for finding in checker.findings()], ["ui_gnss.cpp"])
 
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)

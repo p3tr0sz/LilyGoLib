@@ -7,6 +7,7 @@
 #include "scripted_screen.h"
 #include "tools/host_test.h"
 #include "ui_kit/keyboard.h"
+#include "ui_kit/widget_life.h"
 
 #include <string.h>
 
@@ -188,7 +189,7 @@ TEST(keyboard_made_on_the_top_layer_stays_until_it_is_deleted)
     typing.show();
     typing.hide();
     TypingPage::remove(typing.page);
-    EXPECT_TRUE(lv_obj_is_valid(typing.keyboard));
+    EXPECT_TRUE(ui_exists(typing.keyboard));
     TypingPage::remove(typing.keyboard);
 }
 

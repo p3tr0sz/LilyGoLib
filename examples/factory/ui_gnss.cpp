@@ -8,6 +8,7 @@
  */
 #include "ui_define.h"
 #include "psram_static.h"
+#include "ui_kit/widget_life.h"
 
 #ifndef EXCLUDE_GPS
 
@@ -250,7 +251,7 @@ static lv_obj_t *add_info_row(lv_obj_t *card, const char *title, const char *val
 static void pps_led_off_cb(lv_timer_t *t)
 {
     lv_obj_t *led = (lv_obj_t *)lv_timer_get_user_data(t);
-    if (led && lv_obj_is_valid(led)) {
+    if (led && ui_exists(led)) {
         lv_led_off(led);
     }
     lv_timer_del(t);
@@ -444,14 +445,14 @@ static void update_cn0_chart(const gps_params_t &param)
 /* Changes a card row only when it has to; dividers follow (ui_card_row_set_hidden). */
 static void set_row_hidden(lv_obj_t *row, bool hidden)
 {
-    if (!row || !lv_obj_is_valid(row)) return;
+    if (!row || !ui_exists(row)) return;
     if (lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN) == hidden) return;
     ui_card_row_set_hidden(row, hidden);
 }
 
 static void set_label(lv_obj_t *label, const char *text)
 {
-    if (label && lv_obj_is_valid(label)) lv_label_set_text(label, text);
+    if (label && ui_exists(label)) lv_label_set_text(label, text);
 }
 
 static void update_position_labels(const gps_params_t &param)
@@ -490,7 +491,7 @@ static void update_position_labels(const gps_params_t &param)
     set_row_hidden(gnss_labels.alt_row, !param.altitude_valid);
 
     bool any = param.location_valid || param.datetime_valid || param.speed_valid || param.altitude_valid;
-    if (gnss_labels.pos_card && lv_obj_is_valid(gnss_labels.pos_card)) {
+    if (gnss_labels.pos_card && ui_exists(gnss_labels.pos_card)) {
         if (any) lv_obj_remove_flag(gnss_labels.pos_card, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(gnss_labels.pos_card, LV_OBJ_FLAG_HIDDEN);
     }
@@ -500,7 +501,7 @@ static void update_position_labels(const gps_params_t &param)
 static void render_gnss_details(const gps_params_t &param)
 {
     set_label(gnss_labels.model, param.model[0] ? param.model : "N.A");
-    if (gnss_labels.ttff && lv_obj_is_valid(gnss_labels.ttff)) {
+    if (gnss_labels.ttff && ui_exists(gnss_labels.ttff)) {
         if (param.ttff_valid) {
             lv_label_set_text_fmt(gnss_labels.ttff, "%lu.%01lu s",
                                   (unsigned long)(param.ttff_ms / 1000),
@@ -509,7 +510,7 @@ static void render_gnss_details(const gps_params_t &param)
             lv_label_set_text(gnss_labels.ttff, "--");
         }
     }
-    if (gnss_labels.rx_size && lv_obj_is_valid(gnss_labels.rx_size)) {
+    if (gnss_labels.rx_size && ui_exists(gnss_labels.rx_size)) {
         lv_label_set_text_fmt(gnss_labels.rx_size, "%u", param.rx_size);
     }
 }
@@ -624,7 +625,7 @@ static void render_gnss_view(const gps_params_t &param)
 {
     lv_label_set_text(gnss_labels.model, param.model);
     bool show_antenna = is_l76k_model(param.model);
-    if (gnss_labels.antenna_row && lv_obj_is_valid(gnss_labels.antenna_row)) {
+    if (gnss_labels.antenna_row && ui_exists(gnss_labels.antenna_row)) {
         if (show_antenna) {
             lv_obj_clear_flag(gnss_labels.antenna_row, LV_OBJ_FLAG_HIDDEN);
             lv_label_set_text(gnss_labels.antenna, antenna_state_name(param.antenna_state));
@@ -681,7 +682,7 @@ static void handle_pps_event(const gps_params_t &param)
     last_pps_event_time = now;
 
 #if !FACTORY_WATCH_UI   /* The watch says "Time pulse: Yes" instead of blinking */
-    if (gnss_labels.pps && lv_obj_is_valid(gnss_labels.pps)) {
+    if (gnss_labels.pps && ui_exists(gnss_labels.pps)) {
         lv_led_on(gnss_labels.pps);
         lv_timer_create(pps_led_off_cb, GNSS_UI_PPS_LED_MS, gnss_labels.pps);
     }
@@ -716,7 +717,7 @@ static void update_gnss_view(void)
     handle_pps_event(param);
 
     if (nmea_to_serial) {
-        if (gnss_labels.rx_size && lv_obj_is_valid(gnss_labels.rx_size)) {
+        if (gnss_labels.rx_size && ui_exists(gnss_labels.rx_size)) {
             lv_label_set_text_fmt(gnss_labels.rx_size, "%u", param.rx_size);
         }
         if (lv_tick_get() < screen_update_time) {
@@ -900,7 +901,7 @@ static void close_nmea_serial_mode(void)
     nmea_to_serial = false;
     hw_set_gps_nmea_serial(false);
 
-    if (nmea_serial_switch && lv_obj_is_valid(nmea_serial_switch)) {
+    if (nmea_serial_switch && ui_exists(nmea_serial_switch)) {
         lv_obj_clear_state(nmea_serial_switch, LV_STATE_CHECKED);
     }
 
@@ -908,12 +909,12 @@ static void close_nmea_serial_mode(void)
         lv_group_focus_freeze(nmea_serial_prev_group, false);
     }
 
-    if (nmea_serial_overlay && lv_obj_is_valid(nmea_serial_overlay)) {
+    if (nmea_serial_overlay && ui_exists(nmea_serial_overlay)) {
         lv_obj_delete(nmea_serial_overlay);
     }
     nmea_serial_overlay = NULL;
 
-    if (nmea_serial_prev_focus && lv_obj_is_valid(nmea_serial_prev_focus)) {
+    if (nmea_serial_prev_focus && ui_exists(nmea_serial_prev_focus)) {
         lv_group_focus_obj(nmea_serial_prev_focus);
     }
     nmea_serial_prev_group = NULL;

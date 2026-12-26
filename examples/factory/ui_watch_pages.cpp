@@ -15,6 +15,7 @@
 #include "ui_define.h"
 #include "word_list.h"
 #include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/widget_life.h"
 
 #if FACTORY_WATCH_UI
 
@@ -1233,14 +1234,14 @@ static void level_row_refresh(lv_obj_t *model, lv_obj_t *row_value)
 /* Sets the app's value, then shows what the app kept (its callback may snap it). */
 static void level_page_set(level_page_t *state, int32_t value)
 {
-    if (!lv_obj_is_valid(state->model)) return;
+    if (!ui_exists(state->model)) return;
     int32_t min = lv_slider_get_min_value(state->model);
     int32_t max = lv_slider_get_max_value(state->model);
     value = LV_CLAMP(min, value, max);
     if (value != lv_slider_get_value(state->model)) {
         lv_slider_set_value(state->model, value, LV_ANIM_OFF);
         lv_obj_send_event(state->model, LV_EVENT_VALUE_CHANGED, NULL);
-        if (!lv_obj_is_valid(state->model)) return;
+        if (!ui_exists(state->model)) return;
     }
     level_row_refresh(state->model, state->row_value);
     level_row_refresh(state->model, state->page_value);
@@ -1267,7 +1268,7 @@ static void level_step_cb(lv_event_t *e)
     } else if (state->repeated) {
         return;     /* The click that ends a held press */
     }
-    if (!lv_obj_is_valid(state->model)) return;
+    if (!ui_exists(state->model)) return;
     int32_t dir = (int32_t)(intptr_t)lv_obj_get_user_data(btn);
     level_page_set(state, lv_slider_get_value(state->model) + dir * level_step(state->model));
     if (code == LV_EVENT_CLICKED) hw_feedback();

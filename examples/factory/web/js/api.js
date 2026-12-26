@@ -48,6 +48,7 @@ export const api = {
 
   // Tools (P4)
   monitor: () => request('GET', '/api/monitor'),
+  memory: () => request('GET', '/api/memory'),
   logs: (after = 0) => request('GET', `/api/logs?after=${after}`),
   term: (line, cwd) => request('POST', '/api/term', { json: { line, cwd } }),
   scriptRun: (source, cwd) => request('POST', '/api/script/run', { json: { source, cwd } }),
