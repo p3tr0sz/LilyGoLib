@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // withFreshWatch() talks to the simulator it started or to none: another one on the same port, or a
-// simulator that ends early, stops the test. Shell scripts stand in for the simulator.
+// simulator that ends early, stops the test. A call that fails says why. Shell scripts stand in for the simulator.
 //
 //   node tools/fresh_watch_test.mjs
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -67,6 +67,27 @@ const taken = whenStarted().then(() => listen(other, port, '127.0.0.1'));
 await refuses('pairing with another simulator is noticed', standIn('sleeps', 'exec sleep 60'), port, /ended \(SIGKILL\)/);
 await taken;
 await close(other);
+
+rmSync(STARTED, { force: true });
+
+// Pairs, and then has no time: 503, like the web server when the UI thread does not answer.
+const busy = createServer((request, answer) => {
+  answer.setHeader('set-cookie', 'session=busy');
+  answer.statusCode = request.url === '/api/_dev/sample' ? 503 : 200;
+  answer.end('{}');
+});
+const listening = whenStarted().then(() => listen(busy, port, '127.0.0.1'));
+await withFreshWatch({ program: standIn('sleeps', 'exec sleep 60'), port }, async (watch) => {
+  const fault = () => watch.call('GET', '/api/_dev/sample').then(() => new Error('it was answered'), (error) => error);
+  const says = (name, error, status, reason) =>
+    checks.check(name, error.status === status && reason.test(error.message), `${error.status}, ${error.message}`);
+  says('an answer that is not ok has its status', await fault(), 503, /sample: 503 {}$/);
+  await close(busy);
+  says('a lost connection to a simulator that runs says so', await fault(), undefined, /sample: fetch failed \(\w+\), the simulator still runs$/);
+  process.kill(watch.sim.pid, 'SIGKILL');
+  says('a lost connection to a simulator that ends says how it ended', await fault(), undefined, /\(\w+\), the simulator ended \(SIGKILL\)$/);
+}).catch((error) => checks.check('a call that fails says why', false, error.message));
+await listening;
 
 const card = makeCard();
 const saves = standIn('saves', 'echo x >> saved\nexit 3');

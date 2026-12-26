@@ -16,7 +16,7 @@ const EYES_LOOK_AROUND_MS = 25000;                     // about ten moods, of wh
 const HANGS_MS = 15000;                                // however busy the computer is
 const checks = new Checks();
 
-// What happened to the sample app, which only the UI thread can say.
+// What happened to the sample app, which only the UI thread can say: 503 when it does not answer the web server.
 async function trace(watch) {
   const end = Date.now() + HANGS_MS;
   for (;;) {
@@ -25,7 +25,7 @@ async function trace(watch) {
     } catch (error) {
       await sleep(300);
       watch.mustRun();
-      if (Date.now() > end) throw new Error(`the UI thread hangs (${error.message})`);
+      if (Date.now() > end) throw error.status === 503 ? new Error(`the UI thread hangs (${error.message})`) : error;
     }
   }
 }
@@ -64,8 +64,8 @@ async function eyesAfterTheAppList(watch) {
 
 async function drawingWithoutAnyMemory(watch) {
   await start(watch);
-  await watch.call('POST', '/api/_dev/memory', { psram: 0 });
-  await watch.swipe(250, 380, 250, 60).catch(() => {});                    // to the app list; it may end right away
+  await watch.call('POST', '/api/_dev/memory', { psram: 0 }).catch(() => {});       // it may end before it answers
+  await watch.swipe(250, 380, 250, 60).catch(() => {});                             // to the app list
   for (const end = Date.now() + HANGS_MS; !watch.sim.signalCode && Date.now() < end; await sleep(300));
   if (watch.sim.signalCode !== 'SIGABRT') throw new Error(`ended by ${watch.sim.signalCode}`);
 }
