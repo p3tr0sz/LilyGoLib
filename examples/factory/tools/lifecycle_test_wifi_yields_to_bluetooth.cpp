@@ -10,9 +10,9 @@
 
 #include "../lifecycle/resources/pause_messages.h"
 #include "../lifecycle/resources/web_link_gate.h"
+#include "../lifecycle/resources/wifi_other_users.h"
 #include "../lifecycle/resources/wifi_resource.h"
 #include "../lifecycle/resources/wifi_runner.h"
-#include "../web_tools.h"
 
 namespace {
 

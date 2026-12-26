@@ -4,6 +4,7 @@
  */
 #ifdef ARDUINO
 
+#include "wifi_other_users.h"
 #include "wifi_runner.h"
 #include "wifi_resource.h"     /* wifi_switch_is_on */
 #include "wifi_station.h"
@@ -12,10 +13,6 @@
 #include "../station_log.h"
 #include "../station_rejoin.h"
 #include "../../hal_interface.h"
-#if FACTORY_WEB
-#include "../../web_provision.h"
-#include "../../web_tools.h"
-#endif
 
 #include <WiFi.h>
 

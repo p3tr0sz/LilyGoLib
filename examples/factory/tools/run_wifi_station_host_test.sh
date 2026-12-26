@@ -17,7 +17,7 @@ link_to() {         # <file> <link>; untouched when it is right, as another run 
 
 mkdir -p "$LINKS/lifecycle/resources"
 for FILE in "$ROOT"/lifecycle/*.{h,cpp} \
-            "$ROOT"/lifecycle/resources/{wifi_{resource_esp.cpp,resource.cpp,resource.h,runner.h,station.h},web_link_gate.{h,cpp}}; do
+            "$ROOT"/lifecycle/resources/{wifi_{resource_esp.cpp,resource.cpp,resource.h,runner.h,station.h},web_link_gate.{h,cpp},wifi_other_users.h}; do
     link_to "$FILE" "$LINKS/${FILE#"$ROOT"/}"
 done
 for HEADER in hal_interface web_server web_provision web_requests web_tools; do

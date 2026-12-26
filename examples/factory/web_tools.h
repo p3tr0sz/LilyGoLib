@@ -25,6 +25,7 @@
 #if FACTORY_WEB
 
 #include "lifecycle/part_hold.h"
+#include "lifecycle/resources/wifi_other_users.h"       /* tools_wifi_owner */
 
 #include <string>
 #include <vector>
@@ -149,8 +150,6 @@ bool tools_on_ui(web_req_t *r, std::function<void()> fn);
  * Wi-Fi state; on failure error names the tool to stop. Works for API and native watch UI. */
 bool tools_wifi_claim(const char *owner, std::string &error);
 void tools_wifi_release(const char *owner);
-/* The tool holding the radio now ("Wi-Fi Sniffer"), or NULL. Any thread. */
-const char *tools_wifi_owner(void);
 
 /* ---------------------------------------------------------------- hardware (web_tools_hw.cpp)
  * The watch's hardware on the watch, fakes in the simulator. UI thread unless noted. */

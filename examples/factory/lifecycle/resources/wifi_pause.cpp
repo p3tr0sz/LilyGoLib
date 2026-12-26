@@ -5,14 +5,12 @@
 #include "wifi_pause.h"
 
 #include "web_link_gate.h"
+#include "wifi_other_users.h"
 #include "wifi_runner.h"
 #include "../resource_chain.h"
 #include "../stop_first.h"
 
 #include "../../hal_interface.h"   /* FACTORY_WEB */
-#if FACTORY_WEB
-#include "../../web_tools.h"       /* tools_wifi_owner */
-#endif
 
 /* The web Wi-Fi tool holding the radio ("Wi-Fi Sniffer"), or nullptr. */
 static const char *wifi_tool_holder()

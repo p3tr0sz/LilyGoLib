@@ -7,6 +7,7 @@
 #pragma once
 
 #include "web_server.h"
+#include "lifecycle/platform/web_log.h"
 
 #if FACTORY_WEB
 
@@ -184,8 +185,6 @@ bool web_evilportal_captive(web_req_t *r);
 void web_tools_caps(std::vector<const char *> &out);
 void web_tools_start(void);                     /* UI thread, when the server starts */
 void web_tools_stop(void);                      /* UI thread, when it stops: release the hardware */
-/* The last log lines (GET /api/logs). web_plat_log() feeds it. Thread-safe. */
-void web_log_add(const char *line);
 
 /* Files routes (web_fs.cpp). */
 void web_fs_handle(web_req_t *r);
