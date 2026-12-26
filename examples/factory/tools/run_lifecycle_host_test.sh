@@ -8,8 +8,9 @@
 # tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and the app BLE Scanner, also runs
-# under the thread sanitizer. Only what changed is compiled again (build_host_program.py).
+# FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and the apps whose tests start
+# tasks (apps_with_threads.sh), also runs under the thread sanitizer. Only what changed is compiled again
+# (build_host_program.py).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -53,18 +54,29 @@ echo "  ok   harness_reports_failure"
 
 run_tests "$OUT"
 
-"$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- \
-    -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -I"$ROOT" -- \
-    "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/failure_ring.cpp" \
-    "$ROOT"/services/memory/sim_psram*.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp \
-    "$ROOT/core/memory/tests/failure_ring_test.cpp" "$ROOT/core/memory/tests/allocation_control.cpp" \
-    "$ROOT/core/log/line_ring.cpp" "$ROOT/core/log/tests/line_ring_test.cpp" \
-    "$ROOT/core/log/tests/line_ring_threads_test.cpp" \
-    "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp" \
-    "$ROOT"/services/bluetooth_scan/*.cpp "$ROOT"/services/bluetooth_scan/tests/*.cpp \
-    "$ROOT"/apps/ble-scanner/domain/*.cpp "$ROOT"/apps/ble-scanner/application/*.cpp \
-    "$ROOT"/apps/ble-scanner/tests/*_test.cpp
-echo "FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and BLE Scanner" \
-     "under the thread sanitizer:"
+# Under the thread sanitizer: the parts named here, and every app whose tests start tasks. What they use comes from a
+# library, as in run_app_tests.sh, so such an app needs no change here.
+FLAGS=( -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=thread -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA
+        -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" )
+LIBRARY=( "$ROOT"/core/*/*.cpp "$ROOT"/lifecycle/*.cpp "$ROOT"/services/*/*.cpp )
+for SOURCE in "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/tools/lifecycle_test_*.cpp; do
+    if ! grep -q '^TEST(' "$SOURCE"; then LIBRARY+=( "$SOURCE" ); fi
+done
+"$ROOT/tools/build_host_program.py" --out "$BUILD/threads.a" -- "${FLAGS[@]}" -- "${LIBRARY[@]}"
+
+TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT/core/memory/tests/failure_ring_test.cpp"
+        "$ROOT"/core/log/tests/line_ring*_test.cpp "$ROOT"/services/memory/tests/sim_psram*_test.cpp
+        "$ROOT"/services/notifications/tests/*_test.cpp "$ROOT"/services/bluetooth_scan/tests/*_test.cpp )
+APPS=""
+"$ROOT/tools/apps_with_threads.sh" "$ROOT/apps" > "$BUILD/apps_with_threads"
+while read -r APP; do
+    APPS="$APPS $(basename "$APP")"
+    for SOURCE in "$APP"/domain/*.cpp "$APP"/application/*.cpp "$APP"/tests/*.cpp; do
+        if [ -f "$SOURCE" ] && [ "$(basename "$SOURCE")" != no_screens.cpp ]; then TESTS+=( "$SOURCE" ); fi
+    done
+done < "$BUILD/apps_with_threads"
+"$ROOT/tools/build_host_program.py" --out "$OUT.threads" -- "${FLAGS[@]}" -- "${TESTS[@]}" -- "$BUILD/threads.a"
+echo "FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and these apps under the" \
+     "thread sanitizer:$APPS"
 run_tests "$OUT.threads"
 REACHED_THE_END=yes
