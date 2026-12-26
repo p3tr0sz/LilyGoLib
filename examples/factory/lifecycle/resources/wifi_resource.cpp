@@ -29,7 +29,6 @@ const app_resource_t *const wifi_app_resources[] = { &wifi_required, NULL };
 
 static app_lease_t s_web_desktop = APP_LEASE_EMPTY;
 
-/* A want that could not start Wi-Fi is not held; the next one tries again. */
 static void want(app_lease_t *lease, const char *holder)
 {
     if (app_lease_holds(lease)) return;
@@ -48,4 +47,9 @@ void wifi_want_for_web_desktop(void)
 void wifi_unwant_for_web_desktop(void)
 {
     app_lease_release(&s_web_desktop);
+}
+
+void wifi_retry(uint32_t now_ms)
+{
+    resource_gate_retry(&wifi_gate, now_ms);
 }

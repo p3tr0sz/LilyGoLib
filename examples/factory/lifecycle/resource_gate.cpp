@@ -6,8 +6,8 @@
 
 #include "lifecycle_log.h"
 
-#include <stdio.h>
 #include <string.h>
+#include <string>
 
 static const char *runner_name(const resource_gate_t *gate)
 {
@@ -18,6 +18,11 @@ static bool refuse_busy(const resource_gate_t *gate, resource_error_t *error)
 {
     resource_error_set(error, "%s is busy.", runner_name(gate));
     return false;
+}
+
+static void log_runner(const resource_gate_t *gate, const std::string &what)
+{
+    lifecycle_log((runner_name(gate) + what).c_str());
 }
 
 /* Starts the runner unless it runs. A runner that fails without saying why "couldn't start". */
@@ -33,7 +38,18 @@ static bool start_runner(resource_gate_t *gate, resource_error_t *error)
         return false;
     }
     gate->running = true;
+    if (gate->is_failure_logged) log_runner(gate, " is back.");
+    gate->is_failure_logged = false;
     return true;
+}
+
+/* For the soft wants, which wait when it does not start. */
+static void start_for_wants(resource_gate_t *gate, const std::string &after)
+{
+    resource_error_t why;
+    if (start_runner(gate, &why) || gate->is_failure_logged) return;
+    gate->is_failure_logged = true;
+    log_runner(gate, " stayed off" + after + ": " + why.message);
 }
 
 static void stop_runner(resource_gate_t *gate)
@@ -45,14 +61,16 @@ static void stop_runner(resource_gate_t *gate)
 
 static void stop_if_unheld(resource_gate_t *gate)
 {
-    if (gate->wanted == 0 && gate->required == 0) stop_runner(gate);
+    if (gate->wanted > 0 || gate->required > 0) return;
+    gate->is_failure_logged = false;
+    stop_runner(gate);
 }
 
 bool resource_gate_want(resource_gate_t *gate, resource_error_t *error)
 {
     if (gate->wanted == UINT8_MAX) return refuse_busy(gate, error);
-    if (!resource_gate_hushed_by(gate) && !start_runner(gate, error)) return false;
     gate->wanted++;
+    if (!resource_gate_hushed_by(gate)) start_for_wants(gate, "");
     resource_error_clear(error);
     return true;
 }
@@ -114,6 +132,7 @@ bool resource_gate_hush(resource_gate_t *gate, const char *by, resource_error_t 
         return false;
     }
     *slot = by;                        /* before the stop, so a re-entering want finds it hushed */
+    gate->is_failure_logged = false;
     stop_runner(gate);
     resource_error_clear(error);
     return true;
@@ -126,11 +145,28 @@ void resource_gate_unhush(resource_gate_t *gate, const char *by)
     if (!slot) return;
     *slot = NULL;
     if (resource_gate_hushed_by(gate) || gate->wanted == 0) return;
-    resource_error_t why;
-    if (start_runner(gate, &why)) return;
-    char line[160];
-    snprintf(line, sizeof(line), "%s stayed off after %s: %s", runner_name(gate), by, why.message);
-    lifecycle_log(line);
+    start_for_wants(gate, std::string(" after ") + by);
+}
+
+static bool is_wanted_but_down(const resource_gate_t *gate)
+{
+    return gate->wanted > 0 && !gate->running && !resource_gate_hushed_by(gate);
+}
+
+void resource_gate_retry(resource_gate_t *gate, uint32_t now_ms)
+{
+    if (!is_wanted_but_down(gate)) {
+        gate->is_waiting_to_retry = false;
+        return;
+    }
+    if (!gate->is_waiting_to_retry) {
+        gate->is_waiting_to_retry = true;
+        gate->waiting_since_ms = now_ms;
+    }
+    /* An unsigned difference: correct when the millisecond clock starts again at 0. */
+    if (now_ms - gate->waiting_since_ms < RESOURCE_GATE_RETRY_MS) return;
+    gate->waiting_since_ms = now_ms;
+    start_for_wants(gate, "");
 }
 
 bool resource_gate_running(const resource_gate_t *gate)

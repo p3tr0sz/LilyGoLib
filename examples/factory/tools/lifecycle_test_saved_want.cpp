@@ -103,18 +103,28 @@ TEST(on_saves_on_and_takes_the_want_once)
     EXPECT_STREQ(s_saves.c_str(), "on ");
 }
 
-TEST(a_want_that_cannot_start_is_logged_and_tried_again_by_the_next_on)
+TEST(want_waits_for_a_runner_that_does_not_start_and_goes_with_the_switch)
 {
     switch_fixture f;
+    f.runner.refuse = true;
+    saved_want_restore(&f.sw);
+    EXPECT_TRUE(saved_want_is_on(&f.sw));
+    EXPECT_EQ(f.gate.wanted, 1);
+    saved_want_turn_off(&f.sw);
+    EXPECT_EQ(f.gate.wanted, 0);
+}
+
+TEST(a_want_that_is_refused_is_logged_and_tried_again_by_the_next_on)
+{
+    switch_fixture f;
+    f.wants[0] = &f.runner.resource;                     /* not a want on a gate */
     f.runner.refuse = true;
     f.runner.refusal = "The Wi-Fi radio couldn't start.";
     saved_want_restore(&f.sw);
     EXPECT_TRUE(saved_want_is_on(&f.sw));                /* the user's choice stands */
-    EXPECT_EQ(f.gate.wanted, 0);
     EXPECT_STREQ(test_platform_log(), "Wi-Fi switch: The Wi-Fi radio couldn't start.\n");
     f.runner.refuse = false;
     saved_want_turn_on(&f.sw);
-    EXPECT_EQ(f.gate.wanted, 1);
     EXPECT_STREQ(fake_calls(), "!R +R");
     EXPECT_STREQ(s_saves.c_str(), "");                   /* it was on all along */
 }

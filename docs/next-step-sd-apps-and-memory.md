@@ -466,6 +466,10 @@ Then the resource rules:
      every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
      UI task. `services/board/board_lock.h` says so too.
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
+
+   *What does not come back is tried again.* Wi-Fi that did not start after a pause, for lack of memory for example,
+   stayed off until the next switch. Now the main loop tries again every 5 s, and stops when it runs, when nobody
+   wants it any more, or at the next pause. `/api/logs` has one line for the failure and one for the return.
 4. **Solo boot.** Pausing services frees memory but does not join up the free pieces. For an app that still
    lacks a large enough block, restart straight into it with only what it needs, then restart back on exit.
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate

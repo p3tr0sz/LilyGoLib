@@ -430,7 +430,9 @@ Common commands (from `LilyGoLib-PlatformIO`, sibling of `LilyGoLib`):
 ### Steps 11–12 groundwork — Wi-Fi gate and network link (done, no behaviour change)
 The split policy replaces `radio_coexistence`; the Wi-Fi track landed, with nothing hushing yet:
 - pure `lifecycle/resource_gate.{h,cpp}`: a runner up while wanted (soft) or required (hard) and
-  not hushed (named); hush is refused while something requires the gate, require while hushed.
+  not hushed (named); hush is refused while something requires the gate, require while hushed. Since
+  2026-12-26 a want also waits when the runner does not start: the main loop tries again every 5 s
+  (`resource_gate_retry`) until it runs, nobody wants it or something hushes it. Logged once each way.
 - `web_server_link_down/up` (`web_core.cpp`): transport, mDNS and the access point only; the tools
   timer (automation), the paired seat and the PIN stay; the monitor skips while down (no fallback
   AP, no idle-off count); up resets the idle clock. Sim hook `POST /api/_dev/network`.

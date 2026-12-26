@@ -11,6 +11,7 @@
 import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
+import { testPauses } from './web_api_test_pauses.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 
 const args = process.argv.slice(2);
@@ -1467,6 +1468,7 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
   await testAppMemory({ call, check, waitFor });
   await testParts({ call, check, waitFor, closeApp, download, folder: `${T}-parts` });
+  await testPauses({ call, check, waitFor, closeApp });
 
   // Bluetooth: BLE Scan holds it while open, the launcher gives it back after the app's cleanup.
   // The split coexistence policy: Wi-Fi pauses while a Bluetooth watch app is open (the gate is

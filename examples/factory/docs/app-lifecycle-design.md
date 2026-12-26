@@ -102,7 +102,7 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `res_counted.{h,cpp}` | A shared resource: brings it up for the first holder, down after the last | yes |
 | `res_chain.{h,cpp}` | Acquires a NULL-terminated list in order, rolls back in reverse on failure | yes |
 | `app_lease.{h,cpp}` | The open app's chain: taken at launch, returned at `menu_show` | yes |
-| `res_gate.{h,cpp}` | Runs a resource while someone wants it and nobody holds it quiet | yes |
+| `res_gate.{h,cpp}` | Runs a resource while someone wants it and nobody holds it quiet. If it does not start, it is tried again every 5 s | yes |
 | `coex_wifi_yields.{h,cpp}` | Coexistence policy: Bluetooth quiets the Wi-Fi gate | yes (owner query injected) |
 | `worker_state.{h,cpp}` | On-demand worker: spawn on request, exit after idle, race-free | yes |
 | `background_jobs.{h,cpp}` | Jobs on a capped number of worker tasks: past the cap they wait, a failed start is retried, none is dropped | yes |

@@ -110,6 +110,7 @@ void hal_loop(void)
         lastTick = current;
         board_lock_take();      // as in the watch's loop()
         lv_timer_handler(); // Update the UI-
+        wifi_retry(current);
         memory_tracking::poll(current);
         board_lock_give();
     }

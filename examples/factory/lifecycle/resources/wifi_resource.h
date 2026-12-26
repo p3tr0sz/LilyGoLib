@@ -47,6 +47,10 @@ bool wifi_switch_is_on(void);
  * (light sleep with the screen off, the router letting go). Does nothing in the simulator. */
 void wifi_station_keep(uint32_t now_ms);
 
+/* Main loop: starts Wi-Fi again when it is wanted but did not start, for example after a Bluetooth app that left
+ * little memory. */
+void wifi_retry(uint32_t now_ms);
+
 /* The web desktop's soft want, held from web_server_start() to web_server_stop(). */
 void wifi_want_for_web_desktop(void);
 void wifi_unwant_for_web_desktop(void);
