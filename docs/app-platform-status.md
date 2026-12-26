@@ -49,10 +49,19 @@ Questions for the user:
 - Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
   transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
   background scans; NES, LoRaWAN and Recorder the web desktop, only if numbers from the watch show the need. None does now.
-- BLE Scanner keeps its options until the next restart, as today. Should they survive a restart too? The code is prepared
-  for it (`application/scan_options_store.h`).
-- BLE Scanner, left as it is today, change any of it? Accented names count as unnamed; only 24 of 48 devices are shown,
-  without a hint; "Seen: n adv" counts scans, not advertisements; a desktop scan that fails looks like "0 found".
+
+Decided by the user on 2026-12-26 at 11:05, all as recommended:
+
+- **Other boards:** when a small app is rewritten, the T-Watch S3 and the pager get the same screen as the Ultra, as long as it works in
+  their simulators.
+- **Vibration:** "Play" vibrates even when vibration is off in Settings.
+- **Sensor:** "--" until the first value, and a message when the sensor is missing.
+- **Alarm:** one whose minute was missed still rings up to 10 minutes late, except when a person has just set the clock.
+- **Timer and alarm due together:** one rings after the other; a notice stays when nobody answers within 60 s.
+- **Alarm page:** shows a running snooze and lets the person cancel it.
+- **BLE Scanner, a small unit of its own after its merge:** the options survive a restart (`application/scan_options_store.h` is
+  prepared for it); accented names are shown; the page says when only 24 of more devices are listed; "Seen: n adv" says what it
+  counts; a desktop scan that fails says so instead of "0 found".
 
 ## Now
 
