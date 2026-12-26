@@ -143,7 +143,7 @@ bytes of where it started, and the Wi-Fi tile is correct throughout.
 
 ### Step 2: bound the web workers — done (2026-12-25), one worker seen on a watch
 
-What was built (`web_workers.cpp` over `lifecycle/background_jobs.h`): at most two worker tasks
+What was built (`web_workers.cpp` over `core/lifecycle/background_jobs.h`): at most two worker tasks
 exist at once. A job past that waits and runs on a worker that has finished its own job, so the
 ten call sites did not change (`web_spawn` replaces `web_plat_spawn`). A job whose worker could not
 be created waits too and is retried once a second; it never runs on the caller's stack. Waiting was
@@ -209,7 +209,7 @@ Confirm on the watch whether the receiver draws power with no GNSS app open. If 
 
 ## Tools added on 2026-12-25
 
-- **Start-up marks** (`lifecycle/boot_marks.h`): internal RAM after each step of `setup()`, logged
+- **Start-up marks** (`core/lifecycle/boot_marks.h`): internal RAM after each step of `setup()`, logged
   once start-up is done and listed in `/api/monitor` (`boot`). Two builds can be compared step by
   step, which is how a build that boots with less memory is traced to the step that took it.
 - **`tools/stack_depth.py`**: worst known stack use of a function and what it calls, read from

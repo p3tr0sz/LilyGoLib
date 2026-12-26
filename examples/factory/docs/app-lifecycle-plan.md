@@ -1,5 +1,8 @@
 # App resource lifecycle — step-by-step refactor plan
 
+> Paths are those of the time it was written. `lifecycle/` is now in `core/lifecycle/` and `services/`, its
+> tests are in the `tests/` folders there.
+
 Goal: heavy apps (Bluetooth, Wi-Fi tools, NFC, audio, …) **acquire their resources when they
 open and release them when they close**, like NucleoOS on the Cardputer. Light apps (Timer,
 Calculator, Compass, …) are unchanged. The point is internal RAM: the ESP32-S3's Bluetooth

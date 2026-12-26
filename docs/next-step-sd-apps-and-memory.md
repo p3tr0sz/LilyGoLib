@@ -232,7 +232,7 @@ examples/factory/
   core/                 contract, memory tracking, resource leases: no LVGL, no hardware
     app/                AppDescription, AppInstance, the small interfaces, registry
     memory/             probe, ledger, failure ring, history
-    lifecycle/          today's lifecycle/ blocks
+    lifecycle/          how a part of the watch is taken, shared, paused and given back
   shell/                launcher, navigation, status bar, notices, opening and closing apps
   ui_kit/               theme, cards, lists, loader: shared widgets with no app knowledge
   services/<context>/   what several apps share: connectivity, radio, audio, storage, location, power, time
@@ -380,7 +380,7 @@ parts all differ. **A step that needs the card counts as "done in the simulator"
 | App list | Hard-coded `APPS` in `web/js/shell.js`. A new app needs no firmware flash if the watch already has the API it uses, but it does need an edit there and a new desktop package |
 | App rights | Every app is a module inside the desktop page, with the full API |
 | Files | Previews images, audio and text; "Edit" always opens Notepad. No other app can be chosen |
-| Memory | `lifecycle/ram_watch` logs free and largest at open and close. `/api/monitor` shows current values, boot steps and some stacks. No failed-allocation record, history or per-app totals. The log keeps 200 lines in RAM |
+| Memory | `core/lifecycle/ram_watch` logs free and largest at open and close. `/api/monitor` shows current values, boot steps and some stacks. No failed-allocation record, history or per-app totals. The log keeps 200 lines in RAM |
 
 Internal RAM, measured on the watch 2026-12-24 (KB). The largest block decides whether Bluetooth, Wi-Fi or
 a task stack can start:
@@ -421,13 +421,15 @@ full soak run is written down as the baseline.
 
 ## Step 2: the app contract and declared resources
 
-Most of this extends `lifecycle/`, which already takes and returns radios for an app. Start with
+Most of this extends `core/lifecycle/`, which already takes and returns radios for an app. Start with
 the contract:
 
 - description, `AppInstance`, the small interfaces and the registry in `core/app/`;
 - an adapter that wraps today's `app_t`, so every old app keeps working until its turn in step 3;
 - an id for every app, and one conversion of the saved order from name hashes to ids. An unknown entry goes last;
-- the `lifecycle/` folder moves under `core/` in a commit of its own, with no other change.
+- the `lifecycle/` folder moved in a commit of its own, with no other change: the pure blocks to
+  `core/lifecycle/`, what needs the watch to `services/`. `web_link_gate.cpp`, `pause_messages.cpp` and
+  `ui_resource_notice.cpp` need the web server or the old UI and stay beside those until they move.
 
 Then the resource rules:
 
@@ -531,7 +533,7 @@ Then the resource rules:
    not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back
    within about 5 s after it has closed (`web/js/link.js`, `web/js/api.js`).
 
-   *How an app asks for it* (`lifecycle/paused_services.h`): as the first entry of its list of resources.
+   *How an app asks for it* (`core/lifecycle/paused_services.h`): as the first entry of its list of resources.
 
        static constexpr PausedServices quiet(Service::WebDesktop | Service::BackgroundScans);
        const app_resource_t *const scanner_app_resources[] = { &quiet.while_open, &bluetooth_resource, NULL };
@@ -557,7 +559,7 @@ Then the resource rules:
    Keep the request in RTC memory and use it once, so a crash returns to the normal watch. This is a deliberate
    restart: it must confirm a pending firmware image first (see the rollback plan). Build it only if step 1
    shows an app that needs it: a restart on a watch interrupts tracking, alarms and Bluetooth.
-5. **One owner per shared part** (built: `lifecycle/one_owner_part.h`, `lifecycle/watch_parts.h`). Microphone, speaker,
+5. **One owner per shared part** (built: `core/lifecycle/one_owner_part.h`, `core/lifecycle/watch_parts.h`). Microphone, speaker,
    LoRa radio and NFC have one owner at a time, an open app or the web desktop; Wi-Fi and Bluetooth, which several use
    at once, keep their gate and their counter. An app declares its parts in its resources and holds them until it
    closes. It cannot be asked to let go. The desktop can, before the app is built; if it does not let go within the
