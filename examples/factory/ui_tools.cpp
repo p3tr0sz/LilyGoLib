@@ -1376,10 +1376,8 @@ uint32_t ui_active_track = 0x333333;
 #if FACTORY_WATCH_UI
 /* At least 5.5 : 1 on every preset's card (0x888888 was 4.0 on Mono). */
 const uint32_t ui_secondary_text = 0xA0A0A0;
-const lv_font_t *const ui_caption_font = &lv_font_montserrat_22;    /* was 12 px */
 #else
 const uint32_t ui_secondary_text = 0x888888;
-const lv_font_t *const ui_caption_font = &lv_font_montserrat_12;
 #endif
 
 /* The theme's own accent, kept so a per-app category accent can be restored. */

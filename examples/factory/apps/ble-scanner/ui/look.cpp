@@ -1,5 +1,6 @@
 #include "look.h"
 
+#include "ui_kit/fonts.h"
 #include "ui_kit/theme.h"
 
 #include <string.h>
@@ -34,7 +35,7 @@ lv_obj_t *create_caption(lv_obj_t *parent, const char *text)
     if (!label) return nullptr;
     lv_label_set_text(label, text);
     lv_obj_set_style_text_color(label, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_text_font(label, UI_FONT_CAPTION, 0);
+    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
     return label;
 }
 

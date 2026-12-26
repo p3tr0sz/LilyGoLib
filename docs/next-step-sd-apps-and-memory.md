@@ -336,8 +336,9 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
   why. The coordinator adds it in a separate commit.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
   examples, the "before" screenshots, and the app's list of behaviours to keep.
-- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra` and
-  `emulator_watch_ultra` build; screenshots match; flash and static RAM before and after are reported; old code is
+- **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
+  `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
+  has); screenshots match; flash and static RAM before and after are reported; old code is
   deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.

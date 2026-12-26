@@ -28,6 +28,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
 #include "ui_kit/cards.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/page.h"
 #include "ui_kit/theme.h"
@@ -156,6 +157,7 @@ LV_FONT_DECLARE(font_latin_48)
 /* watch-ux-guidelines.md 4.1: nothing that has to be read under 22 px (Apple's
  * 12 pt minimum); body text as close to 32 px (17 pt) as rows allow. */
 #define UI_FONT_TINY          (&lv_font_montserrat_22)   /* was 10 px */
+#define UI_FONT_CAPTION       (&lv_font_montserrat_22)   /* was 12 px */
 #define UI_FONT_SMALL         (&lv_font_montserrat_24)   /* was 14 px */
 #define UI_ROW_MIN_H          88   /* 3.1: 82 px (44 pt) is the comfortable target */
 /* Taller than the 44 px the header needs, so its title and clock sit low in it,
@@ -174,6 +176,7 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_ROW_ICON_W         30   /* A card row's icon column */
 #else
 #define UI_FONT_TINY          (&lv_font_montserrat_10)
+#define UI_FONT_CAPTION       (&lv_font_montserrat_12)
 #define UI_FONT_SMALL         (&lv_font_montserrat_14)
 #define UI_ROW_MIN_H          0
 #define UI_APP_NAV_H          32

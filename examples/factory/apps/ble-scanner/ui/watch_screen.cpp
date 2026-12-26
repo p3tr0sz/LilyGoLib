@@ -1,5 +1,8 @@
 #include "watch_screen.h"
 
+/* The only board whose shared widgets have pages over pages, and the tests. */
+#if defined(ARDUINO_T_WATCH_S3_ULTRA) || defined(LVGL_HOST_TEST)
+
 #include "look.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/made.h"
@@ -82,3 +85,5 @@ void WatchScreen::device_picked(const DeviceId &id, lv_obj_t *row)
 }
 
 }   // namespace ble_scanner
+
+#endif /* ARDUINO_T_WATCH_S3_ULTRA || LVGL_HOST_TEST */

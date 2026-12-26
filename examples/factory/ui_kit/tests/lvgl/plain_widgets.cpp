@@ -2,6 +2,7 @@
 #include "plain_widgets.h"
 
 #include "ui_kit/cards.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/page.h"
 #include "ui_kit/theme.h"
@@ -10,7 +11,7 @@ uint32_t ui_active_accent = 0x00D4AA;
 uint32_t ui_active_card_bg = 0x1A1A1A;
 uint32_t ui_active_track = 0x333333;
 const uint32_t ui_secondary_text = 0xA0A0A0;
-const lv_font_t *const ui_caption_font = LV_FONT_DEFAULT;
+const lv_font_t *ui_caption_font() { return LV_FONT_DEFAULT; }
 
 static bool s_are_keys_on = false;
 
