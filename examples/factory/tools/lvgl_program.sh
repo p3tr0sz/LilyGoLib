@@ -27,8 +27,7 @@ build_lvgl() {      # <LVGL folder>
 
 run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
     local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} )
-    for source in "$ROOT"/core/{lifecycle,log,memory,time}/*.cpp "$ROOT/core/lifecycle/tests/fake_platform.cpp" \
-                  "$ROOT"/services/*/*.cpp "${SIMULATED[@]/#/$ROOT/}"; do
+    for source in "$ROOT"/core/{lifecycle,log,memory,time}/*.cpp "$ROOT"/services/*/*.cpp "${SIMULATED[@]/#/$ROOT/}"; do
         if [ -f "$source" ]; then library+=( "$source" ); fi
     done
     lvgl="$(cd "$1" && pwd)"
