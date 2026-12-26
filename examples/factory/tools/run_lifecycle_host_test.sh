@@ -8,8 +8,8 @@
 # tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, the Bluetooth scanner and the app BLE Scanner, also runs under the thread
-# sanitizer. Only what changed is compiled again (build_host_program.py).
+# FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and the app BLE Scanner, also runs
+# under the thread sanitizer. Only what changed is compiled again (build_host_program.py).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -64,6 +64,7 @@ run_tests "$OUT"
     "$ROOT"/services/bluetooth_scan/*.cpp "$ROOT"/services/bluetooth_scan/tests/*.cpp \
     "$ROOT"/apps/ble-scanner/domain/*.cpp "$ROOT"/apps/ble-scanner/application/*.cpp \
     "$ROOT"/apps/ble-scanner/tests/*_test.cpp
-echo "FailureRing, LineRing, Notifications, the Bluetooth scanner and BLE Scanner under the thread sanitizer:"
+echo "FailureRing, LineRing, Notifications, the simulator's PSRAM, the Bluetooth scanner and BLE Scanner" \
+     "under the thread sanitizer:"
 run_tests "$OUT.threads"
 REACHED_THE_END=yes
