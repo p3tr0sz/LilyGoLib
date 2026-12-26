@@ -2189,18 +2189,19 @@ static bool playBeep(uint16_t frequency_hz, uint16_t duration_ms)
 static void playerTask(void *args)
 {
     audio_params_t params;
-    while (audio_worker_next(&params)) {    /* false: nothing to play for 10 s */
+    while (audio_worker_wait()) {           /* false: nothing to play for 10 s */
+        /* An old stop. Before the request is taken: a stop after that must end it. */
+        xEventGroupClearBits(playerEvent, PLAYER_END);
+        if (!audio_worker_take(&params)) continue;
         switch (params.event) {
         case APP_EVENT_PLAY:
             LILYGO_LOG_PRINTF("Event: filename:%s source:%d\n", params.filename, params.source_type);
-            xEventGroupClearBits(playerEvent, PLAYER_END);
             xEventGroupSetBits(playerEvent, PLAYER_PLAY);
             hw_sd_play(params.source_type, params.filename);
             break;
         case APP_EVENT_PLAY_STREAM:
             LILYGO_LOG_PRINTF("Event: stream:%s url:%s\n", params.filename ? params.filename : "N.A",
                           params.url ? params.url : "N.A");
-            xEventGroupClearBits(playerEvent, PLAYER_END);
             xEventGroupSetBits(playerEvent, PLAYER_PLAY);
             playNetworkAudioStream(params.filename, params.url);
             if (params.filename) {
@@ -2221,6 +2222,7 @@ static void playerTask(void *args)
         default:
             break;
         }
+        audio_worker_finished();
     }
     audio_worker_exit();                    /* deletes this task; the next request starts a new one */
 }
@@ -3860,10 +3862,10 @@ void hw_set_play_stop()
     xEventGroupClearBits(playerEvent, PLAYER_PLAY);
     xEventGroupSetBits(playerEvent, PLAYER_END);
     uint32_t started = millis();
-    while (hw_player_running() && millis() - started < AUDIO_STOP_WAIT_TIMEOUT_MS) {
+    while (hw_player_is_busy() && millis() - started < AUDIO_STOP_WAIT_TIMEOUT_MS) {
         delay(2);
     }
-    if (hw_player_running()) {
+    if (hw_player_is_busy()) {
         LILYGO_LOG_W("Audio stop is still pending");
     }
 #endif
@@ -3891,6 +3893,15 @@ bool hw_player_running()
     return playerEvent && (xEventGroupGetBits(playerEvent) & PLAYER_RUNNING) && audio_worker_running();
 #endif
     return true;
+}
+
+bool hw_player_is_busy()
+{
+#ifdef ARDUINO
+    return audio_worker_is_working();
+#else
+    return false;
+#endif
 }
 
 void hw_set_volume(uint8_t volume)

@@ -595,7 +595,7 @@ void web_hw_audio_stop(void)
 
 bool web_hw_audio_playing(void)
 {
-    if (hw_player_running()) return true;
+    if (hw_player_is_busy()) return true;
     return s_play_started && lv_tick_get() - s_play_started < 1500;
 }
 

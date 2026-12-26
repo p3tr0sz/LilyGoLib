@@ -26,6 +26,6 @@ struct fake_worker {
 
     worker_request_result_t request(int message) { return worker_request(&worker, &message); }
 
-    /* The worker's receive: the oldest message. Like a real queue, it needs no lock. */
+    /* The worker's next message, the oldest. */
     bool take(int *message);
 };
