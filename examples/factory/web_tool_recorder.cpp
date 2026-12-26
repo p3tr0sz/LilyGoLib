@@ -13,6 +13,7 @@
 
 #include "core/lifecycle/recallable_part.h"
 #include "core/lifecycle/watch_parts.h"
+#include "core/time/steady_wait.h"
 
 #include <string.h>
 #include <strings.h>
@@ -23,7 +24,6 @@
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
-#include <chrono>
 #include <thread>
 
 #define RATE            16000
@@ -361,7 +361,7 @@ static void stop_route(web_req_t *r)
         return;
     }
     s_microphone.call_back();
-    if (!s_rec.cv.wait_for(lk, std::chrono::seconds(4), [] { return s_rec.state == recorder_state_t::idle; })) {
+    if (!steady_wait(s_rec.cv, lk, std::chrono::seconds(4), [] { return s_rec.state == recorder_state_t::idle; })) {
         web_resp_error(r, 500, "internal", "the recording did not stop");
         return;
     }

@@ -11,6 +11,8 @@
  */
 #pragma once
 
+#include "core/time/clock.h"
+
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
@@ -35,8 +37,6 @@ struct LogRange {
 
 class LineRing {
 public:
-    using Clock = uint32_t (*)();
-
     static constexpr uint32_t kMostLines = 200;
     static constexpr size_t kMostText = 65536;
 

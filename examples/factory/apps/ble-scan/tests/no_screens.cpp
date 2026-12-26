@@ -13,12 +13,7 @@ BluetoothScanner &bluetooth_scanner()
 
 namespace ble_scan {
 
-uint32_t milliseconds()
-{
-    return 0;
-}
-
-ScanOptionsStore &saved_options()
+const ScanOptionsStore &saved_options()
 {
     abort();
 }

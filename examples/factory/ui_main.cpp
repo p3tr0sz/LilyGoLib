@@ -752,6 +752,14 @@ public:
         hw_feedback();
     }
 
+    void log_slow_closing(const AppDescription &app, uint32_t total_ms, uint32_t app_ms) override
+    {
+        char line[128];
+        snprintf(line, sizeof(line), "slow closing: '%s' took %u ms, %u of them its own", app.name,
+                 (unsigned)total_ms, (unsigned)app_ms);
+        lifecycle_log(line);
+    }
+
     void clear_area() override
     {
         lv_obj_clean(lv_obj_get_child(main_screen, 1));
@@ -769,7 +777,7 @@ public:
 };
 
 static WatchStage watch_stage;
-static AppHost app_host(watch_stage, app_heap());
+static AppHost app_host(watch_stage, app_heap(), app_catalog());
 
 AppHost &ui_app_host()
 {

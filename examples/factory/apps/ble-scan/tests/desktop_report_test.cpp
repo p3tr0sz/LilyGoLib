@@ -7,7 +7,7 @@ using namespace ble_scan;
 
 static std::string name_in_report(const std::string &name)
 {
-    DesktopResult result;
+    DesktopScanResult result;
     result.devices.resize(1);
     result.devices[0].name = name;
     const std::string json = desktop_report(result);
@@ -17,14 +17,14 @@ static std::string name_in_report(const std::string &name)
 
 TEST(ble_desktop_report_before_the_first_scan)
 {
-    EXPECT_EQ(desktop_report(DesktopResult()), "{\"scanning\":false,\"outcome\":null,\"ts\":null,\"devices\":[]}");
+    EXPECT_EQ(desktop_report(DesktopScanResult()), "{\"scanning\":false,\"outcome\":null,\"ts\":null,\"devices\":[]}");
 }
 
 TEST(ble_desktop_report_of_two_devices)
 {
-    DesktopResult result;
+    DesktopScanResult result;
     result.is_scanning = true;
-    result.outcome = DesktopOutcome::Complete;
+    result.outcome = DesktopScanOutcome::Complete;
     result.ended_at = 1766700000;
     result.devices = { { "c8:2b:96:11:04:7e", "Mi Band 7", "5701", -63, true, { "0xfee0", "0x110e" } },
                        { "7a:10:c3:55:9e:02", "", "", -88, false, {} } };

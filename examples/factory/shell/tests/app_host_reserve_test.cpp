@@ -108,7 +108,7 @@ TEST(host_destroyed_with_an_app_open_destroys_the_app_before_its_buffers)
     };
     const AppDescription app = app_with_buffers();
     {
-        AppHost host{ stage, heap };
+        AppHost host{ stage, heap, NO_APPS };
         host.open(app);
     }
     s_script = Script();

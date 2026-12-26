@@ -201,7 +201,7 @@ public:
 
     LvglStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     AppDescription description = fixture_app("nosy");
     size_t lvgl_held = 0;       /* the most at once, of what LVGL took anew to close it */
 };

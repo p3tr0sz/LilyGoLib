@@ -49,7 +49,7 @@ TEST(canvas_on_a_declared_buffer_is_deleted_before_the_buffer_is_freed)
 {
     LvglStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     AppDescription app = fixture_app("canvas");
     app.create = create_canvas_app;
     app.buffers = &PICTURE;

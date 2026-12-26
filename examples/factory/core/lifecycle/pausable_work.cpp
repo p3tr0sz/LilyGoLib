@@ -4,16 +4,16 @@
  */
 #include "pausable_work.h"
 
-#include "wait_within.h"
+#include "core/time/steady_wait.h"
 
 bool PausableWork::pause(Patience patience)
 {
     std::unique_lock<std::mutex> lock(mutex_);
     is_paused_ = true;
     const auto is_idle = [this] { return running_ == nullptr; };
-    if (wait_within(patience.to_finish, idle_, lock, is_idle)) return true;
+    if (steady_wait(idle_, lock, patience.to_finish, is_idle)) return true;
     break_off_all();
-    if (wait_within(patience.to_break_off, idle_, lock, is_idle)) return true;
+    if (steady_wait(idle_, lock, patience.to_break_off, is_idle)) return true;
     is_paused_ = false;
     return false;
 }

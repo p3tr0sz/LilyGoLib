@@ -56,7 +56,7 @@ struct OldWatch {
 
     FakeStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
 };
 
 }   // namespace
