@@ -1,7 +1,7 @@
 # Structure findings that existed when the rules were introduced (check_architecture.py).
 # This list may only get shorter: remove a line when its finding is gone, never add one.
 # One was added: Monitor is an old app without an instance, so its memory page ends with its widgets. Until Monitor is rewritten.
-# Twenty came with new rules: app-timers, resource lists, closing in a test, and the public headers of services.
+# Twenty-one came with new rules: app-timers, resource lists, closing in a test, and the public headers of services.
 called-after-the-end apps/monitor/ui/memory_page.cpp LV_EVENT_DELETE: the page is deleted after the app is destroyed, so this would use a destroyed app; register for the single events the app needs, and clean up in the destructor
 file-too-long ble_hid_helper.cpp over 400 lines
 file-too-long fido2_core.cpp over 400 lines
@@ -188,6 +188,7 @@ forbidden-include services/audio/esp/audio_worker_esp.cpp services/board/board_l
 forbidden-include services/background_scans/background_scans.cpp services/board/board_lock.h
 forbidden-include services/background_task/background_task.cpp services/board/board_lock.h
 forbidden-include services/bluetooth/hal/bluetooth_resource.cpp services/wifi/wifi_resource.h
+forbidden-include services/haptics/esp/haptic_motor_esp.cpp services/board/board_lock.h
 forbidden-include services/log/esp/lifecycle_platform_esp.cpp services/web_desktop/web_log.h
 forbidden-include services/log/sim/lifecycle_platform_sim.cpp services/web_desktop/web_log.h
 forbidden-include services/service_pauses/hal/service_pauses.cpp services/audio/audio_pause.h

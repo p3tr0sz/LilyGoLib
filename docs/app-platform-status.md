@@ -434,6 +434,8 @@ With a real card: none yet.
   too. `web_hw_ota_end()` in `web_tools_hw2.cpp` calls `Update.end()`, which already sets the boot slot. An upload that nobody commits starts
   at the next restart, and flashing over USB then seems to do nothing. Fix: set the slot back after `Update.end()`, and set the new one
   in `web_hw_ota_commit()`.
+- Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
+  1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or
@@ -443,7 +445,8 @@ With a real card: none yet.
 - `httpd_stop()` ignores that its message was refused and then waits for ever. That needs all memory to be used up at that moment.
 - Structure check: `ui/`, the shell and services may include headers from `tests/` folders; `apps/<id>/description/` or `list/` would get the
   rules of `app_description` and `app_list`. Services that include inner headers of other services are refused now; the 14
-  places from before and a new one (`background_task.cpp` with `board_lock.h`, as 3 of the others) are in the exceptions.
+  places from before and two new ones (`background_task.cpp` and `haptic_motor_esp.cpp` with `board_lock.h`, as 3 of the others)
+  are in the exceptions.
 - On the watch, every wait for a `std::condition_variable` takes about 100 bytes of internal RAM for as long as it lasts, and
   the library does not look whether it got them: without any the watch restarts. Read in the library's machine code only.
 - `ui_kit/made.h` says that LVGL returns nullptr without memory; on the watch it restarts. BLE Scanner opens its sub-pages without
