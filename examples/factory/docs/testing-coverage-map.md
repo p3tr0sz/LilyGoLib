@@ -108,6 +108,16 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** that the two kinds come from internal RAM fit for DMA and from PSRAM, and a refusal and a closing
   with memory really used up.
 
+### Time, tasks and closing in time (`core/time/`, `services/background_task/`, `shell/closing_time.h`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** a timed wait with a time of day that jumps back and forward, woken
+  without cause, ended at the last moment; a clock that starts again at zero. A `BackgroundTask` stopped before its start, twice,
+  from its own work, by two threads, just as it ends, while it needs the board lock of the thread that stops it, and one that
+  does not hear the stop sign: it is left behind, its result is dropped, and it touches nothing of the app. All of it runs under
+  the thread sanitizer too. A closing of exactly 0.5 s is not logged, one of 501 ms is, with the app's name.
+- **Simulator (`web_api_test.mjs`):** the sample app is closed while its task works, also 20 times in a row.
+- **Only the watch:** that a task gets the stack size it asked for and its stack is free again after the closing; which apps
+  need longer than 0.5 s to close: `slow closing:` in `GET /api/logs`.
+
 ### The simulator's PSRAM and LVGL's memory in it (`services/memory/sim_psram*`, `sim_lvgl_memory.cpp`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the large piece and the small ones to the byte, blocks that are refused,
   grow in place, move or shrink, no bytes, no block, and everything free again after it is given back; tasks that take at

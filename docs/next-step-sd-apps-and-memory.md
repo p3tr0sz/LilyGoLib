@@ -107,6 +107,7 @@ lost its place in the saved order.
 struct AppContext {                              // what the shell gives the app when it opens
     const AppMemory &memory;                     // the buffers it declared
     AppCloser &closer;                           // to ask to be closed: closer.close()
+    const AppRegistry &installed;                // the apps of this watch: to show, not to open
 };
 
 struct AppDescription {
@@ -178,8 +179,6 @@ The build has no run-time type information, so the shell cannot ask an object wh
 buttons here replace today's, which nobody uses:
 
 ```cpp
-struct AppContext { const AppMemory &memory; AppCloser &closer; const AppRegistry &installed; };   // installed: to show, not to open
-
 enum class AppButton : uint8_t { Power, Boot };                 // nothing in the firmware reports a crown
 enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
 class ButtonHandler { public: virtual bool handle_button(AppButton button, ButtonPress press) = 0; … };
@@ -288,19 +287,14 @@ describes the part.
 
 | Missing | Until then |
 |---|---|
-| `core/time/` (6) | The clock is handed in as a function pointer, as in `apps/ble-scan/application/scanner.h`. A timed wait uses `wait_within()` of `core/lifecycle/wait_within.h` |
-| `core/app/app_code.h`, `core/app/typed_buffer.h` (6) | As `qr_code_app.cpp` leaves itself out of a build, and as `ble_scan_app.cpp` casts its buffers, with its `static_assert` |
-| `services/background_task/` (6) | An app that needs a task is not rewritten before this exists. `BackgroundWork` of `apps/sample/` is not to be copied: 2,048 bytes of stack on the watch, and it keeps the board lock while it waits |
 | `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). Only the Ultra has that function: an app with sub-pages for all boards is not rewritten before `SubPage` exists. Callbacks: see below the table. A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
 | `services/haptics/` (B3 in section 7 there) | Vibration stays an old app |
-| The log line for a closing over 0.5 s (2) | Nothing measures it |
-| `installed` in `AppContext`; button events, `services/display/`, ending the watch through the shell (9) | Help, Display Test and Power wait for their part |
+| Button events, `services/display/`, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
-| New checks in `check_architecture.py` (13) | The reviewer looks by hand: static state, `extern` resources, names, clocks, waits, threads, the closing test, and services that include inner headers of others |
 
 **Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
 `std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
@@ -314,18 +308,16 @@ without `application/` that has a large page gets one for this question, and its
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
-- BLE Scanner: the scan of the desktop is a static object in `web/ble_scan_routes.cpp`; it moves to `services/bluetooth_scan/`
-  together with change 6. The functions of that file are outside the namespace. The two static objects in
-  `infrastructure/this_watch.cpp` are no fault: they hold no state.
-- BLE Scanner: its clock, its cast buffers, its list with `extern` and its sub-pages are as the table says, and the sub-pages
-  are opened without `ui_made()`.
+- BLE Scanner: its list with `extern` and its sub-pages are as the table says, and the sub-pages are opened without
+  `ui_made()`.
 - BLE Scanner: its timer is not the last member of its screens. `controls_`, which has it, stands before `details_` in
   `ui/watch_screen.h` and `ui/board_screen.h`.
 - BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
 - `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and `slide_in()` in
   `ui/memory_page.cpp` ends its page with `LV_EVENT_DELETE`, which rule 5 of the closing specification forbids. It passes
   only because `tools/architecture_exceptions.txt` names it.
-- The sample app has no namespace, and does its work on a `std::thread` that waits with `wait_for()`.
+- The sample app: no test in `tests/lvgl/` closes it, only one in the simulator. It keeps its timer in a `std::unique_ptr` with a
+  deleter of its own, as the table says.
 
 ### Folders
 
@@ -358,7 +350,7 @@ description uses the same one: `apps/ble-scan/application/app_id.h`.
 
 File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only:
 
-- in `<id>_app.cpp` the `AppDescription` and what it is made of: `create()`, `ICON`, `CREATE`, `IS_AVAILABLE`, `BUFFERS`
+- in `<id>_app.cpp` the `AppDescription` and what it is made of: `create()`, `CODE`, `BUFFERS`
 - what `web_tools.cpp` names, such as `web_tool_ble_scan`
 - in `tests/no_screens.cpp` the stand-ins for functions of services, such as `bluetooth_scanner()`
 - in the other files of `tests/` each `TEST()` and its helpers, those in a namespace without a name
@@ -429,7 +421,9 @@ The C++ library is open to all.
   are in `core/` and `ui_kit/`; for those that do not exist yet see "Not built yet".
 - Time comes from a `Clock` (`core/time/clock.h`) that is handed in. `domain/` and `application/` never read a clock. A timed wait uses
   `steady_wait()`: `wait_for()` of this compiler jumps when the time of the watch is set.
-- A task is a `BackgroundTask` with a name and a stack size. A `std::thread` gets 2,048 bytes on the watch.
+- A task is a `BackgroundTask` (`services/background_task/background_task.h`) with a name and a stack size. A `std::thread` gets
+  2,048 bytes on the watch. Its work is an object that owns everything it uses: a task that does not end in time goes on after
+  the app is gone. An example is `apps/sample/application/sample_work.*`.
 - Objects in a declared buffer are made with `core/app/typed_buffer.h`, never by a cast.
 - Allocation can fail: handle it and show it. Exceptions do not cross a callback, a task or the contract.
 - `const` by default, `enum class`, no boolean parameter that changes what a function does, no macros for logic.
@@ -462,7 +456,8 @@ On 2026-12-26, 74 `.cpp` files are over 400 lines. The largest: `hal_interface.c
   fakes, so a test never sleeps and gives the same result each time.
 - A bug fix starts with a test that fails without the fix.
 - `tools/run_checks.sh` runs all unit tests with one command and fails if one fails. A new test file is picked up without
-  editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
+  editing a list, and runs under the thread sanitizer too if it includes `<thread>` or is called `…_threads_test.cpp`, or if its app
+  has a `BackgroundTask`; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
   The structure check refuses a `.cpp` in `core/`, `domain/`, `application/` or a service (outside its `esp/`, `sim/` and
   `hal/`) without a test: `<name>.cpp` needs a `<name>_test.cpp` in the `tests/` folder of its part or app.
 - What a unit test cannot cover (how a screen looks, real radios, a real card) is covered by the simulator tests or listed as
@@ -471,7 +466,10 @@ On 2026-12-26, 74 `.cpp` files are over 400 lines. The largest: `hal_interface.c
 ### Enforced by a check, not by memory
 
 `tools/check_architecture.py` fails on a forbidden include, an app including another app, a file over the limit,
-a hardware library outside `infrastructure/` and `services/`, or logic without a test. Today's violations go into a
+a hardware library outside `infrastructure/` and `services/`, or logic without a test. Of an app it also refuses a changeable
+static object, a task, an LVGL timer or a list of resources of its own, a clock in `domain/` or `application/`, a file outside the
+app's namespace, a folder that is not named as the id, and an app with a screen that no test closes
+(`tools/architecture_app_contract.py`); everywhere a timed wait that follows the time of day. Today's violations go into a
 list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
 one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app
 cannot be tested alone, it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
