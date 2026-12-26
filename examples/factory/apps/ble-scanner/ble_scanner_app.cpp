@@ -11,6 +11,7 @@
 #include "ui/screens.h"
 
 #include <lvgl.h>
+#include <type_traits>
 
 extern const AppDescription ble_scan_app;
 
@@ -33,6 +34,7 @@ static constexpr IsAvailable IS_AVAILABLE = never;
 static AppInstance create(const AppContext &context)
 {
     using namespace ble_scanner;
+    static_assert(std::is_trivially_copyable<FoundDevice>::value, "plain data only: it lies in memory of the shell");
     const ScannerMemory memory = { static_cast<FoundDevice *>(context.memory.buffer(0)),
                                    static_cast<FoundDevice *>(context.memory.buffer(1)) };
     const ScannerParts parts = { bluetooth_scanner(), options_until_restart(), milliseconds, memory };

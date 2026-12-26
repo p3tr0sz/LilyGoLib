@@ -105,10 +105,9 @@ private:
     ScanOptionsStore &store_;
     const Clock now_;
 
-    std::mutex mutex_;                  /* for these three */
+    std::mutex mutex_;                  /* for these two */
     DeviceList devices_;
     std::optional<End> end_;
-    bool has_news_ = false;
 
     FoundDevice *const copy_;
     ShownDevices shown_;

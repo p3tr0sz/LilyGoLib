@@ -137,8 +137,6 @@ void Scanner::fetch_devices()
         devices_.forget_old(now_());
         count = devices_.count();
         std::copy(devices_.begin(), devices_.end(), copy_);
-        has_changed_ |= has_news_;
-        has_news_ = false;
     }
     shown_ = shown_devices(copy_, count, options_.is_named_only ? Show::NamedOnly : Show::AllDevices);
 }
@@ -236,7 +234,6 @@ void Scanner::heard(const BluetoothReport &report) noexcept
     const FoundDevice device = heard_device(report, now_());
     std::lock_guard<std::mutex> lock(mutex_);
     devices_.hear(device);
-    has_news_ = true;
 }
 
 void Scanner::ended(ScanEnd how) noexcept
