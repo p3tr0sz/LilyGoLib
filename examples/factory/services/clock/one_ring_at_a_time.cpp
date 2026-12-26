@@ -7,7 +7,7 @@ std::optional<Ring> OneRingAtATime::tick()
     const uint64_t now_ms = clock_.now_ms();        /* also when nothing counts: see long_clock.h */
     if (!ring_) {
         begin_what_is_due();
-    } else if (now_ms - rings_since_ms_ >= ANSWER_WITHIN_MS) {
+    } else if (now_ms >= rings_until_ms_) {
         remember_unanswered();
         ring_.reset();
     }
@@ -18,7 +18,7 @@ void OneRingAtATime::begin_what_is_due()
 {
     if (countdown_.take_end()) {
         ring_ = Ring{ RingKind::Timer, 0, 0, countdown_.length_s() };
-        rings_since_ms_ = clock_.now_ms();
+        rings_until_ms_ = clock_.now_ms() + ANSWER_WITHIN_MS;
     } else if (const std::optional<RungAlarm> snoozed = snooze_.take_due()) {
         begin(*snoozed);
     } else if (const std::optional<RungAlarm> alarm = alarms_.take_due()) {
@@ -30,7 +30,7 @@ void OneRingAtATime::begin(const RungAlarm &alarm)
 {
     ring_ = Ring{ RingKind::Alarm, alarm.hour, alarm.minute, 0 };
     slot_ = alarm.slot;
-    rings_since_ms_ = clock_.now_ms();
+    rings_until_ms_ = clock_.now_ms() + ANSWER_WITHIN_MS;
 }
 
 bool OneRingAtATime::snooze()
@@ -62,10 +62,11 @@ void OneRingAtATime::unanswered_was_told()
 
 uint32_t OneRingAtATime::next_wake_ms()
 {
-    if (ring_) return 1;
     uint32_t next = 0;
     for (const uint32_t wake : { countdown_.next_wake_ms(), snooze_.next_wake_ms(), alarms_.next_wake_ms() }) {
         if (wake && (!next || wake < next)) next = wake;
     }
-    return next;
+    if (!ring_ || !next) return next;
+    const uint64_t now_ms = clock_.now_ms();        /* what comes next can only ring after this one */
+    return now_ms < rings_until_ms_ ? std::max(next, static_cast<uint32_t>(rings_until_ms_ - now_ms) + 1) : 1;
 }

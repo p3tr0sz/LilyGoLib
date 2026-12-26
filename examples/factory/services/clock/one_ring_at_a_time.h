@@ -34,7 +34,7 @@ private:
 
     std::optional<Ring> ring_;
     size_t slot_ = 0;                       /* of the alarm that rings */
-    uint64_t rings_since_ms_ = 0;
+    uint64_t rings_until_ms_ = 0;
 
     std::array<Ring, 4> unanswered_{};      /* oldest first */
     size_t unanswered_count_ = 0;

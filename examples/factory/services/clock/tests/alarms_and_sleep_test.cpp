@@ -76,7 +76,7 @@ TEST(clock_wakes_the_watch_for_what_comes_first)
     EXPECT_EQ(watch.ringing().next_wake_ms(), 60001u);
 }
 
-TEST(clock_does_not_sleep_over_what_is_due_already_or_rings)
+TEST(clock_does_not_sleep_over_what_is_due_already)
 {
     WatchWithAClock watch;
     watch.alarms().write(0, once(7, 1));
@@ -84,9 +84,27 @@ TEST(clock_does_not_sleep_over_what_is_due_already_or_rings)
     EXPECT_EQ(watch.ringing().next_wake_ms(), 1u);
     EXPECT_EQ(watch.ringing().next_wake_ms(), 1u);
     EXPECT_TRUE(watch.rings());                 /* asking when to wake up did not hide it */
-    EXPECT_EQ(watch.ringing().next_wake_ms(), 1u);
     watch.ringing().stop();
     EXPECT_EQ(watch.ringing().next_wake_ms(), 0u);
+}
+
+TEST(clock_lets_the_watch_sleep_while_it_rings_until_the_next_one_can_ring)
+{
+    WatchWithAClock watch;
+    watch.countdown().start(1);
+    EXPECT_TRUE(watch.rings_within(1000));
+    EXPECT_EQ(watch.ringing().next_wake_ms(), 0u);
+    watch.countdown().start(300);
+    EXPECT_EQ(watch.ringing().next_wake_ms(), 300001u);
+    watch.countdown().start(10);
+    EXPECT_EQ(watch.ringing().next_wake_ms(), 60001u);
+    watch.sleep(20 * 1000);                     /* it ended, and waits */
+    EXPECT_EQ(watch.ringing().next_wake_ms(), 40001u);
+    watch.sleep(40 * 1000 + 1);
+    EXPECT_EQ(watch.ringing().next_wake_ms(), 1u);
+    EXPECT_FALSE(watch.rings());
+    EXPECT_TRUE(watch.ringing().unanswered().has_value());
+    EXPECT_TRUE(watch.rings());
 }
 
 TEST(alarm_rings_when_somebody_asked_for_the_time_left_after_the_clock_was_set)

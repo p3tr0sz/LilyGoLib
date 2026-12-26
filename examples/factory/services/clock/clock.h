@@ -125,7 +125,8 @@ public:
     virtual std::optional<Ring> unanswered() const = 0;
     virtual void unanswered_was_told() = 0;
 
-    /* For light sleep: until something is due, 1 when it is already, 0 when nothing is. */
+    /* For light sleep: until something can ring, 1 when it can already, 0 when nothing is to come. What rings now does
+     * not count: a person who switches the display off meanwhile wants quiet. */
     virtual uint32_t next_wake_ms() = 0;
 
 protected:
