@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The screen of the watch in the simulator, which has no Bluetooth: the buttons answer, back leaves the Options page
-// before the app, and opening and closing it many times leaves nothing behind. macOS only (tools/simulator_faults.mjs).
+// before the app, opening and closing it many times leaves nothing behind, and the simulator quits with it open.
+// macOS only (tools/simulator_faults.mjs).
 // Not in run_checks.sh: needs a simulator.
 //
 //   node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port> [<folder for pictures>]
@@ -15,6 +16,7 @@ const ROUNDS_TO_SETTLE = 4;
 const STRETCHES = 3;
 const MAY_GROW_TASKS = 1;                              // macOS starts and ends a helper when it likes
 const SETTLED_MS = 1500;
+const QUITS_WITHIN_MS = 10000;
 const SCAN_BUTTON = [250, 204], OPTIONS_ROW = [250, 309];
 const CLEAR_BUTTON = [250, 353];                       // with the page scrolled to its end
 
@@ -132,6 +134,14 @@ async function opensAgainAtOnce(watch) {
   checks.check('opens again right after closing', await isOpen(watch, 'BLE Scanner'), await watch.openApp());
 }
 
+// The last one: the app is open, and the simulator quits as when its window is closed.
+async function quitsWithTheAppOpen({ sim }) {
+  const ended = new Promise((done) => sim.once('exit', (code, signal) => done(signal ?? code)));
+  sim.kill('SIGTERM');
+  const how = await Promise.race([ended, sleep(QUITS_WITHIN_MS).then(() => 'it still runs')]);
+  checks.check('quits cleanly with the app open', how === 0, how);
+}
+
 const faults = new SimulatorFaults();
 Object.assign(process.env, REMEMBER_STACKS);
 try {
@@ -141,6 +151,7 @@ try {
     await closesManyTimes(watch, faults);
     await opensAgainAtOnce(watch);
     watch.mustRun();
+    await quitsWithTheAppOpen(watch);
   });
 } finally {
   faults.end();

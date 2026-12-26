@@ -10,7 +10,8 @@
 BluetoothScanner &bluetooth_scanner()
 {
     static NoRadio radio;
-    static SharedScanner scanner(radio);
+    /* Never destroyed: an app that is open when the simulator quits is closed after the other objects are gone. */
+    static SharedScanner &scanner = *new SharedScanner(radio);
     return scanner;
 }
 
