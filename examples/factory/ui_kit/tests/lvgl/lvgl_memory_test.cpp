@@ -45,4 +45,25 @@ TEST(lvgl_gets_what_is_allowed_during_a_shortage_and_no_more)
     EXPECT_EQ(shortage.most_held(), 100u);
     lv_free(first);
 }
+
+TEST(lvgl_blocks_are_counted)
+{
+    ScriptedScreen::get();
+    const size_t before = lvgl_blocks();
+    void *block = lv_malloc(10);
+    block = lv_realloc(block, 1000);
+    block = lv_realloc(block, 20);
+    void *other = lv_realloc(nullptr, 8);
+    EXPECT_EQ(lvgl_blocks(), before + 2);
+    {
+        LvglShortage shortage;
+        EXPECT_TRUE(lv_malloc(8) == nullptr);
+        EXPECT_TRUE(lv_realloc(block, 1000) == nullptr);
+    }
+    EXPECT_EQ(lvgl_blocks(), before + 2);
+    lv_free(block);
+    lv_free(other);
+    lv_free(nullptr);
+    EXPECT_EQ(lvgl_blocks(), before);
+}
 #endif /* LVGL_HOST_TEST */

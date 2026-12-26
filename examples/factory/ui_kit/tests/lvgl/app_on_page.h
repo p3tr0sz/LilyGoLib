@@ -6,9 +6,11 @@
 #pragma once
 
 #include "core/app/app_instance.h"
+#include "lvgl_memory.h"
 #include "scripted_screen.h"
 #include "ui_kit/page.h"
 
+#include <stdio.h>
 #include <string>
 
 /* The first widget of this kind on `object`, which may be the one itself. */
@@ -70,17 +72,40 @@ private:
     std::unique_ptr<AppScreen> app_;
 };
 
+/* What an app may leave behind: widgets on the screen or on the layers above it, timers, and memory of LVGL. */
+struct LeftBehind {
+    uint32_t widgets, timers;
+    size_t blocks;
+
+    static LeftBehind now()
+    {
+        uint32_t timers = 0;
+        for (lv_timer_t *timer = lv_timer_get_next(nullptr); timer; timer = lv_timer_get_next(timer)) timers++;
+        return { lv_obj_get_child_count(lv_screen_active()) + lv_obj_get_child_count(lv_layer_top())
+                     + lv_obj_get_child_count(lv_layer_sys()), timers, lvgl_blocks() };
+    }
+};
+
 /* Opens and closes it 20 times, each time after `prepare`, and closes it twice. The address sanitizer sees every call
- * into a screen that is gone. */
+ * into a screen that is gone. Memory counts from the second round on: LVGL keeps some of the first. */
 template <typename Screen, typename Prepare> bool closes_properly(Prepare prepare)
 {
-    const uint32_t before = lv_obj_get_child_count(lv_screen_active());
+    ScriptedScreen::get();
+    LeftBehind before = LeftBehind::now();
     for (int round = 0; round < 20; round++) {
-        Screen screen;
-        prepare(screen);
-        screen.close();
-        screen.close();
-        if (lv_obj_get_child_count(lv_screen_active()) != before) return false;
+        {
+            Screen screen;
+            prepare(screen);
+            screen.close();
+            screen.close();
+        }
+        const LeftBehind after = LeftBehind::now();
+        if (round == 0) before.blocks = after.blocks;
+        if (after.widgets == before.widgets && after.timers == before.timers && after.blocks <= before.blocks) continue;
+        printf("       round %d left more: %u widgets, %u timers, %zu blocks; before %u, %u, %zu\n", round,
+               unsigned(after.widgets), unsigned(after.timers), after.blocks, unsigned(before.widgets),
+               unsigned(before.timers), before.blocks);
+        return false;
     }
     return true;
 }

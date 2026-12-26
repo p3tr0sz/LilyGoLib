@@ -11,6 +11,7 @@
 #include "ui_kit/tests/lvgl/lvgl_memory.h"
 
 #include <new>
+#include <stdio.h>
 
 namespace ble_scanner {
 
@@ -92,7 +93,10 @@ template <typename Screen, typename Prepare> bool closes_and_stops(Prepare prepa
  * simulator's LVGL 9.5: it ends the program itself instead of returning nullptr. */
 inline bool gives_up_without_a_scan(OpenScannerScreen::Create create)
 {
-    if (lv_version_minor() < 6) return true;
+    if (lv_version_minor() < 6) {
+        printf("       skipped with LVGL 9.%d: a build without memory\n", lv_version_minor());
+        return true;
+    }
     lv_obj_t *page = lv_obj_create((ScriptedScreen::get(), lv_screen_active()));
     FakeMemory memory;
     FakeBluetooth bluetooth;
