@@ -3,6 +3,8 @@
 
 #include "tools/host_test.h"
 
+using namespace ble_scanner;
+
 static std::string name_in_report(const std::string &name)
 {
     DesktopResult result;

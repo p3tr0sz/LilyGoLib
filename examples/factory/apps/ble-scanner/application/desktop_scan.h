@@ -8,6 +8,8 @@
 
 #include <mutex>
 
+namespace ble_scanner {
+
 /* Any task. */
 class DesktopScan {
 public:
@@ -29,3 +31,5 @@ private:
     int seconds_ = USUAL_S;
     DesktopResult result_;
 };
+
+}   // namespace ble_scanner

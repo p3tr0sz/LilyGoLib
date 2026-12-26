@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+using namespace ble_scanner;
+
 static BluetoothReport report_with(const std::vector<uint8_t> &data, BluetoothReport::Kind kind)
 {
     BluetoothReport report;

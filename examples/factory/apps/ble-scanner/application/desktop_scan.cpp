@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 bool DesktopScan::begin(int seconds)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -31,3 +33,5 @@ std::string DesktopScan::report() const
     std::lock_guard<std::mutex> lock(mutex_);
     return desktop_report(result_);
 }
+
+}   // namespace ble_scanner

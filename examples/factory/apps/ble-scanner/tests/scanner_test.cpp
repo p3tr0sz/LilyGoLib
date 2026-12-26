@@ -7,6 +7,8 @@
 
 #include "tools/host_test.h"
 
+using namespace ble_scanner;
+
 TEST(ble_scanner_scans_when_it_opens)
 {
     OpenScanner open;

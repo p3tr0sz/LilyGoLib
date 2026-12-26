@@ -7,6 +7,8 @@
 
 #include "tools/host_test.h"
 
+using namespace ble_scanner;
+
 static void turn_active_off(ScanOptions &options) { options.is_active = false; }
 static void turn_auto_refresh_off(ScanOptions &options) { options.is_auto_refresh = false; }
 static void turn_auto_refresh_on(ScanOptions &options) { options.is_auto_refresh = true; }

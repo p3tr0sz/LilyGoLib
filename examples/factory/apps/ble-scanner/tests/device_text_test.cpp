@@ -6,6 +6,8 @@
 
 #include <string>
 
+using namespace ble_scanner;
+
 static std::string kind_of(bool is_connectable, bool is_scannable, bool is_legacy)
 {
     FoundDevice device;

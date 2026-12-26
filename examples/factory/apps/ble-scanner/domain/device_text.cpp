@@ -3,6 +3,8 @@
 #include <inttypes.h>
 #include <cstdio>
 
+namespace ble_scanner {
+
 void write_address(const DeviceId &id, AddressText &text)
 {
     const auto &a = id.address;
@@ -53,3 +55,5 @@ RowTexts board_row(const FoundDevice &device, uint32_t now_ms)
     write_signal(device.rssi, row.signal);
     return row;
 }
+
+}   // namespace ble_scanner

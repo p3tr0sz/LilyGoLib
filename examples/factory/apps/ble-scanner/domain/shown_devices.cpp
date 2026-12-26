@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 static bool is_ours(const FoundDevice &device)
 {
     return device.name[0] == 'T' && device.name[1] == '-';
@@ -39,3 +41,5 @@ const FoundDevice *ShownDevices::find(const DeviceId &id) const
     const FoundDevice *const found = std::find_if(devices, end, [&](const FoundDevice &d) { return d.id == id; });
     return found == end ? nullptr : found;
 }
+
+}   // namespace ble_scanner

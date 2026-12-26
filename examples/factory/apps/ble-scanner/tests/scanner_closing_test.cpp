@@ -11,6 +11,8 @@
 #include <atomic>
 #include <thread>
 
+using namespace ble_scanner;
+
 /* Closes it, and then a device is heard and a scan ends: nobody may be told. */
 template <typename Prepare> static void expect_closes(Prepare prepare, ScanStart first = ScanStart::Started)
 {
@@ -36,7 +38,7 @@ TEST(ble_scanner_closes_when_it_was_never_opened)
     FakeMemory memory;
     FakeBluetooth bluetooth;
     FakeStore store;
-    { Scanner scanner(bluetooth, store, [] { return fake_now(); }, memory.get()); }
+    { Scanner scanner({ bluetooth, store, [] { return fake_now(); }, memory.get() }); }
     EXPECT_EQ(bluetooth.log, "");
 }
 
@@ -67,7 +69,7 @@ TEST(ble_scanner_opened_again_at_once_knows_nothing_of_the_last_time)
     open.bluetooth.hear(1, "Lamp");
     open.run(500);
     open.scanner.reset();
-    open.scanner = std::make_unique<Scanner>(open.bluetooth, open.store, [] { return fake_now(); }, open.memory.get());
+    open.scanner = std::make_unique<Scanner>(open.parts());
     open.scanner->open();
     open.run(500);
     EXPECT_EQ(open.scanner->shown().all_count, 0u);
@@ -135,7 +137,8 @@ TEST(ble_scanner_works_and_closes_while_the_bluetooth_task_reports)
     store.options = all_devices();
     for (int round = 0; round < 30; round++) {
         FakeMemory memory;
-        auto scanner = std::make_unique<Scanner>(bluetooth, store, [] { return uint32_t(1000); }, memory.get());
+        auto scanner = std::make_unique<Scanner>(
+            ScannerParts{ bluetooth, store, [] { return uint32_t(1000); }, memory.get() });
         scanner->open();
         for (int i = 0; i < 20; i++) {
             scanner->tick();

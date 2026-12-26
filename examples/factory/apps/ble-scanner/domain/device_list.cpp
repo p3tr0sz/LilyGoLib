@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 /* Heard longer ago, or at the same time and weaker. */
 static bool goes_before(const FoundDevice &a, const FoundDevice &b)
 {
@@ -31,3 +33,5 @@ void DeviceList::forget_old(uint32_t now_ms)
     });
     count_ = static_cast<size_t>(last - places_);
 }
+
+}   // namespace ble_scanner

@@ -6,6 +6,8 @@
 
 #include "found_device.h"
 
+namespace ble_scanner {
+
 enum class Show : uint8_t { AllDevices, NamedOnly };
 
 struct ShownDevices {
@@ -19,3 +21,5 @@ struct ShownDevices {
 
 /* Sorts and shortens `devices` itself, and points into it. */
 ShownDevices shown_devices(FoundDevice *devices, size_t count, Show show);
+
+}   // namespace ble_scanner

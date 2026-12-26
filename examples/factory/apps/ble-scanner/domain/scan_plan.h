@@ -6,6 +6,8 @@
 
 #include <cstdint>
 
+namespace ble_scanner {
+
 enum class ScanEvery : uint8_t { Seconds15, Seconds30, Seconds60 };
 
 uint32_t interval_ms(ScanEvery every);
@@ -32,3 +34,5 @@ private:
     bool has_next_ = false;
     uint32_t next_ms_ = 0;
 };
+
+}   // namespace ble_scanner

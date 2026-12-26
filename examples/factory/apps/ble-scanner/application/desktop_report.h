@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+namespace ble_scanner {
+
 struct DesktopDevice {
     std::string address;
     std::string name;                       /* as advertised: any bytes at all */
@@ -25,3 +27,5 @@ struct DesktopResult {
 /* May throw std::bad_alloc. A name that is not valid UTF-8 has U+FFFD in place of each wrong byte: a browser closes
  * the WebSocket on such a byte. */
 std::string desktop_report(const DesktopResult &result);
+
+}   // namespace ble_scanner

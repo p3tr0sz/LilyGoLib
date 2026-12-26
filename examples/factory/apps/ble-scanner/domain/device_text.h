@@ -6,6 +6,8 @@
 
 #include "found_device.h"
 
+namespace ble_scanner {
+
 typedef char AddressText[18];       /* "c8:2b:96:11:04:7e" */
 typedef char KindText[17];          /* "Conn Scan Legacy", "Beacon Ext" */
 typedef char SignalText[9];         /* "-52 dBm" */
@@ -25,3 +27,5 @@ struct RowTexts {
 
 RowTexts watch_row(const FoundDevice &device, uint32_t now_ms);     /* name or address; "Conn Legacy · 3s ago" */
 RowTexts board_row(const FoundDevice &device, uint32_t now_ms);     /* name; "c8:2b:96:11:04:7e  Conn Legacy  3s" */
+
+}   // namespace ble_scanner

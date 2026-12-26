@@ -6,6 +6,8 @@
 
 #include "apps/ble-scanner/domain/scan_plan.h"
 
+namespace ble_scanner {
+
 class ScanOptionsStore {
 public:
     virtual ScanOptions load() const = 0;       /* the defaults, if nothing was saved */
@@ -14,3 +16,5 @@ public:
 protected:
     ~ScanOptionsStore() = default;
 };
+
+}   // namespace ble_scanner

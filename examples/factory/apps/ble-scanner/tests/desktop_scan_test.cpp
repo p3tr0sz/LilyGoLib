@@ -6,6 +6,8 @@
 #include <atomic>
 #include <thread>
 
+using namespace ble_scanner;
+
 static DesktopDevice device(const char *address, int rssi)
 {
     return { address, "", "", rssi, false, {} };

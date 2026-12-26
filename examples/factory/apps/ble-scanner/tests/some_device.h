@@ -6,6 +6,8 @@
 
 #include "apps/ble-scanner/domain/found_device.h"
 
+namespace ble_scanner {
+
 inline FoundDevice some_device(uint8_t last_address_byte, const char *name = "", int8_t rssi = -50,
                                uint32_t heard_ms = 1000)
 {
@@ -17,3 +19,5 @@ inline FoundDevice some_device(uint8_t last_address_byte, const char *name = "",
     device.last_heard_ms = heard_ms;
     return device;
 }
+
+}   // namespace ble_scanner

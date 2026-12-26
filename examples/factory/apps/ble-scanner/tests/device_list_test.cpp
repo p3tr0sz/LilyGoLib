@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+using namespace ble_scanner;
+
 namespace {
 
 struct Heard {

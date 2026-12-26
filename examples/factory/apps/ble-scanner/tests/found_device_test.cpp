@@ -5,6 +5,8 @@
 
 #include <string>
 
+using namespace ble_scanner;
+
 static std::string name_from(std::string_view advertised)
 {
     FoundDevice device = some_device(1, "before");

@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+namespace ble_scanner {
+
 class FakeBluetooth final : public BluetoothScanner {
 public:
     ScanStart start(const BluetoothScanSettings &with, BluetoothScanListener &to) override
@@ -92,3 +94,5 @@ struct FakeMemory {
 
     ScannerMemory get() { return { heard.data(), shown.data() }; }
 };
+
+}   // namespace ble_scanner

@@ -9,6 +9,8 @@
 
 #include "found_device.h"
 
+namespace ble_scanner {
+
 class DeviceList {
 public:
     static constexpr size_t MOST = 48;
@@ -32,3 +34,5 @@ private:
     FoundDevice *const places_;
     size_t count_ = 0;
 };
+
+}   // namespace ble_scanner

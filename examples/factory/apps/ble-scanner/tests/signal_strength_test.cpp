@@ -3,6 +3,8 @@
 
 #include "tools/host_test.h"
 
+using namespace ble_scanner;
+
 TEST(ble_signal_has_four_strengths)
 {
     EXPECT_TRUE(strength_of(127) == SignalStrength::Strong);

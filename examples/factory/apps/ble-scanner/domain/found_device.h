@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <string_view>
 
+namespace ble_scanner {
+
 /* The same address of another type is another device. */
 struct DeviceId {
     std::array<uint8_t, 6> address = {};        /* in the order people write it */
@@ -53,3 +55,5 @@ struct FoundDevice {
     uint32_t times_heard = 0;
     uint32_t last_heard_ms = 0;
 };
+
+}   // namespace ble_scanner

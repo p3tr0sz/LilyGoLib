@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 static bool is_letter_or_digit(char c)
 {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
@@ -52,3 +54,5 @@ void FoundDevice::update(const FoundDevice &report)
     }
     if (!advertised_bytes) advertised_bytes = before.advertised_bytes;
 }
+
+}   // namespace ble_scanner

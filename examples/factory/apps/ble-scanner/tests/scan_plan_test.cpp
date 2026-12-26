@@ -3,6 +3,8 @@
 
 #include "tools/host_test.h"
 
+using namespace ble_scanner;
+
 TEST(ble_plan_has_no_scan_at_first_and_after_cancelling)
 {
     ScanPlan plan;

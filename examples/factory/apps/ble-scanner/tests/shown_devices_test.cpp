@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+using namespace ble_scanner;
+
 /* The last address bytes, in the order shown. */
 static std::string order_of(std::vector<FoundDevice> devices, Show show = Show::AllDevices)
 {

@@ -5,6 +5,8 @@
 
 #include <string>
 
+using namespace ble_scanner;
+
 static void expect_status(ScanStatus status, const char *text, Tone tone)
 {
     const StatusLine line = status_line(status, 5, 3);

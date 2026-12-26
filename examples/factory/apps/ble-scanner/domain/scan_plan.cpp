@@ -1,5 +1,7 @@
 #include "scan_plan.h"
 
+namespace ble_scanner {
+
 uint32_t interval_ms(ScanEvery every)
 {
     switch (every) {
@@ -26,3 +28,5 @@ uint32_t ScanPlan::seconds_left(uint32_t now_ms) const
     if (!has_next_ || is_due(now_ms)) return 0;
     return (next_ms_ - now_ms + 999) / 1000;
 }
+
+}   // namespace ble_scanner

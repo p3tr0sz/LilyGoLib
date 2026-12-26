@@ -6,6 +6,8 @@
 #include <inttypes.h>
 #include <cstdio>
 
+namespace ble_scanner {
+
 typedef DeviceDetails::Text Text;
 
 static const char *address_type_name(uint8_t type)
@@ -80,3 +82,5 @@ DeviceDetails details_of(const FoundDevice *device, uint32_t now_ms)
     write_advertisement_line(*device, details[Detail::Advertisement]);
     return details;
 }
+
+}   // namespace ble_scanner

@@ -4,13 +4,16 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 static constexpr uint32_t LATEST_END_MS = SCAN_MS + 3000;       /* then the end was lost, and nobody waits for it */
 static constexpr uint32_t SOON_MS = 1000;
 static constexpr uint32_t REDRAW_WHILE_SCANNING_MS = 2000;
 static constexpr uint32_t REDRAW_MS = 3000;
 
-Scanner::Scanner(BluetoothScanner &bluetooth, ScanOptionsStore &store, Clock now, const ScannerMemory &memory)
-    : bluetooth_(bluetooth), store_(store), now_(now), devices_(memory.heard), copy_(memory.shown), options_(store.load())
+Scanner::Scanner(const ScannerParts &parts)
+    : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), devices_(parts.memory.heard),
+      copy_(parts.memory.shown), options_(parts.store.load())
 {
     shown_.devices = copy_;
 }
@@ -157,6 +160,15 @@ void Scanner::list_drawn()
     list_drawn_ms_ = now_();
 }
 
+const char *Scanner::empty_list_text() const
+{
+    const bool is_named_only = options_.is_named_only;
+    if (!can_scan()) return "BLE scan is not available in this build.";
+    if (is_named_only && shown_.all_count && !shown_.named_count) return "Only unnamed devices hidden by filter.";
+    if (is_scanning_) return is_named_only ? "Scanning for named devices..." : "Scanning...";
+    return is_named_only ? "No named BLE devices found." : "No BLE devices found.";
+}
+
 const FoundDevice *Scanner::selected() const
 {
     return selected_ ? shown_.find(*selected_) : nullptr;
@@ -229,3 +241,5 @@ void Scanner::ended(ScanEnd how) noexcept
     std::lock_guard<std::mutex> lock(mutex_);
     end_ = End{ how, now };
 }
+
+}   // namespace ble_scanner

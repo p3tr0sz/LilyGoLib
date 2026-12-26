@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <string_view>
 
+namespace ble_scanner {
+
 static const char *const REPLACEMENT = "\xEF\xBF\xBD";
 
 /* Bytes of the character `text` starts with; 0: they are not valid UTF-8. The second byte rules out characters
@@ -76,3 +78,5 @@ std::string desktop_report(const DesktopResult &result)
     for (size_t i = 0; i < result.devices.size(); i++) json += (i ? "," : "") + device_json(result.devices[i]);
     return json + "]}";
 }
+
+}   // namespace ble_scanner

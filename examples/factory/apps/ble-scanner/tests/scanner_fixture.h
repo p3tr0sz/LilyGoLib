@@ -8,6 +8,8 @@
 
 #include <memory>
 
+namespace ble_scanner {
+
 struct OpenScanner {
     explicit OpenScanner(const ScanOptions &options = ScanOptions(), ScanStart first = ScanStart::Started,
                          bool is_built_in = true)
@@ -16,9 +18,11 @@ struct OpenScanner {
         store.options = options;
         bluetooth.result = first;
         bluetooth.is_built_in = is_built_in;
-        scanner = std::make_unique<Scanner>(bluetooth, store, [] { return fake_now(); }, memory.get());
+        scanner = std::make_unique<Scanner>(parts());
         scanner->open();
     }
+
+    ScannerParts parts() { return { bluetooth, store, [] { return fake_now(); }, memory.get() }; }
 
     /* A tick every 500 ms, as on the screen. */
     void run(uint32_t ms)
@@ -73,3 +77,5 @@ inline ScanOptions without_auto_refresh()
     options.is_auto_refresh = false;
     return options;
 }
+
+}   // namespace ble_scanner

@@ -18,7 +18,9 @@
 #include <mutex>
 #include <optional>
 
-/* Each has room for DeviceList::MOST devices, and outlives the Scanner. */
+namespace ble_scanner {
+
+/* Each has room for DeviceList::MOST devices. */
 struct ScannerMemory {
     static constexpr size_t BYTES = DeviceList::MOST * sizeof(FoundDevice);
 
@@ -28,11 +30,19 @@ struct ScannerMemory {
 
 typedef uint32_t (*Clock)();    /* milliseconds, from any task */
 
+/* What the app gets from outside. All of it outlives the Scanner. */
+struct ScannerParts {
+    BluetoothScanner &bluetooth;
+    ScanOptionsStore &store;
+    Clock now;
+    ScannerMemory memory;
+};
+
 class Scanner final : private BluetoothScanListener {
 public:
     static constexpr uint32_t TICK_MS = 500;
 
-    Scanner(BluetoothScanner &bluetooth, ScanOptionsStore &store, Clock now, const ScannerMemory &memory);
+    explicit Scanner(const ScannerParts &parts);
 
     /* Ends a running scan, from any state; nothing is heard any more. How long: BluetoothScanner::stop(). */
     ~Scanner();
@@ -62,6 +72,7 @@ public:
     /* Rows that move under a finger are hard to hit, so the list is drawn again only when this is true. */
     bool is_list_due() const;
     void list_drawn();
+    const char *empty_list_text() const;                        /* in place of the rows when none is shown */
 
     void select(const DeviceId &id) { selected_ = id; }
     const FoundDevice *selected() const;                        /* nullptr: none, or it is not shown */
@@ -113,3 +124,5 @@ private:
     bool is_list_wanted_ = false;
     uint32_t list_drawn_ms_ = 0;
 };
+
+}   // namespace ble_scanner

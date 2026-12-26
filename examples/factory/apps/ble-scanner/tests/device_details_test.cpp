@@ -7,6 +7,8 @@
 #include <cstdio>
 #include <string>
 
+using namespace ble_scanner;
+
 static std::string detail(const FoundDevice &device, Detail which)
 {
     return details_of(&device, 4000)[which];

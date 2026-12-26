@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+namespace ble_scanner {
+
 static_assert(FoundDevice::SERVICE_SIZE == BluetoothUuid::TEXT_SIZE, "holds every service as text");
 
 static void read_extras(const Advertisement &advertisement, FoundDevice &device)
@@ -30,3 +32,5 @@ FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms)
     else read_extras(advertisement, device);
     return device;
 }
+
+}   // namespace ble_scanner

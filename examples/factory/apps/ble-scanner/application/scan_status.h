@@ -8,6 +8,8 @@
 
 #include <cstddef>
 
+namespace ble_scanner {
+
 enum class ScanStatus : uint8_t {
     Scanning,
     Found,
@@ -45,3 +47,5 @@ void write_running(const ScanOptions &options, ScanLine &line);                 
 void write_retry(const ScanPlan &plan, uint32_t now_ms, ScanLine &line);                /* "Retry in 30s" */
 /* "Next scan in 30s", or without a next one "4s active scan" */
 void write_waiting(const ScanOptions &options, const ScanPlan &plan, uint32_t now_ms, ScanLine &line);
+
+}   // namespace ble_scanner

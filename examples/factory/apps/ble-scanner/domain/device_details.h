@@ -6,6 +6,8 @@
 
 #include "found_device.h"
 
+namespace ble_scanner {
+
 enum class Detail : uint8_t { Name, Address, Signal, Type, Seen, Service, MakerData, Advertisement };
 
 struct DeviceDetails {
@@ -20,3 +22,5 @@ struct DeviceDetails {
 
 /* nullptr: "--" everywhere. */
 DeviceDetails details_of(const FoundDevice *device, uint32_t now_ms);
+
+}   // namespace ble_scanner

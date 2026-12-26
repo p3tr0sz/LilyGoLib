@@ -3,6 +3,8 @@
 #include <inttypes.h>
 #include <cstdio>
 
+namespace ble_scanner {
+
 struct Words {
     const char *text;
     Tone tone;
@@ -70,3 +72,5 @@ void write_waiting(const ScanOptions &options, const ScanPlan &plan, uint32_t no
         snprintf(line, sizeof(line), "%" PRIu32 "s %s scan", SCAN_MS / 1000, mode_name(options));
     }
 }
+
+}   // namespace ble_scanner
