@@ -48,6 +48,7 @@ without_lvgl() {
     SOURCES=()
     add_existing "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp "${SIMULATED[@]/#/$ROOT/}"
     add_fakes "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp
+    add_existing "$ROOT/shell/tests/fake_board.cpp"     # board_has_...(), which its description may name
     if [ -f "$APP/tests/no_screens.cpp" ]; then        # the lists of resources that its description may name
         "$ROOT/tools/old_app_stubs.sh" > "$BUILD/resource_lists.cpp"
         SOURCES+=( "$BUILD/resource_lists.cpp" )
