@@ -124,9 +124,10 @@ full runs. See the `web-testing-gotchas` memory.
   an event callback, one of each per opening. About three minutes; it starts the simulator itself. `Mic` is left out by
   name, with the reason; any other app that does not open or close fails it. `web_api_test.mjs` does the same with the
   sample app, over 20 openings.
-- **Not found:** what is not LVGL's memory (`new`, `malloc()`; a style without a property), what stays behind after a
-  button or a sub-page of the app was used, and the screens of other boards (QR Code has another one there). On the
-  watch, `tools/soak_test.mjs`.
+- **Not found:** what is not LVGL's memory (`new`, `malloc()`; a style without a property), what an app makes only later
+  than about a second after it was opened, as it is closed again by then, what stays behind after a button or a sub-page
+  of the app was used, and the screens of other boards (QR Code has another one there). On the watch,
+  `tools/soak_test.mjs`.
 
 ### The log (`core/log/`, `GET /api/logs`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
