@@ -3,7 +3,7 @@
 The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new
 folders are "legacy": they may include anything of ours, but a hardware library is a finding.
 Wider than the table in two places: a service may include every header of another service, not only its public one, and
-infrastructure/ all of OLD_HARDWARE_LAYER, not only hal_interface.h.
+infrastructure/ hw_radio_log.h too, as all of OLD_HARDWARE_LAYER.
 """
 from collections import namedtuple
 from pathlib import Path, PurePosixPath

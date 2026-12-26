@@ -121,6 +121,14 @@ class ArchitectureRules(unittest.TestCase):
                          ["apps/other/ui/screen.h", "shell/app_host.h", "hal_interface.h"])
         self.assertEqual(len(self.refused("apps/qr/tests/code_test.cpp", *headers)), 3)
 
+    def test_tests_of_an_app_run_without_hardware(self):
+        for name in ("apps/qr/tests/code_test.cpp", "apps/qr/tests/lvgl/screen_test.cpp"):
+            with self.subTest(name):
+                self.assertEqual(self.refused(name, '"apps/qr/domain/code.h"', "<unistd.h>", "<WiFi.h>", '"hal_interface.h"',
+                                              "<LilyGoLog.h>", "<lvgl.h>", '"apps/qr/infrastructure/file.h"', '"apps/qr/web/routes.h"'),
+                                 ["WiFi.h", "hal_interface.h", "LilyGoLog.h", "lvgl.h", "apps/qr/infrastructure/file.h",
+                                  "apps/qr/web/routes.h"])
+
     def test_tests_of_an_app_may_play_a_service(self):
         for name in ("apps/qr/tests/code_test.cpp", "apps/qr/tests/no_screens.cpp", "apps/qr/tests/lvgl/screen_test.cpp"):
             with self.subTest(name):
