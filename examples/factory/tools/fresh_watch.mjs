@@ -94,6 +94,18 @@ class Watch {
     this.mustRun();                                    // or something else answered
   }
 
+  // What a desktop hears from now on: a list that grows by {t, d}, topic and data. The connection ends with the watch.
+  async hearEvents() {
+    const socket = new WebSocket(`${this.base.replace(/^http/, 'ws')}/api/events`, { headers: { cookie: this.#cookie } });
+    const heard = [];
+    socket.onmessage = ({ data }) => heard.push(JSON.parse(data));
+    await new Promise((done, failed) => {
+      socket.onopen = done;
+      socket.onerror = () => failed(new Error('/api/events does not open'));
+    });
+    return heard;
+  }
+
   openApp = async () => (await (await this.call('GET', '/api/_dev/resources')).json()).app;
   launch = (name) => this.call('POST', '/api/_dev/launch', { name });
   wake = () => this.call('POST', '/api/input', { type: 'button', name: 'wake' });
