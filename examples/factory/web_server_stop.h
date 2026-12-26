@@ -27,7 +27,9 @@ public:
     void add(int socket);
     void remove(int socket);        /* before close(): afterwards its number can belong to someone else */
 
-    /* Whoever waits for one of them goes on at once. One that opens later is shut down too, until allow(). */
+    /* Whoever waits for it goes on at once, and the server closes it. */
+    void shut_down(int socket);
+    /* Also those that open later, until allow(). */
     void shut_down_all();
     void allow();
 

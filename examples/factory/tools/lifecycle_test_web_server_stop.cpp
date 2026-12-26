@@ -187,6 +187,17 @@ TEST(connection_that_opens_while_the_server_stops_is_shut_down_at_once)
     EXPECT_FALSE(after_the_next_start.is_cut());
 }
 
+TEST(one_connection_is_shut_down_and_the_others_stay)
+{
+    OpenSockets sockets;
+    const Connection asleep, other;
+    sockets.add(asleep.watch());
+    sockets.add(other.watch());
+    sockets.shut_down(asleep.watch());
+    EXPECT_TRUE(asleep.is_cut());
+    EXPECT_FALSE(other.is_cut());
+}
+
 /* Its number may belong to a file by then. */
 TEST(socket_the_server_closed_is_left_alone)
 {
@@ -195,6 +206,7 @@ TEST(socket_the_server_closed_is_left_alone)
     sockets.add(open.watch());
     sockets.add(closed.watch());
     sockets.remove(closed.watch());
+    sockets.shut_down(closed.watch());
     sockets.shut_down_all();
     EXPECT_TRUE(open.is_cut());
     EXPECT_FALSE(closed.is_cut());
