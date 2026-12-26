@@ -33,6 +33,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "ui_kit/labels.h"
 #include "ui_kit/page.h"
 #include "ui_kit/theme.h"
+#include "ui_kit/toast.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
 #include <string>
@@ -347,8 +348,6 @@ lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *la
 /* An action pill that shows only an icon (LV_SYMBOL_OK, …), for verbs the icon
  * already says, such as confirming the wheels on a "Set" page. */
 lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb);
-/* A short message at the bottom of the screen that goes away by itself. */
-void ui_toast(const char *text);
 /* Scroll wheels for picking numbers: ui_push_wheel_page() pushes a page with an
  * empty row for the wheels (returned in *wheels_row); add a "Set" pill to the
  * returned content after the wheels. */

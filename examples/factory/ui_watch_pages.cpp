@@ -27,7 +27,6 @@
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-#define TOAST_MS                1400
 #define ACTION_PILL_H           82
 
 static void page_set_x(void *obj, int32_t x)
@@ -1335,40 +1334,6 @@ lv_obj_t *ui_create_card_level(lv_obj_t *card, const char *icon, const char *tit
     lv_obj_set_style_radius(row, 12, 0);
     lv_obj_add_event_cb(row, level_open_cb, LV_EVENT_CLICKED, title_label);
     return row;
-}
-
-/* ── Toast ── */
-
-static lv_obj_t *toast_obj = NULL;
-
-static void toast_delete_cb(lv_event_t *e)
-{
-    if (lv_event_get_target_obj(e) == toast_obj) toast_obj = NULL;
-}
-
-void ui_toast(const char *text)
-{
-    if (toast_obj) lv_obj_delete(toast_obj);
-
-    toast_obj = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(toast_obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(toast_obj, UI_COLOR_CARD_FOCUS, 0);
-    lv_obj_set_style_bg_opa(toast_obj, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(toast_obj, 0, 0);
-    lv_obj_set_style_radius(toast_obj, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_pad_hor(toast_obj, 28, 0);
-    lv_obj_set_style_pad_ver(toast_obj, 14, 0);
-    lv_obj_remove_flag(toast_obj, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_remove_flag(toast_obj, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(toast_obj, LV_ALIGN_BOTTOM_MID, 0, -24);
-    lv_obj_add_event_cb(toast_obj, toast_delete_cb, LV_EVENT_DELETE, NULL);
-
-    lv_obj_t *label = lv_label_create(toast_obj);
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_22, 0);
-    lv_obj_set_style_text_color(label, UI_COLOR_TEXT_PRIMARY, 0);
-
-    lv_obj_delete_delayed(toast_obj, TOAST_MS);
 }
 
 /* ── Hold to confirm ── */

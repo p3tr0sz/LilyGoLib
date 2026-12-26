@@ -26,7 +26,7 @@ build_lvgl() {      # <LVGL folder>
 }
 
 run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
-    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} )
+    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} "$ROOT/core/memory/memory_room.cpp" )
     for source in "$ROOT"/services/*/*.cpp; do
         if [ -f "$source" ]; then library+=( "$source" ); fi
     done
