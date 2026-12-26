@@ -8,6 +8,8 @@
 
 #include "tools/host_test.h"
 
+#include <utility>
+
 using namespace ble_scanner;
 
 namespace {
@@ -108,6 +110,23 @@ TEST(ble_watch_screen_opens_the_device_of_the_row_also_when_the_order_has_change
     EXPECT_EQ(watch.value("Name"), "Lamp");
     EXPECT_EQ(watch.value("Address"), "c8:2b:96:11:04:01  Public");
     EXPECT_EQ(watch.value("Type"), "Conn Legacy");
+}
+
+TEST(ble_watch_screen_opens_the_device_of_every_row)
+{
+    OpenWatch watch;
+    watch.bluetooth.hear(1, "Lamp", -40);
+    watch.bluetooth.hear(2, "Fan", -60);
+    watch.bluetooth.hear(3, "Lock", -80);
+    watch.finish_scan();
+    for (const auto &[name, address] : { std::pair("Fan", "c8:2b:96:11:04:02  Public"),
+                                         std::pair("Lock", "c8:2b:96:11:04:03  Public") }) {
+        watch.open_device(name);
+        EXPECT_EQ(watch.value("Name"), name);
+        EXPECT_EQ(watch.value("Address"), address);
+        ui_pop_page(watch.sub_page());
+        watch.run(50);
+    }
 }
 
 TEST(ble_watch_screen_keeps_the_page_of_a_device_up_to_date)
