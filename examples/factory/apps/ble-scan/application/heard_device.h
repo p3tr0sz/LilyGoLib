@@ -10,6 +10,6 @@
 namespace ble_scan {
 
 /* Runs on the Bluetooth task, so it is short and takes no memory. */
-FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms);
+FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms, Letters letters);
 
 }   // namespace ble_scan

@@ -40,6 +40,9 @@ void DeviceRows::draw(const Scanner &scanner)
         ui_create_card_signal_row(list_, LV_SYMBOL_BLUETOOTH, texts.title, texts.detail, texts.signal,
                                   color_of(strength_of(device.rssi)), tapped_cb, &rows_[i]);
     }
+    MoreText more;
+    write_more(shown, rows_.size(), more);
+    if (more[0]) create_note(list_, more);
 }
 
 void DeviceRows::tapped_cb(lv_event_t *event)

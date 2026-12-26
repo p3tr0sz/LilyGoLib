@@ -9,6 +9,7 @@
 #ifdef ARDUINO
 
 #include "../no_radio.h"
+#include "../scan_end.h"
 #include "../shared_scanner.h"
 
 #include <NimBLEDevice.h>
@@ -20,8 +21,10 @@
 #if CONFIG_BT_ENABLED && CONFIG_BT_NIMBLE_ROLE_OBSERVER
 
 #if defined(USING_NIMBLE_ARDUINO_HEADERS)
+#include <nimble/nimble/host/include/host/ble_hs.h>
 #include <nimble/porting/nimble/include/nimble/nimble_port.h>
 #else
+#include <host/ble_hs.h>
 #include <nimble/nimble_port.h>
 #endif
 
@@ -42,15 +45,21 @@ public:
     void onDiscovered(const NimBLEAdvertisedDevice *device) override { pass_on(*device, BluetoothReport::Kind::First); }
     void onResult(const NimBLEAdvertisedDevice *device) override { pass_on(*device, BluetoothReport::Kind::Complete); }
 
-    /* The reason says less than it seems: it is 0 also when the chip was reset in the middle of the scan. Another one
-     * mostly means that NimBLE gave the scan up for work of its own (BLE_HS_EPREEMPTED), with Bluetooth still on. */
+    /* NimBLE's state is asked right here, because it is another one a moment later (scan_end.h). */
     void onScanEnd(const NimBLEScanResults &, int reason) override
     {
+        const ScanEnd how = scan_end(reason, host_state());
         NimBLEDevice::getScan()->clearResults();    /* or it keeps them until the next scan */
-        if (events_) events_.load()->radio_ended(scan_, reason == 0 ? ScanEnd::Finished : ScanEnd::BluetoothLost);
+        if (events_) events_.load()->radio_ended(scan_, how);
     }
 
 private:
+    static HostState host_state()
+    {
+        if (!ble_hs_is_enabled()) return HostState::Stopping;
+        return ble_hs_synced() ? HostState::Working : HostState::Resetting;
+    }
+
     void pass_on(const NimBLEAdvertisedDevice &device, BluetoothReport::Kind kind)
     {
         if (!events_) return;

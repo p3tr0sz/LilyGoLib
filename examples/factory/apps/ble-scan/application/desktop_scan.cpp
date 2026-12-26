@@ -25,12 +25,18 @@ void DesktopScan::finish(std::vector<DesktopDevice> &&found, long long now)
     std::lock_guard<std::mutex> lock(mutex_);
     result_.devices.swap(found);
     result_.ended_at = now;
+    result_.outcome = DesktopOutcome::Complete;
     result_.is_scanning = false;
 }
 
-void DesktopScan::give_up()
+void DesktopScan::stop() { end_without_result(DesktopOutcome::Stopped); }
+
+void DesktopScan::fail() { end_without_result(DesktopOutcome::Failed); }
+
+void DesktopScan::end_without_result(DesktopOutcome outcome)
 {
     std::lock_guard<std::mutex> lock(mutex_);
+    result_.outcome = outcome;
     result_.is_scanning = false;
 }
 

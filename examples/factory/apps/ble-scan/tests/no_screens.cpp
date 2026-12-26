@@ -18,7 +18,7 @@ uint32_t milliseconds()
     return 0;
 }
 
-ScanOptionsStore &options_until_restart()
+ScanOptionsStore &saved_options()
 {
     abort();
 }

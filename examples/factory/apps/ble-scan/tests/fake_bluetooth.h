@@ -75,10 +75,15 @@ public:
 
 class FakeStore final : public ScanOptionsStore {
 public:
-    ScanOptions load() const override { return options; }
+    std::optional<ScanOptions> load() const override
+    {
+        if (!is_readable) return std::nullopt;
+        return options;
+    }
     void save(const ScanOptions &with) override { options = with; }
 
     ScanOptions options;
+    bool is_readable = true;
 };
 
 inline uint32_t &fake_now()

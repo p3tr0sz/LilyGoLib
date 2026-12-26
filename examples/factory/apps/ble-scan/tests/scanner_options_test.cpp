@@ -29,6 +29,21 @@ TEST(ble_options_are_kept_with_every_change)
     EXPECT_TRUE(open.store.options.every == ScanEvery::Seconds60);
 }
 
+/* One tapped switch would replace all the others with the defaults. */
+TEST(ble_options_that_could_not_be_read_are_not_saved_over)
+{
+    OpenScanner open;
+    scan_every_minute(open.store.options);
+    open.store.is_readable = false;
+    open.scanner = std::make_unique<Scanner>(open.parts());
+    open.scanner->open();
+    EXPECT_TRUE(open.scanner->options() == ScanOptions());
+    open.change(turn_active_off);
+    EXPECT_FALSE(open.scanner->options().is_active);
+    EXPECT_TRUE(open.store.options.is_active);
+    EXPECT_TRUE(open.store.options.every == ScanEvery::Seconds60);
+}
+
 TEST(ble_options_that_stay_the_same_change_nothing)
 {
     OpenScanner open;

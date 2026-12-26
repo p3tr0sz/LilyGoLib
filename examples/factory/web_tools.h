@@ -260,7 +260,12 @@ typedef struct {
     bool connectable;
     std::vector<std::string> services;
 } web_hw_ble_t;
-enum class WebScanEnd { Heard, Failed, Paused };        /* Paused: by an app on the watch, before it or in the middle */
+enum class WebScanEnd {
+    Heard,
+    TakenOver,      /* by an app on the watch that scans itself: `out` has what was heard until then */
+    Paused,         /* by an app on the watch, before it or in the middle */
+    Failed,
+};
 WebScanEnd web_hw_ble_scan(int seconds, std::vector<web_hw_ble_t> &out, bool active = true);
 
 /* ---------------------------------------------------------------- P5 hardware (web_tools_hw2.cpp) */

@@ -17,18 +17,19 @@ static std::string name_in_report(const std::string &name)
 
 TEST(ble_desktop_report_before_the_first_scan)
 {
-    EXPECT_EQ(desktop_report(DesktopResult()), "{\"scanning\":false,\"ts\":null,\"devices\":[]}");
+    EXPECT_EQ(desktop_report(DesktopResult()), "{\"scanning\":false,\"outcome\":null,\"ts\":null,\"devices\":[]}");
 }
 
 TEST(ble_desktop_report_of_two_devices)
 {
     DesktopResult result;
     result.is_scanning = true;
+    result.outcome = DesktopOutcome::Complete;
     result.ended_at = 1766700000;
     result.devices = { { "c8:2b:96:11:04:7e", "Mi Band 7", "5701", -63, true, { "0xfee0", "0x110e" } },
                        { "7a:10:c3:55:9e:02", "", "", -88, false, {} } };
     EXPECT_EQ(desktop_report(result),
-              "{\"scanning\":true,\"ts\":1766700000,\"devices\":["
+              "{\"scanning\":true,\"outcome\":\"complete\",\"ts\":1766700000,\"devices\":["
               "{\"addr\":\"c8:2b:96:11:04:7e\",\"name\":\"Mi Band 7\",\"rssi\":-63,\"connectable\":true,"
               "\"mfr\":\"5701\",\"services\":[\"0xfee0\",\"0x110e\"]},"
               "{\"addr\":\"7a:10:c3:55:9e:02\",\"name\":\"\",\"rssi\":-88,\"connectable\":false,"

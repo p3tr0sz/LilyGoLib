@@ -20,6 +20,7 @@ static Words words_for(ScanStatus status)
     case ScanStatus::BluetoothOff:    return { "Bluetooth is off.", Tone::Error };
     case ScanStatus::Unavailable:     return { "Scanner unavailable.", Tone::Error };
     case ScanStatus::FailedToStart:   return { "Scan failed to start.", Tone::Error };
+    case ScanStatus::Interrupted:     return { "Scan interrupted.", Tone::Error };
     case ScanStatus::SettingsUpdated: return { "Scan settings updated.", Tone::Quiet };
     case ScanStatus::IntervalUpdated: return { "Scan interval updated.", Tone::Quiet };
     case ScanStatus::AutoRefreshOn:   return { "Auto refresh on.", Tone::Quiet };

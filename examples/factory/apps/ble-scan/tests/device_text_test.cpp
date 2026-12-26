@@ -43,7 +43,7 @@ TEST(ble_text_of_a_row_on_the_watch)
     EXPECT_STREQ(row.title, "Mi Band 7");
     EXPECT_STREQ(row.detail, "Conn Legacy \xC2\xB7 3s ago");
     EXPECT_STREQ(row.signal, "-63 dBm");
-    device.set_name("");
+    device.set_name("", Letters::Latin);
     EXPECT_EQ(std::string(watch_row(device, 4000).title), "c8:2b:96:11:04:7e");
 }
 
@@ -55,13 +55,13 @@ TEST(ble_text_of_a_row_on_the_other_boards)
     EXPECT_STREQ(row.title, "Mi Band 7");
     EXPECT_STREQ(row.detail, "c8:2b:96:11:04:7e  Conn Scan Legacy  45s");
     EXPECT_STREQ(row.signal, "-128 dBm");
-    device.set_name("");
+    device.set_name("", Letters::Latin);
     EXPECT_EQ(std::string(board_row(device, 46000).title), "<unnamed>");
 }
 
 TEST(ble_text_of_a_row_holds_the_longest_name_and_time)
 {
-    const std::string name(FoundDevice::LONGEST_NAME, 'n');
+    const std::string name(LONGEST_NAME, 'n');
     FoundDevice device = some_device(1, name.c_str(), -50, 0);
     device.is_connectable = device.is_scannable = true;
     const RowTexts row = board_row(device, INT32_MAX);

@@ -4,24 +4,6 @@
 
 namespace ble_scan {
 
-static bool is_letter_or_digit(char c)
-{
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
-}
-
-static bool is_printable(char c)
-{
-    return c >= 0x20 && c <= 0x7E;
-}
-
-void FoundDevice::set_name(std::string_view advertised)
-{
-    name[0] = 0;
-    if (!std::all_of(advertised.begin(), advertised.end(), is_printable)) return;
-    if (std::none_of(advertised.begin(), advertised.end(), is_letter_or_digit)) return;
-    name[advertised.copy(name, LONGEST_NAME)] = 0;
-}
-
 void FoundDevice::set_maker_data(std::string_view advertised)
 {
     maker_data_size = static_cast<uint8_t>(std::min<size_t>(advertised.size(), UINT8_MAX));
@@ -32,7 +14,7 @@ void FoundDevice::update(const FoundDevice &report)
 {
     const FoundDevice before = *this;
     *this = report;
-    times_heard += before.times_heard;
+    scans_heard_in += before.scans_heard_in;
     is_connectable |= before.is_connectable;
     is_scannable |= before.is_scannable;
     if (!has_name()) std::copy(std::begin(before.name), std::end(before.name), name);

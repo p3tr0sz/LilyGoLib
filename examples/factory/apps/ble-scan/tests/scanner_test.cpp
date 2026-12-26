@@ -94,7 +94,19 @@ TEST(ble_scanner_shows_devices_while_it_scans)
     open.run(500);
     EXPECT_EQ(open.scanner->shown().count, 1u);
     EXPECT_STREQ(open.scanner->shown().devices[0].name, "Lamp");
-    EXPECT_EQ(open.scanner->shown().devices[0].times_heard, 1u);
+    EXPECT_EQ(open.scanner->shown().devices[0].scans_heard_in, 1u);
+}
+
+TEST(ble_scanner_counts_the_scans_that_heard_a_device)
+{
+    OpenScanner open;
+    for (int scan = 0; scan < 3; scan++) {
+        if (scan > 0) open.scanner->scan_now();
+        if (scan != 1) open.bluetooth.hear(1, "Lamp");
+        open.finish_scan();
+    }
+    EXPECT_EQ(open.scanner->shown().count, 1u);
+    EXPECT_EQ(open.scanner->shown().devices[0].scans_heard_in, 2u);
 }
 
 TEST(ble_scanner_hears_an_end_that_comes_before_start_returns)
@@ -127,6 +139,7 @@ TEST(ble_scanner_goes_on_when_the_end_never_comes)
     open.run(500);
     EXPECT_FALSE(open.scanner->is_scanning());
     EXPECT_FALSE(open.bluetooth.is_scanning());
+    EXPECT_EQ(open.status(), "Scan interrupted.");
     EXPECT_EQ(open.line(), "Next scan in 30s");
 }
 
@@ -174,15 +187,25 @@ TEST(ble_scanner_says_why_it_cannot_start)
     EXPECT_EQ(OpenScanner(ScanOptions(), ScanStart::BluetoothOff).line(), "");
 }
 
-TEST(ble_scanner_says_when_bluetooth_goes_away_during_a_scan)
+static void expect_an_early_end(ScanEnd how, const char *status)
 {
     OpenScanner open;
     open.bluetooth.hear(1, "Lamp");
-    open.bluetooth.end(ScanEnd::BluetoothLost);
+    open.bluetooth.end(how);
     open.run(500);
-    EXPECT_EQ(open.status(), "Bluetooth is off.");
+    EXPECT_EQ(open.status(), status);
     EXPECT_EQ(open.scanner->shown().count, 1u);
     EXPECT_EQ(open.line(), "Next scan in 30s");
+}
+
+TEST(ble_scanner_says_when_a_scan_is_interrupted_with_bluetooth_on)
+{
+    expect_an_early_end(ScanEnd::Interrupted, "Scan interrupted.");
+}
+
+TEST(ble_scanner_says_when_bluetooth_is_switched_off_during_a_scan)
+{
+    expect_an_early_end(ScanEnd::BluetoothOff, "Bluetooth is off.");
 }
 
 TEST(ble_scanner_works_while_the_clock_starts_again)

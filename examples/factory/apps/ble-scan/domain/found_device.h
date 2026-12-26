@@ -4,6 +4,8 @@
  */
 #pragma once
 
+#include "readable_name.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -23,15 +25,12 @@ struct DeviceId {
 };
 
 struct FoundDevice {
-    static constexpr size_t LONGEST_NAME = 63;
     static constexpr size_t MAKER_BYTES = 10;       /* what the app shows of the maker's data */
     static constexpr size_t SERVICE_SIZE = 37;      /* a long UUID as text, with the 0 at the end */
 
     bool has_name() const { return name[0] != 0; }
 
-    /* Leaves the name empty when a person could not read it: other bytes than printable ASCII, or no letter and no
-     * digit. Cut off after LONGEST_NAME. */
-    void set_name(std::string_view advertised);
+    void set_name(std::string_view advertised, Letters letters) { write_readable_name(advertised, letters, name); }
     void set_maker_data(std::string_view advertised);
 
     /* A newer report of the same device. What it does not say stays as it was. */
@@ -44,7 +43,7 @@ struct FoundDevice {
     bool is_connectable = false;
     bool is_scannable = false;
     bool is_legacy = true;                          /* false: Bluetooth 5 extended advertising */
-    char name[LONGEST_NAME + 1] = {};               /* "": none */
+    NameText name = {};                             /* "": none that a person could read */
     uint8_t maker_data_size = 0;                    /* as advertised, may be more than MAKER_BYTES; 0: none */
     std::array<uint8_t, MAKER_BYTES> maker_data = {};
     uint8_t service_count = 0;
@@ -52,7 +51,7 @@ struct FoundDevice {
     bool has_appearance = false;
     uint16_t appearance = 0;
     uint16_t advertised_bytes = 0;
-    uint32_t times_heard = 0;
+    uint32_t scans_heard_in = 0;                    /* since the device came into the list */
     uint32_t last_heard_ms = 0;
 };
 

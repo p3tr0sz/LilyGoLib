@@ -46,11 +46,13 @@ public:
         changed_.notify_all();
     }
 
-    /* false: Bluetooth was lost, the end never came, or the scan has to end. */
-    bool wait(milliseconds limit, const HasToEnd &has_to_end)
+    /* An end that never comes is a failure too. */
+    WaitedScan wait(milliseconds limit, const HasToEnd &has_to_end)
     {
-        return wait_unless_it_has_to_end(limit, has_to_end, [this](milliseconds step) { return has_ended_within(step); }) &&
-               how_ != ScanEnd::BluetoothLost;
+        const auto has_ended = [this](milliseconds step) { return has_ended_within(step); };
+        if (!wait_unless_it_has_to_end(limit, has_to_end, has_ended)) return WaitedScan::Failed;
+        if (how_ == ScanEnd::Finished) return WaitedScan::Complete;
+        return how_ == ScanEnd::TakenOver ? WaitedScan::TakenOver : WaitedScan::Failed;
     }
 
 private:
@@ -116,13 +118,13 @@ bool start_when_free(BluetoothScanner &scanner, const BluetoothScanSettings &set
 
 }   // namespace
 
-bool scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings, std::vector<StoredReport> &found,
-                   const ScanWaits &waits, const HasToEnd &has_to_end)
+WaitedScan scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings,
+                         std::vector<StoredReport> &found, const ScanWaits &waits, const HasToEnd &has_to_end)
 {
-    if (!has_room(found, settings.most_devices)) return false;
+    if (!has_room(found, settings.most_devices)) return WaitedScan::Failed;
     Collector collector(found);
-    if (!start_when_free(scanner, settings, collector, waits.for_the_scanner, has_to_end)) return false;
-    const bool has_ended = collector.wait(milliseconds(settings.duration_ms) + waits.past_the_end, has_to_end);
+    if (!start_when_free(scanner, settings, collector, waits.for_the_scanner, has_to_end)) return WaitedScan::Failed;
+    const WaitedScan end = collector.wait(milliseconds(settings.duration_ms) + waits.past_the_end, has_to_end);
     scanner.stop(collector);
-    return has_ended;
+    return end;
 }

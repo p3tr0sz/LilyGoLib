@@ -14,7 +14,7 @@ static void read_extras(const Advertisement &advertisement, FoundDevice &device)
     device.has_appearance = advertisement.find_appearance(device.appearance);
 }
 
-FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms)
+FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms, Letters letters)
 {
     const Advertisement advertisement(report.data, report.length);
     FoundDevice device;
@@ -25,10 +25,11 @@ FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms)
     device.is_legacy = report.is_legacy;
     device.advertised_bytes = report.advertised_bytes;
     device.last_heard_ms = now_ms;
-    device.set_name(advertisement.name());
+    device.set_name(advertisement.name(), letters);
     device.has_tx_power = advertisement.find_tx_power(device.tx_power);
-    /* Each advertisement is reported twice. It counts once, and is only complete the second time. */
-    if (report.kind == BluetoothReport::Kind::First) device.times_heard = 1;
+    /* A scan reports each device twice (bluetooth_scan.h). It counts once, and is only complete the second time. With more
+     * than 100 devices around, a scan can report one again, and it counts twice. */
+    if (report.kind == BluetoothReport::Kind::First) device.scans_heard_in = 1;
     else read_extras(advertisement, device);
     return device;
 }

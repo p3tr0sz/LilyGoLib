@@ -22,7 +22,7 @@ struct OpenScanner {
         scanner->open();
     }
 
-    ScannerParts parts() { return { bluetooth, store, [] { return fake_now(); }, memory.get() }; }
+    ScannerParts parts() { return { bluetooth, store, [] { return fake_now(); }, memory.get(), Letters::Latin }; }
 
     /* A tick every 500 ms, as on the screen. */
     void run(uint32_t ms)

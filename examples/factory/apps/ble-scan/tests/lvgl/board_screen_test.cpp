@@ -14,13 +14,20 @@ namespace {
 
 class OpenBoard : public OpenScannerScreen {
 public:
-    explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, scene) {}
+    explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, Letters::Ascii, scene) {}
 
     lv_obj_t *box() { return lv_obj_get_child(card("Nearby Devices"), -1); }
     lv_obj_t *card(const char *title) { return lv_obj_get_parent(text(title)); }
 
     /* The row of the list, not the lines about the selected device. */
     lv_obj_t *row_of(const char *name) { return lv_obj_get_parent(lv_obj_get_parent(find_text(box(), name))); }
+    /* The line above the list has this text and is not hidden. */
+    bool is_seen(const char *text)
+    {
+        lv_obj_t *line = lv_obj_get_child(card("Nearby Devices"), -2);
+        return !lv_obj_has_flag(line, LV_OBJ_FLAG_HIDDEN) && std::string(lv_label_get_text(line)) == text;
+    }
+
     bool is_marked(const char *name) { return lv_obj_get_style_border_width(row_of(name), LV_PART_MAIN) == 1; }
     std::string selected(const char *title)
     {
@@ -43,17 +50,27 @@ TEST(ble_board_screen_starts_with_a_scan)
     EXPECT_EQ(board.selected("Name"), "--");
 }
 
-TEST(ble_board_screen_starts_every_time_with_30_seconds)
+TEST(ble_board_screen_shows_and_uses_the_saved_options)
 {
     Scene scene;
     scene.options.every = ScanEvery::Seconds60;
     scene.options.is_active = false;
     OpenBoard board(scene);
-    EXPECT_TRUE(board.shows("4s passive scan / 30s period"));
-    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 1u);
+    EXPECT_TRUE(board.shows("4s passive scan / 60s period"));
+    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 2u);
     EXPECT_FALSE(lv_obj_has_state(board.control("Active Scan"), LV_STATE_CHECKED));
+}
+
+TEST(ble_board_screen_keeps_the_interval_that_was_picked)
+{
+    OpenBoard board;
     board.pick("Interval", 0);
     EXPECT_TRUE(board.shows("Scan interval updated."));
+    EXPECT_TRUE(board.store.options.every == ScanEvery::Seconds15);
+    board.close();
+    board.open_again();
+    EXPECT_TRUE(board.shows("4s active scan / 15s period"));
+    EXPECT_EQ(lv_dropdown_get_selected(board.control("Interval")), 0u);
 }
 
 TEST(ble_board_screen_counts_the_devices)
@@ -149,6 +166,16 @@ TEST(ble_board_screen_gives_the_focus_away_when_its_device_is_gone)
     EXPECT_EQ(board.selected("Name"), "--");
 }
 
+TEST(ble_board_screen_shows_names_in_the_letters_its_font_has)
+{
+    OpenBoard board;
+    board.bluetooth.hear(1, "K\xC3\xBC" "che", -40);
+    board.finish_scan();
+    EXPECT_TRUE(find_text(board.box(), "Kuche") != nullptr);
+    EXPECT_EQ(board.value("Strongest"), "Kuche  -40 dBm");
+    EXPECT_EQ(board.selected("Name"), "Kuche");
+}
+
 TEST(ble_board_screen_draws_24_rows)
 {
     OpenBoard board;
@@ -156,6 +183,20 @@ TEST(ble_board_screen_draws_24_rows)
     board.finish_scan();
     EXPECT_EQ(board.value("Shown"), "48");
     EXPECT_EQ(lv_obj_get_child_count(board.box()), 24u);
+    EXPECT_TRUE(board.is_seen("Only 24 of 48 named devices listed."));
+}
+
+TEST(ble_board_screen_says_how_many_are_listed_only_when_some_are_not)
+{
+    OpenBoard board;
+    for (int i = 0; i < 40; i++) board.bluetooth.hear(static_cast<uint8_t>(i), i < 24 ? "Lamp" : "");
+    board.finish_scan();
+    EXPECT_FALSE(board.is_seen(""));
+    board.turn("Named Only", false);
+    EXPECT_TRUE(board.is_seen("Only 24 of 40 devices listed."));
+    board.turn("Named Only", true);
+    EXPECT_FALSE(board.is_seen("Only 24 of 40 devices listed."));
+    EXPECT_FALSE(board.is_seen(""));
 }
 
 TEST(ble_board_screen_says_why_no_scan_runs)
@@ -167,6 +208,19 @@ TEST(ble_board_screen_says_why_no_scan_runs)
     EXPECT_TRUE(board.shows("No scan yet."));
     board.run(500);
     EXPECT_TRUE(board.shows("Next scan in 30s"));
+}
+
+TEST(ble_board_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
+{
+    OpenBoard board;
+    board.bluetooth.end(ScanEnd::Interrupted);
+    board.run(600);
+    EXPECT_TRUE(board.shows("Scan interrupted."));
+    EXPECT_FALSE(board.shows("Bluetooth is off."));
+    board.click(board.control("Scan"));
+    board.bluetooth.end(ScanEnd::BluetoothOff);
+    board.run(600);
+    EXPECT_TRUE(board.shows("Bluetooth is off."));
 }
 
 TEST(ble_board_screen_in_a_build_without_bluetooth)
@@ -191,7 +245,7 @@ TEST(ble_board_screen_closes_from_every_state)
         board.finish_scan();
         lv_group_focus_obj(board.row_of("Lamp"));
     }));
-    EXPECT_TRUE(closes_and_stops<OpenBoard>([](OpenBoard &board) { board.bluetooth.end(ScanEnd::BluetoothLost); }));
+    EXPECT_TRUE(closes_and_stops<OpenBoard>([](OpenBoard &board) { board.bluetooth.end(ScanEnd::Interrupted); }));
 }
 
 TEST(ble_board_screen_closes_when_it_was_not_built)

@@ -7,18 +7,18 @@
 
 #if FACTORY_WEB
 
+#include "../application/app_id.h"
 #include "../application/desktop_scan.h"
 #include "core/memory/memory_room.h"
 
 #include <new>
-#include <optional>
 #include <string.h>
 
 using ble_scan::DesktopDevice;
 using ble_scan::DesktopScan;
 
 /* Apps that need Bluetooth for themselves. */
-static const char *const BLUETOOTH_APPS[] = { "ble-scan", "ble-hid", NULL };
+static const char *const BLUETOOTH_APPS[] = { ble_scan::APP_ID, "ble-hid", NULL };
 
 /* More than 64 devices with long names and data take. */
 static constexpr size_t REPORT_ROOM = 64 * 1024;
@@ -30,11 +30,8 @@ static DesktopScan &desktop_scan()
     return scan;
 }
 
-/* Nothing: an app on the watch has paused the scans. */
-static std::optional<std::vector<DesktopDevice>> hear(int seconds)
+static std::vector<DesktopDevice> for_the_desktop(std::vector<web_hw_ble_t> &&heard)
 {
-    std::vector<web_hw_ble_t> heard;
-    if (web_hw_ble_scan(seconds, heard) == WebScanEnd::Paused) return std::nullopt;
     std::vector<DesktopDevice> found;
     found.reserve(heard.size());
     for (web_hw_ble_t &device : heard) {
@@ -54,20 +51,34 @@ static void publish_result()
     }
 }
 
-/* finish() or give_up() comes whatever happens, or the desktop could not scan again until the watch restarts. */
+static void scan_and_keep_result()
+{
+    std::vector<web_hw_ble_t> heard;
+    switch (web_hw_ble_scan(desktop_scan().seconds(), heard)) {
+    case WebScanEnd::Heard:
+        web_plat_log("[web] BLE scan: %u devices", (unsigned)heard.size());
+        desktop_scan().finish(for_the_desktop(std::move(heard)), tools_epoch());
+        return;
+    case WebScanEnd::TakenOver:         /* what it heard until then is no full result */
+    case WebScanEnd::Paused:
+        web_plat_log("[web] BLE scan: ended by an app on the watch");
+        desktop_scan().stop();
+        return;
+    case WebScanEnd::Failed:
+        break;
+    }
+    web_plat_log("[web] BLE scan: failed");
+    desktop_scan().fail();
+}
+
+/* Every way out ends the scan, or the desktop could not scan again until the watch restarts. */
 static void scan_job(void *)
 {
-    std::optional<std::vector<DesktopDevice>> found(std::in_place);
     try {
-        found = hear(desktop_scan().seconds());
+        scan_and_keep_result();
     } catch (const std::bad_alloc &) {
         web_plat_log("[web] BLE scan: no memory for the devices");
-    }
-    if (found) {
-        web_plat_log("[web] BLE scan: %u devices", (unsigned)found->size());
-        desktop_scan().finish(std::move(*found), tools_epoch());
-    } else {
-        desktop_scan().give_up();
+        desktop_scan().fail();
     }
     publish_result();
 }

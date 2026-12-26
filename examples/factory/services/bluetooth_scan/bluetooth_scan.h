@@ -41,14 +41,17 @@ enum class ScanStart : uint8_t {
 };
 
 enum class ScanEnd : uint8_t {
-    Finished,       /* also when the chip was reset: NimBLE does not tell */
+    Finished,       /* the time was up */
     TakenOver,      /* the open app scans now */
-    BluetoothLost,  /* the scan ended early; mostly NimBLE needed the chip, and Bluetooth is still on */
+    Interrupted,    /* early, with Bluetooth still on: NimBLE needed the chip, or the chip was reset */
+    BluetoothOff,   /* early: Bluetooth was switched off */
 };
 
+/* A device is reported once in a scan, as both kinds, however often it advertises: the chip remembers the last 100
+ * devices and passes each on only once. With more of them around it forgets some, and those are reported again. */
 struct BluetoothReport {
     enum class Kind : uint8_t {
-        First,      /* of a new advertisement; an answer may follow */
+        First,      /* heard; an answer may follow */
         Complete,   /* the same again, with the answer if one came */
     };
 

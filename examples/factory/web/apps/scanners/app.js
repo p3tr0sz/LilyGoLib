@@ -23,6 +23,20 @@ const KINDS = {
   },
 };
 
+// Why the last scan brought no result of its own (Bluetooth only). The list is still the one before.
+const NO_RESULT = {
+  failed: { status: 'Scan failed', text: 'The scan failed. Try again.' },
+  stopped: { status: 'Scan ended by an app on the watch', text: 'An app on the watch ended the scan. Try again when it is closed.' },
+};
+
+function statusText(d, count) {
+  const why = NO_RESULT[d?.outcome];
+  if (why) return count ? `${why.status} · showing ${count} from ${fmtTime(d.ts)}` : why.status;
+  return d?.ts ? `${count} found · ${fmtTime(d.ts)}` : '';
+}
+
+const notice = (text) => h('div', { class: 'empty notice' }, h('p', {}, text));
+
 export function mount(el, ctx) {
   const { api, events, caps } = ctx;
   const kinds = Object.entries(KINDS).filter(([, k]) => caps.includes(k.cap)).map(([id]) => id);
@@ -41,9 +55,11 @@ export function mount(el, ctx) {
     secs.hidden = cur !== 'ble';
     const k = KINDS[cur], d = data[cur];
     scanBtn.disabled = !!scanning[cur];
-    status.textContent = scanning[cur] ? 'Scanning…' : d?.ts ? `${(d[k.list] || []).length} found · ${fmtTime(d.ts)}` : '';
-    if (d?.error) { body.replaceChildren(h('div', { class: 'empty notice' }, h('p', {}, d.error))); return; }
+    status.textContent = scanning[cur] ? 'Scanning…' : statusText(d, (d?.[k.list] || []).length);
+    if (d?.error) { body.replaceChildren(notice(d.error)); return; }
     const items = [...(d?.[k.list] || [])].sort((a, b) => b.rssi - a.rssi);
+    const why = !scanning[cur] && NO_RESULT[d?.outcome];
+    if (!items.length && why) { body.replaceChildren(notice(why.text)); return; }
     if (!items.length) { body.replaceChildren(h('div', { class: 'empty' }, scanning[cur] || !d ? 'Scanning…' : 'Nothing found.')); return; }
     body.replaceChildren(h('table', { class: `tbl ${cur}-list` },
       h('thead', {}, h('tr', {}, k.head.map((t) => h('th', {}, t)))),

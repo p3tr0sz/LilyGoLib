@@ -16,7 +16,7 @@ namespace {
 
 class OpenWatch : public OpenScannerScreen {
 public:
-    explicit OpenWatch(const Scene &scene = Scene()) : OpenScannerScreen(create_watch_screen, scene) {}
+    explicit OpenWatch(const Scene &scene = Scene()) : OpenScannerScreen(create_watch_screen, Letters::Latin, scene) {}
 
     void open_options()
     {
@@ -84,6 +84,17 @@ TEST(ble_watch_screen_shows_unnamed_devices_by_their_address)
     EXPECT_EQ(watch.value("Name"), "<unnamed>");
 }
 
+TEST(ble_watch_screen_shows_accents_and_a_title_without_them)
+{
+    OpenWatch watch;
+    watch.bluetooth.hear(1, "K\xC3\xBC" "che \xF0\x9F\x8E\xA7");
+    watch.finish_scan();
+    EXPECT_TRUE(watch.shows("1 found, 1 named"));
+    watch.open_device("K\xC3\xBC" "che ?");
+    EXPECT_EQ(watch.value("Name"), "K\xC3\xBC" "che ?");
+    EXPECT_TRUE(watch.shows("Kuche ?"));
+}
+
 TEST(ble_watch_screen_shows_24_of_the_devices)
 {
     OpenWatch watch;
@@ -94,6 +105,20 @@ TEST(ble_watch_screen_shows_24_of_the_devices)
     EXPECT_TRUE(watch.shows("30 found, 30 named"));
     EXPECT_TRUE(watch.shows("Lamp 23"));
     EXPECT_FALSE(watch.shows("Lamp 24"));
+    EXPECT_TRUE(watch.shows("Only 24 of 30 named devices listed."));
+}
+
+TEST(ble_watch_screen_says_nothing_about_more_when_all_are_listed)
+{
+    OpenWatch watch;
+    for (int i = 0; i < 48; i++) watch.bluetooth.hear(static_cast<uint8_t>(i), i < 24 ? "Lamp" : "");
+    watch.finish_scan();
+    EXPECT_TRUE(watch.shows("48 found, 24 named"));
+    EXPECT_FALSE(watch.shows("Only 24 of 24 named devices listed."));
+    EXPECT_FALSE(watch.shows("Only 24 of 48 devices listed."));
+    watch.open_options();
+    watch.turn("Named only", false);
+    EXPECT_TRUE(watch.shows("Only 24 of 48 devices listed."));
 }
 
 TEST(ble_watch_screen_opens_the_device_of_the_row_also_when_the_order_has_changed)
@@ -138,9 +163,9 @@ TEST(ble_watch_screen_keeps_the_page_of_a_device_up_to_date)
     watch.finish_scan();
     watch.open_device("Lamp");
     EXPECT_EQ(watch.value("Signal"), "-40 dBm");
-    EXPECT_EQ(watch.value("Seen"), "1 adv  4s ago");
+    EXPECT_EQ(watch.value("Seen"), "1 scan, 4s ago");
     watch.run(2000);
-    EXPECT_EQ(watch.value("Seen"), "1 adv  6s ago");
+    EXPECT_EQ(watch.value("Seen"), "1 scan, 6s ago");
     watch.run(41000);
     EXPECT_EQ(watch.value("Name"), "--");
     EXPECT_EQ(watch.value("Signal"), "--");
@@ -253,6 +278,19 @@ TEST(ble_watch_screen_colours_the_status_and_the_signal)
     EXPECT_TRUE(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), lv_color_hex(0xFF6B35)));
 }
 
+TEST(ble_watch_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
+{
+    OpenWatch watch;
+    watch.bluetooth.end(ScanEnd::Interrupted);
+    watch.run(600);
+    EXPECT_TRUE(watch.shows("Scan interrupted."));
+    EXPECT_FALSE(watch.shows("Bluetooth is off."));
+    watch.click(watch.control("Scan"));
+    watch.bluetooth.end(ScanEnd::BluetoothOff);
+    watch.run(600);
+    EXPECT_TRUE(watch.shows("Bluetooth is off."));
+}
+
 TEST(ble_watch_screen_in_a_build_without_bluetooth)
 {
     Scene scene;
@@ -300,7 +338,7 @@ TEST(ble_watch_screen_closes_after_an_error)
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::Failed>>([](OpenWatch &) {}));
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::BluetoothOff>>([](OpenWatch &watch) { watch.run(1000); }));
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::NotInThisBuild>>([](OpenWatch &) {}));
-    EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) { watch.bluetooth.end(ScanEnd::BluetoothLost); }));
+    EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) { watch.bluetooth.end(ScanEnd::Interrupted); }));
 }
 
 TEST(ble_watch_screen_closes_when_it_was_not_built)
@@ -309,7 +347,7 @@ TEST(ble_watch_screen_closes_when_it_was_not_built)
     FakeMemory memory;
     FakeBluetooth bluetooth;
     FakeStore store;
-    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get() }).reset();
+    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get(), Letters::Latin }).reset();
     EXPECT_EQ(bluetooth.log, "");
     EXPECT_TRUE(gives_up_without_a_scan(create_watch_screen));
 }

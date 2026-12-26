@@ -193,13 +193,15 @@ TEST(shared_scanner_still_tells_the_background_when_the_app_then_fails_to_start)
     EXPECT_EQ(bench.background.log, "taken over ");
 }
 
-TEST(shared_scanner_tells_that_bluetooth_was_lost)
+TEST(shared_scanner_tells_how_a_scan_ended_early)
 {
     Bench bench;
     bench.start_app();
-    bench.radio.end(ScanEnd::BluetoothLost);
-    EXPECT_EQ(bench.app.log, "lost ");
+    bench.radio.end(ScanEnd::Interrupted);
+    EXPECT_EQ(bench.app.log, "interrupted ");
     EXPECT_TRUE(bench.start_app() == ScanStart::Started);
+    bench.radio.end(ScanEnd::BluetoothOff);
+    EXPECT_EQ(bench.app.log, "interrupted bluetooth off ");
 }
 
 TEST(shared_scanner_without_a_radio_never_touches_it)

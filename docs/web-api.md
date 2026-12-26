@@ -242,7 +242,7 @@ A scan runs in the background (the watch's server answers one request at a time,
 | `POST /api/wifi/scan` | paired | → `202 {ok}`. A scan takes about 3–6 s; the watch stays on its network. A scan already running is joined. `503 busy` with `app` while the open app has paused the background scans, as WiFi and WiFi Analyzer do; that also ends a running scan, and the last result stays. The same holds for `POST /api/ble/scan`, `GET /api/net/channels`, `POST /api/deauthflood/scan` and `POST /api/wardrive/scan`; Sentinel leaves out its scans |
 | `GET /api/wifi/scan` | paired | `{scanning, ts, networks: [{ssid, bssid, rssi, channel, auth}]}`: the last result, strongest first, `ts` `null` before the first scan. `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa/wpa2`, `wpa2-ent`, `wpa3`, `wpa2/wpa3` or `other` |
 | `POST /api/ble/scan` | paired | `{seconds?}` 1–15, default 5 → `202 {ok}`. `503 busy` with `app` while the watch's BLE Scan or BLE HID app is open, or an app that has paused the background scans |
-| `GET /api/ble/scan` | paired | `{scanning, ts, devices: [{addr, name, rssi, connectable, mfr, services}]}`, strongest first. `name` and `mfr` (manufacturer data, hex) may be `""`; `services` is a list of UUIDs. `503 busy` when the watch has no memory for the answer |
+| `GET /api/ble/scan` | paired | `{scanning, outcome, ts, devices: [{addr, name, rssi, connectable, mfr, services}]}`: the last complete scan, strongest first, `ts` `null` before it. `outcome` is how the last scan ended: `complete` (`devices` may be empty: nothing was heard), `failed` (it could not start, was interrupted, or the watch had no memory), `stopped` (by an app on the watch), or `null` before the first end. After `failed` and `stopped`, `ts` and `devices` are still those of the scan before. `name` and `mfr` (manufacturer data, hex) may be `""`; `services` is a list of UUIDs. `503 busy` when the watch has no memory for the answer |
 
 When a scan ends, `wifi.scan` or `ble.scan` carries the same object as the `GET`. Without memory for it, `ble.scan` is left out: a client that waits for it asks with `GET`.
 
@@ -588,6 +588,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `GET /api/_dev/input` | the last `/api/input` body |
 | `POST /api/_dev/theme` | `{preset}` 0–7: switch the watch's colour preset |
 | `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
+| `POST /api/_dev/ble-scan` | `{outcome, empty?}`: how the desktop's next Bluetooth scan ends, `complete`, `failed` or `stopped`; `empty:true` lets a complete one hear nothing (mock only) |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |

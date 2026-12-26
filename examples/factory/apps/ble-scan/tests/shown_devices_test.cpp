@@ -18,6 +18,29 @@ static std::string order_of(std::vector<FoundDevice> devices, Show show = Show::
     return order;
 }
 
+static std::string more_of(size_t count, Show show, size_t rows, size_t unnamed = 0)
+{
+    std::vector<FoundDevice> devices;
+    for (size_t i = 0; i < count; i++) devices.push_back(some_device(static_cast<uint8_t>(i), i < unnamed ? "" : "Lamp"));
+    MoreText text = "before";
+    write_more(shown_devices(devices.data(), devices.size(), show), rows, text);
+    return text;
+}
+
+TEST(ble_more_devices_than_rows_are_told_with_their_number)
+{
+    EXPECT_EQ(more_of(0, Show::AllDevices, 24), "");
+    EXPECT_EQ(more_of(24, Show::AllDevices, 24), "");
+    EXPECT_EQ(more_of(25, Show::AllDevices, 24), "Only 24 of 25 devices listed.");
+    EXPECT_EQ(more_of(48, Show::AllDevices, 24, 30), "Only 24 of 48 devices listed.");
+}
+
+TEST(ble_more_devices_are_only_those_the_filter_lets_through)
+{
+    EXPECT_EQ(more_of(48, Show::NamedOnly, 24, 24), "");            /* 24 without a name, 24 with one */
+    EXPECT_EQ(more_of(48, Show::NamedOnly, 24, 23), "Only 24 of 25 named devices listed.");
+}
+
 TEST(ble_shown_devices_can_be_none)
 {
     const ShownDevices shown = shown_devices(nullptr, 0, Show::NamedOnly);

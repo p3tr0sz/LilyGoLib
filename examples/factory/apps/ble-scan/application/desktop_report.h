@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -18,10 +19,18 @@ struct DesktopDevice {
     std::vector<std::string> services;
 };
 
+enum class DesktopOutcome : uint8_t {
+    None,           /* no scan has ended yet */
+    Complete,       /* the result is its own, maybe without a device */
+    Stopped,        /* by an app on the watch */
+    Failed,
+};
+
 struct DesktopResult {
     bool is_scanning = false;
-    long long ended_at = 0;                 /* UTC seconds; 0: there was no scan yet */
-    std::vector<DesktopDevice> devices;     /* of the last scan that ended */
+    DesktopOutcome outcome = DesktopOutcome::None;      /* of the last scan that ended */
+    long long ended_at = 0;                 /* the last complete scan, UTC seconds; 0: there was none yet */
+    std::vector<DesktopDevice> devices;     /* the last complete scan's */
 };
 
 /* May throw std::bad_alloc. A name that is not valid UTF-8 has U+FFFD in place of each wrong byte: a browser closes

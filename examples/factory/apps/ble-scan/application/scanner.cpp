@@ -12,8 +12,9 @@ static constexpr uint32_t REDRAW_WHILE_SCANNING_MS = 2000;
 static constexpr uint32_t REDRAW_MS = 3000;
 
 Scanner::Scanner(const ScannerParts &parts)
-    : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), devices_(parts.memory.heard),
-      copy_(parts.memory.shown), options_(parts.store.load())
+    : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), letters_(parts.letters),
+      devices_(parts.memory.heard), copy_(parts.memory.shown), saved_(parts.store.load()),
+      options_(saved_.value_or(ScanOptions()))
 {
     shown_.devices = copy_;
 }
@@ -102,13 +103,13 @@ void Scanner::tick()
     if (!is_scanning_) write_waiting(options_, plan_, now_(), scan_line_);
 }
 
-/* Also of a scan whose end never came. */
+/* Also of a scan whose end never came: nobody knows what it missed. */
 std::optional<Scanner::End> Scanner::end_of_scan()
 {
     const std::optional<End> end = take_end();
     if (end || now_() - started_ms_ <= LATEST_END_MS) return end;
     bluetooth_.stop(*this);
-    return End{ ScanEnd::Finished, now_() };
+    return End{ ScanEnd::Interrupted, now_() };
 }
 
 std::optional<Scanner::End> Scanner::take_end()
@@ -124,7 +125,8 @@ void Scanner::finish(const End &end)
     is_scanning_ = false;
     has_changed_ = true;
     scan_again_in(end.at_ms, interval_ms(options_.every));
-    if (end.how == ScanEnd::BluetoothLost) show_status(ScanStatus::BluetoothOff);
+    if (end.how == ScanEnd::BluetoothOff) show_status(ScanStatus::BluetoothOff);
+    else if (end.how == ScanEnd::Interrupted) show_status(ScanStatus::Interrupted);
     else if (shown_.count) show_status(ScanStatus::Found);
     else show_status(shown_.all_count ? ScanStatus::OnlyUnnamed : ScanStatus::NoDevices);
 }
@@ -190,7 +192,7 @@ void Scanner::change_options(const ScanOptions &wanted)
     if (!can_scan()) return;
     const ScanOptions before = options_;
     options_ = wanted;
-    store_.save(options_);
+    if (saved_) store_.save(options_);
     if (wanted.is_active != before.is_active) mode_changed();
     if (wanted.is_auto_refresh != before.is_auto_refresh) auto_refresh_changed();
     if (wanted.is_named_only != before.is_named_only) filter_changed();
@@ -231,7 +233,7 @@ void Scanner::interval_changed()
 
 void Scanner::heard(const BluetoothReport &report) noexcept
 {
-    const FoundDevice device = heard_device(report, now_());
+    const FoundDevice device = heard_device(report, now_(), letters_);
     std::lock_guard<std::mutex> lock(mutex_);
     devices_.hear(device);
 }

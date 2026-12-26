@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fetchWithin, NoAnswer } from './fetch_within.mjs';
 import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
 import { addressFrom } from './watch_address.mjs';
+import { testBluetoothScanEnds } from './web_ui_test_ble_scan.mjs';
 import { testPauses } from './web_ui_test_pauses.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
@@ -640,6 +641,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
       check('Bluetooth devices are listed', await waitFor('document.querySelectorAll(".ble-list .scan-row").length >= 3', 6000));
       const rssi = await js(`return [...document.querySelectorAll('.ble-list .scan-row .sig')].map((s) => parseInt(s.textContent.match(/-\\d+/)[0]));`);
       check('strongest first', rssi.every((v, i) => !i || v <= rssi[i - 1]), rssi);
+      await testBluetoothScanEnds({ call, check, click, js, waitFor, shot });
     }
     await shot('16-scanners');
   }

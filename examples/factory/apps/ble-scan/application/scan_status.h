@@ -18,6 +18,7 @@ enum class ScanStatus : uint8_t {
     BluetoothOff,
     Unavailable,
     FailedToStart,
+    Interrupted,            /* ended early, with Bluetooth still on */
     SettingsUpdated,
     IntervalUpdated,
     AutoRefreshOn,

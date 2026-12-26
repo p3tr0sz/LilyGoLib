@@ -18,6 +18,12 @@ struct ScanOptions {
     bool is_named_only = true;
     bool is_auto_refresh = true;
     ScanEvery every = ScanEvery::Seconds30;
+
+    bool operator==(const ScanOptions &other) const
+    {
+        return is_active == other.is_active && is_named_only == other.is_named_only
+               && is_auto_refresh == other.is_auto_refresh && every == other.every;
+    }
 };
 
 /* The clock may start again at 0, every 49 days. */
