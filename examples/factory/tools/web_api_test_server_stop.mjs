@@ -20,9 +20,9 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
     // The simulator, unlike the watch, takes requests while it waits for another one, and closes their connections.
     count: async (text) => { try { return (await watch.lines()).filter((line) => line === text).length; } catch { return 0; } },
   };
-  watch.linkWentDownAndUp = async () => {
+  watch.linkWentDownAndUp = async (how = {}) => {
     const before = await watch.count('[web] network link up');
-    await call('POST', '/api/_dev/network', { down_ms: DOWN_MS });
+    await call('POST', '/api/_dev/network', { down_ms: DOWN_MS, ...how });
     for (const end = Date.now() + 10000; Date.now() < end; await pause(100)) {
       if (await watch.reachable() && await watch.count('[web] network link up') > before) return true;
     }
@@ -36,7 +36,7 @@ export async function testServerStop({ base, cookie, call, check, folder }) {
   };
 
   await call('PUT', url(watch.big), Buffer.alloc(FILE_BYTES, 'x'), { raw: true });
-  for (const test of [testDownload, testStalledDownload, testUploads, testJobsForTheUiThread, testBusyRequest, testFirmwareUpdate]) {
+  for (const test of [testDownload, testStalledDownload, testUploads, testJobsForTheUiThread, testBusyRequest, testBusyRequestNobodyAsks, testFirmwareUpdate]) {
     await test(watch);
     if (await watch.reachable()) continue;
     check('the simulator still answers', false, `after ${test.name}`);
@@ -128,6 +128,22 @@ async function testBusyRequest({ check, open, reachable, linkStaysUp, linkWentDo
   check('...its own connection was cut', (await slow.ended).status === 'cut');
   await pause(2500);
   check('...its late end changes nothing: the next time the link goes down', await linkWentDownAndUp());
+}
+
+// Wi-Fi stops because nobody wants it any more, and nobody can refuse that.
+async function testBusyRequestNobodyAsks({ check, open, count, linkWentDownAndUp }) {
+  const RUNS_ON = '[web] the server runs on without a network: The web desktop is busy. Try again.', BUSY_MS = 5000;
+  const body = JSON.stringify({ ms: BUSY_MS }), start = Date.now(), before = await count(RUNS_ON);
+  const slow = open('POST', '/api/_dev/slow', { 'content-type': 'application/json', 'content-length': body.length });
+  slow.write(body);
+  slow.end();
+  await pause(100);
+  const isBack = await linkWentDownAndUp({ unasked: true }), took = Date.now() - start;
+  check('a link that must go down does not wait for a request that does not end', isBack && took < BUSY_MS - 1000, { isBack, took });
+  check('...the log says that the server runs on', await count(RUNS_ON) === before + 1);
+  await slow.ended;
+  await pause(BUSY_MS - (Date.now() - start) + 100);
+  check('...and the next time the link goes down as always', await linkWentDownAndUp());
 }
 
 async function testFirmwareUpdate({ check, open, linkStaysUp, linkWentDownAndUp }) {
