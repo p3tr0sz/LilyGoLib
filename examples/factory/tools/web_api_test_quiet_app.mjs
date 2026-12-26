@@ -37,6 +37,9 @@ export async function testQuietApp({ base, cookie, call, check, waitFor, folder 
   await testLists(watch);
   await testScansAndAudio(watch);
   await testBluetoothScan(watch);
+  await testScansWhileItOpens(watch);
+  await testDeauthFloodScan(watch);
+  await testWardriveScan(watch);
   await testDesktopDuringDownload(watch);
   await testWifi(watch);
   await testEverythingWithBluetooth(watch);
@@ -77,6 +80,8 @@ const linkOf = (s) => s?.gates?.['Web desktop link'];
 const isAllBack = (s) => s?.paused.length === 0 && s.held.length === 0 && ['Bluetooth', 'Microphone', 'Speaker'].every((part) => s.holders[part] === 0) &&
   Object.values(s.gates).every((gate) => gate.running && gate.hushes === 0);
 const isRefused = (r) => r.status === 503 && r.json?.error === 'busy';
+const CLOSE_IT = 'Close Sample on the watch to use it here';
+const isRefusedByName = (r) => isRefused(r) && r.json.app === 'Sample' && r.json.message === CLOSE_IT;
 
 async function testLists({ call, check, state }) {
   check('no app pauses what it uses itself', (await state()).list_problems?.length === 0, (await state()).list_problems);
@@ -120,6 +125,63 @@ async function testBluetoothScan({ call, check, until, start, isOpen, state }) {
   const after = await end();
   check('...and scans again after the app closed', again.status === 202 && after.ts > before.ts && after.devices.length > 0, after);
   check('...with nothing left paused', isAllBack(await until(state, isAllBack, 2000)), await state());
+}
+
+// The app waits a moment for the running scan. It is not open yet then, and has its name already.
+async function testScansWhileItOpens({ check, start, scan }) {
+  await scan();
+  const app = await start(['background_scans'], { open_ms: 500 });
+  const answers = [];
+  let isOver = false;
+  const ended = app.ended().then(() => { isOver = true; });
+  while (!isOver) answers.push(await scan());
+  await ended;
+  const refused = answers.filter((r) => r.status !== 202);
+  check('every scan that is refused from the moment the app starts to open names it',
+    refused.length > 0 && refused.every(isRefusedByName), refused.find((r) => !isRefusedByName(r))?.json ?? answers.length);
+}
+
+async function testDeauthFloodScan({ call, check, until, start, isOpen }) {
+  const scan = () => call('POST', '/api/deauthflood/scan', {});
+  const targets = async () => (await call('GET', '/api/deauthflood/targets')).json;
+  const end = () => until(targets, (t) => t?.scanning === false, 5000);
+  await scan();
+  const before = await end();
+  await scan();
+  const app = await start(['background_scans'], { open_ms: 1000 });
+  await isOpen();
+  const during = await end();
+  check('the target scan of Deauth Flood ends for the app: it names the app and keeps the last targets',
+    during.error === CLOSE_IT && before.targets.length > 0 && during.targets.length === before.targets.length, during);
+  const refused = await scan();
+  check('...it starts no new one', isRefusedByName(refused), refused.json);
+  await app.ended();
+  const again = await scan(), after = await end();
+  check('...and scans again after the app closed', again.status === 202 && after.error === null && after.targets.length > 0, after);
+}
+
+async function testWardriveScan({ call, check, until, start, isOpen }) {
+  const scan = () => call('POST', '/api/wardrive/scan', {});
+  const session = async () => (await call('GET', '/api/wardrive')).json;
+  const end = () => until(session, (s) => s?.scanning === false, 5000);
+  const timesSeen = (s) => s.networks.map((network) => network.count).join();
+  await call('POST', '/api/wardrive/start', {});
+  await scan();
+  const before = await end();
+  await pause(1100);                                // the time of a scan has whole seconds
+  await scan();
+  const app = await start(['background_scans'], { open_ms: 1000 });
+  await isOpen();
+  const during = await end();
+  const lines = await app.ended();
+  check('a Wardrive scan that ends for the app does not count: the session goes on and its last scan stays',
+    before.count > 0 && during.running && during.ts === before.ts && timesSeen(during) === timesSeen(before) &&
+      lines.includes('[web] wardrive scan ended early') && !lines.some((line) => line.includes('wardrive scan: 0 seen')), { before, during, lines });
+  await scan();
+  const after = await end();
+  check('...and logs again after the app closed', after.ts > before.ts && after.networks[0].count === before.networks[0].count + 1, after);
+  await call('POST', '/api/wardrive/stop', {});
+  await call('POST', '/api/wardrive/clear', {});
 }
 
 async function testDesktopDuringDownload({ check, open, seat, start, state, big }) {
@@ -223,10 +285,12 @@ async function testFirmwareUpdate(watch) {
 async function testToolWithTheRadio(watch) {
   const { call, check, run, state } = watch;
   const sniffer = await call('POST', '/api/sniffer/start', { channel: 1 });
-  const lines = await run(ALL);
-  check('a Wi-Fi tool that holds the radio: the app is refused before the desktop goes',
-    sniffer.status === 200 && lines.includes("refused 'Sample': Stop Wi-Fi Sniffer first.") && !lines.includes(DESKTOP_PAUSED), lines);
-  await closeMessage(watch);
+  for (const services of [ALL, ['web_desktop']]) {
+    const lines = await run(services);
+    check(`a Wi-Fi tool that holds the radio: an app that pauses ${services.join(', ')} is refused before the desktop goes`,
+      sniffer.status === 200 && lines.includes("refused 'Sample': Stop Wi-Fi Sniffer first.") && !lines.includes(DESKTOP_PAUSED), lines);
+    await closeMessage(watch);
+  }
   await call('POST', '/api/sniffer/stop', {});
   check('...with nothing left paused', isAllBack(await state()), await state());
 }
