@@ -34,6 +34,7 @@ struct FakeWatch {
     std::vector<int> arrived;
     bool has_memory = true, timers_start = true, has_loopback = true;
     int timers = 0;                         /* that exist */
+    int timer_calls = 0;
     int polls = 0;                          /* how often lwIP's queue was emptied */
 };
 extern FakeWatch watch;

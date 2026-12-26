@@ -154,6 +154,7 @@ TEST(a_long_sleep_is_followed_by_one_look)
     LoopbackRevival &revival = new_watch();
     revival.start();
     watch.sleeps(3600 * 1000);
+    EXPECT_EQ(watch.timer_calls, 1);
     EXPECT_EQ((int)watch.box.size(), 1);
     watch.lwip_works();
     watch.time_passes(LOOK_MS - 1);

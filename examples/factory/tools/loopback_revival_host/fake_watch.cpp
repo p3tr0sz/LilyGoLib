@@ -144,6 +144,7 @@ static void run_timers_that_are_due()
         while (timer->alarm <= s_now_us) {
             const int64_t missed = (s_now_us - timer->alarm) / timer->period;
             timer->alarm = timer->args.skip_unhandled_events && missed > 1 ? s_now_us + timer->period : timer->alarm + timer->period;
+            watch.timer_calls++;
             timer->args.callback(timer->args.arg);
         }
     }
