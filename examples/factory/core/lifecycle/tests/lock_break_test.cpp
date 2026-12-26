@@ -114,6 +114,25 @@ TEST(break_of_a_lock_the_thread_does_not_hold_ends_the_program)
     EXPECT_TRUE(ends_the_program([] { const LockBreak unlocked(board_lock); }));
 }
 
+TEST(break_if_held_gives_back_what_the_thread_holds_and_nothing_otherwise)
+{
+    {
+        const LockBreakIfHeld nothing_to_give(board_lock);
+        EXPECT_FALSE(nothing_to_give.was_held());
+        another_thread_uses_the_lock();
+    }
+    EXPECT_EQ(times_held(), 0);
+    take(2);
+    {
+        const LockBreakIfHeld unlocked(board_lock);
+        EXPECT_TRUE(unlocked.was_held());
+        another_thread_uses_the_lock();
+        const LockBreakIfHeld inside(board_lock);
+        EXPECT_FALSE(inside.was_held());
+    }
+    EXPECT_EQ(times_held(), 2);
+}
+
 TEST(break_of_a_lock_another_thread_holds_ends_the_program)
 {
     EXPECT_TRUE(ends_the_program([] {

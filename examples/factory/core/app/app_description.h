@@ -13,12 +13,14 @@
 #include <stddef.h>
 
 typedef struct app_resource app_resource_t;     /* core/lifecycle/app_resource.h */
+class AppRegistry;                              /* app_registry.h */
 
-/* What the shell gives an app when it opens. The two objects are valid until the app
+/* What the shell gives an app when it opens. The three objects are valid until the app
  * is destroyed; the struct itself only during create(). */
 struct AppContext {
     const AppMemory &memory;                    /* the buffers the description declares */
     AppCloser &closer;                          /* to ask to be closed */
+    const AppRegistry &installed;               /* the apps of this watch: to show, not to open */
 };
 
 /* The page build() gets. The shell makes it and deletes it, and back works the same on both kinds: the

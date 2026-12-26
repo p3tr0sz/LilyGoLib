@@ -111,7 +111,7 @@ TEST(failed_build_without_memory_goes_back_to_the_launcher)
 {
     LvglStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     AppDescription app = fixture_app("greedy");
     app.create = create_nosy;
     s_heard = Heard();
@@ -137,7 +137,7 @@ static void expect_refused_without_lvgl(const std::function<void(FakeHeap &, App
     static constexpr AppBuffer PICTURE = { "picture", 1024, MemoryKind::Large };
     LvglStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     AppDescription app = fixture_app("greedy");
     app.create = create_nosy;
     app.buffers = &PICTURE;

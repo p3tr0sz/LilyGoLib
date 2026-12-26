@@ -17,15 +17,26 @@ struct RecursiveLock {
     bool (*give)(void);         /* gives it back once; false: the calling thread does not hold it */
 };
 
-class LockBreak {
+/* For a thread that may not hold the lock at all: then it changes nothing. */
+class LockBreakIfHeld {
 public:
-    /* The calling thread must hold the lock: anything else is a mistake in the program and ends it. */
-    explicit LockBreak(const RecursiveLock &lock);
-    ~LockBreak();
-    LockBreak(const LockBreak &) = delete;
-    LockBreak &operator=(const LockBreak &) = delete;
+    explicit LockBreakIfHeld(const RecursiveLock &lock);
+    ~LockBreakIfHeld();
+    LockBreakIfHeld(const LockBreakIfHeld &) = delete;
+    LockBreakIfHeld &operator=(const LockBreakIfHeld &) = delete;
+
+    bool was_held() const { return times_held_ > 0; }
 
 private:
     const RecursiveLock &lock_;
     int times_held_ = 0;
+};
+
+class LockBreak {
+public:
+    /* The calling thread must hold the lock: anything else is a mistake in the program and ends it. */
+    explicit LockBreak(const RecursiveLock &lock);
+
+private:
+    const LockBreakIfHeld break_;
 };

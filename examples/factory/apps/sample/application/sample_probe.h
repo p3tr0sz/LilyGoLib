@@ -5,6 +5,8 @@
  */
 #pragma once
 
+namespace sample {
+
 /* What a person would do. */
 class SampleControls {
 public:
@@ -29,3 +31,5 @@ public:
 protected:
     ~SampleProbe() = default;
 };
+
+}   // namespace sample

@@ -15,6 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import architecture_app_contract as contract
 from architecture_layers import ALLOWED, classify_include, including_layer, layer_of
 from cpp_text import A_TEST, without_comments_and_strings
 
@@ -170,6 +171,7 @@ def findings():
         yield from check_includes(name, text)
         code = without_comments_and_strings(text)
         yield from check_lvgl(name, code)
+        yield from contract.check_timed_wait(name, code)
         layer = layer_of(name)
         if layer.kind == "legacy":
             continue
@@ -178,6 +180,10 @@ def findings():
         yield from check_functions(name, code)
         if layer.app and layer.kind not in ("app_tests", "app_tests/lvgl"):
             yield from check_app_code(name, code)
+            yield from contract.check_app_file(name, code)
+            yield from contract.check_namespace(ROOT, name, code)
+    for app in sorted(folder.name for folder in (ROOT / "apps").glob("*") if folder.is_dir()):
+        yield from contract.check_app_folder(ROOT, app)
 
 
 def entries(text):

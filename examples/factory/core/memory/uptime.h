@@ -7,7 +7,7 @@
  */
 #pragma once
 
-#include "stopwatch.h"
+#include "core/time/elapsed_time.h"
 
 #include <cstdint>
 
@@ -25,6 +25,6 @@ public:
     uint32_t seconds() const { return (uint32_t)(ms_ / 1000); }
 
 private:
-    Stopwatch since_last_;
+    ElapsedTime since_last_;
     uint64_t ms_ = 0;
 };

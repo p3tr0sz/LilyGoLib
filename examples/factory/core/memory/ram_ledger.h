@@ -13,8 +13,8 @@
  */
 #pragma once
 
+#include "core/time/elapsed_time.h"
 #include "memory_probe.h"
-#include "stopwatch.h"
 
 #include <cstdint>
 #include <vector>
@@ -65,7 +65,7 @@ private:
 
     std::vector<AppRamRow> rows_;
     uint32_t settle_ms_;
-    Stopwatch settling_;
+    ElapsedTime settling_;
     /* Start-up settles like a close: Wi-Fi is still joining when the first app can open. */
     Phase phase_ = Phase::kClosing;
     size_t current_ = kNoRow;      /* index in rows_ of the app opened last */

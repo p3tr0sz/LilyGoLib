@@ -6,7 +6,7 @@
  *
  * domain/ writes the text, infrastructure/ asks the watch for what is in it, ui/ has the two screens.
  */
-#include "core/app/app_description.h"
+#include "core/app/app_code.h"
 #include "infrastructure/this_watch.h"
 #include "services/board/board.h"
 #include "ui/screens.h"
@@ -15,16 +15,9 @@
 
 extern const AppDescription qr_code_app;
 
-typedef AppInstance (*Create)(const AppContext &context);
-typedef bool (*IsAvailable)();
-
 #if defined(EXCLUDE_QRCODE)
 
-/* Neither the code nor the picture gets into the build. */
-static constexpr const void *ICON = nullptr;
-static constexpr Create CREATE = nullptr;
-static bool never() { return false; }
-static constexpr IsAvailable IS_AVAILABLE = never;
+static constexpr AppCode CODE = LEFT_OUT;
 
 #else
 
@@ -41,14 +34,12 @@ static AppInstance create(const AppContext &)
 }
 
 LV_IMG_DECLARE(img_qrcode);
-static constexpr const void *ICON = &img_qrcode;
-static constexpr Create CREATE = create;
-static constexpr IsAvailable IS_AVAILABLE = nullptr;
+static constexpr AppCode CODE = in_this_build(create, &img_qrcode);
 
 #endif
 
 constexpr AppDescription qr_code_app = {
     "qr-code", "QR Code",
     "Generate a QR code from text you enter.",
-    AppCategory::Tools, ICON, CREATE, AppFrame::TitledPage, IS_AVAILABLE,
+    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

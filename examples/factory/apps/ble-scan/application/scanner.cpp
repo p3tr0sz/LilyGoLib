@@ -13,10 +13,10 @@ static constexpr uint32_t REDRAW_MS = 3000;
 
 Scanner::Scanner(const ScannerParts &parts)
     : bluetooth_(parts.bluetooth), store_(parts.store), now_(parts.now), letters_(parts.letters),
-      devices_(parts.memory.heard), copy_(parts.memory.shown), saved_(parts.store.load()),
-      options_(saved_.value_or(ScanOptions()))
+      places_(HEARD_DEVICES, parts.memory), devices_(places_.data()), copy_(SHOWN_DEVICES, parts.memory),
+      saved_(parts.store.load()), options_(saved_.value_or(ScanOptions()))
 {
-    shown_.devices = copy_;
+    shown_.devices = copy_.data();
 }
 
 Scanner::~Scanner()
@@ -138,9 +138,9 @@ void Scanner::fetch_devices()
         std::lock_guard<std::mutex> lock(mutex_);
         devices_.forget_old(now_());
         count = devices_.count();
-        std::copy(devices_.begin(), devices_.end(), copy_);
+        std::copy(devices_.begin(), devices_.end(), copy_.begin());
     }
-    shown_ = shown_devices(copy_, count, options_.is_named_only ? Show::NamedOnly : Show::AllDevices);
+    shown_ = shown_devices(copy_.data(), count, options_.is_named_only ? Show::NamedOnly : Show::AllDevices);
 }
 
 void Scanner::show_status(ScanStatus status)

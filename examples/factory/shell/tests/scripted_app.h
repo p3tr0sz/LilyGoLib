@@ -130,7 +130,7 @@ struct Watch {
 
     FakeStage stage;
     FakeHeap heap;
-    AppHost host{ stage, heap };
+    AppHost host{ stage, heap, NO_APPS };
     const AppDescription app = app_with(create_with_every_ability);
 };
 

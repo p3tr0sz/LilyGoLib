@@ -71,6 +71,15 @@ class TypeClash(unittest.TestCase):
         self.assertEqual(self.clashes(function.format(COUNTER.format(1), "one"),
                                       function.format(COUNTER.format(2), "two")), [])
 
+    def test_a_name_from_a_container_is_none(self):
+        for typedef in ("typedef struct {{ {0} a; }} {1};", "using {1} = struct {{ {0} a; }};"):
+            text = "#include <deque>\n" + typedef + "\nstd::deque<{1}> {2};\nvoid {2}_add() {{ {2}.push_back({{ 1 }}); }}"
+            with self.subTest(typedef):
+                self.assertEqual(self.clashes(text.format("int", "Job", "jobs"), text.format("char", "Event", "events")), [])
+                text += "\n{1} last_of_{2};"
+                self.assertEqual(self.clashes(text.format("int", "Job", "jobs"), text.format("char", "Job", "others")),
+                                 ["Job: one.cpp:2, two.cpp:2"])
+
     def test_an_unnamed_type_with_a_name_from_a_typedef(self):
         for text in ("typedef struct {{ {0} a; }} Fake;\nFake {1};", "using Fake = struct {{ {0} a; }};\nFake {1};"):
             self.assertEqual(self.clashes(text.format("int", "one"), text.format("char", "two")),

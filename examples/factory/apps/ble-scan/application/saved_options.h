@@ -14,22 +14,22 @@ namespace ble_scan {
 
 class OptionsFile {
 public:
-    virtual bool read(std::string &text) = 0;           /* false: there is none that can be read */
-    virtual bool write(const std::string &text) = 0;    /* false: not written to the flash; the copy on the card does not count */
+    virtual bool read(std::string &text) const = 0;          /* false: there is none that can be read */
+    virtual bool write(const std::string &text) const = 0;   /* false: not in the flash; the copy on the card does not count */
 
 protected:
     ~OptionsFile() = default;
 };
 
-/* UI thread. Holds nothing itself, and throws nothing: LVGL calls the app when a switch is tapped. */
+/* UI thread. Throws nothing: LVGL calls the app when a switch is tapped. */
 class SavedOptions final : public ScanOptionsStore {
 public:
-    SavedOptions(OptionsFile &file, KeptValues &kept) : file_(file), kept_(kept) {}
+    SavedOptions(const OptionsFile &file, KeptValues &kept) : file_(file), kept_(kept) {}
 
     std::optional<ScanOptions> load() const noexcept override;
 
     /* Writes only what is new, or what could not be written before. */
-    void save(const ScanOptions &options) noexcept override;
+    void save(const ScanOptions &options) const noexcept override;
 
 private:
     struct Choice {
@@ -38,9 +38,9 @@ private:
     };
 
     std::optional<Choice> last() const noexcept;       /* none: no memory to read the file */
-    bool write(const ScanOptions &options) noexcept;
+    bool write(const ScanOptions &options) const noexcept;
 
-    OptionsFile &file_;
+    const OptionsFile &file_;
     KeptValues &kept_;
 };
 

@@ -35,6 +35,8 @@ class AppsWithThreads(unittest.TestCase):
         self.assertEqual(self.found(), ["radio"])
         self.write("clock/tests/fake_task.h", THREAD)
         self.assertEqual(self.found(), ["clock", "radio"])
+        self.write("sample/application/work.cpp", '#include "../domain/a.h"\n#include "services/background_task/background_task.h"\n')
+        self.assertEqual(self.found(), ["clock", "radio", "sample"])
 
     def test_the_apps_of_this_repository(self):
         run = subprocess.run([TOOLS / "apps_with_threads.sh"], capture_output=True, text=True, check=True)

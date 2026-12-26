@@ -27,7 +27,7 @@ std::optional<ScanOptions> SavedOptions::load() const noexcept
     return choice->options;
 }
 
-bool SavedOptions::write(const ScanOptions &options) noexcept
+bool SavedOptions::write(const ScanOptions &options) const noexcept
 {
     try {
         return file_.write(write_scan_options(options));
@@ -37,7 +37,7 @@ bool SavedOptions::write(const ScanOptions &options) noexcept
 }
 
 /* Without memory to keep it, the choice is in the file; without both, it lasts until the app closes. */
-void SavedOptions::save(const ScanOptions &options) noexcept
+void SavedOptions::save(const ScanOptions &options) const noexcept
 {
     const std::optional<Choice> before = last();
     if (before && options == before->options && !before->has_to_be_written) return;
