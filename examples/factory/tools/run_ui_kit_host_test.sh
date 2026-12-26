@@ -6,8 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/ui_kit_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 
 SOURCES=( "$ROOT/tools/lifecycle_host_test.cpp" )       # main()
 for TEST in "$ROOT"/ui_kit/tests/*_test.cpp; do
@@ -20,3 +19,4 @@ done
     -DLIFECYCLE_HOST_TEST -I"$ROOT" -I"$ROOT/ui_kit/tests/lvgl_stub" -- "${SOURCES[@]}"
 
 "$BUILD/test"
+REACHED_THE_END=yes

@@ -13,9 +13,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another checkout may run its tests at the same time.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lifecycle_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
@@ -64,3 +62,4 @@ echo "  ok   harness_reports_failure"
     "$ROOT/services/notifications/notifications.cpp" "$ROOT/services/notifications/tests/notifications_test.cpp"
 echo "FailureRing, LineRing and Notifications under the thread sanitizer:"
 "$OUT.threads"
+REACHED_THE_END=yes

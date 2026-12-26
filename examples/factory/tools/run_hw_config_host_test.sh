@@ -4,8 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/hw_config_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 
 "$ROOT/tools/build_host_program.py" --out "$BUILD/test" -- \
     -std=c++17 -O1 -g -Wall -Wextra -Wno-ignored-qualifiers -Werror -fno-omit-frame-pointer \
@@ -15,3 +14,4 @@ trap 'rm -rf "$BUILD"' EXIT
     "$ROOT/core/memory/tests/allocation_control.cpp"
 
 TWATCH_SIM_FLASH="$BUILD/flash" TWATCH_SIM_SD="$BUILD/card" "$BUILD/test"
+REACHED_THE_END=yes

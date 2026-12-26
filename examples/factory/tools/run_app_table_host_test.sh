@@ -4,9 +4,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another run may be going on.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/app_table_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
 SOURCES=( "$ROOT"/core/app/*.cpp "$ROOT/shell/app_catalog.cpp" "$ROOT/shell/old_app_adapter.cpp" \
@@ -30,3 +28,4 @@ run_on()
 
 run_on WATCH -DARDUINO_T_WATCH_S3_ULTRA -DARDUINO_LILYGO_LORA_SX1262
 run_on PAGER -DARDUINO_T_LORA_PAGER -DARDUINO_LILYGO_LORA_CC1101
+REACHED_THE_END=yes

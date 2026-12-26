@@ -110,6 +110,9 @@ which git ignores and which can be deleted at any time. A second run in the same
 All tests of a script are one program, so a helper type of a test belongs in an unnamed namespace. Two types of the same
 name would be mixed up by the linker without a word; the build is refused then, with both places.
 
+Such a script gets its folder from `tools/test_folder.sh` and ends with the line `REACHED_THE_END=yes`. Without that line
+it fails: the bash of macOS would end with 0 after a syntax error or a variable that is not set.
+
 ## FIDO2 host conformance test
 
 The CTAP2 authenticator core (`examples/factory/fido2_core.cpp`) is platform-independent; run it on the

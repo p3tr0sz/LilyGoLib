@@ -1,5 +1,5 @@
 # Builds tests together with LVGL and runs them. Sourced by run_lvgl_host_test.sh and run_app_tests.sh, which set
-# ROOT (examples/factory) and BUILD (a folder of their own).
+# ROOT (examples/factory) and BUILD (test_folder.sh).
 
 # LVGL's defaults, with what matters here as in src/lv_conf.h; memory from ui_kit/tests/lvgl/lvgl_memory.cpp, which
 # counts what it refuses, so LVGL's own check for that is off.

@@ -12,8 +12,7 @@ set -euo pipefail
 
 [ $# -gt 0 ] || { sed -n '2,10p' "$0"; exit 2; }
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/lvgl_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 . "$ROOT/tools/lvgl_program.sh"
 
 SOURCES=( "$ROOT"/ui_kit/*.cpp "$ROOT"/ui_kit/tests/lvgl/*.cpp "$ROOT/shell/app_host.cpp" "$ROOT"/shell/tests/lvgl/*.cpp )
@@ -22,3 +21,4 @@ for TESTS in "$ROOT"/apps/*/tests/lvgl; do
 done
 
 for FOLDER in "$@"; do run_on_lvgl "$FOLDER"; done
+REACHED_THE_END=yes

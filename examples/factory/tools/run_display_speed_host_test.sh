@@ -6,9 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-# A folder of its own: another checkout may run its tests at the same time.
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/display_speed_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 OUT="$BUILD/test"
 
 "$ROOT/tools/build_host_program.py" --out "$OUT" -- \
@@ -18,3 +16,4 @@ OUT="$BUILD/test"
     "$ROOT/display_speed.cpp" "$ROOT/tools/display_speed_host_test.cpp"
 
 "$OUT"
+REACHED_THE_END=yes

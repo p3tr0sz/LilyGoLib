@@ -8,8 +8,8 @@ import unittest
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-USED = ("run_app_tests.sh", "lvgl_program.sh", "build_host_program.py", "host_object.py", "host_type_clash.py",
-        "lifecycle_host_test.cpp", "host_test.h")
+USED = ("run_app_tests.sh", "test_folder.sh", "lvgl_program.sh", "build_host_program.py", "host_object.py",
+        "host_type_clash.py", "lifecycle_host_test.cpp", "host_test.h")
 TEST = '#include "tools/host_test.h"\nint total();\nTEST(the_total) {{ EXPECT_EQ({}, total()); }}\n'
 FILES = {
     "core/sums/add.cpp": "int add(int a, int b) { return a + b; }\n",

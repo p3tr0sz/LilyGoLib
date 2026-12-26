@@ -18,8 +18,7 @@ APP="$ROOT/apps/${1:-}"
     exit 2
 }
 shift
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/app_tests.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 . "$ROOT/tools/lvgl_program.sh"
 
 # As in run_lifecycle_host_test.sh, so both use the same objects.
@@ -72,3 +71,4 @@ LVGL_TESTS=( "$APP"/tests/lvgl/*_test.cpp )
 [ -f "${TESTS[0]}" ] || [ -f "${LVGL_TESTS[0]}" ] || { echo "apps/$(basename "$APP") has no tests"; exit 1; }
 if [ -f "${TESTS[0]}" ]; then without_lvgl; fi
 if [ -f "${LVGL_TESTS[0]}" ]; then with_lvgl "$@"; fi
+REACHED_THE_END=yes
