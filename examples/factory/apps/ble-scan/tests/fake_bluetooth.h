@@ -5,6 +5,7 @@
 #pragma once
 
 #include "apps/ble-scan/application/scanner.h"
+#include "core/app/tests/fake_app_memory.h"
 
 #include <functional>
 #include <string>
@@ -80,9 +81,9 @@ public:
         if (!is_readable) return std::nullopt;
         return options;
     }
-    void save(const ScanOptions &with) override { options = with; }
+    void save(const ScanOptions &with) const override { options = with; }
 
-    ScanOptions options;
+    mutable ScanOptions options;
     bool is_readable = true;
 };
 
@@ -92,12 +93,13 @@ inline uint32_t &fake_now()
     return now;
 }
 
-/* Room for exactly the devices the app declares, so the address sanitizer sees one too many. */
-struct FakeMemory {
-    std::vector<FoundDevice> heard = std::vector<FoundDevice>(DeviceList::MOST);
-    std::vector<FoundDevice> shown = std::vector<FoundDevice>(DeviceList::MOST);
+/* The two buffers the app declares, each one app's. */
+class FakeMemory {
+public:
+    const AppMemory &get() const { return memory_; }
 
-    ScannerMemory get() { return { heard.data(), shown.data() }; }
+private:
+    FakeAppMemory memory_{ declared_buffers(HEARD_DEVICES, SHOWN_DEVICES) };
 };
 
 }   // namespace ble_scan
