@@ -76,7 +76,9 @@ protected:
 class BluetoothScanner {
 public:
     /* Any task but the Bluetooth task, and for one listener always the same. Reports may come before this returns.
-     * A listener whose own scan runs gets a new one, and hears nothing more of the old one. */
+     * A listener whose own scan runs gets a new one, and hears nothing more of the old one. Takes a few ms. When the
+     * Bluetooth chip or its task is stuck, and another scan is just starting, about 13 s at worst: that start and ours
+     * take 5 s each, ending the other scan 3 s. Read from NimBLE's code, not measured. */
     virtual ScanStart start(const BluetoothScanSettings &settings, BluetoothScanListener &listener) = 0;
 
     /* The listener is not called any more once this returns, so it may be destroyed. Does nothing for one that is not
