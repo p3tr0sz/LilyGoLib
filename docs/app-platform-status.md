@@ -381,6 +381,8 @@ With a real card: none yet.
 
 - A network stream request that is dropped from the play queue leaks its two strings, a few dozen bytes each time (`hal_interface.cpp`,
   `drop_queued` of `worker_state`). Older than `unit/exclusive-mode`.
+- A target scan of Deauth Flood for the desktop holds the Wi-Fi radio, so an app that pauses Wi-Fi or the web desktop is refused
+  ("Stop Deauth Flood first.") for the few seconds it takes, although it also pauses scans. No app does that today.
 - `build_host_program.py` ends at once on SIGTERM and leaves its compilers running for a moment. On Ctrl-C it waits for them.
 
 - With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is

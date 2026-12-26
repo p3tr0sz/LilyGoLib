@@ -517,13 +517,15 @@ Then the resource rules:
      background scans they would stop their own, so they must not declare it as it is.
 
    *Audio* means sound. It is no running service but a task that comes with a sound and goes after 10 s of silence, so a
-   pause takes the speaker, ends what plays, refuses new sounds and waits until the task with its 16 KB stack is gone.
+   pause takes the speaker, ends what plays, refuses new sounds and waits until the task with its 16 KB stack is gone,
+   also 20 ms when none runs, as it may be on its way out.
    Nothing plays on by itself afterwards. Recordings of the desktop go on: a recording is worth more, as decided on
    2026-12-25. Alarms only vibrate, so they are not affected.
 
    *Web desktop* means its connection: the server with its task, mDNS and the watch's own access point. Tools, automation
    rules, the PIN and the paired browsers stay, and Wi-Fi stays for the app. *Wi-Fi* takes the desktop with it. Both
-   pauses ask first (a Wi-Fi tool holds the radio, a firmware update is written), then tell the desktop
+   pauses ask first (a Wi-Fi tool holds the radio, for example Evil Portal, whose page needs the server; a firmware
+   update is written), then tell the desktop
    (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, stop its server, which can still refuse, and
    only then turn anything else off. A server that does
    not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back

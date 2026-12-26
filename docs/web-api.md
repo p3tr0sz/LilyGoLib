@@ -239,7 +239,7 @@ A scan runs in the background (the watch's server answers one request at a time,
 
 | Route | Auth | Body → answer |
 |---|---|---|
-| `POST /api/wifi/scan` | paired | → `202 {ok}`. A scan takes about 3–6 s; the watch stays on its network. A scan already running is joined. `503 busy` with `app` while the open app has paused the background scans; that also ends a running scan, and the last result stays. The same holds for `POST /api/ble/scan`, `GET /api/net/channels` and `POST /api/wardrive/scan`; Sentinel leaves out its scans |
+| `POST /api/wifi/scan` | paired | → `202 {ok}`. A scan takes about 3–6 s; the watch stays on its network. A scan already running is joined. `503 busy` with `app` while the open app has paused the background scans; that also ends a running scan, and the last result stays. The same holds for `POST /api/ble/scan`, `GET /api/net/channels`, `POST /api/deauthflood/scan` and `POST /api/wardrive/scan`; Sentinel leaves out its scans |
 | `GET /api/wifi/scan` | paired | `{scanning, ts, networks: [{ssid, bssid, rssi, channel, auth}]}`: the last result, strongest first, `ts` `null` before the first scan. `auth`: `open`, `wep`, `wpa`, `wpa2`, `wpa/wpa2`, `wpa2-ent`, `wpa3`, `wpa2/wpa3` or `other` |
 | `POST /api/ble/scan` | paired | `{seconds?}` 1–15, default 5 → `202 {ok}`. `503 busy` with `app` while the watch's BLE Scan or BLE HID app is open, or an app that has paused the background scans |
 | `GET /api/ble/scan` | paired | `{scanning, ts, devices: [{addr, name, rssi, connectable, mfr, services}]}`, strongest first. `name` and `mfr` (manufacturer data, hex) may be `""`; `services` is a list of UUIDs. `503 busy` when the watch has no memory for the answer |
@@ -322,7 +322,7 @@ Catalogues the Wi-Fi access points around the watch across repeated scans and ta
 | `GET /api/wardrive` | paired | `{running, scanning, started, ts, count, with_fix, networks:[{ssid, bssid, auth, channel, rssi, count, first_seen, last_seen, has_fix, lat?, lon?, alt?}]}` — the session state and catalogue, `rssi` the strongest heard. `lat`/`lon`/`alt` are present only when `has_fix` |
 | `POST /api/wardrive/start` | paired | Begin a session: clears the catalogue and starts recording → the status |
 | `POST /api/wardrive/stop` | paired | Stop recording (the catalogue is kept) → the status |
-| `POST /api/wardrive/scan` | paired | `→ 202 {ok}`. Runs one Wi-Fi scan and merges the results with the current GNSS fix; publishes `wardrive` when it lands. `409 not_running` if no session is active, and a scan already running is ignored |
+| `POST /api/wardrive/scan` | paired | `→ 202 {ok}`. Runs one Wi-Fi scan and merges the results with the current GNSS fix; publishes `wardrive` when it ends. A scan that an app ends by pausing the background scans changes nothing, `ts` neither. `409 not_running` if no session is active, and a scan already running is ignored |
 | `POST /api/wardrive/clear` | paired | Drop the catalogue (keeps the session running) → the status. `409 busy` while a scan is in flight |
 | `POST /api/wardrive/export` | paired | `{path?}` → `{ok, path, rows, skipped}`. Writes a WiGLE-1.6 CSV (a `WigleWifi-1.6,…` pre-header, then `MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,AltitudeMeters,AccuracyMeters,Type`). `path` must be under `/sd` or `/flash`; the default is `/sd/wardrive/wardrive-<timestamp>.csv`. Only networks with a fix are written; `skipped` counts the rest |
 
