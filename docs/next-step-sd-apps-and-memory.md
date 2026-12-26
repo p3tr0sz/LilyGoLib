@@ -496,7 +496,11 @@ Then the resource rules:
    rules, the PIN and the paired browsers stay, and Wi-Fi stays for the app. *Wi-Fi* takes the desktop with it. Both
    pauses ask first (a Wi-Fi tool holds the radio, a firmware update is written), then tell the desktop
    (`system.desktop.pausing`, `system.wifi.pausing`), end its requests, and only then stop anything. A server that does
-   not start again afterwards leaves Wi-Fi up and is tried again every 5 s.
+   not start again afterwards leaves Wi-Fi up and is tried again every 5 s. The page says which app is open and is back
+   within about 5 s after it has closed (`web/js/link.js`, `web/js/api.js`).
+
+   Wi-Fi also goes off when nobody wants it any more, and that cannot be refused. A request that does not end then keeps
+   the server running without a network, instead of the UI task waiting for it.
 
    *How an app asks for it* (`lifecycle/paused_services.h`): as the first entry of its list of resources.
 
