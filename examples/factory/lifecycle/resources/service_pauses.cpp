@@ -62,7 +62,8 @@ const app_resource_t audio_paused = { "Audio paused", resource_chain_acquire, re
 /* In log lines and refusals: "Wi-Fi stayed off after the open app: ...". */
 static constexpr const char *HOLDER = "the open app";
 
-static constexpr AnnouncedPause s_web_desktop(&web_link_gate, HOLDER, &web_link_may_drop, tell_desktop_it_pauses,
+/* The same question for both: the page of Evil Portal needs the link as much as its access point needs Wi-Fi. */
+static constexpr AnnouncedPause s_web_desktop(&web_link_gate, HOLDER, &wifi_may_pause, tell_desktop_it_pauses,
                                               &web_link_dropped);
 static constexpr AnnouncedPause s_wifi(&wifi_gate, HOLDER, &wifi_may_pause, tell_desktop_wifi_pauses,
                                        &wifi_web_link_dropped);
@@ -76,6 +77,6 @@ const app_resource_t wifi_paused = s_wifi.as_resource("Wi-Fi paused");
 const ServicePause SERVICE_PAUSES[SERVICE_PAUSE_COUNT] = {
     { Service::BackgroundScans, "background_scans", nullptr, &background_scans_paused, {} },
     { Service::Audio, "audio", nullptr, &audio_paused, { &speaker_part.for_apps, &speaker_part.for_apps_if_free } },
-    { Service::WebDesktop, "web_desktop", &web_link_may_drop, &web_desktop_paused, {} },
+    { Service::WebDesktop, "web_desktop", &wifi_may_pause, &web_desktop_paused, {} },
     { Service::WiFi, "wifi", &wifi_may_pause, &wifi_paused, { &wifi_required } },
 };

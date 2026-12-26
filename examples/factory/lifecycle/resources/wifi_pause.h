@@ -1,6 +1,7 @@
 /**
  * @file  wifi_pause.h
- * @brief What comes before every pause of Wi-Fi, whoever it is for (lifecycle/announced_pause.h).
+ * @brief What comes before every pause of Wi-Fi, whoever it is for (lifecycle/announced_pause.h). A pause of the web
+ *        desktop alone asks the same question.
  */
 #pragma once
 

@@ -15,7 +15,7 @@ extern const app_resource_t background_scans_paused;
 extern const app_resource_t audio_paused;
 
 /* The web desktop alone goes off the network, and Wi-Fi stays for the app (web_link_gate.h). Running transfers end; a
- * firmware update does not, the pause is refused then. */
+ * firmware update does not, and neither does a Wi-Fi tool that holds the radio: the pause is refused then. */
 extern const app_resource_t web_desktop_paused;
 
 /* Wi-Fi, and the web desktop with it, as for a Bluetooth app. */
