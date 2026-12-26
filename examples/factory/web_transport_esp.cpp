@@ -10,6 +10,7 @@
 #include "hw_config.h"
 #include "services/board/board_lock.h"
 #include "web_requests.h"
+#include "web_server_stop.h"
 
 #if FACTORY_WEB && defined(ARDUINO)
 
@@ -55,6 +56,10 @@
 static httpd_handle_t s_server = NULL;
 static std::mutex s_ws_lock;
 static std::set<int> s_ws_fds;
+
+static void ask_server_thread(uintptr_t message);
+static OpenSockets s_sockets;
+static ServerQueue s_queue(ask_server_thread);
 
 /* ---------------------------------------------------------------- request adapter */
 
@@ -302,6 +307,20 @@ void web_transport_ws_close(int conn)
     if (s_server) httpd_sess_trigger_close(s_server, conn);
 }
 
+static void ask_server_thread(uintptr_t message)
+{
+    const auto answer = [](void *taken) { s_queue.was_taken((uintptr_t)taken); };
+    httpd_queue_work(s_server, answer, (void *)message);
+}
+
+/* Never an error: IDF 4.4 would close the socket twice and count one session too few. */
+static esp_err_t on_open(httpd_handle_t hd, int fd)
+{
+    (void)hd;
+    s_sockets.add(fd);
+    return ESP_OK;
+}
+
 static void on_close(httpd_handle_t hd, int fd)
 {
     (void)hd;
@@ -311,6 +330,7 @@ static void on_close(httpd_handle_t hd, int fd)
         was_ws = s_ws_fds.erase(fd) > 0;
     }
     if (was_ws) web_api_ws_closed(fd);
+    s_sockets.remove(fd);
     close(fd);
 }
 
@@ -331,6 +351,7 @@ bool web_transport_start(uint16_t port)
     cfg.stack_size = WEB_ESP_STACK_SIZE;
     cfg.recv_wait_timeout = 10;
     cfg.send_wait_timeout = 10;
+    cfg.open_fn = on_open;
     cfg.close_fn = on_close;
 
     size_t free_int = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -339,6 +360,7 @@ bool web_transport_start(uint16_t port)
                  (unsigned)port, (unsigned)free_int, (unsigned)big_int,
                  (unsigned)cfg.stack_size, (unsigned)cfg.max_open_sockets);
 
+    s_sockets.allow();
     esp_err_t _hs = httpd_start(&s_server, &cfg);
     if (_hs != ESP_OK) {
         web_plat_log("[web] httpd_start failed: 0x%x (free_int=%u largest_int=%u)",
@@ -372,8 +394,8 @@ void web_transport_stop(void)
 {
     if (!s_server) return;
     MDNS.end();
-    /* Waits for the server's task without a limit: web_requests.h. */
     const uint32_t start = millis();
+    end_connections(s_sockets, s_queue);
     httpd_stop(s_server);
     const uint32_t took = millis() - start;
     if (took > WEB_ESP_SLOW_STOP_MS) web_plat_log("[web] the server took %u ms to stop", (unsigned)took);

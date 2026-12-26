@@ -15,7 +15,7 @@
  * wifi_resource_sim.cpp in the simulator; the notice is shared (wifi_pause_notice.cpp).
  *
  * Down cannot fail, so whoever hushes the gate takes web_requests_ended first (also per platform): refused while the
- * server is in a request that does not end in time or must not be cut, with nothing changed (web_requests.h).
+ * server is in a request that does not end in time or must not be cut, with the link still up (web_requests.h).
  */
 #pragma once
 

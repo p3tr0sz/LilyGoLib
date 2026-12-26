@@ -7,10 +7,11 @@
  * job (web_ui_call). Both waits had no end, and after 20 s the watchdog restarted the watch. So:
  *
  *   resource_error_t why;
- *   if (!web_requests_end(&why)) return refuse(why.message);       // with a limit; nothing has changed then
+ *   if (!web_requests_end(&why)) return refuse(why.message);       // with a limit
  *   { const WaitForServer wait; web_transport_stop(); }
  *
- * and web_requests_allow() when the server starts, or goes on after all.
+ * and web_requests_allow() when the server starts, or goes on after all. A refusal can cost the browser something too:
+ * what did not end in time has lost its connection.
  */
 #pragma once
 
@@ -47,7 +48,8 @@ public:
 };
 
 /* UI thread: refuses new requests and ends the running ones. Each may finish for a moment, then its socket is shut
- * down. false: one must not be cut, or did not end in time; every request is allowed again, and `error` says why. */
+ * down. false, and `error` says why: one must not be cut, and nothing has changed; or one did not end in time, although
+ * its socket was shut down. New requests are allowed again then, those that were cut end late. */
 bool web_requests_end(resource_error_t *error);
 void web_requests_allow(void);
 
