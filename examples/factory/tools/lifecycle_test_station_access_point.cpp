@@ -188,6 +188,18 @@ TEST(recovery_joins_at_once_after_a_wake_between_two_joins)
     EXPECT_EQ(s.joins, 2);
 }
 
+TEST(recovery_the_access_point_waits_for_a_join_across_the_clock_wrap)
+{
+    for (uint32_t before = 0; before < 40000; before += 1000) {
+        Station s(0u - before - 500);
+        s.join();
+        s.run(29);
+        EXPECT_EQ(s.opened, 0);
+        s.run(1);
+        EXPECT_EQ(s.opened, 1);
+    }
+}
+
 TEST(recovery_works_across_the_clock_wrap)
 {
     for (uint32_t before = 0; before < 60000; before += 1000) {

@@ -131,6 +131,19 @@ TEST(recovery_without_a_saved_network_asks_only_every_fifteen_seconds)
     EXPECT_EQ(s.asked_to_join, 4);
 }
 
+TEST(recovery_without_a_saved_network_asks_fifteen_seconds_after_a_join_without_a_result)
+{
+    Station s;
+    s.join();                                    /* a network the user picked, never saved */
+    s.network_saved = false;
+    s.run(45);
+    EXPECT_EQ(s.given_up, 1);
+    s.run(14);
+    EXPECT_EQ(s.asked_to_join, 1);
+    s.run(1);
+    EXPECT_EQ(s.asked_to_join, 2);
+}
+
 TEST(recovery_does_not_join_while_wifi_is_switched_off)
 {
     Station s;
