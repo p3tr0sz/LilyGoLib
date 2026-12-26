@@ -8,6 +8,8 @@
 #include "code_card.h"
 #include "core/app/app_instance.h"
 
+namespace qr_code {
+
 class PickerScreen final : public AppScreen {
 public:
     explicit PickerScreen(const WatchInfo &watch) : watch_(watch) {}
@@ -21,3 +23,5 @@ private:
     const WatchInfo &watch_;
     CodeCard card_;
 };
+
+}   // namespace qr_code

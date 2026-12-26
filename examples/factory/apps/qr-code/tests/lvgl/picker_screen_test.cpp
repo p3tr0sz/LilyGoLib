@@ -9,6 +9,8 @@
 #include "apps/qr-code/ui/code_card.h"
 #include "tools/host_test.h"
 
+using namespace qr_code;
+
 namespace {
 
 const char *const DEVICE_TEXT = "Device:Watch\nMAC:00:00:00:00:00:00";

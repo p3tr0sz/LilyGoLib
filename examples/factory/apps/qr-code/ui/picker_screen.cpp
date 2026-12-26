@@ -4,6 +4,8 @@
 #include "ui_kit/cards.h"
 #include "ui_kit/made.h"
 
+namespace qr_code {
+
 static constexpr int32_t CODE_SIZE = 240;
 static const char *const ROWS = "Device\nWiFi\nLocation\nWebsite";
 static const char *const ROWS_WITHOUT_GNSS = "Device\nWiFi\nWebsite";
@@ -39,3 +41,5 @@ void PickerScreen::show(QrTemplate kind)
     const QrText text = template_text(kind, watch_, QrText());
     card_.set_status(card_.show_code(text.c_str()) ? text.c_str() : "Too long for a QR code");
 }
+
+}   // namespace qr_code

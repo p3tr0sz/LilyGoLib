@@ -6,6 +6,8 @@
 
 #include <lvgl.h>
 
+namespace qr_code {
+
 class CodeCard {
 public:
     void build(lv_obj_t *page, int32_t code_size);
@@ -25,3 +27,5 @@ private:
     lv_obj_t *code_ = nullptr;
     lv_obj_t *status_ = nullptr;
 };
+
+}   // namespace qr_code

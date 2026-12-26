@@ -4,6 +4,8 @@
 #include "fake_watch.h"
 #include "tools/host_test.h"
 
+using namespace qr_code;
+
 namespace {
 const char *const WEBSITE = "https://www.lilygo.cc";
 }

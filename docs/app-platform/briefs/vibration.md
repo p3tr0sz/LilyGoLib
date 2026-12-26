@@ -51,31 +51,46 @@ In the simulator nothing vibrates, and the value is not saved by this app but wi
 ## 5. Description under the contract
 
 `"vibration", "Vibration", "Test the vibration-motor patterns.", AppCategory::Tools, &img_tools`, `TitledPage`, `is_available = board_has_vibration_motor`, or never
-with `EXCLUDE_DRV2605`. No resources, no buffers, needed memory 0. The boards' two looks: two screens as in `apps/qr-code/qr_code_app.cpp`.
+with `EXCLUDE_DRV2605`. No resources, no buffers, needed memory 0. `create()` hands the screen the service by reference and the text of the note.
+
+One look, decided by the user on 2026-12-26: every board gets the watch's screen, if it works in `emulator_twatchs3` and
+`emulator_lora_pager`. If it does not, report it; a second look needs a decision. What only the other boards show today (section 2:
+driver, selected effect, status line, library) goes away, so no board says "Saved" or "Save failed" any more.
 
 ## 6. Proposed split
 
+The smallest form of the contract ("A small app is small" in [the plan](../../next-step-sd-apps-and-memory.md)):
+
 | Part | Content |
 |---|---|
-| Service `haptics` | `play(kind)`, chosen tap effect (get, set with result), on or off, muted while the display is off. Needed by the clock apps, `ui_kit`'s hold and the notifications too |
-| `domain/` | None. The range 1 to 117 belongs to the service |
-| `application/` | `TapFeel`: effect now, choose, play; says "Saved" or "Save failed" for the boards that show it |
-| `infrastructure/` | None, if the service exists |
-| `ui/` | `watch_screen`, `status_screen` |
-| `web/` | None |
+| `vibration_app.cpp` | The description and `create()` |
+| `ui/` | One screen, `vibration_screen`: card "Tap feel", row "Effect", pill "Play", the note. It uses the public header of `services/haptics/` itself |
+| `tests/lvgl/` | Works the screen with a service of the test, and closes it with `closes_properly<Screen>()`: just opened, after another effect, after "Play" |
+| `tests/vibration_screen_test.mjs` | For the level page, which `tests/lvgl/` does not have: `emulator_watch_ultra` closes it with back and not the app, the next back closes the app, and the simulator quits cleanly while it is open. As `apps/qr-code/tests/qr_code_screen_test.mjs` does with its list, and `apps/ble-scan/tests/ble_scanner_screen_test.mjs` when it quits |
+| `tests/no_screens.cpp` | Empty stand-ins for `create_vibration_screen()` and the function that returns the service |
 
-- `hw_feedback()` and `hw_haptic()` stay as thin calls to the service until the old apps are gone; nobody changes 74 places now.
-- Missing: the service; in `ui_kit` the action pill (`ui_create_card_action`), the secondary text colour and caption font (both with
-  `unit/ble-scanner`). `ui_create_card_slider` is in `cards.h` and becomes the level row on the watch by itself.
+- No `domain/`, `application/`, `infrastructure/` or `web/`: there is nothing to calculate, no state beyond the widgets, and no route.
+- **`services/haptics/` is not built by the agent of this app.** It comes before from a unit of its own (B3 in
+  [`contract-review.md`](contract-review.md), section 7), and the agent starts when B1, B2 and `services/haptics/` are merged. That unit may change the haptics in
+  `hal_interface.cpp`: `hw_feedback()` and `hw_haptic()` then call the service, and stay until the old apps are gone; nobody changes 74 places now.
+- What the service offers: `play(kind)`, the chosen tap effect (get, set with result), on or off, muted while the display is off, and a way
+  to play although vibration is off in Settings. The range 1 to 117 belongs to it. The clock apps, `ui_kit`'s hold and the
+  notifications need it too.
+- "Play" vibrates even when vibration is off in Settings (decided by the user on 2026-12-26).
+- **The note** is "Taps use this effect. Settings > Vibration turns them off." on the Ultra. The S3 and the pager have no such setting
+  (`ui_sys.cpp:1074`), so there it is only "Taps use this effect." `create()` picks the text, once, with `FACTORY_WATCH_UI` of
+  `services/board/board.h`, as the pilots pick their screen there. The screen shows the text it gets and does not know the board.
+- `ui_kit/` has everything: `ui_create_card_slider()` and `ui_create_card_button()` (`cards.h`) become the level row and the action pill
+  on the watch by themselves; `UI_COLOR_TEXT_SECONDARY` is in `theme.h`, `ui_caption_font()` in `fonts.h`.
 
 ## 7. Tests and faults
 
-Corner cases:
-- Effects 0, 1, 117, 118, 255; saved value missing or out of range; write refused (value is used, status "Save failed" on boards that show it)
-- Play while the switch is off, while muted, without a chip; two plays at once
+Corner cases (those of the service are tested in its own unit):
+- Effects 0, 1, 117, 118, 255; saved value missing or out of range; write refused (value is used)
+- Play while the switch is off (it vibrates), while muted, without a chip; two plays at once
 - `play(kind)` leaves the chosen effect as it was; ALERT comes through with the switch off, but not while muted
-- Same value again: no message, no second write. Closed with the level page open; opened again shows the saved value
-- Both looks at 1 and 117
+- Same value again: no message, no second write. Closed with the level page open (only in the simulator, section 6); opened again shows the saved value
+- The screen at 1 and 117, on every board
 
 Faults of today:
 1. Dragging the bar or holding plus writes flash and card for each step. Wear, and the UI thread waits for it. How long: not measured.

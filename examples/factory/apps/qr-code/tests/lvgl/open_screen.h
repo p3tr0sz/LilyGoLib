@@ -8,6 +8,8 @@
 #include "apps/qr-code/ui/screens.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
 
+namespace qr_code {
+
 enum Row { DEVICE, WIFI, POSITION, CUSTOM };
 
 class OpenScreen : public AppOnPage {
@@ -30,3 +32,5 @@ public:
 
     FakeWatch watch;
 };
+
+}   // namespace qr_code

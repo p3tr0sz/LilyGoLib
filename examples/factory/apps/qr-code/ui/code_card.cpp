@@ -5,6 +5,8 @@
 
 #include <string.h>
 
+namespace qr_code {
+
 void CodeCard::build(lv_obj_t *page, int32_t code_size)
 {
     lv_obj_t *card = ui_made(ui_create_card(page, "Code"));
@@ -52,3 +54,5 @@ void CodeCard::set_status(const char *text, lv_color_t color)
     set_status(text);
     lv_obj_set_style_text_color(status_, color, 0);
 }
+
+}   // namespace qr_code

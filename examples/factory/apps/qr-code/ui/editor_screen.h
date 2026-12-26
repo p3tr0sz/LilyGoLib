@@ -9,6 +9,8 @@
 #include "code_card.h"
 #include "core/app/app_instance.h"
 
+namespace qr_code {
+
 class EditorScreen final : public AppScreen {
 public:
     explicit EditorScreen(const WatchInfo &watch) : watch_(watch) {}
@@ -41,3 +43,5 @@ private:
     lv_obj_t *field_ = nullptr;
     std::unique_ptr<lv_obj_t, ObjectDeleter> touch_keyboard_;   /* on the screen, not on the page */
 };
+
+}   // namespace qr_code

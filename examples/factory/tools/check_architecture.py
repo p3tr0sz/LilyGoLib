@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from architecture_layers import ALLOWED, classify_include, layer_of
+from architecture_layers import ALLOWED, classify_include, including_layer, layer_of
 from cpp_text import A_TEST, without_comments_and_strings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -79,7 +79,7 @@ def check_name(name):
 
 
 def check_includes(name, text):
-    layer = layer_of(name)
+    layer = including_layer(ROOT, name)
     for quote, header in INCLUDE.findall(text):
         kind = classify_include(ROOT, name, header, quote)
         if not ALLOWED[layer.kind](layer, kind):

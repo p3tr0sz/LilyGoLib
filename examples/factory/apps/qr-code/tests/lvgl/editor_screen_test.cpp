@@ -10,6 +10,8 @@
 
 #include "tools/host_test.h"
 
+using namespace qr_code;
+
 namespace {
 
 class OpenEditor : public OpenScreen {

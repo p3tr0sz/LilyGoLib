@@ -63,7 +63,8 @@ Names are those in the app descriptions; some apps exist only on other boards, a
 ## The UI stays the same
 
 The work is behind the screens: memory, resources, packages. Launcher, app screens, gestures, themes and the
-desktop's look do not change. Only these are added:
+desktop's look do not change, with one exception, decided by the user on 2026-12-26: a small app gets the watch's
+screen on every board ("A small app is small"), so on the T-Watch S3 and the pager its look may change. Only these are added:
 
 | Where | Added |
 |---|---|
@@ -88,7 +89,7 @@ the table above or a bug. `web_ui_test.mjs` covers the desktop.
 
 ## The app contract
 
-Three parts, each with one job:
+Three parts, each with one job. Some rules name something that does not exist yet: "Not built yet" below lists it.
 
 | Part | Owns | Does not know |
 |---|---|---|
@@ -170,6 +171,27 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
 - The instance exists only while the app is open, so no state stays behind in static variables.
+- **With a dark screen an app goes on.** Measuring, recording, scanning and sending continue. What only refreshes a picture stops in `screen_off()`
+  and is brought up to date in `screen_on()`. An app without such a timer does not implement `PowerListener`.
+
+**Agreed on 2026-12-26, not built yet.** Until it is, the code above holds, and nothing calls `ButtonHandler`. The two types for
+buttons here replace today's, which nobody uses:
+
+```cpp
+struct AppContext { const AppMemory &memory; AppCloser &closer; const AppRegistry &installed; };   // installed: to show, not to open
+
+enum class AppButton : uint8_t { Power, Boot };                 // nothing in the firmware reports a crown
+enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
+class ButtonHandler { public: virtual bool handle_button(AppButton button, ButtonPress press) = 0; … };
+```
+
+The shell takes button events from the hardware's thread and passes them on on the UI thread. An event from before the app
+was open is not passed on. A long press of Power always opens the power menu; the app does not hear of it.
+
+An app that needs the screen lit holds a `ScreenStaysOn` object (`services/display/`). It is counted: the screen may go dark when the last
+one is gone.
+
+An app that ends or restarts the watch asks the shell. The shell closes the app first, then shows the last screen, then acts.
 
 ### Closing an app: specification
 
@@ -204,16 +226,28 @@ close does nothing until an app is opened again.
    - It does not listen for `LV_EVENT_DELETE` or `LV_EVENT_ALL`: its page is deleted after it is destroyed, so such a
      callback would use a destroyed app. The structure check refuses both.
    - Its LVGL callbacks do not throw. LVGL is C: on the watch nothing can catch it there, and the firmware ends.
-   - The destructor does not throw, and waits for its own tasks only with a time limit.
+   - The destructor does not throw. Closing normally takes less than 0.5 s, and never more than 5 s, also when the hardware
+     does not answer. The shell logs each closing over 0.5 s with the app's name.
+   - It waits for its own tasks only through `services/background_task`. The UI thread holds the board lock while an app opens,
+     answers or closes; a task that uses the card or the sound chip needs that lock too, so a plain wait in the destructor
+     would run into its limit. `BackgroundTask` gives the lock back while it waits.
+   - A task that has the board lock touches neither LVGL nor an object of the app.
+   - Work that cannot end in this time belongs to a service.
    - Stopping its own parts is idempotent: stopping what never started or has already stopped does nothing.
    - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.
    - Its own tasks may ask to close through the UI job queue, but never wait for it: closing waits for them.
+   - Its sub-pages are `SubPage` objects (`ui_kit/sub_page.h`), members of its screen. It never keeps the content of
+     a page it opened with `ui_push_page()`.
+   - A callback that builds widgets does it inside `SubPage::open()`, or `ui_try_build(parent, build)` for a part of a page. Both catch a refused
+     allocation, remove what the build had added, and say "Not enough memory" to the person.
 6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
    other rules, idempotence included, hold for them too.
 
 Each row and each rule has a unit test. For rule 5 every rewritten app has its own tests, one per state above, and is
-opened and closed 20 times in the simulator: afterwards its tasks, timers and resources are gone, and free memory is
-back to where it settled after the first rounds.
+opened and closed 20 times: afterwards its tasks, timers and resources are gone, and free memory is back to where it
+settled after the first rounds. For an app without a radio, task, file or other hardware of its own it is enough to do this with
+`closes_properly<Screen>()` (`ui_kit/tests/lvgl/app_on_page.h`) in its `tests/lvgl/`. Every other app also gets a
+simulator test of its own. `tools/app_leaks_test.mjs` opens and closes every app but Mic in the simulator anyway.
 
 **Changing the contract:** add a small interface, with one app that needs it. Changing an existing one needs its
 own commit, updates every user of it, and is never part of an app's rewrite.
@@ -221,9 +255,77 @@ own commit, updates every user of it, and is never part of an app's rewrite.
 Tests: every app has a unique id and name, a category and its icon, which several apps may share; an old order file
 keeps its order; back closes a sub-page before the app; the adapter for old apps gives the same screenshots as before.
 
+### What goes on while the app is closed
+
+An app exists only while it is open. What runs, counts, rings or is asked for by the desktop without it belongs to a
+**service**, also when only one app uses it: a running stopwatch, the alarms, a LoRaWAN join, a scan for the desktop.
+
+- The service has the only object, behind a function such as `bluetooth_scanner()`, and the rules for it. The screen and the
+  web routes are two clients of it. Neither owns it, and closing the app does not end it unless the app asks for that.
+- A service whose work goes on after closing holds the radio or other part **itself**, and gives it back when the work has
+  ended. Until then an app that wants the part is refused with the usual notice. The app of this service does not list
+  the part among its own resources.
+- What must appear over every app, such as a ringing alarm, is a page of the shell that asks the service.
+- The shell asks `services/clock` when the watch has to wake up next.
+
+| What is kept | Where |
+|---|---|
+| Nothing after closing | In the app |
+| Small choices until the restart, plain data up to 64 bytes | `services/kept_until_restart`, called from `application/`, or from the screen where there is none |
+| A setting that survives a restart | Behind an interface of `application/` or of the service. The settings of today stay where they are (`settings.json`, `compass.json`, Preferences); names and form of what is stored do not change. A new one gets a file of its app or its service, `config/<id>.json`, with `hw_config_read()` and `hw_config_write()` (`hw_config.h`) in `infrastructure/` or `hal/`: `ble-scan.json` of BLE Scanner |
+| Something that runs | The object of a service |
+
 ## Must-have: structure and code rules
 
 These are requirements, not advice. A change that breaks one is not merged.
+
+### Not built yet
+
+State of 2026-12-26. The rules here and in "The app contract" name some parts that do not exist. What is not in this table
+exists, and its rule holds now. Most of the parts come before the small apps of step 3; the unit that builds one removes its
+row. The number is that of the change in [`contract-review.md`](app-platform/briefs/contract-review.md), section 5, which
+describes the part.
+
+| Missing | Until then |
+|---|---|
+| `core/time/` (6) | The clock is handed in as a function pointer, as in `apps/ble-scan/application/scanner.h`. A timed wait uses `wait_within()` of `core/lifecycle/wait_within.h` |
+| `core/app/app_code.h`, `core/app/typed_buffer.h` (6) | As `qr_code_app.cpp` leaves itself out of a build, and as `ble_scan_app.cpp` casts its buffers, with its `static_assert` |
+| `services/background_task/` (6) | An app that needs a task is not rewritten before this exists. `BackgroundWork` of `apps/sample/` is not to be copied: 2,048 bytes of stack on the watch, and it keeps the board lock while it waits |
+| `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). Only the Ultra has that function: an app with sub-pages for all boards is not rewritten before `SubPage` exists. Callbacks: see below the table. A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
+| A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
+| A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
+| `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
+| `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
+| `services/haptics/` (B3 in section 7 there) | Vibration stays an old app |
+| The log line for a closing over 0.5 s (2) | Nothing measures it |
+| `installed` in `AppContext`; button events, `services/display/`, ending the watch through the shell (9) | Help, Display Test and Power wait for their part |
+| Opening another app by id | No app can, and none needs it. Not planned |
+| New checks in `check_architecture.py` (13) | The reviewer looks by hand: static state, `extern` resources, names, clocks, waits, threads, the closing test, and services that include inner headers of others |
+
+**Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
+`std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
+a page that was only half built is removed with `ui_pop_page()`: `slide_in()` and `open_memory_page()` in
+`apps/monitor/ui/memory_page.cpp`. Only this catching and removing is the pattern there, not how the page ends (see below).
+
+This does not cover the memory of LVGL: when it gets none for a widget, the watch restarts before `ui_push_page()`
+returns. So before a large page the app asks for room with `memory_has_room_for()` (`core/memory/memory_room.h`), as
+`apps/monitor/application/memory_page_data.cpp` does. `ui/` may not include that header: until `SubPage` exists, an app
+without `application/` that has a large page gets one for this question, and its screen then uses services through it.
+
+**What in the rewritten apps is no example,** because it does not follow a rule yet:
+
+- BLE Scanner: the scan of the desktop is a static object in `web/ble_scan_routes.cpp`; it moves to `services/bluetooth_scan/`
+  together with change 6. The functions of that file are outside the namespace. The two static objects in
+  `infrastructure/this_watch.cpp` are no fault: they hold no state.
+- BLE Scanner: its clock, its cast buffers, its list with `extern` and its sub-pages are as the table says, and the sub-pages
+  are opened without `ui_made()`.
+- BLE Scanner: its timer is not the last member of its screens. `controls_`, which has it, stands before `details_` in
+  `ui/watch_screen.h` and `ui/board_screen.h`.
+- BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
+- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and `slide_in()` in
+  `ui/memory_page.cpp` ends its page with `LV_EVENT_DELETE`, which rule 5 of the closing specification forbids. It passes
+  only because `tools/architecture_exceptions.txt` names it.
+- The sample app has no namespace, and does its work on a `std::thread` that waits with `wait_for()`.
 
 ### Folders
 
@@ -232,12 +334,13 @@ examples/factory/
   core/                 contract, memory tracking, resource leases: no LVGL, no hardware
     app/                AppDescription, AppInstance, the small interfaces, registry
     memory/             probe, ledger, failure ring, history
-    lifecycle/          how a part of the watch is taken, shared, paused and given back
+    lifecycle/          resources, one owner for each part, pauses, jobs for the UI thread
+    time/               clock, elapsed time, waits that do not jump
   shell/                launcher, navigation, status bar, notices, opening and closing apps
   ui_kit/               theme, cards, lists, loader: shared widgets with no app knowledge
   services/<context>/   what several apps share: connectivity, radio, audio, storage, location, power, time
-    <context>.h         the public interface, the only header others may include
-    esp/  sim/          watch and simulator versions
+    <context>.h         the public interface, the only header others may include; also names the resource of its part
+    esp/  sim/  hal/    watch version, simulator version, version for both on hal_interface.h
   apps/<id>/            one app, self-contained
     <id>_app.cpp        its AppDescription and create()
     domain/             rules and data of the app: plain C++, no LVGL, hardware, files or clock
@@ -249,42 +352,88 @@ examples/factory/
   apps/app_list.cpp     one line per app, nothing else
 ```
 
-A small app has only the folders it needs: QRCode is `domain/`, `infrastructure/` and
-`ui/`. No empty layers for show. The desktop side
-of an app stays in `web/apps/<id>/`, because it ships on the card.
+The folder is the id, and everything in it is in a namespace with that name, `-` written as `_`: `apps/ble-scan/`, `namespace ble_scan`. The id is
+written once, in the description. An app that stores something gets its id from one constant in its own header, and the
+description uses the same one: `apps/ble-scan/application/app_id.h`.
+
+File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only:
+
+- in `<id>_app.cpp` the `AppDescription` and what it is made of: `create()`, `ICON`, `CREATE`, `IS_AVAILABLE`, `BUFFERS`
+- what `web_tools.cpp` names, such as `web_tool_ble_scan`
+- in `tests/no_screens.cpp` the stand-ins for functions of services, such as `bluetooth_scanner()`
+- in the other files of `tests/` each `TEST()` and its helpers, those in a namespace without a name
+
+**A small app is small.** Required are `<id>_app.cpp`, `ui/` with one screen, a test in `tests/lvgl/` that closes it from every state it
+has, and `tests/no_screens.cpp`: empty stand-ins for the functions `<id>_app.cpp` calls, because the tests of the app
+list link the description without LVGL and hardware. Everything else needs a reason:
+
+| Folder | Only when |
+|---|---|
+| `domain/` | there is a rule or a text to calculate, not just to show |
+| `application/` | there is a state that is more than its widgets, or the screen and the web use the same steps |
+| `infrastructure/` | it needs something from outside that no service offers |
+| `web/` | it has routes |
+
+The test in `tests/lvgl/` gets the shared widgets from `ui_kit/tests/lvgl/plain_widgets.cpp`. When a function has no
+stand-in there, the test does not link; `ui_create_grid()`, `ui_grid_cell_size()`, `ui_card_row_set_hidden()` and the colour
+`UI_COLOR_ACCENT_DIM` have none today. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
+
+One screen means the same one on every board: the watch's, if it works in the simulators of the T-Watch S3 and the pager. An
+app gets a second look only when its brief names it.
+
+Without `application/` the screen uses the public headers of services itself; `create()` hands it the service by reference, so a test can
+give it another one. An app of about 100 lines should stay below 200 without its tests. When an app grows to more than twice
+its old size, its report says why. The desktop side of an app stays in `web/apps/<id>/`, because it ships on the card.
+
+The screen owns the app's other objects. What comes from outside is handed over in `create()` as a struct of references. The
+timer that calls the app is its last member, so it stops first.
 
 ### Boundaries
 
+The C++ library is open to all.
+
 | Code in | May include | Never |
 |---|---|---|
-| `apps/<id>/domain` | Itself, the C++ library | Anything else |
+| `apps/<id>/<id>_app.cpp` | Everything of its own app, `core/`, public service headers, LVGL | `ui_kit/`, hardware libraries, the shell |
+| `apps/<id>/domain` | Itself | Anything else |
 | `apps/<id>/application` | Its domain, `core/`, public service headers | LVGL, hardware libraries |
-| `apps/<id>/infrastructure` | Its application and domain, services, hardware libraries | LVGL, its own `ui/` |
-| `apps/<id>/ui` | Its application and domain, `ui_kit/`, `core/app`, LVGL | Hardware libraries, `web_*`, the shell |
-| `apps/<id>/web` | Its application, the web server's public header | LVGL, its own `ui/` |
-| `services/` | `core/`, hardware libraries | Any app, the shell, LVGL |
+| `apps/<id>/infrastructure` | Its application and domain, `core/`, public service headers, hardware libraries, `hal_interface.h` and `hw_config.h` until a service has their part | LVGL, its own `ui/` |
+| `apps/<id>/ui` | Its application and domain, `ui_kit/`, `core/app`, `core/time`, LVGL; public service headers if the app has no `application/` | Hardware libraries, `web_*`, the shell |
+| `apps/<id>/web` | Its application and domain, `core/`, public service headers, the web server's public headers `web_tools.h` and `web_server.h` | LVGL, its own `ui/` |
+| `apps/<id>/tests/` | Its application and domain, `core/`, public service headers, `tools/`, the operating system | LVGL, its own `ui/`, hardware libraries |
+| `apps/<id>/tests/lvgl/` | The same, its own `ui/`, and `ui_kit/`, which brings LVGL | Hardware libraries |
+| `apps/app_list.*` | `core/app/` | The inside of any app |
+| `services/` | `core/`, public headers of other services, hardware libraries | Any app, the shell, LVGL |
 | `shell/` | `core/`, `ui_kit/`, services | The inside of any app |
-| `core/` | The C++ library | Everything else |
+| `ui_kit/` | `core/`, LVGL | Services, hardware libraries, the shell, any app |
+| `core/` | Itself | Everything else |
+| `tests/` of these four | `core/`, `services/`, `ui_kit/`, `shell/`, `tools/`, the operating system | Any app, hardware libraries |
 
-- **An app never includes another app.** To open one, it asks the shell by id. Shared logic moves to a service only
-  when a second app really needs it.
+- **An app never includes another app.** To open one, it asks the shell by id. Logic moves to a service only when a second
+  app really needs it, or when it has to go on while the app is closed.
 - **Each context has its own words.** A "scan" in Bluetooth and in Wi-Fi are different types; no shared `Scan`.
-- The watch screen and the web routes of one app use the same `application/` code, so they cannot disagree.
+- The watch screen and the web routes of one app use the same `application/` code. Where they do different things with one
+  part, they share the service that owns the part, so they cannot take it from each other.
 - `apps/app_list.cpp` lists apps explicitly. No self-registration through global constructors: their order is
   undefined and the linker may drop them.
+- An app writes its own list of resources in `<id>_app.cpp`, from the public headers of services:
+  `static constexpr const app_resource_t *RESOURCES[] = { &bluetooth_resource, nullptr };`. It never declares one of another file with
+  `extern`. What it pauses comes first.
 
 ### C++
 
-- **C++17 on the watch.** The watch builds as C++11 today and the host tests as C++17. Changing this is the first
-  task of step 1; the installed compiler (GCC 8.4) supports it. If a library does not build, set the standard for our
-  sources only.
+- **C++17**, on the watch (since 2026-12-25, GCC 8.4) as in the host tests.
 - Ownership is visible: `std::unique_ptr` or a value. No owning raw pointers, no `new` or `malloc` in app code outside
   `create()` and declared buffers.
-- Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. Add small wrappers
-  in `core/` and `ui_kit/`.
+- Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. The wrappers for this
+  are in `core/` and `ui_kit/`; for those that do not exist yet see "Not built yet".
+- Time comes from a `Clock` (`core/time/clock.h`) that is handed in. `domain/` and `application/` never read a clock. A timed wait uses
+  `steady_wait()`: `wait_for()` of this compiler jumps when the time of the watch is set.
+- A task is a `BackgroundTask` with a name and a stack size. A `std::thread` gets 2,048 bytes on the watch.
+- Objects in a declared buffer are made with `core/app/typed_buffer.h`, never by a cast.
 - Allocation can fail: handle it and show it. Exceptions do not cross a callback, a task or the contract.
 - `const` by default, `enum class`, no boolean parameter that changes what a function does, no macros for logic.
-- No mutable global or static state in apps.
+- No mutable global or static state in apps, in none of their folders, `web/` included.
 - LVGL only on the UI thread. Other tasks post to the existing UI job queue.
 - Avoid what is heavy here: `iostream`, `std::regex`, and deep templates.
 
@@ -294,8 +443,8 @@ of an app stays in `web/apps/<id>/`, because it ships on the card.
 - One class or one clear purpose per file, named after it. No `utils`, `helpers`, `common` or `manager`.
 - A comment says why, not what. Each app folder starts with a short comment on its purpose in `<id>_app.cpp`.
 
-Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965, `ui_lora_hub.cpp` 2,821,
-`ui_main.cpp` 2,622, `ui_ws2812.cpp` 2,431, `ui_tools.cpp` 2,081.
+On 2026-12-26, 74 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,906, `ui_lora_hub.cpp` 2,821,
+`ui_ws2812.cpp` 2,432, `ui_tools.cpp` 2,043, `ui_main.cpp` 2,001.
 
 ### Automated unit tests
 
@@ -316,7 +465,7 @@ Today 76 `.cpp` files are over 400 lines. The largest: `hal_interface.cpp` 5,965
   editing a list; one in `tools/` that needs a simulator or a watch says so in a comment line, and is listed as not run.
   The structure check refuses a `.cpp` in `core/`, `domain/`, `application/` or a service (outside its `esp/`, `sim/` and
   `hal/`) without a test: `<name>.cpp` needs a `<name>_test.cpp` in the `tests/` folder of its part or app.
-- What a unit test cannot cover (LVGL screens, real radios, a real card) is covered by the simulator tests or listed as
+- What a unit test cannot cover (how a screen looks, real radios, a real card) is covered by the simulator tests or listed as
   an open check on the watch.
 
 ### Enforced by a check, not by memory
@@ -329,17 +478,26 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
 
 ### Work by subagents
 
-- **One agent, one app.** It may change `apps/<id>/`, its line in `app_list.cpp`, and delete the old file. Nothing else.
-- It works in its own worktree from the current `dev`, and has its own build folder. Two builds in one folder break
-  each other.
-- **It does not change the contract, a service or `ui_kit/`.** If something is missing, it stops and reports what and
-  why. The coordinator adds it in a separate commit.
+- **One agent, one app.** It may change:
+  - `apps/<id>/`, and delete the app's old files;
+  - its lines in `shell/old_apps/<group>_apps.cpp`, `shell/tests/app_table.h`, `tools/architecture_exceptions.txt` (only fewer),
+    `examples/factory/docs/testing-coverage-map.md` and `ui_define.h`;
+  - its routes in `web_tools.cpp`, if it has any;
+  - **a new service that its brief names**, in a commit before the app. It first only wraps today's functions, and other users stay as they are.
+    A service that several apps wait for, such as `services/haptics/`, is not among these: it has a unit of its own, and
+    their agents start after its merge.
+- It works in its own worktree from the current state of the branch of this work, `feat/app-platform`, and has its own
+  build folder. Two builds in one folder break each other.
+- It does not change the contract, an existing service, `ui_kit/` or `core/`. If something is missing, it stops and reports what and why. The
+  coordinator adds it in a separate commit.
+- The shared lists make small conflicts. The coordinator solves them and merges one app at a time.
 - Its brief contains: this section, the contract headers, the old file, the finished QRCode and BLE Scan as
-  examples, the "before" screenshots, and the app's list of behaviours to keep.
+  examples (what in them is no example is listed under "Not built yet"), the "before" screenshots, and the app's list of
+  behaviours to keep.
 - **Done means:** architecture check passes; unit tests cover the listed corner cases; the app closes properly by the closing specification; `twatch_ultra`,
   `emulator_watch_ultra`, `emulator_twatchs3` and `emulator_lora_pager` build (the last two find what only the Ultra
-  has); screenshots match; flash and static RAM before and after are reported; old code is
-  deleted.
+  has); screenshots match (for a small app that gets the watch's screen on other boards too, those of the Ultra); flash and
+  static RAM before and after are reported; files and lines, old and new, are reported; old code is deleted.
 - A second agent, which did not write it, reviews against this section. The coordinator reads the change, merges one
   app at a time and reruns the full tests.
 - No agent flashes the watch, pushes or commits to `dev`. One-line commit messages, one app per commit series.
@@ -440,8 +598,11 @@ Then the resource rules:
    needed)." An app's large buffers no longer sit in static memory while it is closed. Old apps keep theirs until
    they are rewritten; the list is in step 3.
 2. **Declared need** (built: `core/app/open_app_memory.h`). An app states the free and largest internal block it
-   needs; 0 is not checked. Only RAM that DMA reaches counts, as for its buffers, so the number in a refusal may be
-   up to 8 KB below the Monitor's. The order is: resources taken, need checked, reserve for closing taken, buffers
+   needs; 0 is not checked. What to declare: the stacks of the app's own tasks and its `Internal` buffers. The sum is
+   `min_free_internal`, the largest one `min_largest_internal`. An app with neither leaves both at 0. Nobody guesses a margin:
+   a higher number comes only from a measurement on the watch, with the date beside it. Only RAM that DMA reaches counts, as
+   for its buffers, so the number in a refusal may be up to 8 KB below the Monitor's.
+   The order is: resources taken, need checked, reserve for closing taken, buffers
    allocated, room for the page asked for, app created. The need is checked after the resources, because they decide
    what is left: Bluetooth takes RAM, and pausing Wi-Fi frees some. So Recorder refused for its memory has already
    ended a recording of the web desktop, which is saved; accepted on 2026-12-25. A refusal at any point gives
@@ -495,9 +656,10 @@ Then the resource rules:
      the code of the watch's lwIP none can come so late; that was read, not measured.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
-   - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
-     every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
-     UI task. `services/board/board_lock.h` says so too.
+   - The UI task gives the board lock back while it waits for another task, and only then: for the web server's, for the
+     player's when audio pauses or a sound has to end, and for scans in the background. So this rule holds for every other
+     task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the UI task.
+     `services/board/board_lock.h` says so too.
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
      Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
      Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
@@ -537,6 +699,8 @@ Then the resource rules:
 
        static constexpr PausedServices quiet(Service::WebDesktop | Service::BackgroundScans);
        const app_resource_t *const scanner_app_resources[] = { &quiet.while_open, &bluetooth_resource, NULL };
+
+   No app can include `bluetooth_resource` yet, so a list like this one waits for the public header ("Not built yet").
 
    The order is fixed: scans, audio, web desktop, Wi-Fi, and back in reverse, because each uses only those after it. All
    questions come before the first pause. When one refuses, the app does not open and what was paused comes back. Wi-Fi
@@ -611,17 +775,18 @@ merge, so this can pause at any point.
 If step 1 shows a clear culprit, that app goes first after the pilots. Up to three agents work at once, only on apps
 that share no service still being written.
 
-The big shared files shrink along the way: each app takes its part of `hal_interface.cpp` into a service, and
-`ui_main.cpp` becomes the shell. Nobody splits them in one go.
+The big shared files shrink along the way: an app's part of `hal_interface.cpp` gets a service, which at first only wraps
+it, and `ui_main.cpp` becomes the shell. Nobody splits them in one go.
 
-For each app: list today's behaviour, capture screenshots, write domain tests, move the logic, move the screen,
+For each app: list today's behaviour, capture screenshots, write the tests, move the logic, move the screen,
 move the web routes, delete the old file, run the soak test on the watch for that group.
 
 Done when only the other boards' apps use the adapter and the exceptions list holds nothing but their files.
 
 ### Buffers the old apps hold today
 
-What each rewrite turns into declared buffers. Files are in `examples/factory/`; sizes in bytes, from the watch
+What each rewrite turns into declared buffers, or into memory of a service where the work goes on while the app is
+closed. Files are in `examples/factory/`; sizes in bytes, from the watch
 firmware's object files and the sources on 2026-12-25. Small ones (under about 250 bytes) are left out. "Fallback"
 means that internal RAM is used when PSRAM is full, which a declared buffer never does.
 
@@ -682,9 +847,9 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Wardrive | `web_tool_wardrive.cpp:47` `s_obs` | grows to 512 entries |
 | IR | recorded signals in the player, recorder and universal remote | by length |
 
-Task stacks are internal RAM too, but the system takes them, so they count in `min_largest_internal` and not as
-buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate 4,096, Recorder and Walkie
-Talkie 2 × 4,096.
+Task stacks are internal RAM too, but the system takes them, so they count in `min_free_internal` and
+`min_largest_internal` and not as buffers: FIDO2 Key 10,240, LoRaWAN 8,192, NES 8,192 + 4,096, BadUSB 6,144, Heart rate
+4,096, Recorder and Walkie Talkie 2 × 4,096.
 
 ## Step 4: packages, starting with browser apps
 
@@ -868,6 +1033,6 @@ one moves:
 
 - Simulator and mock tests first; every step also needs a run on the watch before it counts as fully done.
 - The must-have rules apply to every step, including packages, store and desktop code where they fit.
-- No visible change outside the table in "The UI stays the same".
+- No visible change outside the table in "The UI stays the same" and the exception above it.
 - No step may lower the largest free block with the desktop on (43 KB) without a written reason.
 - When this lands on `dev`, note the new decision in `docs/eval-loadable-native-apps.md` and the web roadmap.
