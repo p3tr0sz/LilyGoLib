@@ -1,0 +1,85 @@
+/**
+ * @file  app_on_page.h
+ * @brief One screen of an app on a page of its own, opened and closed in the order of the shell: focus, the app, the
+ *        page. For the LVGL tests of apps.
+ */
+#pragma once
+
+#include "core/app/app_instance.h"
+#include "scripted_screen.h"
+#include "ui_kit/page.h"
+
+#include <string>
+
+/* The first widget of this kind on `object`, which may be the one itself. */
+inline lv_obj_t *find_widget(lv_obj_t *object, const lv_obj_class_t *kind)
+{
+    if (lv_obj_check_type(object, kind)) return object;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(object); i++) {
+        if (lv_obj_t *found = find_widget(lv_obj_get_child(object, i), kind)) return found;
+    }
+    return nullptr;
+}
+
+/* The first label with exactly this text. */
+inline lv_obj_t *find_text(lv_obj_t *object, const char *text)
+{
+    if (lv_obj_check_type(object, &lv_label_class) && std::string(lv_label_get_text(object)) == text) return object;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(object); i++) {
+        if (lv_obj_t *found = find_text(lv_obj_get_child(object, i), text)) return found;
+    }
+    return nullptr;
+}
+
+class AppOnPage {
+public:
+    ~AppOnPage()
+    {
+        close();
+        lv_group_set_default(nullptr);
+    }
+
+    /* The page stays until close(), also when build() throws. */
+    void open(std::unique_ptr<AppScreen> app)
+    {
+        lv_group_set_default(group());
+        page_ = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(page_, LV_PCT(100), LV_PCT(100));
+        app_ = std::move(app);
+        app_->build(page_);
+        run(50);
+    }
+
+    void close()
+    {
+        if (!app_) return;
+        ui_release_app_page(page_);
+        app_.reset();
+        lv_obj_delete(page_);
+        run(500);
+    }
+
+    void run(uint32_t ms) { ScriptedScreen::get().run(ms); }
+    lv_group_t *group() { return ScriptedScreen::get().group; }
+    lv_obj_t *page() { return page_; }
+    lv_obj_t *part(const lv_obj_class_t *kind) { return find_widget(page_, kind); }
+
+private:
+    lv_obj_t *page_ = nullptr;
+    std::unique_ptr<AppScreen> app_;
+};
+
+/* Opens and closes it 20 times, each time after `prepare`, and closes it twice. The address sanitizer sees every call
+ * into a screen that is gone. */
+template <typename Screen, typename Prepare> bool closes_properly(Prepare prepare)
+{
+    const uint32_t before = lv_obj_get_child_count(lv_screen_active());
+    for (int round = 0; round < 20; round++) {
+        Screen screen;
+        prepare(screen);
+        screen.close();
+        screen.close();
+        if (lv_obj_get_child_count(lv_screen_active()) != before) return false;
+    }
+    return true;
+}
