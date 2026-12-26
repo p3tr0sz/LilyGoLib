@@ -263,7 +263,8 @@ An app exists only while it is open. What runs, counts, rings or is asked for by
 - The service has the only object, behind a function such as `bluetooth_scanner()`, and the rules for it. The screen and the
   web routes are two clients of it. Neither owns it, and closing the app does not end it unless the app asks for that.
 - A service whose work goes on after closing holds the radio or other part **itself**, and gives it back when the work has
-  ended. Until then an app that wants the part is refused with the usual notice.
+  ended. Until then an app that wants the part is refused with the usual notice. The app of this service does not list
+  the part among its own resources.
 - What must appear over every app, such as a ringing alarm, is a page of the shell that asks the service.
 - The shell asks `services/clock` when the watch has to wake up next.
 
@@ -373,16 +374,24 @@ timer that calls the app is its last member, so it stops first.
 
 ### Boundaries
 
+The C++ library is open to all.
+
 | Code in | May include | Never |
 |---|---|---|
-| `apps/<id>/domain` | Itself, the C++ library | Anything else |
+| `apps/<id>/<id>_app.cpp` | Everything of its own app, `core/`, public service headers, LVGL | `ui_kit/`, hardware libraries, the shell |
+| `apps/<id>/domain` | Itself | Anything else |
 | `apps/<id>/application` | Its domain, `core/`, public service headers | LVGL, hardware libraries |
 | `apps/<id>/infrastructure` | Its application and domain, `core/`, public service headers, hardware libraries, `hal_interface.h` until a service has its part | LVGL, its own `ui/` |
 | `apps/<id>/ui` | Its application and domain, `ui_kit/`, `core/app`, `core/time`, LVGL; public service headers if the app has no `application/` | Hardware libraries, `web_*`, the shell |
-| `apps/<id>/web` | Its application and domain, `core/`, public service headers, the web server's public header | LVGL, its own `ui/` |
+| `apps/<id>/web` | Its application and domain, `core/`, public service headers, the web server's public headers `web_tools.h` and `web_server.h` | LVGL, its own `ui/` |
+| `apps/<id>/tests/` | Its application and domain, `core/`, public service headers, `tools/`, the operating system | LVGL, its own `ui/`, hardware libraries |
+| `apps/<id>/tests/lvgl/` | The same, its own `ui/`, and `ui_kit/`, which brings LVGL | Hardware libraries |
+| `apps/app_list.*` | `core/app/` | The inside of any app |
 | `services/` | `core/`, public headers of other services, hardware libraries | Any app, the shell, LVGL |
 | `shell/` | `core/`, `ui_kit/`, services | The inside of any app |
-| `core/` | The C++ library | Everything else |
+| `ui_kit/` | `core/`, LVGL | Services, hardware libraries, the shell, any app |
+| `core/` | Itself | Everything else |
+| `tests/` of these four | `core/`, `services/`, `ui_kit/`, `shell/`, `tools/`, the operating system | Any app, hardware libraries |
 
 - **An app never includes another app.** To open one, it asks the shell by id. Logic moves to a service only when a second
   app really needs it, or when it has to go on while the app is closed.
@@ -397,9 +406,7 @@ timer that calls the app is its last member, so it stops first.
 
 ### C++
 
-- **C++17 on the watch.** The watch builds as C++11 today and the host tests as C++17. Changing this is the first
-  task of step 1; the installed compiler (GCC 8.4) supports it. If a library does not build, set the standard for our
-  sources only.
+- **C++17**, on the watch (since 2026-12-25, GCC 8.4) as in the host tests.
 - Ownership is visible: `std::unique_ptr` or a value. No owning raw pointers, no `new` or `malloc` in app code outside
   `create()` and declared buffers.
 - Everything taken is returned by a destructor: LVGL timers and objects, tasks, files, resources. The wrappers for this
@@ -458,11 +465,11 @@ cannot be tested alone, it is not isolated.** It gets `core/` and the services w
 - **One agent, one app.** It may change:
   - `apps/<id>/`, and delete the app's old files;
   - its lines in `shell/old_apps/<group>_apps.cpp`, `shell/tests/app_table.h`, `tools/architecture_exceptions.txt` (only fewer),
-    `docs/testing-coverage-map.md` and `ui_define.h`;
+    `examples/factory/docs/testing-coverage-map.md` and `ui_define.h`;
   - its routes in `web_tools.cpp`, if it has any;
   - **a new service that its brief names**, in a commit before the app. It first only wraps today's functions, and other users stay as they are.
-- It works in its own worktree from the current `dev`, and has its own build folder. Two builds in one folder break
-  each other.
+- It works in its own worktree from the current state of the branch of this work, `feat/app-platform`, and has its own
+  build folder. Two builds in one folder break each other.
 - It does not change the contract, an existing service, `ui_kit/` or `core/`. If something is missing, it stops and reports what and why. The
   coordinator adds it in a separate commit.
 - The shared lists make small conflicts. The coordinator solves them and merges one app at a time.
@@ -631,9 +638,10 @@ Then the resource rules:
      the code of the watch's lwIP none can come so late; that was read, not measured.
    - A firmware upload is never cut off. The app is refused before anything has changed: "A firmware update is being
      written. Try again when it is done."
-   - The UI task gives the board lock back while it waits for the server's task, and only then. So this rule holds for
-     every other task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the
-     UI task. `services/board/board_lock.h` says so too.
+   - The UI task gives the board lock back while it waits for another task, and only then: for the web server's, for the
+     player's when audio pauses or a sound has to end, and for scans in the background. So this rule holds for every other
+     task: with the board lock it touches the card, the flash or the codec, never LVGL or the state of the UI task.
+     `services/board/board_lock.h` says so too.
    - The same rules hold when the user switches the web desktop off and when it switches itself off after its idle time.
      Refused, the switch goes back on with a notice, or the server tries again after another idle time. When nobody wants
      Wi-Fi any more, nobody can refuse: Wi-Fi goes off, and the server runs on without it.
