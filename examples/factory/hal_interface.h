@@ -1439,7 +1439,7 @@ void hw_steps_poll(void);
  *
  * @return The display timeout value in milliseconds.
  */
-const uint32_t hw_get_disp_timeout_ms();
+uint32_t hw_get_disp_timeout_ms();
 
 /**
  * @brief Enter the low - power loop mode.

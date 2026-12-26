@@ -18,6 +18,8 @@
 namespace {
 
 const uint32_t LONG_MS = 20000;          /* far longer than any test takes */
+/* Real time, because nothing tells that a thread has fallen asleep. */
+constexpr std::chrono::milliseconds UNTIL_THEY_SLEEP(50);
 
 bool took_long(std::chrono::steady_clock::time_point since)
 {
@@ -99,7 +101,7 @@ TEST(waiters_are_let_go_when_the_ui_thread_has_to_wait_itself)
     std::thread calls([&] { waiting++; EXPECT_FALSE(ui_job_call([called] { *called = true; }, LONG_MS)); });
     std::thread runs([&] { waiting++; EXPECT_FALSE(ui_job_run([ran] { *ran = true; }, LONG_MS)); });
     while (waiting < 2) std::this_thread::yield();
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));      /* now both are asleep and have to be woken */
+    std::this_thread::sleep_for(UNTIL_THEY_SLEEP);
     const auto start = std::chrono::steady_clock::now();
     {
         const UiJobWaitersLetGo wait;
@@ -138,7 +140,7 @@ TEST(caller_of_the_job_that_waits_is_not_let_go)
     int value = 0;
     EXPECT_TRUE(ui_job_call([&] {
         const UiJobWaitersLetGo wait;
-        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        std::this_thread::sleep_for(UNTIL_THEY_SLEEP);
         value = 7;
     }, LONG_MS));
     EXPECT_EQ(value, 7);

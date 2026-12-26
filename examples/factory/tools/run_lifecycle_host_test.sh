@@ -3,14 +3,15 @@
 # the parts of services/ and apps/ that need neither a watch nor LVGL. Run from anywhere.
 #
 # Every .cpp directly in lifecycle/ is a pure block (no ESP-IDF, Arduino or LVGL) and is built here;
-# platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not. Their tests are
-# tools/lifecycle_test_*.cpp with a fake platform half (tools/lifecycle_test_platform.cpp). Newer code keeps its
-# tests beside it, in the tests/ folder of its part of core/, shell/, services/ and apps/, and is found there.
+# platform and UI halves live in lifecycle/platform/ and lifecycle/resources/ and are not, except for the chain a
+# Bluetooth app takes. Their tests are tools/lifecycle_test_*.cpp with a fake platform half
+# (tools/lifecycle_test_platform.cpp). Newer code keeps its tests beside it, in the tests/ folder of its part of core/,
+# shell/, services/ and apps/, and is found there.
 # Files of services/ that need the watch or the simulator are one folder deeper (esp/, sim/, hal/) and not built here,
 # except for the simulator's board lock, which web_requests.cpp and LockBreak are tested with.
 # All of it is compiled with the address and undefined-behaviour sanitizers. What several tasks use at once,
-# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue and web_requests, also runs under
-# the thread sanitizer.
+# FailureRing, LineRing, Notifications, RecallablePart, PausableWork, the UI job queue and web_requests, also
+# runs under the thread sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,7 +21,8 @@ trap 'rm -rf "$BUILD"' EXIT
 OUT="$BUILD/test"
 
 BLOCKS=( "$ROOT"/lifecycle/*.cpp "$ROOT"/core/*/*.cpp "$ROOT"/services/*/*.cpp
-         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp" )
+         "$ROOT"/apps/*/application/*.cpp "$ROOT/services/board/sim/board_lock.cpp" "$ROOT/web_requests.cpp"
+         "$ROOT/lifecycle/resources/wifi_yields_to_bluetooth.cpp" )
 TESTS=( "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/lifecycle_test_*.cpp
         "$ROOT"/core/*/tests/*.cpp "$ROOT"/services/*/tests/*.cpp "$ROOT"/apps/*/tests/*.cpp )
 
@@ -48,6 +50,14 @@ if "$OUT" --deliberate-failure > /dev/null; then
     exit 1
 fi
 echo "  ok   harness_reports_failure"
+
+hang=0
+("$OUT" --deliberate-hang) > /dev/null 2>&1 || hang=$?
+if [ "$hang" -ne 142 ]; then
+    echo "  FAIL harness_ends_a_test_that_hangs: ended with $hang, not with SIGALRM"
+    exit 1
+fi
+echo "  ok   harness_ends_a_test_that_hangs"
 
 "$OUT"
 

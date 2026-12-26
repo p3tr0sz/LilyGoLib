@@ -83,6 +83,32 @@ TEST(lock_is_held_again_when_the_wait_throws)
     EXPECT_EQ(times_held(), 2);
 }
 
+/* Whatever runs during a break may take the lock for itself and wait in turn. */
+TEST(break_inside_another_break_gives_back_only_what_was_taken_since)
+{
+    take(3);
+    {
+        const LockBreak outer(board_lock);
+        take(2);
+        {
+            const LockBreak inner(board_lock);
+            another_thread_uses_the_lock();
+        }
+        EXPECT_EQ(times_held(), 2);
+        another_thread_uses_the_lock();
+    }
+    EXPECT_EQ(times_held(), 3);
+}
+
+TEST(break_inside_another_break_without_taking_the_lock_again_ends_the_program)
+{
+    EXPECT_TRUE(ends_the_program([] {
+        board_lock_take();
+        const LockBreak outer(board_lock);
+        const LockBreak inner(board_lock);
+    }));
+}
+
 TEST(break_of_a_lock_the_thread_does_not_hold_ends_the_program)
 {
     EXPECT_TRUE(ends_the_program([] { const LockBreak unlocked(board_lock); }));
