@@ -7,6 +7,7 @@
 #include "tools/host_test.h"
 
 #include <cstring>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -179,6 +180,35 @@ TEST(sim_blocks_leave_no_trace_in_the_small_and_the_large_pieces)
     for (int i = 0; i < 40; i += 5) taken[i] = blocks.resize(taken[i], i % 2 ? 7000 : 200);
     EXPECT_EQ(blocks.count(), 40u);
     for (void *block : taken) blocks.give_back(block);
+    EXPECT_EQ(blocks.count(), 0u);
+    EXPECT_EQ(blocks.bytes(), 0u);
+    EXPECT_EQ(psram.free(), LARGE + SMALL);
+    EXPECT_EQ(psram.largest(), LARGE);
+}
+
+/* Small blocks and large ones, which move from one to the other and back. */
+TEST(sim_blocks_of_several_threads_leave_no_trace_either)
+{
+    static constexpr uint32_t LARGE = 100000, SMALL = 20000;
+    SimPsram psram(LARGE + SMALL, LARGE);
+    SimPsramBlocks blocks(psram);
+    std::atomic<int> refused{0};
+    const auto take_and_give_back = [&] {
+        for (int i = 0; i < 5000; i++) {
+            void *block = blocks.take(300);
+            for (const size_t bytes : { 6000, 200 }) {
+                void *const resized = blocks.resize(block, bytes);
+                if (resized) block = resized;
+                else refused++;
+            }
+            blocks.give_back(block);
+        }
+    };
+    std::thread second(take_and_give_back), third(take_and_give_back);
+    take_and_give_back();
+    second.join();
+    third.join();
+    EXPECT_EQ(refused, 0);
     EXPECT_EQ(blocks.count(), 0u);
     EXPECT_EQ(blocks.bytes(), 0u);
     EXPECT_EQ(psram.free(), LARGE + SMALL);
