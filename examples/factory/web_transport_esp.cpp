@@ -295,7 +295,7 @@ static void send_events(void *server)
         /* Perhaps half of it went out, so nothing can follow it. The server closes what is shut down; a message to do so
          * could get lost. */
         s_outbox.forget(event.connection);
-        shutdown(event.connection, SHUT_RDWR);
+        s_sockets.shut_down(event.connection);
     }
 }
 

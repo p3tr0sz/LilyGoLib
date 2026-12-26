@@ -28,6 +28,12 @@ void OpenSockets::remove(int socket)
     open_.erase(socket);
 }
 
+void OpenSockets::shut_down(int socket)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (open_.count(socket)) shutdown(socket, SHUT_RDWR);
+}
+
 void OpenSockets::shut_down_all()
 {
     std::lock_guard<std::mutex> lock(mutex_);
