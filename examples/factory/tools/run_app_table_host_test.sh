@@ -10,6 +10,7 @@ OUT="${TMPDIR:-/tmp}/app_table_host_test"
 SOURCES=( "$ROOT"/core/app/*.cpp "$ROOT/shell/app_catalog.cpp" "$ROOT/shell/old_app_adapter.cpp" \
           "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" "$OUT.old_apps.cpp" \
           "$ROOT/apps/qr-code/qr_code_app.cpp" "$ROOT/apps/qr-code/tests/no_screens.cpp" \
+          "$ROOT/apps/ble-scanner/ble_scanner_app.cpp" "$ROOT/apps/ble-scanner/tests/no_screens.cpp" \
           "$ROOT/shell/tests/app_table_test.cpp" "$ROOT/shell/tests/fake_board.cpp" "$ROOT/tools/lifecycle_host_test.cpp" )
 
 run_on()

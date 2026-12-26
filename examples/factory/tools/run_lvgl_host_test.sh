@@ -50,6 +50,7 @@ for FOLDER in "$@"; do
         -DLIFECYCLE_HOST_TEST -DLVGL_HOST_TEST "${SETTINGS[@]}" -I"$ROOT" -isystem "$LVGL" \
         "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/ui_kit/*.cpp "$ROOT"/ui_kit/tests/lvgl/*.cpp \
         "$ROOT"/core/app/*.cpp "$ROOT/shell/app_host.cpp" "$ROOT"/shell/tests/lvgl/*.cpp ${APPS[@]+"${APPS[@]}"} \
+        "$ROOT/services/bluetooth_scan/advertisement.cpp" \
         "$BUILD/lvgl.a" -o "$TEST"
     echo "LVGL $VERSION:"
     RESULT=0; "$TEST" || RESULT=$?
