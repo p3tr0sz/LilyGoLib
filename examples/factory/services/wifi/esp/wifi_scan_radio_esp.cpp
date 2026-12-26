@@ -22,8 +22,11 @@
 
 namespace {
 
-/* How the driver ended the last scan. Arduino keeps only the number of networks, and that is 0 for one that failed. It
- * handles the same event later, on a task of its own, so this is known before WIFI_SCAN_DONE_BIT is set. */
+/* How the driver ended the last scan. Arduino keeps only the number of networks, and that is 0 for one that failed.
+ *
+ * This is nearly always known before WIFI_SCAN_DONE_BIT is set: Arduino sets that later, on a task of its own. The task runs
+ * on the other core, so it can be first. If look() comes just then, a scan that failed passes for one that found nothing, and
+ * its empty list replaces the last one; a scan that was joined, not started here, passes for ended as the one before it. */
 enum class DriverEnd : uint8_t { None, Nothing, Networks, Failure };
 
 std::atomic<DriverEnd> s_driver_end{ DriverEnd::None };
