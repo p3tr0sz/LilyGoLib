@@ -346,6 +346,7 @@ TEST(control_can_be_held_without_memory_for_the_picture_of_it)
 {
     Page page;
     LvglShortage shortage;
+    shortage.allow(4 * 1024 - 1);                           /* enough to draw, just too little for the fill */
     page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
     page.screen.run(700);
     EXPECT_FALSE(page.fill_is_shown());
@@ -354,6 +355,7 @@ TEST(control_can_be_held_without_memory_for_the_picture_of_it)
     EXPECT_EQ(1, actions);
     page.screen.lift(page.screen.finger);
     EXPECT_EQ(1, actions);
+    EXPECT_EQ(0, shortage.refused());
 }
 
 #endif /* LVGL_HOST_TEST */
