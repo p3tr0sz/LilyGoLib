@@ -38,7 +38,7 @@ class AppsWithThreads(unittest.TestCase):
 
     def test_the_apps_of_this_repository(self):
         run = subprocess.run([TOOLS / "apps_with_threads.sh"], capture_output=True, text=True, check=True)
-        self.assertIn(str(TOOLS.parent / "apps/ble-scanner"), run.stdout.splitlines())
+        self.assertIn(str(TOOLS.parent / "apps/ble-scan"), run.stdout.splitlines())
 
     def test_the_thread_sanitizer_run_asks_and_names_no_app_itself(self):
         script = (TOOLS / "run_lifecycle_host_test.sh").read_text()
