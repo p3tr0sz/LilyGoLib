@@ -463,9 +463,8 @@ With a real card: none yet.
   not delivered until a restart, and the web server cannot be stopped then. Whether it can happen is to be judged in the review.
 - BLE Scanner: `start()` waits on the UI thread with the board lock held, up to about 13 s when the Bluetooth chip is stuck (the old
   app up to about 10 s); milliseconds otherwise. Read in the code. NimBLE's `NimBLEScan::stop()` can race its own task.
-- **No test sees a widget an app leaves behind on LVGL's top layer** (the whole API test passes with one per opening). After `unit/sim-memory`
-  and before M4: LVGL's block count in `GET /api/_dev/resources`, compared over the 20 rounds of `web_api_test.mjs`.
-- `web_ui_test.mjs` has no time limit: a browser that does not answer holds up all checks after it. Small unit.
+- `web_boot_probe.mjs` starts Chrome with a copy of its own of what `headless_chrome.mjs` does, without its time limits: a browser
+  that does not answer holds it up for ever. Small unit.
 - `ui_signal_row.cpp`: on small screens the name uses the row's font, other rows the caption font. When an S3 or pager app shows it first.
 
 - Wi-Fi, older than `unit/wifi`, read in the code: the watch's own access point also opens 20 s after a Wi-Fi tool took

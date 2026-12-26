@@ -116,6 +116,19 @@ full runs. See the `web-testing-gotchas` memory.
   does not get is in the list of failed allocations on the watch, not in the simulator. And with `{psram: 0}` set while an app
   is open, the freed reserve for closing comes back as small pieces there: LVGL gets blocks of up to 4 KB of it, none larger.
 
+### What a closed app leaves behind in LVGL (`lvgl_blocks` of `GET /api/_dev/resources`)
+- **Host (seconds, `node --test`, in `run_checks.sh`):** `tools/left_behind_test.mjs`: which apps are found, on a
+  made-up watch.
+- **Simulator:** `tools/app_leaks_test.mjs <simulator binary> <port>` opens every app three times like a tap and goes
+  back; what it keeps from the first time it may keep. It finds a widget, a style with a property, a timer, a group and
+  an event callback, one of each per opening. About three minutes; it starts the simulator itself. `Mic` is left out by
+  name, with the reason; any other app that does not open or close fails it. `web_api_test.mjs` does the same with the
+  sample app, over 20 openings.
+- **Not found:** what is not LVGL's memory (`new`, `malloc()`; a style without a property), what an app makes only later
+  than about a second after it was opened, as it is closed again by then, what stays behind after a button or a sub-page
+  of the app was used, and the screens of other boards (QR Code has another one there). On the watch,
+  `tools/soak_test.mjs`.
+
 ### The log (`core/log/`, `GET /api/logs`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of the last lines: full by lines and by bytes, long and
   cut lines, numbers across 2^32, no memory; tasks that add while others read, also under the thread sanitizer.

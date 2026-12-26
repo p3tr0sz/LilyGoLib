@@ -13,6 +13,7 @@ import { testAppMemory } from './web_api_test_app_memory.mjs';
 import { testMemory } from './web_api_test_memory.mjs';
 import { testParts } from './web_api_test_parts.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
+import { blocksAtRest } from './left_behind.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -1458,18 +1459,22 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
 
   const freeRam = async () => (await call('GET', '/api/memory')).json?.free;
   const freeBefore = await freeRam();
-  let rounds = 0;
+  let rounds = 0, blocksAfterOne;
   for (; rounds < 20; rounds++) {
     await sample('open');
     await sample('work');
     await sample('close');
     const { ok, j } = await settled(timersBefore);
     if (!ok || j.blocks !== 0) break;
+    if (rounds === 0) blocksAfterOne = await blocksAtRest(lifecycle, sleep);
   }
   s = await lifecycle();
   const freeAfter = await freeRam();
+  const blocksAfter = await blocksAtRest(lifecycle, sleep);
   check('sample app opened and closed 20 times leaves nothing behind',
     rounds === 20 && s?.app === '' && s.held?.length === 0 && freeAfter === freeBefore, { rounds, s, freeBefore, freeAfter });
+  check('...and no more in LVGL than after the first time', Number.isInteger(blocksAfterOne) && blocksAfter <= blocksAfterOne,
+    { blocksAfterOne, blocksAfter });
   await testAppMemory({ call, check, waitFor });
   await testParts({ call, check, waitFor, closeApp, download, folder: `${T}-parts` });
 
