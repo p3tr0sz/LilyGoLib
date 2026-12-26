@@ -26,7 +26,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 
 | Cap / area | Tool file | What the contract test proves (hardware-independent) |
 |---|---|---|
-| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
+| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp`, `apps/ble-scanner/web/` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result |
 | `wardrive` | `web_tool_wardrive.cpp` | start/stop gating; logs networks w/ GNSS fix; dedupe by BSSID |
 | `wifi.sniffer` | `web_tool_sniffer.cpp` | capture lifecycle; PCAP written; `max_bytes` stop reason |
 | `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
