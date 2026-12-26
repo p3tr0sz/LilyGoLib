@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { fetchWithin, NoAnswer } from './fetch_within.mjs';
 import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
 import { addressFrom } from './watch_address.mjs';
-import { testScanEnds } from './web_ui_test_scans.mjs';
+import { testChannelScanEnds, testScanEnds } from './web_ui_test_scans.mjs';
 import { testPauses } from './web_ui_test_pauses.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
@@ -698,6 +698,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('the channel chart draws', await waitFor('document.querySelectorAll(".wifitools .chanbar").length === 13', 4000));
     check('a best channel is marked', await waitFor('document.querySelector(".wifitools .chanbar.best")'));
     await shot('20-wifitools');
+    await testChannelScanEnds({ call, check, go, js, waitFor, shot });
   }
 
   if (has('ota')) {

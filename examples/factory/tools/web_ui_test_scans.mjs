@@ -44,3 +44,35 @@ export async function testScanEnds({ call, check, click, js, waitFor, shot }, id
   const again = await scan({ outcome: 'complete' });
   check('...and the next good scan has a list again', again.status.startsWith(`${again.rows} found · `) && again.rows >= 3, again);
 }
+
+// Net Tools asks again while its scan runs, and says how it ended.
+export async function testChannelScanEnds({ call, check, go, js, waitFor, shot }) {
+  if (!(await call('POST', KINDS.wifi.hook, { outcome: 'stopped' })).ok) {
+    return console.log('  channel scan that fails or is stopped: only the mock can choose it — skipped');
+  }
+  const TEXT = `(document.querySelector('.wifitools h3 .muted')?.textContent ?? '')`;
+  const bars = () => js(`return document.querySelectorAll('.wifitools .chanbar').length;`);
+  const hasEnded = async () => {
+    for (let i = 0; i < 50 && (await (await call('GET', '/api/net/channels')).json()).scanning; i++) await new Promise((x) => setTimeout(x, 100));
+  };
+  // Without the page first, so that it does not take the chosen scan before it is opened again.
+  const openWith = async (how, expected, mayEnd = hasEnded) => {
+    await go('');
+    await hasEnded();
+    await call('POST', KINDS.wifi.hook, how);
+    await go('#app=wifitools');
+    await mayEnd();
+    return { isSo: await waitFor(`${expected}.test(${TEXT})`, 5000), text: await js(`return ${TEXT};`), bars: await bars() };
+  };
+  let page = await openWith({ outcome: 'complete' }, '/^best: \\d+$/');
+  check('the channel overview says the best channel when its scan has ended', page.isSo && page.bars === 13, page);
+  page = await openWith({ outcome: 'stopped' }, '/^An app on the watch ended the scan\\. Before it, best: \\d+$/');
+  check('...that an app ended the scan, with the channels from before', page.isSo && page.bars === 13, page);
+  page = await openWith({ outcome: 'failed' }, '/^The scan failed\\. Before it, best: \\d+$/');
+  check('...that the scan failed, with the channels from before', page.isSo && page.bars === 13, page);
+  await shot('20-wifitools-failed');
+  await openWith({ outcome: 'complete', empty: true }, '/^best: \\d+$/');
+  page = await openWith({ outcome: 'failed' }, '/^Scanning…$/', async () => {});
+  check('...that it scans, when there is nothing to show yet', page.isSo, page);
+  check('...and then only that it failed: it has asked again', await waitFor(`${TEXT} === 'The scan failed.'`, 5000), await js(`return ${TEXT};`));
+}

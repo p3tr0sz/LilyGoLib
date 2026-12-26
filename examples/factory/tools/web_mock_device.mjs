@@ -1680,17 +1680,6 @@ function hidRun(text, scriptName) {
 let net = { connected: true, ssid: 'Home Network', ip: '192.168.1.50', gateway: '192.168.1.1',
   netmask: '255.255.255.0', dns: '192.168.1.1', rssi: -48, channel: 6, mac: MAC };
 function fakeIp(host) { let h = 0; for (const c of String(host)) h = (h * 31 + c.charCodeAt(0)) & 0xffff; return `93.184.${(h >> 8) & 255}.${(h & 255) || 1}`; }
-function netChannels() {
-  const aps = WIFI.filter((w) => w[3] <= 14).map(([ssid, bssid, rssi, channel]) => ({ ssid, bssid, channel, rssi }));
-  const channels = [];
-  for (let ch = 1; ch <= 13; ch++) {
-    let count = 0, score = 0;
-    for (const a of aps) { const d = Math.abs(a.channel - ch); if (d <= 4) { if (d === 0) count += 1; score += Math.max(0, 5 - d); } }
-    channels.push({ channel: ch, count, score });
-  }
-  const best = channels.reduce((b, c) => (c.score < b.score ? c : b), channels[0]).channel;
-  return { best, scanning: false, outcome: 'complete', channels, aps };
-}
 
 const ota = createMockOta(publish, (text) => log(text));
 
@@ -2059,7 +2048,7 @@ async function toolsRoute(req, res, url, path) {
     const open = [22, 80, 443].includes(b.port);
     return json(res, 200, { ok: open, ms: 18 + Math.floor(Math.random() * 40) });
   }
-  if (path === '/api/net/channels' && m === 'GET') { if (busy(res, 'net')) return; return json(res, 200, netChannels()); }
+  if (path === '/api/net/channels' && m === 'GET') { if (busy(res, 'net')) return; return json(res, 200, wifiScan.channels()); }
 
   // ---- OTA ----
   if (path === '/api/ota' && m === 'GET') return json(res, 200, ota.status());
