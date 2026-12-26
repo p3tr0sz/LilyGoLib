@@ -291,7 +291,7 @@ describes the part.
 | `core/time/` (6) | The clock is handed in as a function pointer, as in `apps/ble-scan/application/scanner.h`. A timed wait uses `wait_within()` of `core/lifecycle/wait_within.h` |
 | `core/app/app_code.h`, `core/app/typed_buffer.h` (6) | As `qr_code_app.cpp` leaves itself out of a build, and as `ble_scan_app.cpp` casts its buffers, with its `static_assert` |
 | `services/background_task/` (6) | An app that needs a task is not rewritten before this exists. `BackgroundWork` of `apps/sample/` is not to be copied: 2,048 bytes of stack on the watch, and it keeps the board lock while it waits |
-| `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). Only the Ultra has that function: an app with sub-pages for all boards is not rewritten before `SubPage` exists. Callbacks: see below the table. A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
+| The rest of the new parts of `ui_kit/` (4): message box, wheels, the level page, an info row that can be tapped, the hint of a hold as a toast | An app that needs one of them is not rewritten before it exists |
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
@@ -302,29 +302,22 @@ describes the part.
 | Opening another app by id | No app can, and none needs it. Not planned |
 | New checks in `check_architecture.py` (13) | The reviewer looks by hand: static state, `extern` resources, names, clocks, waits, threads, the closing test, and services that include inner headers of others |
 
-**Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
-`std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
-a page that was only half built is removed with `ui_pop_page()`: `slide_in()` and `open_memory_page()` in
-`apps/monitor/ui/memory_page.cpp`. Only this catching and removing is the pattern there, not how the page ends (see below).
-
-This does not cover the memory of LVGL: when it gets none for a widget, the watch restarts before `ui_push_page()`
-returns. So before a large page the app asks for room with `memory_has_room_for()` (`core/memory/memory_room.h`), as
-`apps/monitor/application/memory_page_data.cpp` does. `ui/` may not include that header: until `SubPage` exists, an app
-without `application/` that has a large page gets one for this question, and its screen then uses services through it.
+**Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
+`ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a
+toast. A page that takes more than 64 KB of LVGL's memory, or a part that takes more than 32 KB, names its own room, as
+`apps/monitor/ui/memory_page.cpp` does. Any other callback that uses C++ memory (`std::string`, `std::make_unique()`) catches
+`std::bad_alloc` itself and calls `ui_say_no_memory()`. What is on a sub-page may point into the screen, but not into something
+that `left` throws away: the page still slides out then, and is drawn.
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
 - BLE Scanner: the scan of the desktop is a static object in `web/ble_scan_routes.cpp`; it moves to `services/bluetooth_scan/`
   together with change 6. The functions of that file are outside the namespace. The two static objects in
   `infrastructure/this_watch.cpp` are no fault: they hold no state.
-- BLE Scanner: its clock, its cast buffers, its list with `extern` and its sub-pages are as the table says, and the sub-pages
-  are opened without `ui_made()`.
-- BLE Scanner: its timer is not the last member of its screens. `controls_`, which has it, stands before `details_` in
-  `ui/watch_screen.h` and `ui/board_screen.h`.
+- BLE Scanner: its clock, its cast buffers and its list with `extern` are as the table says.
 - BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
-- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and `slide_in()` in
-  `ui/memory_page.cpp` ends its page with `LV_EVENT_DELETE`, which rule 5 of the closing specification forbids. It passes
-  only because `tools/architecture_exceptions.txt` names it.
+- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and its owner is a static
+  object in `ui_monitor.cpp`.
 - The sample app has no namespace, and does its work on a `std::thread` that waits with `wait_for()`.
 
 ### Folders
@@ -375,8 +368,7 @@ list link the description without LVGL and hardware. Everything else needs a rea
 | `web/` | it has routes |
 
 The test in `tests/lvgl/` gets the shared widgets from `ui_kit/tests/lvgl/plain_widgets.cpp`. When a function has no
-stand-in there, the test does not link; `ui_create_grid()`, `ui_grid_cell_size()`, `ui_card_row_set_hidden()` and the colour
-`UI_COLOR_ACCENT_DIM` have none today. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
+stand-in there, the test does not link. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
 
 One screen means the same one on every board: the watch's, if it works in the simulators of the T-Watch S3 and the pager. An
 app gets a second look only when its brief names it.
