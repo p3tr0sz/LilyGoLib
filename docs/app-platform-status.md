@@ -105,12 +105,9 @@ Questions for the user:
 - `unit/exclusive-mode`: started from `unit/owners` in the folder `qr-code/`. The design is approved: one entry in the
   app's resource list names the services; order of pausing: scans, audio, web desktop, Wi-Fi, and back in reverse. Its first
   commit fixes an older hang, see "Known problems".
-- `unit/wifi`: Wi-Fi that does not get back on the network. Goes on since 23:10, `feat/app-platform` is merged into it
-  (93957e4): host tests, API 572 and 430 pass. Its state before that: All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
-  tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
-  for the changed access point rule; then a second review, because one finding was serious. For that reviewer: a running
-  join gets up to 30 s before the access point opens, so it can take about 50 s; the same network chosen again during its
-  own join can still be cut off by a late event; each reason is logged once per outage.
+- `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
+  test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
+  `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -130,7 +127,7 @@ Next, in this order:
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
 7. Done: `ui_exists()` in place of `lv_obj_is_valid()`.
-8. Merge `unit/wifi`, then try it on the watch, see "Open checks".
+8. Try `unit/wifi` (merged) on the watch, see "Open checks".
 
 ## Rules for the work
 
@@ -208,6 +205,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
 | QR Code and app memory, 5e45170 | 4,478,741 | 113,416 | 3,097,453 | 95,396 |
 | Monitor, 500baf2 | 4,492,373 | 113,416 | not built | not built |
+| Wi-Fi and idle task, 9b0e25d | 4,498,013 | 113,536 | not built | not built |
 
 ## Contract changes
 
