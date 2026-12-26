@@ -66,6 +66,16 @@ lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *, const char *title, l
     return row;
 }
 
+/* On the watch the real row opens a page for the value; here there is only its slider, on every board. */
+lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title, int32_t min, int32_t max,
+                                int32_t value, lv_event_cb_t)
+{
+    lv_obj_t *slider = lv_slider_create(card);
+    lv_slider_set_range(slider, min, max);
+    lv_slider_set_value(slider, value, LV_ANIM_OFF);
+    return ui_create_card_item(card, icon, title, slider);
+}
+
 lv_obj_t *ui_create_card_dropdown(lv_obj_t *card, const char *icon, const char *title, const char *options,
                                   uint8_t selected, lv_event_cb_t)
 {
