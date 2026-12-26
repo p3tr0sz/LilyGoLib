@@ -332,10 +332,10 @@ With a real card: none yet.
      so a script that sends faster than they are played keeps the watch busy for minutes, and an app seems not to close. Terminal has
      no fault. Fix: 503 while more than about 2 s of gestures wait, and 503 instead of 400 when the UI thread does not answer; the
      queue as a small class with a host test; `storm.mjs` waits until its gestures are played.
-  2. **Memory of LVGL in the simulator.** It has a pool of its own of 576 KB there, so an app that fails to open for want of memory can
-     crash or hang it, which the reserve for closing prevents once LVGL takes its memory from the simulated PSRAM as on the watch
-     (140 rounds without a fault; without the reserve it crashes again). `LV_MEM_CUSTOM=1` in `platformio.ini` does nothing in LVGL 9:
-     set `LV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM`, with "free" and "largest" as two figures, and end the program at a failed LVGL check.
+  2. **Memory of LVGL in the simulator: solved by `unit/sim-memory`.** LVGL had a pool of its own of 576 KB there, so an app that failed
+     to open for want of memory could crash or hang it. Now it takes its memory from the simulated PSRAM, as on the watch, and the
+     reserve for closing prevents that (499 rounds without a fault; without the reserve it crashes again). "Free" and "largest" are
+     two figures, and a failed check of LVGL is logged and ends the program. `tools/lvgl_memory_test.mjs` repeats it.
   3. **LVGL 9.6.0 in the simulator**, as on the watch. 9.5.0 retries for ever in `draw_buf_flush` when a picture layer does not fit:
      scroll the app list, then open Music Eyes. Screenshots may change.
 - Mic: when the microphone does not start, its error screen has no way back. Always so in the simulator. To fix
