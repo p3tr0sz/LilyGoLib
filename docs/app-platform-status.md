@@ -184,7 +184,7 @@ Next, in this order:
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | Done, 2026-12-26 |
-| 1 | Full soak run on the watch, as the baseline | Failed on 2026-12-26: crash of the idle task, `unit/idle-stack`; to be repeated |
+| 1 | Full soak run on the watch, as the baseline | First try crashed (idle task, fixed); running again since 2026-12-26 09:05 |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
 | 2 | Declared buffers and need | Done |
@@ -244,9 +244,11 @@ On the watch:
   right after Wi-Fi was paused for Bluetooth: "Stack canary watchpoint triggered (IDLE0)" (measuring build of 9d3868c). It
   restarted by itself. App memory was not short. The idle task of core 0 ran over its stack, which is fixed at 1 KB in the
   prebuilt Arduino core. The same crash was seen on `dev` on 2026-12-25; `PSRAM_MALLOC_THRESHOLD` 4096 did not cure it
-  (144 bytes free after a Bluetooth scan with 4096 as with 64). `unit/idle-stack` gives the idle tasks 2 KB by having the
-  linker replace `vApplicationGetIdleTaskMemory`; needs a flag in `platformio.ini`. Not tried on the watch yet. After it the
-  soak run is repeated (`device/soak_all.sh`: 39 apps, 20 times each, without Evil Portal, Deauth Flood and Beacon Spam,
+  (144 bytes free after a Bluetooth scan with 4096 as with 64). `unit/idle-stack` (merged) gives the idle tasks 2 KB by having the
+  linker replace `vApplicationGetIdleTaskMemory`; the flag is set by `support/idle_task_stack.py` in LilyGoLib-PlatformIO, only
+  for the factory app, and both repositories must be merged together. With it BLE Scanner opened 20 times without a crash and
+  IDLE0 kept 1,160 bytes free (`idle_stack.mjs` in `device/`; more than 1024 proves the flag works). **The soak run was started
+  again on 2026-12-26 at 09:05**, result in `device/run/soak-20261226-2.txt`; it runs on a build of 0867080, without `unit/wifi`. The run (`device/soak_all.sh`: 39 apps, 20 times each, without Evil Portal, Deauth Flood and Beacon Spam,
   about four hours), and then a normal build goes back on the watch.
 - The first runs were made with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
