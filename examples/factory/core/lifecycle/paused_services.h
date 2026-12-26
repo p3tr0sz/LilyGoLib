@@ -52,7 +52,7 @@ struct ServicePause {
     const app_resource_t *used_by[2];       /* what an app that uses the service holds; NULL: free */
 };
 
-/* In the order they pause: each uses only those after it. resources/service_pauses.cpp. */
+/* In the order they pause: each uses only those after it. services/service_pauses/hal/service_pauses.cpp. */
 #define SERVICE_PAUSE_COUNT 4
 extern const ServicePause SERVICE_PAUSES[SERVICE_PAUSE_COUNT];
 
