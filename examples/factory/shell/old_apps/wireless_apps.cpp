@@ -20,7 +20,6 @@ extern const app_resource_t *const nfc_app_resources[];
 extern const AppDescription wifi_app,
     wifi_analyzer_app,
     wifi_tools_app,
-    ble_scan_app,
     ble_hid_app,
     nfc_app,
     pn532_app,
@@ -54,17 +53,6 @@ constexpr AppDescription wifi_tools_app = old_app(
     "wifi-tools", "WiFi Tools",
     "Network helpers over Wi-Fi: reach and look up hosts on the local network.",
     AppCategory::WiFi, &img_tools, wifi_tools_code);
-
-#if defined(EXCLUDE_BLE_SCANNER)
-static constexpr OldAppCode ble_scan_code = LEFT_OUT;
-#else
-extern app_t ui_ble_scanner_main;
-static constexpr OldAppCode ble_scan_code = built_in<ui_ble_scanner_main>(nullptr, bluetooth_app_resources);
-#endif
-constexpr AppDescription ble_scan_app = old_app(
-    "ble-scan", "BLE Scanner",
-    "List nearby Bluetooth Low Energy devices the watch can see.",
-    AppCategory::Bluetooth, &img_bluetooth, ble_scan_code);
 
 #if defined(EXCLUDE_BLE_HID)
 static constexpr OldAppCode ble_hid_code = LEFT_OUT;

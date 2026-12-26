@@ -10,7 +10,7 @@
  *    web_tool_lora.cpp     LoRa
  *    web_tool_nfc.cpp      NFC
  *    web_tool_audio.cpp    recorder, player
- *    web_tool_scan.cpp     Wi-Fi and BLE scans
+ *    web_tool_scan.cpp     Wi-Fi scan
  *    web_tools_hw.cpp      web_hw_*(): the watch's hardware, or fakes in the simulator
  *
  *  Tool modules are platform-independent: they keep the tool's state, check requests, answer
@@ -38,7 +38,7 @@ typedef struct {
 
 /* Each module defines its tools; web_tools.cpp lists those this board has. */
 extern const web_tool_t web_tool_monitor, web_tool_notify, web_tool_sensors, web_tool_gnss, web_tool_lora,
-       web_tool_nfc, web_tool_recorder, web_tool_audio, web_tool_wifi_scan, web_tool_ble_scan,
+       web_tool_nfc, web_tool_recorder, web_tool_audio, web_tool_wifi_scan,
        web_tool_link, web_tool_hid, web_tool_net, web_tool_ota,
        web_tool_sniffer, web_tool_airspace, web_tool_sentinel, web_tool_presence, web_tool_fido2,
        web_tool_evilportal, web_tool_deauthflood, web_tool_beaconspam, web_tool_term, web_tool_script,

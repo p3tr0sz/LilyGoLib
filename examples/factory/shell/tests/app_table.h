@@ -60,7 +60,7 @@ inline const std::vector<Row> TABLE = {
       "img_compass", "ui_compass_main",
       "Magnetometer heading, with a calibration routine." },
     { "ble-scan", "BLE Scanner", Category::Bluetooth, EVERY, NOTHING, Holds::Bluetooth, { "BLE Scan", "BLE Scanner" },
-      "img_bluetooth", "ui_ble_scanner_main",
+      "img_bluetooth", nullptr,
       "List nearby Bluetooth Low Energy devices the watch can see." },
     { "ble-hid", "BLE HID", Category::Bluetooth, WATCH | PAGER, NOTHING, Holds::Bluetooth, { "BLE HID" },
       "img_bluetooth", "ui_ble_hid_main",

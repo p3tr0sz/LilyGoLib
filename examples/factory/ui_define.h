@@ -103,14 +103,6 @@ static inline bool ui_style_has_depth(void)
  * categories or when category colouring is off. */
 uint32_t ui_category_color(const char *category);
 
-/* The other colours are in ui_kit/theme.h. */
-#if FACTORY_WATCH_UI
-/* At least 5.5 : 1 on every preset's card (0x888888 was 4.0 on Mono). */
-#define UI_COLOR_TEXT_SECONDARY lv_color_hex(0xA0A0A0)
-#else
-#define UI_COLOR_TEXT_SECONDARY lv_color_hex(0x888888)
-#endif
-
 /* ── Accents ──
  * On the watch, every Montserrat size the app uses points at a font with the
  * accented Latin letters (src/font/font_latin.c, from tools/gen_latin_fonts.py).
@@ -342,9 +334,6 @@ void ui_keyboard_settings_build(lv_obj_t *content);
 /* Settings > Web desktop (ui_web.cpp): server on/off, QR code, address, PIN. */
 void ui_web_settings_build(lv_obj_t *content);
 #endif
-/* A tappable pill row: icon in an accent disc and the title. */
-lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *symbol, const char *title,
-                             lv_event_cb_t cb, void *user_data);
 /* ui_create_card_slider() on the watch: the row shows the value ("60% >") and opens
  * a full-screen −/+ page. Its last child is a hidden lv_slider that holds the value
  * and sends LV_EVENT_VALUE_CHANGED. */

@@ -17,7 +17,6 @@ file-too-long tools/web_mock_device.mjs over 400 lines
 file-too-long tools/web_ui_test.mjs over 400 lines
 file-too-long ui_app_list.cpp over 400 lines
 file-too-long ui_bad_usb.cpp over 400 lines
-file-too-long ui_ble_scanner.cpp over 400 lines
 file-too-long ui_cc1101_tool.cpp over 400 lines
 file-too-long ui_clock_tools.cpp over 400 lines
 file-too-long ui_compass.cpp over 400 lines
@@ -198,9 +197,6 @@ forbidden-include tools/fido2_host_test.cpp openssl/ecdsa.h
 forbidden-include tools/fido2_host_test.cpp openssl/obj_mac.h
 forbidden-include tools/fido2_host_test.cpp openssl/sha.h
 forbidden-include ui_bad_usb.cpp SD.h
-forbidden-include ui_ble_scanner.cpp NimBLEDevice.h
-forbidden-include ui_ble_scanner.cpp freertos/FreeRTOS.h
-forbidden-include ui_ble_scanner.cpp freertos/semphr.h
 forbidden-include ui_cc1101_tool.cpp SD.h
 forbidden-include ui_define.h Arduino.h
 forbidden-include ui_define.h LVGL_Compat.h
@@ -312,7 +308,6 @@ forbidden-include web_tool_sniffer.cpp esp_wifi.h
 forbidden-include web_tool_sniffer.cpp esp_wifi_types.h
 forbidden-include web_tool_term.cpp Arduino.h
 forbidden-include web_tools_hw.cpp LilyGoLib.h
-forbidden-include web_tools_hw.cpp NimBLEDevice.h
 forbidden-include web_tools_hw.cpp WiFi.h
 forbidden-include web_tools_hw.cpp freertos/FreeRTOS.h
 forbidden-include web_tools_hw.cpp freertos/task.h

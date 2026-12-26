@@ -8,7 +8,7 @@ SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDL
 LVGL_FLAGS=( -O1 -g -w -fno-omit-frame-pointer -fsanitize=address "${SETTINGS[@]}" )
 
 SOURCES=()
-LIBRARY=()          # sources of which only those that something asks for get into the program
+LIBRARY=()          # sources of which only those that something asks for get into the program, as of the services
 
 add_app() {         # <apps/id>: everything of the app that needs no hardware, to SOURCES
     local part source
@@ -26,7 +26,10 @@ build_lvgl() {      # <LVGL folder>
 }
 
 run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
-    local lvgl version flags link
+    local lvgl version flags link source library=( ${LIBRARY[@]+"${LIBRARY[@]}"} )
+    for source in "$ROOT"/services/*/*.cpp; do
+        if [ -f "$source" ]; then library+=( "$source" ); fi
+    done
     lvgl="$(cd "$1" && pwd)"
     version="$(sed -n 's/.*"version": *"\([0-9.]*\)".*/\1/p' "$lvgl/library.json" | head -1)"
     build_lvgl "$lvgl"
@@ -34,8 +37,8 @@ run_on_lvgl() {     # <LVGL folder>, with SOURCES and LIBRARY
             -fsanitize=address,undefined -fno-sanitize-recover=undefined
             -DLIFECYCLE_HOST_TEST -DLVGL_HOST_TEST "${SETTINGS[@]}" -I"$ROOT" -isystem "$lvgl" )
     link=( "$BUILD/lvgl.a" )
-    if [ ${#LIBRARY[@]} -gt 0 ]; then
-        "$ROOT/tools/build_host_program.py" --out "$BUILD/library.a" -- "${flags[@]}" -- "${LIBRARY[@]}"
+    if [ ${#library[@]} -gt 0 ]; then
+        "$ROOT/tools/build_host_program.py" --out "$BUILD/library.a" -- "${flags[@]}" -- "${library[@]}"
         link=( "$BUILD/library.a" "${link[@]}" )
     fi
     "$ROOT/tools/build_host_program.py" --out "$BUILD/lvgl_test" -- "${flags[@]}" -- \
