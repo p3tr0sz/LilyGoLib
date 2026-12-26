@@ -36,8 +36,8 @@ static void write_signal_line(const FoundDevice &device, Text &text)
     else snprintf(text, sizeof(text), "%s", signal);
 }
 
-/* "3 scans, 5s ago": 116 pixels wide at most on the small boards. The 0 of a device whose first report found no place in the
- * list would be wrong. */
+/* "3 scans, 5s ago": short, as the S3 has room for half of a line. The 0 of a device whose first report found no place in
+ * the list would be wrong. */
 static void write_seen_line(const FoundDevice &device, uint32_t now_ms, Text &text)
 {
     const uint32_t scans = std::max<uint32_t>(device.scans_heard_in, 1);
