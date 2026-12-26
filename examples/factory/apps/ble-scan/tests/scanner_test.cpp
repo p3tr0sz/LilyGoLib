@@ -94,7 +94,19 @@ TEST(ble_scanner_shows_devices_while_it_scans)
     open.run(500);
     EXPECT_EQ(open.scanner->shown().count, 1u);
     EXPECT_STREQ(open.scanner->shown().devices[0].name, "Lamp");
-    EXPECT_EQ(open.scanner->shown().devices[0].times_heard, 1u);
+    EXPECT_EQ(open.scanner->shown().devices[0].scans_heard_in, 1u);
+}
+
+TEST(ble_scanner_counts_the_scans_that_heard_a_device)
+{
+    OpenScanner open;
+    for (int scan = 0; scan < 3; scan++) {
+        if (scan > 0) open.scanner->scan_now();
+        if (scan != 1) open.bluetooth.hear(1, "Lamp");
+        open.finish_scan();
+    }
+    EXPECT_EQ(open.scanner->shown().count, 1u);
+    EXPECT_EQ(open.scanner->shown().devices[0].scans_heard_in, 2u);
 }
 
 TEST(ble_scanner_hears_an_end_that_comes_before_start_returns)

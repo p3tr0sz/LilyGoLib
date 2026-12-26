@@ -14,7 +14,7 @@ void FoundDevice::update(const FoundDevice &report)
 {
     const FoundDevice before = *this;
     *this = report;
-    times_heard += before.times_heard;
+    scans_heard_in += before.scans_heard_in;
     is_connectable |= before.is_connectable;
     is_scannable |= before.is_scannable;
     if (!has_name()) std::copy(std::begin(before.name), std::end(before.name), name);

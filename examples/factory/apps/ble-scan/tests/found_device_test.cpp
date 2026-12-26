@@ -90,8 +90,8 @@ TEST(ble_device_adds_up_how_often_it_was_heard)
     FoundDevice device = some_device(1);
     device.update(some_device(1));
     FoundDevice same_again = some_device(1);
-    same_again.times_heard = 0;
+    same_again.scans_heard_in = 0;
     device.update(same_again);
-    EXPECT_EQ(device.times_heard, 2u);
+    EXPECT_EQ(device.scans_heard_in, 2u);
 }
 #endif

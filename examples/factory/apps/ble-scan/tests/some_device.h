@@ -15,7 +15,7 @@ inline FoundDevice some_device(uint8_t last_address_byte, const char *name = "",
     device.id.address = { 0xc8, 0x2b, 0x96, 0x11, 0x04, last_address_byte };
     device.set_name(name, Letters::Latin);
     device.rssi = rssi;
-    device.times_heard = 1;
+    device.scans_heard_in = 1;
     device.last_heard_ms = heard_ms;
     return device;
 }

@@ -163,9 +163,9 @@ TEST(ble_watch_screen_keeps_the_page_of_a_device_up_to_date)
     watch.finish_scan();
     watch.open_device("Lamp");
     EXPECT_EQ(watch.value("Signal"), "-40 dBm");
-    EXPECT_EQ(watch.value("Seen"), "1 adv  4s ago");
+    EXPECT_EQ(watch.value("Seen"), "1 scan, 4s ago");
     watch.run(2000);
-    EXPECT_EQ(watch.value("Seen"), "1 adv  6s ago");
+    EXPECT_EQ(watch.value("Seen"), "1 scan, 6s ago");
     watch.run(41000);
     EXPECT_EQ(watch.value("Name"), "--");
     EXPECT_EQ(watch.value("Signal"), "--");

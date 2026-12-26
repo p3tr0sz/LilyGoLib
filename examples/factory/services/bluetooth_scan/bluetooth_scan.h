@@ -49,7 +49,7 @@ enum class ScanEnd : uint8_t {
 
 struct BluetoothReport {
     enum class Kind : uint8_t {
-        First,      /* of a new advertisement; an answer may follow */
+        First,      /* of a device in this scan, however often it advertises; an answer may follow */
         Complete,   /* the same again, with the answer if one came */
     };
 

@@ -47,13 +47,13 @@ TEST(ble_heard_device_has_everything_of_a_complete_report)
     EXPECT_STREQ(device.first_service, "0xfee0");
     EXPECT_EQ(device.maker_data_size, 3);
     EXPECT_EQ(device.maker_data[2], 0x12);
-    EXPECT_EQ(device.times_heard, 0u);
+    EXPECT_EQ(device.scans_heard_in, 0u);
 }
 
 TEST(ble_heard_device_counts_with_the_first_report_and_waits_for_the_rest)
 {
     const FoundDevice device = heard_device(report_with(EVERYTHING, BluetoothReport::Kind::First), 77, Letters::Latin);
-    EXPECT_EQ(device.times_heard, 1u);
+    EXPECT_EQ(device.scans_heard_in, 1u);
     EXPECT_STREQ(device.name, "Lamp");
     EXPECT_TRUE(device.has_tx_power);
     EXPECT_EQ(device.service_count, 0);

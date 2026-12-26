@@ -36,6 +36,15 @@ static void write_signal_line(const FoundDevice &device, Text &text)
     else snprintf(text, sizeof(text), "%s", signal);
 }
 
+/* "3 scans, 5s ago": 116 pixels wide at most on the small boards. The 0 of a device whose first report found no place in the
+ * list would be wrong. */
+static void write_seen_line(const FoundDevice &device, uint32_t now_ms, Text &text)
+{
+    const uint32_t scans = std::max<uint32_t>(device.scans_heard_in, 1);
+    snprintf(text, sizeof(text), "%" PRIu32 " %s, %" PRIu32 "s ago", scans, scans == 1 ? "scan" : "scans",
+             seconds_since_heard(device, now_ms));
+}
+
 static void write_service_line(const FoundDevice &device, Text &text)
 {
     if (device.service_count > 1) {
@@ -75,8 +84,7 @@ DeviceDetails details_of(const FoundDevice *device, uint32_t now_ms)
     KindText kind;
     write_kind(*device, kind);
     snprintf(details[Detail::Type], sizeof(Text), "%s", kind);
-    snprintf(details[Detail::Seen], sizeof(Text), "%" PRIu32 " adv  %" PRIu32 "s ago", device->times_heard,
-             seconds_since_heard(*device, now_ms));
+    write_seen_line(*device, now_ms, details[Detail::Seen]);
     write_service_line(*device, details[Detail::Service]);
     write_maker_line(*device, details[Detail::MakerData]);
     write_advertisement_line(*device, details[Detail::Advertisement]);

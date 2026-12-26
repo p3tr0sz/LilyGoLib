@@ -27,8 +27,9 @@ FoundDevice heard_device(const BluetoothReport &report, uint32_t now_ms, Letters
     device.last_heard_ms = now_ms;
     device.set_name(advertisement.name(), letters);
     device.has_tx_power = advertisement.find_tx_power(device.tx_power);
-    /* Each advertisement is reported twice. It counts once, and is only complete the second time. */
-    if (report.kind == BluetoothReport::Kind::First) device.times_heard = 1;
+    /* A scan reports each device twice, however often it advertises (services/bluetooth_scan). It counts once, and is only
+     * complete the second time. */
+    if (report.kind == BluetoothReport::Kind::First) device.scans_heard_in = 1;
     else read_extras(advertisement, device);
     return device;
 }

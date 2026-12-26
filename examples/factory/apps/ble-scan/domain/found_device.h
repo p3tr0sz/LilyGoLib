@@ -51,7 +51,7 @@ struct FoundDevice {
     bool has_appearance = false;
     uint16_t appearance = 0;
     uint16_t advertised_bytes = 0;
-    uint32_t times_heard = 0;
+    uint32_t scans_heard_in = 0;                    /* since the device came into the list */
     uint32_t last_heard_ms = 0;
 };
 

@@ -49,7 +49,7 @@ TEST(ble_details_of_a_device_that_says_nothing)
     EXPECT_EQ(detail(device, Detail::Address), "c8:2b:96:11:04:7e  Public");
     EXPECT_EQ(detail(device, Detail::Signal), "-50 dBm");
     EXPECT_EQ(detail(device, Detail::Type), "Beacon Legacy");
-    EXPECT_EQ(detail(device, Detail::Seen), "1 adv  3s ago");
+    EXPECT_EQ(detail(device, Detail::Seen), "1 scan, 3s ago");
     EXPECT_EQ(detail(device, Detail::Service), "--");
     EXPECT_EQ(detail(device, Detail::MakerData), "--");
     EXPECT_EQ(detail(device, Detail::Advertisement), "0 bytes");
@@ -97,8 +97,8 @@ TEST(ble_details_hold_the_longest_name_and_count)
 {
     const std::string name(LONGEST_NAME, 'n');
     FoundDevice device = some_device(1, name.c_str(), -50, 1000);
-    device.times_heard = UINT32_MAX;
+    device.scans_heard_in = UINT32_MAX;
     EXPECT_EQ(detail(device, Detail::Name), name);
-    EXPECT_EQ(detail(device, Detail::Seen), "4294967295 adv  3s ago");
+    EXPECT_EQ(detail(device, Detail::Seen), "4294967295 scans, 3s ago");
 }
 #endif

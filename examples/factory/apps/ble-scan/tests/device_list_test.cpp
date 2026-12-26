@@ -43,7 +43,7 @@ TEST(ble_list_starts_empty_and_can_be_cleared)
     heard.list.clear();
     EXPECT_EQ(heard.list.count(), 0u);
     heard.list.hear(some_device(1));
-    EXPECT_EQ(heard.list.begin()->times_heard, 1u);
+    EXPECT_EQ(heard.list.begin()->scans_heard_in, 1u);
 }
 
 TEST(ble_list_has_a_device_once)
@@ -53,7 +53,7 @@ TEST(ble_list_has_a_device_once)
     heard.list.hear(some_device(1, "Lamp", -60, 2000));
     EXPECT_EQ(heard.list.count(), 1u);
     EXPECT_STREQ(heard.list.begin()->name, "Lamp");
-    EXPECT_EQ(heard.list.begin()->times_heard, 2u);
+    EXPECT_EQ(heard.list.begin()->scans_heard_in, 2u);
 }
 
 TEST(ble_list_keeps_the_same_address_of_another_type_apart)
