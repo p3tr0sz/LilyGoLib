@@ -16,6 +16,7 @@
 // script again for the same apps to rejoin it. Once the run has ended, that would start a new one: see --result.
 // Exit code 1: an app is over the threshold, the run did not finish, or the build on the watch is too old to judge it;
 // 2: the watch did not answer, refused, or has no run to show.
+// Not in run_checks.sh: needs a watch or a simulator.
 import { follow, lastRun, startOrRejoin, verdict } from './soak_session.mjs';
 import { WatchClient } from './watch_client.mjs';
 

@@ -9,6 +9,7 @@
 //
 // It empties the simulated card's web/ and data/ and leaves the current desktop installed at the end.
 // Needs Node 18+ and python3 (it builds the ZIPs with web_build.py).
+// Not in run_checks.sh: needs a simulator.
 
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, copyFileSync, mkdirSync } from 'node:fs';

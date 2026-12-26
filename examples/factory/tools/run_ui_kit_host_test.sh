@@ -6,16 +6,17 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BUILD="$(mktemp -d "${TMPDIR:-/tmp}/ui_kit_host_test.XXXXXX")"
-trap 'rm -rf "$BUILD"' EXIT
+. "$ROOT/tools/test_folder.sh"
 
 SOURCES=( "$ROOT/tools/lifecycle_host_test.cpp" )       # main()
 for TEST in "$ROOT"/ui_kit/tests/*_test.cpp; do
     SOURCES+=( "$TEST" "$ROOT/ui_kit/$(basename "$TEST" _test.cpp).cpp" )
 done
 
-"${CXX:-c++}" -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
+"$ROOT/tools/build_host_program.py" --out "$BUILD/test" -- \
+    -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -DLIFECYCLE_HOST_TEST -I"$ROOT" -I"$ROOT/ui_kit/tests/lvgl_stub" "${SOURCES[@]}" -o "$BUILD/test"
+    -DLIFECYCLE_HOST_TEST -I"$ROOT" -I"$ROOT/ui_kit/tests/lvgl_stub" -- "${SOURCES[@]}"
 
-"$BUILD/test"
+run_tests "$BUILD/test"
+REACHED_THE_END=yes

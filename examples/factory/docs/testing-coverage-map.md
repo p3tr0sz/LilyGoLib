@@ -53,7 +53,9 @@ full runs. See the `web-testing-gotchas` memory.
   with its `tools/lifecycle_test_*.cpp` under ASan/UBSan — counter, chain, lease, scope, lock
   (an 8-thread race on a shared counter), refusal switch, RAM log. It also builds the `tests/` folders of
   `core/`, `services/` and `apps/` (next section). `tools/run_checks.sh` runs it with every other check that needs no
-  firmware build.
+  firmware build. Only changed files are compiled again (`tools/build_host_program.py`); that no change is missed is
+  checked by `tools/build_host_program_test.py`, on a small program in a temporary folder. For one app alone:
+  `tools/run_app_tests.sh <id>`.
 - **Simulator (`web_api_test.mjs` "app lifecycle", sim only — the mock has no watch apps):**
   `POST /api/_dev/launch` opens an app as a tap does, the `/api/input` back swipe closes it, and
   `GET /api/_dev/resources` shows what the open app's lease holds and the holders of each shared
@@ -110,7 +112,7 @@ full runs. See the `web-testing-gotchas` memory.
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
   full hold, every way a press can end, overlapping presses, the overflow of the clock.
-- **With LVGL's own events (seconds, after a first run that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
+- **With LVGL's own events (seconds, after a first run in each worktree that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
   `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock.
   `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
   new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:

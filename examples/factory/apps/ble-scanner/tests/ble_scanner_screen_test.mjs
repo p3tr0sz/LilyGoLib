@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The screen of the watch in the simulator, which has no Bluetooth: the buttons answer, back leaves the Options page
 // before the app, and opening and closing it many times leaves nothing behind. macOS only (tools/simulator_faults.mjs).
+// Not in run_checks.sh: needs a simulator.
 //
 //   node apps/ble-scanner/tests/ble_scanner_screen_test.mjs <simulator binary> <port> [<folder for pictures>]
 import { execFileSync } from 'node:child_process';

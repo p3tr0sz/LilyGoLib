@@ -88,9 +88,11 @@ template <typename Screen, typename Prepare> bool closes_and_stops(Prepare prepa
     return closed && has_stopped;
 }
 
-/* build() gives up at its first widget, as it does when LVGL has no memory, and the shell closes the app. */
+/* build() gives up at its first widget, as it does when LVGL has no memory, and the shell closes the app. Not with the
+ * simulator's LVGL 9.5: it ends the program itself instead of returning nullptr. */
 inline bool gives_up_without_a_scan(OpenScannerScreen::Create create)
 {
+    if (lv_version_minor() < 6) return true;
     lv_obj_t *page = lv_obj_create((ScriptedScreen::get(), lv_screen_active()));
     FakeMemory memory;
     FakeBluetooth bluetooth;
