@@ -22,6 +22,7 @@ export async function testParts({ call, check, waitFor, closeApp, download, fold
   watch.delay = (delays) => call('POST', '/api/_dev/parts', delays);
   watch.radio = async () => (await call('GET', '/api/_dev/parts')).json?.lora;
   watch.pretend = (name) => call('POST', '/api/_dev/app', { name });
+  watch.exists = async (path) => (await call('GET', `/api/files/content?path=${encodeURIComponent(path)}`)).status === 200;
   watch.lastRefusal = async (app) => (await watch.lines()).findLast((line) => line.startsWith(`refused '${app}'`));
   watch.isIdle = () => waitFor(recorder, (r) => r?.state === 'idle');
 
@@ -32,6 +33,7 @@ export async function testParts({ call, check, waitFor, closeApp, download, fold
   await testRecordingEndsByItself(watch);
   await testRecordingEndsForPlayers(watch);
   await testAppOpensBeforeTheFirstSound(watch, folder);
+  await testAppOpensBeforeTheWorker(watch, folder);
   await testMusicStopsForPlayer(watch);
   await testMusicThatDoesNotStop(watch);
   await testLoraIsHandedOver(watch);
@@ -169,10 +171,8 @@ async function testRecordingEndsForPlayers(watch) {
 
 // The start of a recording makes the folder and the file first, 600 ms each on this slow card. Only then does it read.
 async function testAppOpensBeforeTheFirstSound(watch, folder) {
-  const { call, check, record, recorder, openAs, closeSample, delay, download, lines, state, take } = watch;
+  const { check, record, recorder, openAs, closeSample, delay, download, exists, lines, state, take } = watch;
   const before = { take: await download(take), last: (await recorder()).path };
-  const named = async () => ((await call('GET', `/api/files?path=${encodeURIComponent(folder)}`)).json?.entries ?? []).map((e) => e.name).sort().join();
-  const filesBefore = await named();
   const handovers = async () => (await lines()).filter((line) => line.includes('recording ended, the microphone')).map((line) => Number(line.match(/is free after ([\d.]+) ms/)?.[1] ?? NaN));
   for (const [step, wait, path] of [['folder', 300, `${folder}/never.wav`], ['file', 900, `${folder}/never.wav`], ['file', 900, take]]) {
     const what = `Recorder opens while a recording still makes its ${step}${path === take ? ', over an older one' : ''}`;
@@ -184,8 +184,9 @@ async function testAppOpensBeforeTheFirstSound(watch, folder) {
     const waited = (await handovers()).slice(countBefore);
     check('...the app does not wait for the card', waited.length === 1 && waited[0] < 100, waited);
     const now = await recorder();
-    check('...no file is left, the older one is as it was', await named() === filesBefore && before.take.equals(await download(take)) &&
-      now.state === 'idle' && now.path === before.last, { files: await named(), filesBefore, now });
+    const left = { new: await exists(`${folder}/never.wav`), unfinished: await exists(`${path}.tmp`) };
+    check('...no file is left, the older one is as it was', !left.new && !left.unfinished && before.take.equals(await download(take)) &&
+      now.state === 'idle' && now.path === before.last, { left, now });
     await closeSample();
   }
   await delay({ card_ms: 600 });
@@ -193,6 +194,26 @@ async function testAppOpensBeforeTheFirstSound(watch, folder) {
   await delay({ card_ms: 0 });
   check('...and the desktop is told to try again when the app is closed by then', start.status === 503 && start.json?.error === 'busy' &&
     start.json.app === undefined && areSoundsFree(await state()), start.json);
+}
+
+// Two scans keep both worker tasks busy, so the recording waits for one with its file already made.
+async function testAppOpensBeforeTheWorker(watch, folder) {
+  const { call, check, record, openAs, closeSample, exists, until, state } = watch;
+  const path = `${folder}/late.wav`;
+  await call('POST', '/api/wifi/scan', {});
+  await call('POST', '/api/ble/scan', { seconds: 3 });
+  const start = await record(path);
+  const { workers } = (await call('GET', '/api/monitor')).json;
+  const open = await openAs('recorder');
+  await closeSample();
+  const ended = await until(watch.recorder, (r) => r?.state === 'idle', 10000);
+  check('Recorder opens while the recording still waits for a worker: it gets the microphone, and no file is left', workers.waiting === 1 &&
+    start.status === 200 && isOpenWith(open, 'Microphone', 'Speaker') && ended?.state === 'idle' && !(await exists(path)) && !(await exists(`${path}.tmp`)),
+    { workers, start: start.json, open, ended });
+  const again = await record(path);
+  await pause(300);
+  const stop = await call('POST', '/api/recorder/stop', {});
+  check('...and the desktop records again', again.status === 200 && stop.status === 200 && await exists(path) && areSoundsFree(await until(state, areSoundsFree)), { again: again.json, stop: stop.json });
 }
 
 async function testMusicStopsForPlayer(watch) {
