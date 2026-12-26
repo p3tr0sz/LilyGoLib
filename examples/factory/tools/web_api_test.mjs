@@ -571,10 +571,14 @@ if (caps.includes('ble.scan')) {
   check('GET /api/ble/scan shape', r.status === 200 && typeof r.json?.scanning === 'boolean' && Array.isArray(r.json.devices) && 'ts' in r.json, r.json);
   r = await call('POST', '/api/ble/scan', { seconds: 99 });
   check('ble scan: bad seconds 400', r.status === 400, r.status);
+  r = await call('POST', '/api/ble/scan', { seconds: 0 });
+  check('ble scan: less than a second 400', r.status === 400, r.status);
+  r = await call('POST', '/api/ble/scan', { seconds: 'five' });
+  check('ble scan: seconds as a word 400', r.status === 400, r.status);
   await busyCheck('ble', 'BLE Scan', 'POST', '/api/ble/scan', { seconds: 1 });
   await busyCheck('ble', 'BLE Scanner', 'POST', '/api/ble/scan', { seconds: 1 });   // BLE Scan's name on the watch
   // A second POST while a scan is running JOINS it rather than starting another: still 202, and only
-  // one result event lands (web_tool_scan.cpp begin() returns false for the second caller).
+  // one result event lands (DesktopScan::begin() returns false for the second caller).
   const bleEvents = () => msgs.filter((m) => m.t === 'ble.scan' && m.d.scanning === false).length;
   const n0 = bleEvents();
   r = await call('POST', '/api/ble/scan', { seconds: 3 });

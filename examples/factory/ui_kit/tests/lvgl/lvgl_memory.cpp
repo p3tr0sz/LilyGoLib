@@ -20,6 +20,10 @@ static struct {
     std::unordered_map<void *, size_t> blocks;
 } s_new;
 
+static size_t s_blocks = 0;
+
+size_t lvgl_blocks() { return s_blocks; }
+
 LvglShortage::LvglShortage()
 {
     s_new = {};
@@ -58,9 +62,8 @@ static bool let_go(void *block)
 /* The old block is there until the new one is filled, so both count for a moment. */
 static void *grow(void *block, size_t size)
 {
-    if (is_refused(size)) return nullptr;
-    void *const grown = hold(malloc(size), size);
-    if (!block) return grown;
+    void *const grown = lv_malloc_core(size);
+    if (!grown || !block) return grown;
     memcpy(grown, block, __sanitizer_get_allocated_size(block));
     lv_free_core(block);
     return grown;
@@ -82,10 +85,16 @@ void lv_mem_remove_pool(lv_mem_pool_t) {}
 void lv_mem_monitor_core(lv_mem_monitor_t *) {}
 lv_result_t lv_mem_test_core(void) { return LV_RESULT_OK; }
 
-void *lv_malloc_core(size_t size) { return is_refused(size) ? nullptr : hold(malloc(size), size); }
+void *lv_malloc_core(size_t size)
+{
+    if (is_refused(size)) return nullptr;
+    s_blocks++;
+    return hold(malloc(size), size);
+}
 
 void lv_free_core(void *block)
 {
+    if (block) s_blocks--;
     let_go(block);
     free(block);
 }
