@@ -13,19 +13,26 @@ static constexpr int PREEMPTED = 29;        /* BLE_HS_EPREEMPTED: NimBLE needed 
 
 TEST(scan_end_with_the_time_up_is_a_finished_scan)
 {
-    EXPECT_TRUE(scan_end(NO_ERROR, ChipSync::InSync) == ScanEnd::Finished);
+    EXPECT_TRUE(scan_end(NO_ERROR, HostState::Working) == ScanEnd::Finished);
 }
 
-TEST(scan_end_by_a_chip_reset_is_not_a_finished_scan_although_the_reason_is_0)
+TEST(scan_end_by_a_chip_reset_is_an_interrupted_scan_although_the_reason_is_0)
 {
-    EXPECT_TRUE(scan_end(NO_ERROR, ChipSync::Lost) == ScanEnd::BluetoothLost);
+    EXPECT_TRUE(scan_end(NO_ERROR, HostState::Resetting) == ScanEnd::Interrupted);
 }
 
 TEST(scan_end_with_a_reason_is_never_a_finished_scan)
 {
     for (const int reason : { NOT_SYNCED, PREEMPTED, -1 }) {
-        EXPECT_TRUE(scan_end(reason, ChipSync::InSync) == ScanEnd::BluetoothLost);
-        EXPECT_TRUE(scan_end(reason, ChipSync::Lost) == ScanEnd::BluetoothLost);
+        EXPECT_TRUE(scan_end(reason, HostState::Working) == ScanEnd::Interrupted);
+        EXPECT_TRUE(scan_end(reason, HostState::Resetting) == ScanEnd::Interrupted);
+    }
+}
+
+TEST(scan_end_while_bluetooth_is_switched_off_says_so)
+{
+    for (const int reason : { NO_ERROR, NOT_SYNCED, PREEMPTED }) {
+        EXPECT_TRUE(scan_end(reason, HostState::Stopping) == ScanEnd::BluetoothOff);
     }
 }
 #endif

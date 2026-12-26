@@ -32,7 +32,7 @@ struct ScanWaits {
 typedef std::function<bool()> HasToEnd;
 
 /* Never on the UI thread. Each device once, in the order they were first heard; no more than settings.most_devices.
- * true: the scan ran, maybe not to its end, because the open app took the scanner. false: it could not start, Bluetooth
- * was lost, or it had to end. */
+ * true: the scan ran, maybe not to its end, because the open app took the scanner. false: it could not start, it
+ * was interrupted, or it had to end. */
 bool scan_and_wait(BluetoothScanner &scanner, const BluetoothScanSettings &settings, std::vector<StoredReport> &found,
                    const ScanWaits &waits = {}, const HasToEnd &has_to_end = nullptr);

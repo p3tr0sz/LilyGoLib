@@ -1,6 +1,7 @@
 #include "scan_end.h"
 
-ScanEnd scan_end(int reason, ChipSync sync) noexcept
+ScanEnd scan_end(int reason, HostState host) noexcept
 {
-    return reason == 0 && sync == ChipSync::InSync ? ScanEnd::Finished : ScanEnd::BluetoothLost;
+    if (host == HostState::Stopping) return ScanEnd::BluetoothOff;
+    return reason == 0 && host == HostState::Working ? ScanEnd::Finished : ScanEnd::Interrupted;
 }

@@ -43,7 +43,8 @@ enum class ScanStart : uint8_t {
 enum class ScanEnd : uint8_t {
     Finished,       /* the time was up */
     TakenOver,      /* the open app scans now */
-    BluetoothLost,  /* early: NimBLE needed the chip, the chip was reset, or Bluetooth went off; mostly it is still on */
+    Interrupted,    /* early, with Bluetooth still on: NimBLE needed the chip, or the chip was reset */
+    BluetoothOff,   /* early: Bluetooth was switched off */
 };
 
 struct BluetoothReport {

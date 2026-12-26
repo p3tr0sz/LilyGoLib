@@ -124,7 +124,8 @@ void Scanner::finish(const End &end)
     is_scanning_ = false;
     has_changed_ = true;
     scan_again_in(end.at_ms, interval_ms(options_.every));
-    if (end.how == ScanEnd::BluetoothLost) show_status(ScanStatus::BluetoothOff);
+    if (end.how == ScanEnd::BluetoothOff) show_status(ScanStatus::BluetoothOff);
+    else if (end.how == ScanEnd::Interrupted) show_status(ScanStatus::Interrupted);
     else if (shown_.count) show_status(ScanStatus::Found);
     else show_status(shown_.all_count ? ScanStatus::OnlyUnnamed : ScanStatus::NoDevices);
 }

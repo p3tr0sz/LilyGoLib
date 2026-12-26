@@ -45,16 +45,21 @@ public:
     void onDiscovered(const NimBLEAdvertisedDevice *device) override { pass_on(*device, BluetoothReport::Kind::First); }
     void onResult(const NimBLEAdvertisedDevice *device) override { pass_on(*device, BluetoothReport::Kind::Complete); }
 
-    /* Asked right here, because NimBLE is in sync again a moment after a reset (scan_end.h). Another reason than 0
-     * mostly means that NimBLE gave the scan up for work of its own (BLE_HS_EPREEMPTED), with Bluetooth still on. */
+    /* NimBLE's state is asked right here, because it is another one a moment later (scan_end.h). */
     void onScanEnd(const NimBLEScanResults &, int reason) override
     {
-        const ScanEnd how = scan_end(reason, ble_hs_synced() ? ChipSync::InSync : ChipSync::Lost);
+        const ScanEnd how = scan_end(reason, host_state());
         NimBLEDevice::getScan()->clearResults();    /* or it keeps them until the next scan */
         if (events_) events_.load()->radio_ended(scan_, how);
     }
 
 private:
+    static HostState host_state()
+    {
+        if (!ble_hs_is_enabled()) return HostState::Stopping;
+        return ble_hs_synced() ? HostState::Working : HostState::Resetting;
+    }
+
     void pass_on(const NimBLEAdvertisedDevice &device, BluetoothReport::Kind kind)
     {
         if (!events_) return;

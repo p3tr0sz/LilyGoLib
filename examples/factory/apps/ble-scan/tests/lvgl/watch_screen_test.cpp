@@ -264,6 +264,19 @@ TEST(ble_watch_screen_colours_the_status_and_the_signal)
     EXPECT_TRUE(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), lv_color_hex(0xFF6B35)));
 }
 
+TEST(ble_watch_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
+{
+    OpenWatch watch;
+    watch.bluetooth.end(ScanEnd::Interrupted);
+    watch.run(600);
+    EXPECT_TRUE(watch.shows("Scan interrupted."));
+    EXPECT_FALSE(watch.shows("Bluetooth is off."));
+    watch.click(watch.control("Scan"));
+    watch.bluetooth.end(ScanEnd::BluetoothOff);
+    watch.run(600);
+    EXPECT_TRUE(watch.shows("Bluetooth is off."));
+}
+
 TEST(ble_watch_screen_in_a_build_without_bluetooth)
 {
     Scene scene;
@@ -311,7 +324,7 @@ TEST(ble_watch_screen_closes_after_an_error)
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::Failed>>([](OpenWatch &) {}));
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::BluetoothOff>>([](OpenWatch &watch) { watch.run(1000); }));
     EXPECT_TRUE(closes_and_stops<WatchThatFails<ScanStart::NotInThisBuild>>([](OpenWatch &) {}));
-    EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) { watch.bluetooth.end(ScanEnd::BluetoothLost); }));
+    EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) { watch.bluetooth.end(ScanEnd::Interrupted); }));
 }
 
 TEST(ble_watch_screen_closes_when_it_was_not_built)

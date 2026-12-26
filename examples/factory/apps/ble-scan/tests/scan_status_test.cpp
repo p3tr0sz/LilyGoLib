@@ -23,6 +23,7 @@ TEST(ble_status_says_what_it_always_said)
     expect_status(ScanStatus::BluetoothOff, "Bluetooth is off.", Tone::Error);
     expect_status(ScanStatus::Unavailable, "Scanner unavailable.", Tone::Error);
     expect_status(ScanStatus::FailedToStart, "Scan failed to start.", Tone::Error);
+    expect_status(ScanStatus::Interrupted, "Scan interrupted.", Tone::Error);
     expect_status(ScanStatus::SettingsUpdated, "Scan settings updated.", Tone::Quiet);
     expect_status(ScanStatus::IntervalUpdated, "Scan interval updated.", Tone::Quiet);
     expect_status(ScanStatus::AutoRefreshOn, "Auto refresh on.", Tone::Quiet);

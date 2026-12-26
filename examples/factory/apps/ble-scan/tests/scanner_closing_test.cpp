@@ -52,7 +52,7 @@ TEST(ble_scanner_closes_after_a_failed_start_and_without_bluetooth)
 {
     expect_closes([](OpenScanner &) {}, ScanStart::Failed);
     expect_closes([](OpenScanner &open) { open.run(1000); }, ScanStart::BluetoothOff);
-    expect_closes([](OpenScanner &open) { open.bluetooth.end(ScanEnd::BluetoothLost); });
+    expect_closes([](OpenScanner &open) { open.bluetooth.end(ScanEnd::Interrupted); });
 }
 
 TEST(ble_scanner_hears_the_last_report_while_it_closes)

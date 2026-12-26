@@ -46,11 +46,11 @@ public:
         changed_.notify_all();
     }
 
-    /* false: Bluetooth was lost, the end never came, or the scan has to end. */
+    /* false: the scan was interrupted, Bluetooth went off, the end never came, or the scan has to end. */
     bool wait(milliseconds limit, const HasToEnd &has_to_end)
     {
         return wait_unless_it_has_to_end(limit, has_to_end, [this](milliseconds step) { return has_ended_within(step); }) &&
-               how_ != ScanEnd::BluetoothLost;
+               (how_ == ScanEnd::Finished || how_ == ScanEnd::TakenOver);
     }
 
 private:

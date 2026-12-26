@@ -124,11 +124,13 @@ TEST(scan_and_wait_returns_early_with_what_it_has_when_the_app_takes_over)
     EXPECT_EQ(bench.found.size(), 1u);
 }
 
-TEST(scan_and_wait_fails_when_bluetooth_is_lost_or_off_or_refuses)
+TEST(scan_and_wait_fails_when_the_scan_is_interrupted_or_bluetooth_is_off_or_refuses)
 {
     Bench bench;
-    bench.radio.during_start = [&] { bench.radio.end(ScanEnd::BluetoothLost); };
-    EXPECT_FALSE(bench.scan());
+    for (const ScanEnd early : { ScanEnd::Interrupted, ScanEnd::BluetoothOff }) {
+        bench.radio.during_start = [&] { bench.radio.end(early); };
+        EXPECT_FALSE(bench.scan());
+    }
     bench.radio.during_start = nullptr;
     for (const ScanStart refused : { ScanStart::BluetoothOff, ScanStart::Failed }) {
         bench.radio.result = refused;

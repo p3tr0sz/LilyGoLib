@@ -189,6 +189,19 @@ TEST(ble_board_screen_says_why_no_scan_runs)
     EXPECT_TRUE(board.shows("Next scan in 30s"));
 }
 
+TEST(ble_board_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
+{
+    OpenBoard board;
+    board.bluetooth.end(ScanEnd::Interrupted);
+    board.run(600);
+    EXPECT_TRUE(board.shows("Scan interrupted."));
+    EXPECT_FALSE(board.shows("Bluetooth is off."));
+    board.click(board.control("Scan"));
+    board.bluetooth.end(ScanEnd::BluetoothOff);
+    board.run(600);
+    EXPECT_TRUE(board.shows("Bluetooth is off."));
+}
+
 TEST(ble_board_screen_in_a_build_without_bluetooth)
 {
     Scene scene;
@@ -211,7 +224,7 @@ TEST(ble_board_screen_closes_from_every_state)
         board.finish_scan();
         lv_group_focus_obj(board.row_of("Lamp"));
     }));
-    EXPECT_TRUE(closes_and_stops<OpenBoard>([](OpenBoard &board) { board.bluetooth.end(ScanEnd::BluetoothLost); }));
+    EXPECT_TRUE(closes_and_stops<OpenBoard>([](OpenBoard &board) { board.bluetooth.end(ScanEnd::Interrupted); }));
 }
 
 TEST(ble_board_screen_closes_when_it_was_not_built)

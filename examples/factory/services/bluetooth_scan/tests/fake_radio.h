@@ -61,7 +61,12 @@ public:
 
     void ended(ScanEnd how) noexcept override
     {
-        log += how == ScanEnd::Finished ? "finished " : how == ScanEnd::TakenOver ? "taken over " : "lost ";
+        switch (how) {
+        case ScanEnd::Finished:     log += "finished "; break;
+        case ScanEnd::TakenOver:    log += "taken over "; break;
+        case ScanEnd::Interrupted:  log += "interrupted "; break;
+        case ScanEnd::BluetoothOff: log += "bluetooth off "; break;
+        }
         if (during_ended) during_ended();
     }
 
