@@ -7,16 +7,20 @@ export async function testBluetoothScanEnds({ call, check, click, js, waitFor, s
     rows: document.querySelectorAll('.ble-list .scan-row').length,
   };`);
   const scan = async (how) => {
-    const hook = await call('POST', '/api/_dev/ble-scan', how);
-    if (!hook.ok) return null;
+    await call('POST', '/api/_dev/ble-scan', how);
     await click('.scanners .btn.primary');
     await waitFor(`!document.querySelector('.scanners .btn.primary').disabled`, 6000);
     return page();
   };
 
+  const canChoose = (await call('POST', '/api/_dev/ble-scan', { outcome: 'complete' })).ok;
+  const isMock = (await (await call('GET', '/api/caps')).json()).fw.endsWith('web.mock');
+  if (isMock) check('the mock lets a test choose how a Bluetooth scan ends', canChoose);
+  else if (!canChoose) console.log('  Bluetooth scan that fails, is stopped or hears nothing: /api/_dev/ble-scan absent (simulator, watch) — skipped');
+  if (!canChoose) return;
+
   const before = await page();
   const failed = await scan({ outcome: 'failed' });
-  if (!failed) return;
   check('a Bluetooth scan that fails says so and still shows the list before it',
     failed.status.startsWith(`Scan failed · showing ${before.rows} from `) && failed.rows === before.rows, failed);
   await shot('16-scanners-failed');

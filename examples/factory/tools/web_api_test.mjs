@@ -57,6 +57,7 @@ console.log('public');
 let r = await call('GET', '/api/caps');
 check('GET /api/caps', r.status === 200 && r.json?.api === 1 && Array.isArray(r.json.caps) && typeof r.json.board === 'string', r.json);
 const caps = r.json?.caps || [];
+const IS_MOCK = r.json?.fw?.endsWith('web.mock') === true;
 for (const c of ['files', 'sd', 'settings', 'time', 'screen', 'input', 'display']) check(`caps has ${c}`, caps.includes(c), caps);
 r = await call('GET', '/api/device');
 check('GET /api/device unpaired: small view', r.status === 200 && r.json?.battery && !r.json.net && !r.json.mem, r.json);
@@ -613,9 +614,12 @@ if (caps.includes('ble.scan')) {
     await call('POST', '/api/ble/scan', { seconds: 1 });
     return (await waitMsg((m) => msgs.indexOf(m) >= from && m.t === 'ble.scan' && m.d.scanning === false, 5000))?.d;
   };
-  const failed = await scanThatEnds({ outcome: 'failed' });
-  if (failed) {
-    check('ble: a scan that fails says so and keeps the last result', failed.outcome === 'failed' && failed.ts === ev.d.ts && failed.devices.length === d.length, failed);
+  const canChoose = (await call('POST', '/api/_dev/ble-scan', { outcome: 'complete' })).status === 200;
+  if (DEV && IS_MOCK) check('ble: the mock lets a test choose how a scan ends', canChoose);
+  else if (!canChoose) console.log('ble scan that fails, is stopped or hears nothing: /api/_dev/ble-scan absent (simulator, watch) — skipped');
+  if (canChoose) {
+    const failed = await scanThatEnds({ outcome: 'failed' });
+    check('ble: a scan that fails says so and keeps the last result', failed?.outcome === 'failed' && failed.ts === ev.d.ts && failed.devices.length === d.length, failed);
     const stopped = await scanThatEnds({ outcome: 'stopped' });
     check('ble: a scan that an app on the watch ends says so and keeps the last result', stopped?.outcome === 'stopped' && stopped.ts === ev.d.ts && stopped.devices.length === d.length, stopped);
     const empty = await scanThatEnds({ outcome: 'complete', empty: true });
