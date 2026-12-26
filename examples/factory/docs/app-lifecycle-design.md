@@ -107,6 +107,8 @@ Each block is one small file pair. The blocks marked **pure** include only `<std
 | `worker_state.{h,cpp}` | On-demand worker: spawn on request, exit after idle, race-free | yes |
 | `background_jobs.{h,cpp}` | Jobs on a capped number of worker tasks: past the cap they wait, a failed start is retried, none is dropped | yes |
 | `boot_marks.{h,cpp}` | Internal RAM after each step of start-up, logged and listed in `/api/monitor` | yes |
+| `station_recovery.{h,cpp}` | When the station joins its network again, and when the watch opens its own access point | yes |
+| `station_log.{h,cpp}` | Which Wi-Fi failures are worth a line of the log | yes |
 | `res_bluetooth.cpp` | `res_ble_stack` (counted `ble_guard`) and `res_bluetooth` (chain: coex + stack) | no |
 | `res_wifi.cpp` | The Wi-Fi gate and its runner chain: driver, rejoin, web link | no |
 | `res_nfc.cpp` | `res_nfc` (counted: power on / `hw_stop_nfc`) | no |

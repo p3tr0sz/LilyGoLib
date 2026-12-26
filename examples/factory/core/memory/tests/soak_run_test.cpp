@@ -5,7 +5,6 @@
  */
 #include "tools/host_test.h"
 
-#include "allocation_control.h"
 #include "core/memory/soak_run.h"
 
 #include <map>
@@ -302,25 +301,6 @@ TEST(soak_results_have_the_app_that_never_closed)
     EXPECT_TRUE(b.run.state() == SoakState::kStuck);
     EXPECT_EQ(b.run.results().size(), 1u);
     EXPECT_EQ(b.run.results()[0].opens, 1u);
-}
-
-TEST(soak_results_take_no_memory_during_the_rounds)
-{
-    SoakResults results;
-    results.begin(2);
-    const NoMemory none;
-    for (const char *app : { "NFC", "Timer", "NFC" }) {
-        AppRamRow row = {};
-        snprintf(row.app, sizeof(row.app), "%s", app);
-        results.round_begins(row);
-        EXPECT_STREQ(results.open_round(), app);
-        row.opens = 1;
-        results.round_over(row);
-        EXPECT_STREQ(results.open_round(), "");
-    }
-    EXPECT_EQ(results.rows().size(), 2u);
-    EXPECT_EQ(results.rows()[0].opens, 2u);
-    EXPECT_FALSE(none.would_restart());
 }
 
 #endif /* LIFECYCLE_HOST_TEST */

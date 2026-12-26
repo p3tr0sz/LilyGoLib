@@ -34,7 +34,8 @@ The coordinating session of the night ended at 00:18 without a network. Another 
 work was lost. Decided by the user on 2026-12-26:
 
 - A unit is merged into `feat/app-platform` without asking once it is tested and a review agent has cleared it.
-- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing, flashing and resetting still need a question.
+- Work folders and branches of merged units may be removed (`drop_unit.sh`). Pushing still needs a question.
+- The watch may be flashed at any time (the coordinator does it, not an agent), as long as no soak run is going on.
 - The user gets a report by milestone every 10 minutes while agents run.
 
 Agents and the coordinator read and write files below `~/Development/app-platform-build` and `/private/tmp` with shell
@@ -45,7 +46,6 @@ New units reuse the work folders of merged ones, because only 5 GB of disk are f
 
 Questions for the user:
 
-- May the watch be flashed, to go through "Open checks"?
 - Exclusive mode: while the watch writes a new firmware image, an app that pauses the web desktop is refused; other
   transfers end. Right? And should some apps of today pause something? Suggested: WiFi, WiFi Analyzer and Wardrive the
   background scans; NES, LoRaWAN and Recorder the web desktop, only if numbers from the watch show the need. None does now.
@@ -105,12 +105,9 @@ Questions for the user:
 - `unit/exclusive-mode`: started from `unit/owners` in the folder `qr-code/`. The design is approved: one entry in the
   app's resource list names the services; order of pausing: scans, audio, web desktop, Wi-Fi, and back in reverse. Its first
   commit fixes an older hang, see "Known problems".
-- `unit/wifi`: Wi-Fi that does not get back on the network. Goes on since 23:10, `feat/app-platform` is merged into it
-  (93957e4): host tests, API 572 and 430 pass. Its state before that: All six findings of its review are fixed, `run_checks.sh` passed (337 lifecycle and 14 station
-  tests). Left: simulator build, API test and watch build of 030f982; two deliberate faults that did not compile, and some
-  for the changed access point rule; then a second review, because one finding was serious. For that reviewer: a running
-  join gets up to 30 s before the access point opens, so it can take about 50 s; the same network chosen again during its
-  own join can still be cut off by a late event; each reason is logged once per outage.
+- `unit/wifi` and `unit/idle-stack`: merged on 2026-12-26 (9b0e25d), all merge checks passed (`main/checks/wifi+idle-stack/`; the UI
+  test on the simulator failed once with the known early click in Airspace and passed when repeated). Folder of `unit/wifi` removed;
+  `idle-stack/` stays until the soak run ends, because the serial logger runs from it. Neither merged build was on the watch yet.
 - Merging `unit/contract`: the conflicts with the memory tracking are solved in the merge commit of `unit/app-memory`.
   Files of `services/` that need the watch or the simulator go one folder deeper (`esp/`, `sim/`, `hal/`).
 - Decided for `unit/contract`: `app_list.cpp` has one line per app and no `#if`; the structure rules are not loosened.
@@ -130,14 +127,14 @@ Next, in this order:
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
 7. Done: `ui_exists()` in place of `lv_obj_is_valid()`.
-8. Merge `unit/wifi`, then try it on the watch, see "Open checks".
+8. Try `unit/wifi` (merged) on the watch, see "Open checks".
 
 ## Rules for the work
 
 - Read the plan first: "Must-have: structure and code rules" and "The app contract" are requirements.
 - Nothing is committed to `dev`. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
   main checkouts and the worktrees and branches of other sessions alone.
-- Ask the user before pushing, resetting or flashing the watch. No pull request.
+- Ask the user before pushing. Only the coordinator flashes or resets the watch. No pull request.
 - Commit messages are one line, without a trailer.
 - The look of the watch and the desktop stays the same, apart from the additions in the plan.
 - One agent writes one unit in its own worktree and does not change the contract, services or `ui_kit`. Another agent,
@@ -184,7 +181,7 @@ Next, in this order:
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
 | 1 | Monitor screens for memory | Done, 2026-12-26 |
-| 1 | Full soak run on the watch, as the baseline | Open, needs the watch |
+| 1 | Full soak run on the watch, as the baseline | First try crashed (idle task, fixed); running again since 2026-12-26 09:05 |
 | 2 | App contract: interfaces in `core/app/` | Done |
 | 2 | Registry, shell, adapter, ids | Done |
 | 2 | Declared buffers and need | Done |
@@ -208,6 +205,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | App contract, dc8885b | 4,473,273 | 113,656 | 3,092,553 | 95,628 |
 | QR Code and app memory, 5e45170 | 4,478,741 | 113,416 | 3,097,453 | 95,396 |
 | Monitor, 500baf2 | 4,492,373 | 113,416 | not built | not built |
+| Wi-Fi and idle task, 9b0e25d | 4,498,013 | 113,536 | not built | not built |
 
 ## Contract changes
 
@@ -240,7 +238,17 @@ Bytes, as PlatformIO reports them at the end of a build.
 On the watch:
 
 - Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
-- Real memory numbers and the first soak run: going on, with a measuring build of `unit/memory` (f7c973f not included).
+- **The full soak run of 2026-12-26 did not finish: the watch crashed at 08:53**, in about the fifth opening of BLE Scanner,
+  right after Wi-Fi was paused for Bluetooth: "Stack canary watchpoint triggered (IDLE0)" (measuring build of 9d3868c). It
+  restarted by itself. App memory was not short. The idle task of core 0 ran over its stack, which is fixed at 1 KB in the
+  prebuilt Arduino core. The same crash was seen on `dev` on 2026-12-25; `PSRAM_MALLOC_THRESHOLD` 4096 did not cure it
+  (144 bytes free after a Bluetooth scan with 4096 as with 64). `unit/idle-stack` (merged) gives the idle tasks 2 KB by having the
+  linker replace `vApplicationGetIdleTaskMemory`; the flag is set by `support/idle_task_stack.py` in LilyGoLib-PlatformIO, only
+  for the factory app, and both repositories must be merged together. With it BLE Scanner opened 20 times without a crash and
+  IDLE0 kept 1,160 bytes free (`idle_stack.mjs` in `device/`; more than 1024 proves the flag works). **The soak run was started
+  again on 2026-12-26 at 09:05**, result in `device/run/soak-20261226-2.txt`; it runs on a build of 0867080, without `unit/wifi`. The run (`device/soak_all.sh`: 39 apps, 20 times each, without Evil Portal, Deauth Flood and Beacon Spam,
+  about four hours), and then a normal build goes back on the watch.
+- The first runs were made with a measuring build of `unit/memory` (f7c973f not included).
   `~/Development/app-platform-build/device/` has that build and the results in `run/`; `watch-backup/` has a full copy of
   the watch from before, which contains passwords and must not be shared or committed.
 - Wi-Fi was also lost without Bluetooth: 18:52 to about 19:01, and again from about 19:04.
@@ -338,6 +346,10 @@ With a real card: none yet.
 - Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
   exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
   script searches (`services/memory/tests/deep/`, `lifecycle/tests/`) or with another kind of name is silently not run.
+- Structure check, older than `unit/test-tools`, for a small unit of its own: `classify_include()` in `architecture_layers.py` looks up
+  only includes in quotes. In angle brackets `<apps/...>`, `<ui_kit/...>` and LVGL's headers other than `lvgl.h` count as a hardware
+  library, so they pass where those are allowed: in `services/` and in `infrastructure/` of an app. A `.cc` file in `core/` is not
+  looked at, and an `#include` of a macro is not seen.
 - Older than `unit/owners`: the volume in `web_tool_audio.cpp` is written without the lock and read by the server's task (harmless on
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.

@@ -77,6 +77,7 @@ inline int host_test_exit_code(void)
 inline int host_test_run_all(void)
 {
     int tests = 0, failed_tests = 0;
+    setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);     /* also through a pipe: a crash must not take the names before it */
     for (host_test_case *t = host_test_first(); t; t = t->next) {
         const int before = host_test_failures();
         host_test_current() = t->name;
