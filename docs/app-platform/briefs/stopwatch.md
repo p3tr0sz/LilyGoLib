@@ -103,7 +103,8 @@ Doubts, not to be changed in the rewrite: questions 5 and 6 in `group-clock.md`.
 ## 8. Screenshots
 
 - `stopwatch-0.png` only: 00:00.00, dimmed flag, play, no laps. Equal in both baseline runs.
-- Missing: running, paused with reset arrow, 1 lap, many laps scrolled, 1:00:00 and more, "Lap list is full". Take them with the old
-  program (`baseline/program`) before the rewrite. The still simulator freezes `time()`, not LVGL's ticks (`tools/sim_still.c`), so a running
-  time is never the same twice; a paused one differs too. Compare layout with LVGL host tests on a fake clock instead.
-- Steps for sub-states go in `tools/app_screens/<app>.json` (`tools/app_screenshots.mjs:10`); the folder does not exist yet.
+- Taken with the old program on 2026-12-26, in `~/Development/app-platform-build/baseline/screens-stopwatch/` with their steps: running, paused
+  with one lap and the reset arrow, 30 laps, scrolled, "Lap list is full", after the reset. Still missing: 1:00:00 and more. The still
+  simulator freezes `time()`, not LVGL's ticks (`tools/sim_still.c`), so a time is never the same twice: use them for the layout, by eye,
+  and LVGL host tests on a fake clock for the numbers.
+- Steps for sub-states go in `tools/app_screens/<app>.json` (`tools/app_screenshots.mjs:10`).

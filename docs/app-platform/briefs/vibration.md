@@ -101,4 +101,6 @@ Faults of today:
 ## 8. Screenshots
 
 - `vibration-0.png`: the watch's page with effect 1. Equal in both runs.
-- Missing: the level page "Effect", and the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).
+- `vibration-effect.png`, `-effect-plus`, `-effect-dragged`, `-after-effect`, `-played`: the level page, made with the old program and the steps in
+  `tools/app_screens/vibration.json`. Equal in two runs.
+- Missing: the whole look for other boards (needs `emulator_twatchs3` or `emulator_lora_pager`; there is no old program of these in `baseline/`).
