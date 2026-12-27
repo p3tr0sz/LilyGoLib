@@ -31,8 +31,11 @@ echo "  ok   headers_of_core_and_services_fit_together"
 # its description, and has its empty screens in tests/no_screens.cpp.
 BLOCKS+=( "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp"
           "$ROOT/ui_kit/feedback.cpp" )                         # needs no LVGL; shell/feedback_wiring.cpp sets it
-for SOURCE in "$ROOT"/shell/*.cpp; do       # the ring page draws with LVGL itself: run_lvgl_host_test.sh has it
-    if [ "$SOURCE" != "$ROOT/shell/ring_page.cpp" ]; then BLOCKS+=( "$SOURCE" ); fi
+for SOURCE in "$ROOT"/shell/*.cpp; do
+    case "$(basename "$SOURCE")" in
+        ring_page.cpp|dark_cover.cpp|dark_screen.cpp|lit_while_shown.cpp) ;;   # need LVGL itself: run_lvgl_host_test.sh
+        *) BLOCKS+=( "$SOURCE" ) ;;
+    esac
 done
 for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
     if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
