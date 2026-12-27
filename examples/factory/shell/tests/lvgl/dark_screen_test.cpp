@@ -203,6 +203,17 @@ TEST(dark_screen_message_lights_it_and_is_not_answered_unseen)
     EXPECT_EQ(s_lamp_taps, 0);
 }
 
+/* What lights it may be no touch at all: the desktop, or an alarm. */
+TEST(dark_screen_light_starts_the_timeout_again)
+{
+    DarkWatch watch;
+    watch.go_dark();
+    watch.stage.screen.run(3000);
+    EXPECT_TRUE(lv_display_get_inactive_time(nullptr) >= 3000);
+    watch.display.light_now();
+    EXPECT_TRUE(lv_display_get_inactive_time(nullptr) < 100);
+}
+
 TEST(dark_screen_that_rings_shows_the_page_before_the_light_comes_on)
 {
     DarkWatch watch;
