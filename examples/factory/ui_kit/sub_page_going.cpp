@@ -4,6 +4,7 @@
 
 #include "core/lifecycle/lifecycle_log.h"
 #include "page_slide.h"
+#include "widget_life.h"
 
 #include <utility>
 
@@ -36,12 +37,20 @@ std::unique_ptr<ParkedFocus> SubPage::goes()
         (newer ? newer->next_ : s_open) = older;
         at->next_ = nullptr;
         lv_obj_t *const last = std::exchange(at->leaving_, page_of(std::exchange(at->content_, nullptr)));
-        if (last) lv_obj_delete(last);          /* still on its way from the last time */
+        if (last) at->discard(last);            /* still on its way from the last time */
         SubPage **end = &s_waiting;
         while (*end) end = &(*end)->next_;
         *end = at;
     }
     return freed;
+}
+
+/* All have heard of this page of ours. A `left` may run while LVGL deletes a page that lies over it. */
+void SubPage::discard(lv_obj_t *page)
+{
+    lv_obj_remove_event_cb_with_user_data(page, page_gone_cb, this);
+    lv_obj_set_user_data(ui_page_back_button(page), nullptr);
+    ui_delete_when_possible(page);
 }
 
 void SubPage::page_gone_cb(lv_event_t *event)
@@ -57,7 +66,7 @@ void SubPage::page_gone(lv_obj_t *page)
     if (page != leaving_) return;
     leaving_ = nullptr;
     if (focus) focus->give_back();
-    tell_owners(this, page);        /* nobody, when it is goes() that deletes the page */
+    tell_owners(this, page);
 }
 
 /* From the top down: the owners of the pages over `page`, then that of `lowest`, whose page it is. Both are only compared,

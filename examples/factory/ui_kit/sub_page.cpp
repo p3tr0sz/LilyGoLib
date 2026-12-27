@@ -49,7 +49,7 @@ SubPage::~SubPage()
     end();
     trace_wrong_order();
     tell_owners(this, leaving_);        /* and this one waits no more, even if its page has gone already */
-    if (leaving_) lv_obj_delete(leaving_);
+    if (leaving_) discard(leaving_);
 }
 
 bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room)
@@ -95,7 +95,8 @@ void SubPage::show(const Place &place, const char *title, const UiBuild &build, 
         build(content);
     } catch (...) {
         if (!opening.is_gone()) end();
-        if (!opening.is_gone() && leaving_) lv_obj_delete(leaving_);        /* page_gone() tells the owners */
+        tell_owners(this, page);
+        if (!opening.is_gone() && leaving_) discard(std::exchange(leaving_, nullptr));
         throw;
     }
 }

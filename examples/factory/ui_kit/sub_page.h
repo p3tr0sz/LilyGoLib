@@ -13,7 +13,9 @@
 #include <memory>
 
 /* A member of the screen that opens it, used again for each opening. UI thread only. What is on the page may point into
- * its owner: no widget of it is left when this object is gone.
+ * its owner: no widget of it is left when this object is gone. One case apart: when a `left` destroys it while LVGL
+ * deletes the page above, the page stays, hidden, until LVGL works on its timers next. So leave the owner alone in
+ * LV_EVENT_DELETE.
  *
  * `left` is where the owner stops what it started for the page, such as a timer. Each page for which build() was called
  * has it called once, at the moment the page begins to go and however it goes: back, close(), another open(), a build()
@@ -72,6 +74,7 @@ private:
     void end();
     std::unique_ptr<ParkedFocus> goes();
     void page_gone(lv_obj_t *page);
+    void discard(lv_obj_t *page);
     void trace_wrong_order() const;
 
     static SubPage *s_open;             /* the one opened last, which has the focus; next_ is the one before it */
