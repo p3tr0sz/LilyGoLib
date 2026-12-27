@@ -291,7 +291,7 @@ static void power_menu_close(void)
 static void power_action_screen(const char *text)
 {
     power_menu_close();
-    lv_obj_clean(lv_screen_active());
+    lv_screen_load(lv_obj_create(NULL));     /* the shell's timers go on with what is on the old one */
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), LV_PART_MAIN);
     lv_obj_set_style_radius(lv_screen_active(), 0, 0);
 
@@ -1592,7 +1592,7 @@ static void hw_device_poll(lv_timer_t *t)
     hw_get_monitor_params(params);
     if (params.battery_voltage < 3300 && params.usb_voltage == 0) {
         LILYGO_LOG_PRINTF("Low battery voltage: %lu mV USB Voltage: %lu mV\n", params.battery_voltage, params.usb_voltage);
-        lv_obj_clean(lv_screen_active());
+        lv_screen_load(lv_obj_create(NULL));     /* the shell's timers go on with what is on the old one */
         lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), LV_PART_MAIN);
         lv_obj_set_style_radius(lv_screen_active(), 0, 0);
 

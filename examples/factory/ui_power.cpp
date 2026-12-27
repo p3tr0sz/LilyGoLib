@@ -133,7 +133,7 @@ static void page_delete_cb(lv_event_t *e)
 
 static void show_power_transition(const char *text)
 {
-    lv_obj_clean(lv_screen_active());
+    lv_screen_load(lv_obj_create(NULL));     /* the shell's timers go on with what is on the old one */
     lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), LV_PART_MAIN);
     lv_obj_set_style_radius(lv_screen_active(), 0, 0);
 

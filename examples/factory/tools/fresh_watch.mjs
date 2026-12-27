@@ -151,12 +151,12 @@ export function makeCard() {
 
 // The card stays, so the next watch on it is the same one started again.
 // pictures: a folder that gets every picture as a PNG, or null. watch.printed() is all that the simulator has written on
-// its output since this start.
-export async function withWatchOn(card, { program, port, pictures }, work) {
+// its output since this start. environment: variables only for the simulator.
+export async function withWatchOn(card, { program, port, pictures, environment = {} }, work) {
   await refuseIfTaken(port);
   const outputFile = join(card, 'printed.txt'), output = openSync(outputFile, 'w');
   const sim = spawn(resolve(program), [], {
-    cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: ['ignore', output, 'ignore'],
+    cwd: card, env: { ...process.env, ...environment, TWATCH_SIM_WEB_PORT: port }, stdio: ['ignore', output, 'ignore'],
   });
   closeSync(output);
   const ended = new Promise((done) => sim.once('exit', done));
