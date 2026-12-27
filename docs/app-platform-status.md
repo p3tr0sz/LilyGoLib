@@ -94,18 +94,26 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 - `unit/clock` (b7420b1), B3: `services/clock` (stopwatch, timer, alarms, ringing) and the ring page in `shell/`. An alarm whose minute was
   missed rings up to 10 minutes late; what is due together rings one after the other; a ring nobody answers leaves a notice; no second
   ring within two minutes when the clock is put right by a little.
-- **All checks on b7420b1** (`main/checks/web-faults+clock/`) passed: host tests, LVGL 171 on both versions, API 746 on the simulator and
-  450 on the mock, UI 244 and 254, no app leaks, firmware for all three boards (T-Watch S3: 2,734,149 bytes of flash, 78,768 of RAM). Of
-  the pictures only `monitor-3.png` differs, as decided.
+- `unit/ui-parts` (bc2e9ce), first half of B2: sub-pages that tell their owner once, timers and objects that go with their owner, labels,
+  pills, round button, digit cells, toast, feedback.
+- **All checks on 49d12da** (`main/checks/ui-parts/`) passed: host tests, LVGL 363, API 746 on the simulator and 450 on the mock, UI 244 and
+  254, no app leaks, firmware for all three boards (T-Watch S3: 2,736,293 bytes of flash, 78,768 of RAM). Of the pictures only
+  `monitor-3.png` differs, as decided.
 
-In work: `unit/ui-parts`, the first half of B2 (sub-pages, timers and objects that end by themselves, labels, pills, round button, digit
-cells, toast). It is in its second review. Then the second half: message box, wheels, the level page with an event for the release (Vibration
-needs it), a tappable info row, the hint of a hold as a toast. Then the three apps.
+In work, each in its folder below `~/Development/app-platform-build`:
+
+- `unit/ui-parts-2`, second half of B2: the level page with an event for the release and `try_tap_effect()` (Vibration needs both; merged
+  alone first), message box, wheels, a tappable info row, the hint of a hold as a toast. In review: the level page.
+- `unit/motion-sensor`: `services/motion` and Sensor for the Ultra and the pager; the T-Watch S3 measures no rotation and keeps its old
+  screen. In review.
+- `unit/stopwatch`: Stopwatch on `services/clock`. In review.
+- Vibration comes after the level page. The briefs are in `docs/app-platform/briefs/`, tests of the reviewers in `review-tests/`.
 
 Questions for the user:
 
 - An alarm whose minute passes during a restart does not ring, as before. Should it ring up to 10 minutes late?
 - A "Once" alarm missed by more than 10 minutes stays on and rings the next day, without a word. Should a notice say so?
+- No app ever goes dark after the display timeout, though that was built (first entry of "Known problems"). Should apps go dark?
 
 ### Milestone 3
 
@@ -294,7 +302,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 338 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 333 exceptions, 20 of them with the rules added on 2026-12-26 |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -315,6 +323,7 @@ Next, in this order:
 | 3 | Background tasks, time, typed buffers | Done, 2026-12-27 |
 | 3 | Desktop's Wi-Fi scan, firmware upload | Done, 2026-12-27. Not run on the watch yet |
 | 3 | Clock service and ring page | Done, 2026-12-27. Not run on the watch yet |
+| 3 | Shared UI parts, first half | Done, 2026-12-27 |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -339,6 +348,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Milestone 3, 3ce64c1 | 4,522,457 | 114,312 | 3,126,165 | 95,972 |
 | Haptics and core parts, a3f0505 | 4,526,309 | 114,352 | 3,129,281 | 96,012 |
 | Web faults and clock, b7420b1 | 4,541,301 | 114,904 | 3,139,761 | 96,748 |
+| Shared UI parts, 49d12da | 4,548,073 | 114,912 | 3,142,077 | 96,764 |
 
 ## Contract changes
 
@@ -467,6 +477,16 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- No app ever goes dark: `menu_hidden()` (`ui_main.cpp:610`) pauses the timer that calls `watch_shell_poll()` while an app is open, so the
+  display timeout does not count there, although `watch-ui-roadmap.md` ("Screen off inside apps") says it does. So since 1abdbfa
+  (2026-11-05). Seen in the simulator on 2026-12-27, read for the watch. A unit of its own, if the user wants apps to go dark; it also has to
+  1. tell the app and draw before the backlight fades in (`app_screen_on()` does it after; the fade blocks for up to about 1.3 s),
+  2. tell a dark app when the desktop lights the display (`web_core.cpp:686`, `web_screen.cpp:324-331`), and keep the level just chosen,
+  3. look at each app that must stay lit. A draft and a test are in
+     `~/Development/app-platform-build/review-tests/dark-app/`; the draft was never tried on an app that really went dark.
+- `POST /api/display {"on":false}` turns the display off without telling the shell (`web_screen.cpp:319`), so a touch does not light it
+  again: on the face the shell saves the level 0 and lights it to that, in an app nothing lights it. Light comes back with `{"on":true}`, a
+  new brightness or a restart. Read in the code on 2026-12-27, not tried on the watch; older than `unit/stopwatch`.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
