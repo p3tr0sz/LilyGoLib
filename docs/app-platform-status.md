@@ -125,13 +125,13 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   second review showed why: the unit's own tests noticed 12 of 22 faults, now 20; the other two have no effect.
 - One finding was confirmed by the coordinator from reading only and was wrong: the code was never reached. Check that a path runs first.
 
-Questions for the user:
+Decided by the user on 2026-12-27, all as recommended:
 
-- An alarm whose minute passes during a restart does not ring, as before. Should it ring up to 10 minutes late?
-- A "Once" alarm missed by more than 10 minutes stays on and rings the next day, without a word. Should a notice say so?
-- No app ever goes dark after the display timeout, though that was built (first entry of "Known problems"). Should apps go dark?
-- The T-Watch S3 keeps its old Sensor screen, because it measures no rotation. Should that stay?
-- On the pager it takes 116 clicks from effect 1 to 117 of Vibration, as before. Should it become faster?
+- **Dark apps:** an open app goes dark after the display timeout. `unit/dark-apps`, see the first entry of "Known problems".
+- **An alarm whose minute passes during a restart** rings up to 10 minutes late, as one missed in sleep does. `unit/missed-alarms`.
+- **A "Once" alarm missed by more than 10 minutes** leaves a notice. It stays on and rings the next day, as before. `unit/missed-alarms`.
+- **Sensor on the T-Watch S3** keeps its old screen for now, because the S3 measures no rotation.
+- **Vibration on the pager** keeps its 116 clicks from effect 1 to 117.
 
 ### Milestone 3
 
@@ -265,8 +265,8 @@ Questions for the user:
 
 Next, in this order:
 
-1. The run of M4 on the watch, then the next wave, see "Start here", 4.
-2. Apps that go dark, if the user wants it ("Known problems", first entry).
+1. The run of M4 on the watch, as soon as somebody wakes it, see "Start here", 4.
+2. `unit/dark-apps` and `unit/missed-alarms`, started on 2026-12-27. Then the next wave.
 3. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
