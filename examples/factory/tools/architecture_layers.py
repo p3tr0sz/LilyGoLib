@@ -102,6 +102,8 @@ def allowed_in_old_code(layer, include):
 def what_instead(include):
     """What to do about an include that is not allowed, as far as that is the same for everybody."""
     folder, *inside = PurePosixPath(include.path or ".").parts or ("",)
+    if "tests" in inside:
+        return ": what is in tests/ is for tests; what the watch needs too stands beside that folder"
     if folder == "services" and len(inside) > 1 and not is_service_interface(include.path):
         return f": others include only services/{inside[0]}/{inside[0]}.h, so what is missing is added there"
     if folder == "apps" and len(inside) > 1:

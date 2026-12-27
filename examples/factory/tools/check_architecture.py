@@ -72,7 +72,8 @@ def check_includes(name, text):
     layer = including_layer(ROOT, name)
     for quote, header in INCLUDE.findall(text):
         kind = classify_include(ROOT, name, header, quote)
-        if not ALLOWED[layer.kind](layer, kind):
+        of_a_test = "tests" in Path(kind.path or "").parts and not code_rules.is_test(name)
+        if of_a_test or not ALLOWED[layer.kind](layer, kind):
             yield f"forbidden-include {name} {header}{what_instead(kind)}"
 
 

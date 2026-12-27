@@ -171,6 +171,13 @@ class ArchitectureRules(unittest.TestCase):
                          ["services/radio/esp/driver.h"])
         self.assertEqual(self.refused("tools/radio_host/radio_host_test.cpp", '"services/radio/esp/driver.h"'), [])
 
+    def test_only_tests_include_what_is_in_a_tests_folder(self):
+        header = "ui_kit/tests/lvgl/scripted_screen.h"
+        for name in ("ui_kit/card.cpp", "shell/app_host.cpp", "ui_radio.cpp", "apps/qr/ui/screen.cpp", "services/radio/radio.cpp"):
+            self.assertEqual(self.refused(name, f'"{header}"'), [header], name)
+        for name in ("ui_kit/tests/lvgl/card_test.cpp", "tools/card_host/card_host_test.cpp", "apps/qr/tests/lvgl/screen_test.cpp"):
+            self.assertEqual(self.refused(name, f'"{header}"'), [], name)
+
     def test_a_refused_include_says_where_the_door_is(self):
         said = lambda header: next(checker.check_includes("web_core.cpp", f'#include "{header}"\n'))
         self.assertIn("services/radio/radio.h", said("services/radio/esp/driver.h"))

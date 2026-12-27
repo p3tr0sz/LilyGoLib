@@ -6,6 +6,10 @@
 # down later, all of them at once: after a merge the coordinator runs `tools/check_architecture.py --write-exceptions` and
 # commits this file alone. That lowers sizes and takes out lines that are not needed; it adds and raises nothing. A unit leaves
 # the sizes alone, so two units do not meet here; it takes out the line of a file that it deletes or moves.
+#
+# Known gap: the old root folder may include four inner headers of services without a line here, as what they declare is in no
+# public header yet: services/bluetooth/bluetooth_resource.h, services/board/board_lock.h, services/nfc/nfc_resource.h and
+# services/wifi/wifi_resource.h (NOT_PUBLIC_YET in architecture_layers.py).
 
 # Old files that are too long, with their size.
 file-too-long ble_hid_helper.cpp 505

@@ -73,7 +73,7 @@ class WholeApp(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.write("qr_code_app.cpp", 'constexpr AppDescription app = { "qr-code", "QR Code" };')
+        self.write("qr_code_app.cpp", '// Shows a text as a code.\nconstexpr AppDescription app = { "qr-code", "QR Code" };')
 
     def write(self, name, text, app="qr-code"):
         path = self.root / "apps" / app / name
@@ -115,12 +115,21 @@ class WholeApp(unittest.TestCase):
 
     def test_the_folder_is_named_as_the_id(self):
         self.assertEqual(self.folder(), [])
-        self.write("qr_code_app.cpp", 'constexpr AppDescription app = { "qr", "QR Code" };')
+        self.write("qr_code_app.cpp", '// Shows a text as a code.\nconstexpr AppDescription app = { "qr", "QR Code" };')
         self.assertEqual(self.folder(), ["app-id"])
         self.write("application/app_id.h", '/* not "qr-code" yet */ constexpr char APP_ID[] = "qr";')
         self.assertEqual(self.folder(), ["app-id"])
         self.write("application/app_id.h", 'constexpr char APP_ID[] = "qr-code";')
         self.assertEqual(self.folder(), [])
+
+    def test_the_description_opens_with_what_the_app_is_for(self):
+        code = '#include "a.h"\nconstexpr AppDescription app = { "qr-code" };  // a code\n'
+        for opening in ("/**\n * @brief Shows a text as a code.\n */\n", "\n// Shows a text.\n", "//\n// Shows a text.\n"):
+            self.write("qr_code_app.cpp", opening + code)
+            self.assertEqual(self.folder(), [], opening)
+        for opening in ("", "/* */\n", "//\n", "#pragma once\n// Shows a text.\n"):
+            self.write("qr_code_app.cpp", opening + code)
+            self.assertEqual(self.folder(), ["no-opening-comment"], opening)
 
     def test_an_app_with_a_screen_is_closed_in_a_test(self):
         self.write("ui/screen.cpp", "")

@@ -17,6 +17,7 @@ NAMESPACE = re.compile(r"\bnamespace\b\s*([\w:]*)\s*\{")
 OF_OTHERS = re.compile(r"^\s*#(?:.*\\\n)*.*$|\b(?:using|static_assert|extern|struct|class)\b[^{};]*;|"
                        r"\bLV_\w+_DECLARE\s*\([^)]*\)|\bconst\s+web_tool_t\s+\w+\s*=\s*\{[^{}]*\}|;", re.M)
 OWN_TIMER = re.compile(r"\blv_timer_create\w*\s*\(")
+OPENING_COMMENT = re.compile(r"\s*((?://[^\n]*\s*)+|/\*.*?\*/)", re.S)
 RESOURCE_LIST = re.compile(r"\bextern\b[^;({]*\bapp_resource_t\b")
 A_CLOCK = re.compile(r"\w+_clock::now\b|\bmilliseconds_since_start\b|"
                      r"(?<![\w.>:])(?:std::|::)?(?:time\s*\(\s*[^\s,)][^,)]*\)|clock\s*\(\s*\)|"        # the C functions have one argument and none
@@ -85,6 +86,10 @@ def check_app_folder(root, app):
     folder = Path(root) / "apps" / app
     if not is_rewritten(root, app):
         return
+    for file in sorted(folder.glob("*_app.cpp")):
+        opening = OPENING_COMMENT.match(file.read_text())
+        if not opening or not re.search(r"\w", opening[1]):
+            yield f"no-opening-comment apps/{app}/{file.name}: say in a comment before the first line of code what the app is for"
     descriptions = sorted([*folder.glob("*_app.cpp"), *folder.glob("application/app_id.h")])
     described = "".join(without_comments(file.read_text()) for file in descriptions)
     if f'"{app}"' not in described:
