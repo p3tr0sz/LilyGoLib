@@ -4,7 +4,7 @@ import { h, icon, errorText, notice, toast } from '../../js/ui.js';
 
 export function mount(el, ctx) {
   const { api } = ctx;
-  let alive = true;
+  let alive = true, again = null;
 
   const info = h('div', { class: 'tool' });
   const host = h('input', { class: 'field', placeholder: 'example.com', 'aria-label': 'Host' });
@@ -53,11 +53,22 @@ export function mount(el, ctx) {
     catch (e) { result(errorText(e, 'TCP'), false); } finally { tcpBtn.disabled = false; }
   }
 
+  // How the last scan ended, unless it is the usual way. The channels are still those of the scan before.
+  const NO_RESULT = { failed: 'The scan failed.', stopped: 'An app on the watch ended the scan.' };
+  function channelText(c) {
+    if (c.scanning && !c.aps.length) return 'Scanning…';
+    const why = !c.scanning && NO_RESULT[c.outcome];
+    if (why) return c.aps.length ? `${why} Before it, best: ${c.best}` : why;
+    return `best: ${c.best}`;
+  }
+
   async function loadChannels() {
     try {
       const c = await api.netChannels();
       if (!alive) return;
-      chanInfo.textContent = `best: ${c.best}`;
+      // The first answer may come before the scan it starts; the watch needs about 7 s for one.
+      if (c.scanning) again = setTimeout(loadChannels, 1500);
+      chanInfo.textContent = channelText(c);
       const max = Math.max(1, ...c.channels.map((x) => x.score));
       chans.replaceChildren(h('div', { class: 'chans' }, c.channels.map((x) => h('div', { class: `chanbar${x.channel === c.best ? ' best' : ''}`, title: `Channel ${x.channel}: ${x.count} AP(s), load ${x.score}` },
         h('i', { style: { height: `${Math.round(8 + x.score / max * 92)}%` } }),
@@ -67,5 +78,5 @@ export function mount(el, ctx) {
 
   loadInfo();
   loadChannels();
-  return { unmount() { alive = false; } };
+  return { unmount() { alive = false; clearTimeout(again); } };
 }

@@ -36,6 +36,7 @@ export async function testQuietApp({ base, cookie, call, check, waitFor, folder 
   await call('PUT', contentOf(watch.tune), silence(5), { raw: true });
   await testLists(watch);
   await testScansAndAudio(watch);
+  await testWifiScan(watch);
   await testBluetoothScan(watch);
   await testScansWhileItOpens(watch);
   await testDeauthFloodScan(watch);
@@ -103,6 +104,22 @@ async function testScansAndAudio({ call, check, state, start, isOpen, isPlaying,
   check('...and does both again after it closed', again[0].status === 202 && again[1].status === 200, again.map((r) => r.json));
   await call('POST', '/api/audio/stop', {});
   check('...with nothing left paused', isAllBack(await state()), await state());
+}
+
+async function testWifiScan({ call, check, until, start, isOpen, scan }) {
+  const result = async () => (await call('GET', '/api/wifi/scan')).json;
+  const end = () => until(result, (r) => r.scanning === false, 5000);
+  await end();
+  await scan();
+  const before = await end();
+  await scan();
+  const app = await start(['background_scans'], { open_ms: 1000 });
+  await isOpen();
+  const during = await result();
+  check('a Wi-Fi scan that ends for an app that pauses scans says so, and the result before it stays',
+    before.outcome === 'complete' && before.networks.length > 0 && during.scanning === false && during.outcome === 'stopped' &&
+    during.ts === before.ts && during.networks.length === before.networks.length, { before: before.outcome, during });
+  await app.ended();
 }
 
 async function testBluetoothScan({ call, check, until, start, isOpen, state }) {

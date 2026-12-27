@@ -91,6 +91,8 @@ bool web_lifecycle_dev_handle(web_req_t *r);
 bool web_sample_app_dev_handle(web_req_t *r);        /* web_tool_sample_app_dev.cpp */
 bool web_pauses_dev_handle(web_req_t *r);            /* web_tool_pauses_dev.cpp */
 bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp */
+bool web_wifi_scan_dev_handle(web_req_t *r);         /* web_tool_wifi_scan_dev.cpp */
+bool web_ui_busy_dev_handle(web_req_t *r);           /* web_tool_ui_busy_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif
@@ -247,14 +249,6 @@ void web_hw_audio_set_volume(int pct);
 
 /* Scans: block the calling task for the scan's length; run them on their own task. */
 typedef struct {
-    char ssid[33];
-    char bssid[18];
-    int rssi, channel;
-    const char *auth;
-} web_hw_wifi_t;
-/* false: it failed, or an app on the watch has paused the background scans. */
-bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out);
-typedef struct {
     std::string addr, name, mfr;
     int rssi;
     bool connectable;
@@ -318,21 +312,6 @@ void web_hw_net_info(web_hw_net_t *out);
 int web_hw_net_resolve(const char *host, char *ip, size_t ip_len, int *ms);
 /* TCP connect test: 1 open, 0 refused/timeout (ms), -1 offline. */
 int web_hw_net_tcp(const char *host, int port, int *ms);
-
-/* Firmware update into the spare OTA slot. */
-typedef struct {
-    const char *slot, *other_slot;      /* "app0" / "app1" */
-    const char *state;                  /* "idle", "writing", "ready", "error" */
-    const char *error;
-    uint32_t done, total;
-    bool can_rollback;
-} web_hw_ota_t;
-void web_hw_ota_status(web_hw_ota_t *out);
-bool web_hw_ota_begin(long long total);                     /* open the spare slot; false too large / no room */
-bool web_hw_ota_write(const uint8_t *data, size_t len);     /* stream */
-int  web_hw_ota_end(void);                                  /* finish + verify: 0 ok, else set state error */
-bool web_hw_ota_commit(void);                               /* boot the new slot, reboot after ~1 s */
-bool web_hw_ota_rollback(void);                             /* boot the other slot, reboot */
 
 /* ---------------------------------------------------------------- P9 — NucleoOS parity (web_tools_hw3.cpp)
  *

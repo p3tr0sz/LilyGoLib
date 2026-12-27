@@ -29,7 +29,8 @@ private:
     size_t before_;
 };
 
-/* The most bytes held at once, of what was allocated since; malloc() as well. */
+/* The most bytes held at once, of what was allocated since; malloc() as well. Under the thread sanitizer it counts
+ * nothing, so a limit checked there proves nothing. */
 class PeakMemory {
 public:
     PeakMemory();
