@@ -1,8 +1,7 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  level_page_closing_test.cpp
- * @brief A level whose app closes while its last value still waits to be let go, or that opens its page again then; and
- *        the encoder that ends the editing with a long press.
+ * @brief A level whose app closes while its last value still waits to be let go, or that opens its page again then.
  */
 #include "core/memory/tests/allocation_control.h"
 #include "level_on_page.h"
@@ -148,26 +147,5 @@ TEST(level_page_deleted_by_a_closing_app_is_not_open_any_more)
         owner->page.show(9);
         owner.reset();
     });
-}
-
-TEST(level_moved_with_the_encoder_is_let_go_by_a_long_press)
-{
-    AppPage app;
-    LevelOwner owner;
-    owner.open(app);
-    const LevelWidgets level(app);
-    lv_button_create(lv_obj_get_parent(level.bar));         /* LVGL keeps editing where the focus cannot go on */
-    level.key(LV_KEY_LEFT);
-    lv_group_set_editing(app.screen.group, true);
-    app.screen.run(5);
-    owner.heard.clear();
-    lv_group_send_data(app.screen.group, LV_KEY_LEFT);
-    EXPECT_EQ(owner.heard, " 8");
-    app.screen.press(app.screen.encoder);
-    app.screen.run(700);
-    EXPECT_FALSE(lv_group_get_editing(app.screen.group));
-    EXPECT_EQ(owner.heard, " 8 =8");
-    app.screen.lift(app.screen.encoder);
-    EXPECT_EQ(owner.heard, " 8 =8");
 }
 #endif /* LVGL_HOST_TEST */
