@@ -96,6 +96,7 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title)
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *, const char *title, lv_obj_t *widget)
 {
     lv_obj_t *row = column(card);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);       /* the control beside the title, as in the real one */
     if (title) label(row, title);
     if (widget) lv_obj_set_parent(widget, row);
