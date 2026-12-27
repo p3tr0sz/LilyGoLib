@@ -515,6 +515,10 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
+  `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
+- `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
+  timer that wakes the watch for it would be the way, and costs battery.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).

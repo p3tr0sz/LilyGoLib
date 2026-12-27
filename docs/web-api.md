@@ -594,6 +594,8 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans). `{wifi:"name"}`: a tag with that network, so the watch asks whether to connect (simulator only) |
 | `GET /api/_dev/display` | `{dark, backlight, has_faded_in, may_go_dark}`: whether the shell has the display dark, the level of the backlight (0–255), whether the last light over a dark app came with the fade or at once, and whether nothing asks it to stay lit (simulator only) |
+| `POST /api/_dev/battery` | `{mv?, usb_mv?, read_every_ms?, countdown_ms?, put_off_ms?}`: what the battery and USB read from now on, in millivolts (0 or missing: no battery, no USB). With one of the three times the low-battery warning starts from the beginning with them; those left out are as on the watch (5000, 30000, 300000) (simulator only) |
+| `GET /api/_dev/battery` | `{shown, seconds_left, shutdowns}`: whether the low-battery page is there, its countdown, and how often the power would have gone since the start (simulator only) |
 | `POST /api/_dev/button` | `{press}`: the button of the watch, `click` or `long`, for the display and for an app that listens to it (simulator only) |
 | `POST /api/_dev/close` | closes the open app from outside. An old app only ends in its own back handler: 409 `conflict` for it, and when none is open (simulator only) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |

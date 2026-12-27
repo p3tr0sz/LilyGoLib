@@ -395,6 +395,22 @@ Asked for: swipe down on the face for the controls reached most often, the way a
 - **Torch and the screen timeout:** the idle poll dims the backlight after the display timeout even while the torch is on, which kills the light. A torch should hold the screen awake (a `ScreenStaysOn`, `services/display/`) — do this when checking on hardware.
 - **Check on hardware:** the real backlight tracks the slider and the torch; Wi-Fi connect/disconnect from the tile; the swipe-down doesn't fight apps that scroll (it only starts on the face, so it shouldn't).
 
+### Almost empty battery (2026-12-27)
+
+- **When:** below 3300 mV without USB in seven readings one after the other, one every 5 s: a full page over everything, also over a dark app.
+  "Battery low", "Switching off in 30 s" counting down, and "Not now". It vibrates once. Then the watch switches off as with "Power off".
+- **It goes by itself** when USB comes, when the battery is above 3400 mV, or when a reading cannot be right (no battery, no answer, below
+  2500 mV). Such a reading never switches the watch off. The battery is read once more right before the end.
+- **"Not now"** closes it for 5 minutes. USB or a good voltage ends that sooner.
+- **It waits:** for a ringing alarm or timer, which lies over it; and for a file that is being saved (`PowerStaysOn` in `services/power/`:
+  upload, copy, firmware, the desktop's own update, a recording of the desktop, which takes 10 minutes at most). The page then says
+  "Switching off when the file is saved".
+- **A sleeping watch is not checked.** Nothing wakes it for this. Readings are counted, not timed, so short looks add up; if nobody looks, the
+  power chip has the last word and cuts the power at its own limit, without a warning. The firmware does not set that limit.
+- **Not seen in NES on the pager:** the game draws over the whole display and has the keys, so no message is seen there. The watch still
+  switches off.
+- All boards. On the pager the encoder has the button.
+
 ### Always-on clock (2026-11-27)
 
 Asked for: a dim clock kept on when idle, instead of the screen turning off.
