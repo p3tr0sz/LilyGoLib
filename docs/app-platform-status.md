@@ -4,7 +4,7 @@ The plan is [`next-step-sd-apps-and-memory.md`](next-step-sd-apps-and-memory.md)
 so another session can take over. Scope of the current work: steps 1 to 3.
 
 Branches: `feat/app-platform` in LilyGoLib and in LilyGoLib-PlatformIO. Both are needed: the second one sets C++17.
-`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last at 7cdfa90 (milestone 4), without a pull request; every further push needs a question.
+`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last at b0db562, without a pull request; `dev` was pushed with it; every further push needs a question.
 
 ## Milestones
 
@@ -108,7 +108,12 @@ was missing once; three repeats had it.
 **In work:** `unit/low-battery` (brief in `~/Development/app-platform-build/briefs/low-battery.md`), decided by the user on 2026-12-27: the warning below 3.3 V
 comes back; its timer went with 4fc0c6e. And a review of the whole architecture against the rules of the plan.
 
-**`dev` has all of this** since 2026-12-27, merged at the user's word. Work goes on in `feat/app-platform`.
+**The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
+the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
+Decided by the user: all five corrections. In this order: `unit/stricter-checks` (merged; it notices 18 of the 24 now), `unit/ble-scanner-rules` (in review), these documents, the
+real cards and colours into `ui_kit/`, a folder for the wiring. The last two come before milestone 5. Brief: `briefs/corrections-20261227.md`.
+
+**`dev` has all of this** since 2026-12-27, merged at the user's word and pushed with `feat/app-platform` (b0db562, both repositories). Work goes on in `feat/app-platform`.
 
 **Milestone 4 is finished (2026-12-27).** Its units, each reviewed by an agent that did not write it:
 
@@ -362,7 +367,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 332 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 375 exceptions, 20 of them with the rules added on 2026-12-26 and 44 with those of 2026-12-27 (old code that the check did not see before) |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -598,7 +603,7 @@ With a real card: none yet.
   until the page closes; after that they are reached like the others. LVGL puts every new widget into the default group. No app
   of today does this on the pager. Plan for the first one that needs it, about 6 lines: `ui_try_build()` makes the group in
   which the page of its parent waits the default one while it builds; it is the group of that page's back button. Then the
-  rows wait with the rest. For that the app has to build them with `ui_try_build()`, which no app calls yet.
+  rows wait with the rest. For that the app has to build them with `ui_try_build()`, as Stopwatch does on the Ultra.
 - The API test, run twice against one mock, fails two checks the second time (Terminal log, alarm of Faro). A fresh mock passes.
 - A network stream request that is dropped from the play queue leaks its two strings, a few dozen bytes each time (`hal_interface.cpp`,
   `drop_queued` of `worker_state`). Older than `unit/exclusive-mode`.
@@ -668,13 +673,10 @@ With a real card: none yet.
   it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
 - `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
   without one it fails in places that have nothing to do with the change under test.
-- Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
-  exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
+- Test tools, older than `unit/test-tools`, for a small unit of its own: a test in a folder that no
   script searches (`services/memory/tests/deep/`) or with another kind of name is silently not run.
-- Structure check, older than `unit/test-tools`, for a small unit of its own: `classify_include()` in `architecture_layers.py` looks up
-  only includes in quotes. In angle brackets `<apps/...>`, `<ui_kit/...>` and LVGL's headers other than `lvgl.h` count as a hardware
-  library, so they pass where those are allowed: in `services/` and in `infrastructure/` of an app. A `.cc` file in `core/` is not
-  looked at, and an `#include` of a macro is not seen.
+- Structure check: a `.cc` file in `core/` is not looked at, and an `#include` of a macro is not seen. (Includes in angle brackets are
+  looked up since then.)
 - Older than `unit/owners`: the volume in `web_tool_audio.cpp` is written without the lock and read by the server's task (harmless on
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
@@ -682,9 +684,6 @@ With a real card: none yet.
 - Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s,
   because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
   message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
-- A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
-  makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after
-  `unit/lock-break` and `unit/owners`.
 - BLE Scanner: `start()` waits on the UI thread with the board lock held, up to about 13 s when the Bluetooth chip is stuck (the old
   app up to about 10 s); milliseconds otherwise. Read in the code. NimBLE's `NimBLEScan::stop()` can race its own task.
 - `web_boot_probe.mjs` starts Chrome with a copy of its own of what `headless_chrome.mjs` does, without its time limits: a browser

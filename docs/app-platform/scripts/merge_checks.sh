@@ -14,7 +14,8 @@ sim() {   # <name> <port>: a simulator with a fresh card, local time zone
   (cd "$run" && TWATCH_SIM_WEB_PORT="$2" exec "$PROGRAM" > "$OUT/$1.sim.log" 2>&1) & PIDS+=($!)
   for _ in $(seq 60); do curl -s -m 2 -o /dev/null "http://localhost:$2/api/caps" && return 0; sleep 1; done; echo "$1: simulator does not answer" | tee -a "$OUT/summary.txt"; return 1; }
 echo "$(git -C "$F" log --oneline -1)" | tee "$OUT/summary.txt"
-step run_checks "$T/run_checks.sh"
+# checks_base.txt: the commit up to which new exceptions and larger sizes are agreed. The coordinator moves it on after each merge that was looked at.
+step run_checks "$T/run_checks.sh" "$(cat "$B/checks_base.txt")"
 step fido2 "$T/run_fido2_host_test.sh"
 step sim_build "$B/build.sh" main emulator_watch_ultra || exit 1
 cp "$PIO/build-emulator_watch_ultra/emulator_watch_ultra/program" "$PROGRAM"
