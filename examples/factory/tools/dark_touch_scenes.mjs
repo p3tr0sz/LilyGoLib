@@ -1,6 +1,10 @@
 // For dark_app_test.mjs: a dark display, and what lights it again. That presses nothing.
-import { FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, START_BUTTON } from './dark_watch.mjs';
-import { sleep } from './fresh_watch.mjs';
+import { FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, SHADE_SLIDER_Y, START_BUTTON } from './dark_watch.mjs';
+import { looksLike, sleep } from './fresh_watch.mjs';
+
+const WIDTH = 502, EDGE_ROWS = 20, BETWEEN_THE_SLOTS = [200, 300];
+const HANDLE_PIXELS = 400;                             // at the lower edge of the face, for the list
+const PART_OF_A_SWIPE_MS = 170;                        // of 350
 
 async function touchesOverAStopwatch(dark, watch) {
   await dark.open('Stopwatch');
@@ -91,4 +95,47 @@ async function darkFace(dark, watch) {
   await dark.expectApp('the next tap', FACE_SLOT_APP);
 }
 
-export const TOUCH_SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace };
+// The face is black at both ends of the screen, but for the handle; the list and the shade are not.
+function isFaceBare(picture, edge) {
+  const size = WIDTH * 2 * EDGE_ROWS, rows = edge === 'lower' ? picture.subarray(-size) : picture.subarray(0, size);
+  let drawn = 0;
+  for (let y = 0; y < EDGE_ROWS; y++) {
+    for (let x = BETWEEN_THE_SLOTS[0]; x < BETWEEN_THE_SLOTS[1]; x++) if (rows.readUInt16LE((y * WIDTH + x) * 2)) drawn++;
+  }
+  return drawn < HANDLE_PIXELS;
+}
+
+async function switchedOffDuringADrag(dark, watch) {
+  await dark.settings({ screen_timeout_s: 0 });
+  const cutOff = async (...drag) => {
+    await watch.swipe(...drag);
+    await sleep(PART_OF_A_SWIPE_MS);
+    await dark.switchOff();
+    await sleep(800);
+    await dark.tap(5, 200);
+  };
+  for (const [name, edge, from, to] of [['list', 'lower', 380, 100], ['shade', 'upper', 60, 340]]) {
+    await cutOff(250, from, 250, to);
+    dark.check(`the ${name} half open: it is gone again`, isFaceBare(await watch.picture(`${name} cut off`), edge), 'it lies over the face');
+    await dark.tap(...FACE_SLOT);
+    await dark.expectApp(`the ${name} half open: the next tap acts on the face`, FACE_SLOT_APP);
+    await dark.backSwipe();
+    await sleep(1000);
+  }
+  await dark.openShade();
+  await cutOff(300, SHADE_SLIDER_Y, 100, SHADE_SLIDER_Y);
+  const { backlight } = await dark.display(), saved = await dark.savedPercent();
+  dark.check('the slider of the shade: it was moved', backlight < LEVEL_OF(55), `the level is ${backlight}, it was ${LEVEL_OF(60)}`);
+  dark.check('the slider of the shade: what is lit is saved', Math.abs(LEVEL_OF(saved) - backlight) <= 3, `${saved} % is saved, the level is ${backlight}`);
+  await dark.backSwipe();
+  await sleep(1000);
+
+  await dark.open(FACE_SLOT_APP);
+  const page = await watch.picture('page');
+  await cutOff(40, 270, 470, 270);
+  await dark.expectApp('a page half swiped away', FACE_SLOT_APP);
+  dark.check('a page half swiped away: it is back', looksLike(await watch.picture('page cut off'), page), 'it is not as before');
+}
+
+export const TOUCH_SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace,
+  switchedOffDuringADrag };

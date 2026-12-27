@@ -1,11 +1,9 @@
 // For dark_app_test.mjs: brightness 0 is the dimmest level at which the display can still be read, whoever asks for it and
 // whenever. Only a display that is dark presses nothing, so one that is lit but black would let touches act unseen.
-import { DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, TIMEOUT_S } from './dark_watch.mjs';
+import { DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, SHADE_SLIDER_Y, TIMEOUT_S } from './dark_watch.mjs';
 import { sleep } from './fresh_watch.mjs';
 
-const SLIDER_Y = 130;
 const ASLEEP_AFTER_MS = 68_000;                        // without a request from the desktop
-const savedPercent = async (watch) => (await (await watch.call('GET', '/api/settings')).json()).brightness;
 
 async function zeroFromTheDesktop(dark, watch) {
   for (const [name, method, path] of [['display', 'POST', '/api/display'], ['settings', 'PATCH', '/api/settings']]) {
@@ -25,7 +23,7 @@ async function zeroFromTheDesktop(dark, watch) {
     await sleep(1000);
   }
   await dark.settings({ brightness: 0 });
-  dark.check('0 of the settings: it is saved as 0 %', await savedPercent(watch) === 0, await savedPercent(watch));
+  dark.check('0 of the settings: it is saved as 0 %', await dark.savedPercent() === 0, await dark.savedPercent());
   await dark.switchOff();
   await dark.expectDark('switched off at 0');
   await watch.call('POST', '/api/display', { on: true });
@@ -33,12 +31,11 @@ async function zeroFromTheDesktop(dark, watch) {
 }
 
 async function zeroOfTheShade(dark, watch) {
-  await watch.swipe(250, 60, 250, 380);
-  await sleep(1200);
-  await watch.swipe(300, SLIDER_Y, 5, SLIDER_Y);
+  await dark.openShade();
+  await watch.swipe(300, SHADE_SLIDER_Y, 5, SHADE_SLIDER_Y);
   await sleep(700);
   await dark.expectLit('the slider at its left end', DIMMEST_LEVEL);
-  dark.check('the slider at its left end: 0 % is saved', await savedPercent(watch) === 0, await savedPercent(watch));
+  dark.check('the slider at its left end: 0 % is saved', await dark.savedPercent() === 0, await dark.savedPercent());
   await dark.expectDark('the slider at its left end, after the timeout');
   await watch.tap(5, 5);
   await dark.expectLit('the slider at its left end, a touch', DIMMEST_LEVEL);
@@ -49,7 +46,7 @@ async function zeroFromBefore(onWatchThatHas) {
   await onWatchThatHas({ brightness: 0, screen_timeout_s: TIMEOUT_S }, async (dark, watch) => {
     await watch.wake();
     await dark.expectLit('started with a saved 0', DIMMEST_LEVEL);
-    dark.check('started with a saved 0: it is 0 %', await savedPercent(watch) === 0, await savedPercent(watch));
+    dark.check('started with a saved 0: it is 0 %', await dark.savedPercent() === 0, await dark.savedPercent());
     await dark.expectDark('started with a saved 0, after the timeout');
     await watch.tap(5, 5);
     await dark.expectLit('started with a saved 0, a touch', DIMMEST_LEVEL);

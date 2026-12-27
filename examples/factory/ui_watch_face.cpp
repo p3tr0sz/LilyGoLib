@@ -11,6 +11,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "core/app/app_past_names.h"
+#include "ui_kit/press_end.h"
 
 #if FACTORY_WATCH_UI
 
@@ -109,12 +110,25 @@ static void face_slot_click_cb(lv_event_t *e)
     watch_shell_launch(*(const AppDescription *)lv_event_get_user_data(e), WATCH_VIEW_FACE);
 }
 
+static void face_drag_end(bool open)
+{
+    face_drag.tracking = false;
+    if (!face_drag.dragging) return;
+    face_drag.dragging = false;
+    if (face_drag.dir == FACE_DRAG_UP) watch_shell_list_drag_end(open);
+    else watch_shell_quick_drag_end(open);
+}
+
 /* A vertical drag on the face pulls in a panel that follows the finger and
  * settles once it has travelled a fifth of the screen: up opens the app list,
  * down opens the quick settings shade. */
 static void face_touch_cb(lv_event_t *e)
 {
     lv_event_code_t code = lv_event_get_code(e);
+    if (press_end(code) == PressEnd::Taken) {
+        face_drag_end(false);       /* the display went dark under the finger, for one */
+        return;
+    }
     lv_indev_t *indev = lv_indev_active();
     if (!indev) return;
     lv_point_t point;
@@ -138,15 +152,12 @@ static void face_touch_cb(lv_event_t *e)
             else watch_shell_quick_drag(down);
         }
     } else if (code == LV_EVENT_RELEASED && face_drag.tracking) {
-        face_drag.tracking = false;
-        if (!face_drag.dragging) return;
-        face_drag.dragging = false;
+        const bool was_dragging = face_drag.dragging;
         int32_t travel = (face_drag.dir == FACE_DRAG_UP)
                          ? face_drag.start.y - point.y
                          : point.y - face_drag.start.y;
-        bool open = travel > lv_display_get_vertical_resolution(NULL) / 5;
-        if (face_drag.dir == FACE_DRAG_UP) watch_shell_list_drag_end(open);
-        else watch_shell_quick_drag_end(open);
+        face_drag_end(travel > lv_display_get_vertical_resolution(NULL) / 5);
+        if (!was_dragging) return;
         /* A drag that started on a slot must not also open its app. */
         lv_indev_reset(indev, NULL);
     }
@@ -388,9 +399,10 @@ lv_obj_t *watch_face_create(lv_obj_t *parent)
     lv_obj_set_style_radius(root, 0, 0);
     lv_obj_set_style_pad_all(root, 0, 0);
     lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(root, face_touch_cb, LV_EVENT_PRESSED, NULL);
-    lv_obj_add_event_cb(root, face_touch_cb, LV_EVENT_PRESSING, NULL);
-    lv_obj_add_event_cb(root, face_touch_cb, LV_EVENT_RELEASED, NULL);
+    for (lv_event_code_t code : { LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST,
+                                  LV_EVENT_INDEV_RESET }) {
+        lv_obj_add_event_cb(root, face_touch_cb, code, NULL);
+    }
     lv_obj_add_event_cb(root, face_long_press_cb, LV_EVENT_LONG_PRESSED, NULL);
     face_ui.root = root;
 

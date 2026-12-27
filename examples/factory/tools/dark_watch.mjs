@@ -16,6 +16,7 @@ const PAGE_OPENS_MS = 1200;
 const STARTS_MS = 1500;
 export const START_BUTTON = [323, 217];                // of the stopwatch
 export const ONLY_BUTTON = [250, 340];                 // of a message
+export const SHADE_SLIDER_Y = 130;
 export const FACE_SLOT = [420, 338], FACE_SLOT_APP = 'Settings';
 
 export class DarkWatch {
@@ -31,6 +32,8 @@ export class DarkWatch {
   settings = (changes) => this.watch.call('PATCH', '/api/settings', changes);
   notify = (title) => this.watch.call('POST', '/api/notify', { title, vibrate: false });
   switchOff = () => this.watch.call('POST', '/api/display', { on: false });
+  openShade = async () => { await this.watch.swipe(250, 60, 250, 380); await sleep(PAGE_OPENS_MS); };
+  savedPercent = async () => (await (await this.watch.call('GET', '/api/settings')).json()).brightness;
   backSwipe = () => this.watch.swipe(40, 270, 470, 270);
   closeFromOutside = () => this.watch.call('POST', '/api/_dev/close');
 
