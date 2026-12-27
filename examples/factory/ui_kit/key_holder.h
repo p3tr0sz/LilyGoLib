@@ -28,6 +28,9 @@ private:
     KeyHolder *below_;
 };
 
+/* Whether this board has an encoder or keys, whoever has them now. Where only fingers operate it, widgets need no focus. */
+bool ui_are_there_keys();
+
 /* For the shell, when it goes from its own screens to an app and back. The encoder and the keys follow, once nothing holds
  * them. */
 void ui_set_default_group(lv_group_t *group);

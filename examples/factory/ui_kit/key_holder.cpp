@@ -45,6 +45,14 @@ KeyHolder::~KeyHolder()
     lv_group_delete(group_);
 }
 
+bool ui_are_there_keys()
+{
+    for (lv_indev_t *input = lv_indev_get_next(nullptr); input; input = lv_indev_get_next(input)) {
+        if (has_keys(input) && lv_indev_get_group(input)) return true;
+    }
+    return false;
+}
+
 void ui_set_default_group(lv_group_t *group)
 {
     lv_group_set_default(group);

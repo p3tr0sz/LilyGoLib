@@ -7,6 +7,7 @@
 #include "page_slide.h"
 #include "round_button.h"
 #include "screen_size.h"
+#include "spread_page.h"
 #include "theme.h"
 #include "try_build.h"
 
@@ -39,9 +40,7 @@ void LevelControls::build(lv_obj_t *content, const LevelScale &scale, int32_t va
     lv_obj_add_event_cb(controls->app_page_, [](lv_event_t *event) {
         static_cast<LevelControls *>(lv_event_get_user_data(event))->let_go(PressEnd::None);
     }, ui_app_closing_event(), controls);
-    /* Everything fits, so the page does not scroll and a drag only moves the bar. */
-    lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ui_spread_page(content);
     controls->add_steps(content);
     controls->add_bar(content);
     controls->show(value);
@@ -61,13 +60,7 @@ LevelControls::~LevelControls()
 
 void LevelControls::add_steps(lv_obj_t *content)
 {
-    lv_obj_t *const row = ui_made(lv_obj_create(content));
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-
+    lv_obj_t *const row = ui_create_plain_row(content, LV_FLEX_ALIGN_SPACE_BETWEEN);
     minus_ = add_step_button(row, LV_SYMBOL_MINUS);
     number_ = ui_made(lv_label_create(row));
     lv_obj_set_style_text_font(number_, ui_number_font(), 0);

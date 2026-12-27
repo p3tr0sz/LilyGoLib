@@ -13,6 +13,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "services/clock/clock.h"
+#include "ui_kit/wheel.h"
 
 #if !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -405,10 +406,7 @@ static void open_time_page_cb(lv_event_t *e)
     lv_obj_t *row;
     lv_obj_t *content = wheel_page(lv_event_get_current_target_obj(e), "Set time", &row);
     wheel[0] = ui_create_wheel(row, hour_options, now.tm_hour, 130, true);
-    lv_obj_t *colon = lv_label_create(row);
-    lv_label_set_text(colon, ":");
-    lv_obj_set_style_text_font(colon, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(colon, UI_COLOR_TEXT_PRIMARY, 0);
+    ui_create_wheel_colon(row);
     wheel[1] = ui_create_wheel(row, minute_options, now.tm_min, 130, true);
     ui_create_card_icon_action(content, LV_SYMBOL_OK, set_time_cb);
 }
