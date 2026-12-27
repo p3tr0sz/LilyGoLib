@@ -172,11 +172,13 @@ TEST(ring_page_keeps_taps_from_what_is_below)
 {
     RingingWatch watch;
     watch.countdown().start(1);
-    watch.run(1000);
-    const int before = watch.stage.icon_taps;
+    fake_ms() += 1000;
+    watch.page.poll();
+    lv_point_t corner = { 1, 1 };
+    EXPECT_TRUE(lv_indev_search_obj(lv_layer_top(), &corner) != nullptr);   /* before the first frame, too */
     watch.put_finger_on(middle_of(watch.stage.launcher_icon));
     watch.lift_finger();
-    EXPECT_EQ(watch.stage.icon_taps, before);
+    EXPECT_EQ(watch.stage.icon_taps, 0);
 }
 
 TEST(ring_page_destroyed_while_it_rings_leaves_nothing_behind)

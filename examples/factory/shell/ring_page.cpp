@@ -83,6 +83,7 @@ void RingPage::open(const Ring &ring)
     add_head(ring);
     add_digits(ring);
     add_buttons(ring);
+    lv_obj_update_layout(page_);            /* it covers what is below from now on, not from the next frame */
     alert_timer_ = lv_timer_create(alert_cb, VIBRATE_EVERY_MS, this);
     alert();
 }
