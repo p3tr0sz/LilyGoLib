@@ -94,7 +94,16 @@ full runs. See the `web-testing-gotchas` memory.
   motor, before the settings are read, an effect that cannot be saved, and no second write of the same one. Tasks that play while
   an effect is chosen, also under the thread sanitizer.
 - **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
+  Read it with `watch.printed()` of `tools/fresh_watch.mjs`. The way to `settings.json` and the switch in Settings are tested with the app below.
 - **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
+
+### Vibration, the app (`apps/vibration/`)
+- **LVGL (`tools/run_app_tests.sh vibration`):** each control: an effect is tried at every step, felt once and saved once at the end; "Play"; the first and the
+  last effect; the message when an effect is not saved; closed from every state, also while an effect moves and when the screen could not be built.
+- **Simulator (`apps/vibration/tests/vibration_screen_test.mjs <simulator binary> <port>`):** what vibrates and what `settings.json` holds, also after a
+  restart, with the file refused, with vibration off in Settings and with the display off; back leaves the page of the effect
+  before the app; the simulator quits with that page open.
+- **Not tested:** the T-Watch S3 and the pager, which have the same screen; it was looked at in their simulators.
 
 ### Stopwatch, the app (`apps/stopwatch/`)
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
@@ -252,7 +261,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
 
 Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
-`vibration`, `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
+`usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).
 
 ---

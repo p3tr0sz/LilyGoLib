@@ -8,14 +8,12 @@
 
 LV_IMG_DECLARE(img_test);
 LV_IMG_DECLARE(img_scan);
-LV_IMG_DECLARE(img_tools);
 LV_IMG_DECLARE(img_keyboard);
 LV_IMG_DECLARE(img_track);
 LV_IMG_DECLARE(img_led);
 
 extern const AppDescription display_test_app,
     i2c_scan_app,
-    vibration_app,
     keyboard_app,
     trackball_app,
     led_strip_app;
@@ -33,17 +31,6 @@ constexpr AppDescription i2c_scan_app = old_app(
     "i2c-scan", "I2C Scanner",
     "Probe the I2C bus and list the device addresses that respond.",
     AppCategory::Tools, &img_scan, i2c_scan_code);
-
-#if defined(EXCLUDE_DRV2605)
-static constexpr OldAppCode vibration_code = LEFT_OUT;
-#else
-extern app_t ui_vibration_main;
-static constexpr OldAppCode vibration_code = built_in<ui_vibration_main>(board_has_vibration_motor);
-#endif
-constexpr AppDescription vibration_app = old_app(
-    "vibration", "Vibration",
-    "Test the vibration-motor patterns.",
-    AppCategory::Tools, &img_tools, vibration_code);
 
 #if defined(EXCLUDE_KEYBOARD)
 static constexpr OldAppCode keyboard_code = LEFT_OUT;
