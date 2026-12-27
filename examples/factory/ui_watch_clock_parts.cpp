@@ -3,7 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * What Stopwatch, Timer and Alarm share on the screen (ui_watch_clock_parts.h).
+ * What Timer and Alarm share on the screen (ui_watch_clock_parts.h).
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
@@ -31,13 +31,6 @@ lv_obj_t *wheel_colon(lv_obj_t *row)
     lv_obj_set_style_text_font(colon, &lv_font_montserrat_48, 0);
     lv_obj_set_style_text_color(colon, UI_COLOR_TEXT_PRIMARY, 0);
     return colon;
-}
-
-void format_hms(char *out, size_t size, uint32_t seconds)
-{
-    uint32_t h = seconds / 3600, m = (seconds / 60) % 60, s = seconds % 60;
-    if (h) lv_snprintf(out, size, "%" LV_PRIu32 ":%02" LV_PRIu32 ":%02" LV_PRIu32, h, m, s);
-    else lv_snprintf(out, size, "%02" LV_PRIu32 ":%02" LV_PRIu32, m, s);
 }
 
 /* ── Shared page parts ── */

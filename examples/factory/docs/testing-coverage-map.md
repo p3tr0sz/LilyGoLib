@@ -96,6 +96,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
 - **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
 
+### Stopwatch, the app (`apps/stopwatch/`)
+- **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
+  100 hours and beyond 49 days; 30 laps, one too many, and one without memory for its row; that nothing is refreshed while the
+  stopwatch stands or the display is off; opened over a stopwatch that runs, and closed from every state.
+- **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
+- **Only the watch:** the vibrations, and the time after light sleep.
+
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
   (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,

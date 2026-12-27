@@ -3,8 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * What the pages of Stopwatch, Timer and Alarm share: boxes and wheels, opening and closing. Digits and round buttons
- * are in ui_kit/.
+ * What the pages of Timer and Alarm share: boxes and wheels, opening and closing. Digits and round buttons are in ui_kit/.
  * What counts and rings is services/clock/. Include after ui_define.h.
  */
 #pragma once
@@ -16,9 +15,6 @@
 namespace watch_clock {
 
 constexpr int32_t ROUND_BTN = 96;
-
-/* "MM:SS", or "H:MM:SS" from an hour on. */
-void format_hms(char *out, size_t size, uint32_t seconds);
 
 lv_obj_t *plain_box(lv_obj_t *parent, lv_flex_flow_t flow);
 

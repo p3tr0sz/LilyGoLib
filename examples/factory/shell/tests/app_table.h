@@ -90,7 +90,7 @@ inline const std::vector<Row> TABLE = {
       "img_scan", "ui_i2c_scanner_main",
       "Probe the I2C bus and list the device addresses that respond." },
     { "stopwatch", "Stopwatch", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Stopwatch" },
-      "img_watch_stopwatch", "ui_stopwatch_main",
+      "img_watch_stopwatch", nullptr,
       "A stopwatch with lap times." },
     { "timer", "Timer", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Timer" },
       "img_watch_timer", "ui_timer_main",
