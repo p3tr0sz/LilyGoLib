@@ -41,10 +41,12 @@ static lv_obj_t *add_label(lv_obj_t *row, const char *text, const lv_font_t *fon
 
 lv_obj_t *LevelRow::build(lv_obj_t *card, const char *icon, const char *title, const LevelScale &scale, int32_t value)
 {
-    title_ = title ? title : "";
-    scale_ = scale;
+    std::string page_title = title ? title : "";
     lv_obj_t *const row = ui_made(ui_create_card_item(card, icon, title, nullptr));
+    page_.close();
     let_go_of_row();
+    title_ = std::move(page_title);
+    scale_ = scale;
     row_ = row;
     lv_obj_add_event_cb(row, row_gone_cb, LV_EVENT_DELETE, this);
     lv_obj_t *const last = lv_obj_get_child(row, -1);           /* the title */
