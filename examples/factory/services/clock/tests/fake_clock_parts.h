@@ -83,12 +83,14 @@ public:
     std::optional<LocalMinute> counts_after(size_t slot) override { return minutes[slot]; }
     bool save_alarm(size_t slot, const std::optional<Alarm> &alarm, std::optional<LocalMinute> counts_after) override
     {
-        if (is_writable) file_.reset();
+        const bool is_saved = is_writable && refuses_next == 0;
+        if (refuses_next > 0) refuses_next--;
+        if (is_saved) file_.reset();
         else if (!file_) file_ = File{ alarms, minutes };
         alarms[slot] = alarm;
         minutes[slot] = counts_after;
         writes++;
-        return is_writable;
+        return is_saved;
     }
     /* What could not be written is lost then. */
     void restart()
@@ -112,6 +114,7 @@ public:
     SavedMinutes minutes;           /* counts_after() */
     std::array<uint32_t, Countdown::MOST_RECENT> lengths{};
     bool is_writable = true;
+    int refuses_next = 0;           /* so many writings */
     int writes = 0;
 
 private:

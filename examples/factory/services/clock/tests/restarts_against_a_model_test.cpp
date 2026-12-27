@@ -7,176 +7,17 @@
 #include "tools/host_test.h"
 
 #include "fake_clock_parts.h"
+#include "model_of_alarms.h"
 
 #include <algorithm>
 #include <cstdio>
 #include <random>
 #include <string>
-#include <vector>
 
 namespace {
 
 constexpr int ROUNDS = 400, EVENTS = 60;
 constexpr LocalTime RTC_WITHOUT_POWER = { 2000, 1, 1, 0, 0, 0 };
-
-bool is_at(const Alarm &alarm, LocalMinute at)
-{
-    if (!alarm.is_on || alarm.hour * 60 + alarm.minute != at % MINUTES_A_DAY) return false;
-    return !alarm.days || (alarm.days >> weekday_of(at) & 1);
-}
-
-/* "ring 701", "told 0 701", "taken back 0" */
-typedef std::vector<std::string> Log;
-
-std::string clock_text(LocalMinute at) { return std::to_string(at % MINUTES_A_DAY / 60 * 100 + at % 60); }
-
-class Model {
-public:
-    explicit Model(LocalMinute now) : start_(now), last_(now)
-    {
-        for (Slot &slot : slots_) slot.over_until = slot.saved = now;
-    }
-
-    void write(size_t slot, const Alarm &alarm, LocalMinute now)
-    {
-        Slot &own = slots_[slot];
-        own.alarm = alarm;
-        own.over_until = own.saved = now;
-        own.before.reset();
-    }
-
-    void start(LocalMinute now)
-    {
-        start_ = last_ = now;
-        for (Slot &slot : slots_) {
-            slot.over_until = slot.saved;
-            slot.before = slot.saved;
-            slot.missed.reset();
-        }
-        look(now);
-    }
-
-    void network_sets(LocalMinute now)
-    {
-        if (now < last_) goes_back(now);
-        look(now);
-    }
-
-    void person_sets(LocalMinute now)
-    {
-        if (now == last_) return;
-        for (size_t slot = 0; slot < slots_.size(); slot++) {
-            was_not_missed_after(slot, now);
-            slots_[slot].over_until = slots_[slot].saved = now - 1;
-            slots_[slot].before.reset();
-        }
-        start_ = now - 1;
-        look(now);
-    }
-
-    /* A clock that ran from 2000 on is another minute than any. */
-    void person_after_lost_power(LocalMinute now)
-    {
-        last_ = 0;
-        for (Slot &slot : slots_) slot.missed.reset();
-        person_sets(now);
-    }
-
-    void look(LocalMinute now)
-    {
-        last_ = now;
-        std::vector<LocalMinute> rings;
-        for (size_t slot = 0; slot < slots_.size(); slot++) look_at(slot, now, rings);
-        std::sort(rings.begin(), rings.end());
-        rings.erase(std::unique(rings.begin(), rings.end()), rings.end());
-        for (const LocalMinute at : rings) log.push_back("ring " + clock_text(at));
-    }
-
-    void tell()
-    {
-        while (true) {
-            std::optional<size_t> next;
-            for (size_t slot = 0; slot < slots_.size(); slot++) {
-                const Slot &own = slots_[slot];
-                if (own.missed && !own.is_told && (!next || *own.missed < *slots_[*next].missed)) next = slot;
-            }
-            if (!next) return;
-            const LocalMinute at = *slots_[*next].missed;
-            log.push_back("told " + std::to_string(*next) + " " + clock_text(at));
-            for (Slot &slot : slots_) {
-                if (!slot.missed || *slot.missed != at || slot.is_told) continue;
-                slot.is_told = true;
-                slot.saved = slot.over_until;
-            }
-        }
-    }
-
-    Log log;
-
-private:
-    struct Slot {
-        Alarm alarm{ 0, 0, 0, false };
-        LocalMinute over_until = 0;                 /* rings in later minutes */
-        LocalMinute saved = 0;                      /* the same, after a restart */
-        std::optional<LocalMinute> before;          /* the same, if the clock was wrong since the start */
-        std::optional<LocalMinute> missed;
-        bool is_told = false;
-    };
-
-    void look_at(size_t index, LocalMinute now, std::vector<LocalMinute> &rings)
-    {
-        Slot &slot = slots_[index];
-        std::optional<LocalMinute> rung, missed;
-        for (LocalMinute at = slot.over_until + 1; at <= now; at++) {
-            if (!is_at(slot.alarm, at)) continue;
-            if (at >= now - Alarms::MOST_LATE_MIN) rung = at;
-            else if (!slot.alarm.days) missed = at;
-        }
-        if (rung) {
-            rings.push_back(*rung);
-            if (slot.missed == rung) take_back(index);
-            if (!slot.alarm.days) slot.alarm.is_on = false;
-            slot.before = rung;
-            slot.over_until = slot.saved = now;
-        } else if (missed) {
-            slot.over_until = now;
-            if (slot.missed == missed && slot.is_told) slot.saved = now;
-            else slot.is_told = false;
-            slot.missed = missed;
-        } else {
-            slot.over_until = now;
-            /* One with days that was missed is told to nobody, and nothing is written then. */
-            for (LocalMinute at = slot.saved + 1; at <= now && !is_at(slot.alarm, at); at++) slot.saved = at;
-        }
-    }
-
-    void goes_back(LocalMinute now)
-    {
-        const bool was_never_right = now < start_;
-        for (size_t index = 0; index < slots_.size(); index++) {
-            Slot &slot = slots_[index];
-            was_not_missed_after(index, now);
-            slot.over_until = was_never_right && slot.before && *slot.before <= now ? *slot.before : now - 1;
-            if (!slot.missed || slot.is_told) slot.saved = slot.over_until;
-        }
-        start_ = was_never_right ? now : std::min(start_, now - 1);
-    }
-
-    void was_not_missed_after(size_t slot, LocalMinute now)
-    {
-        if (slots_[slot].missed && *slots_[slot].missed > now) take_back(slot);
-    }
-
-    void take_back(size_t slot)
-    {
-        if (slots_[slot].is_told) log.push_back("taken back " + std::to_string(slot));
-        slots_[slot].missed.reset();
-        slots_[slot].is_told = false;
-    }
-
-    std::array<Slot, Alarms::SLOTS> slots_;
-    LocalMinute start_, last_;
-};
 
 struct Life {
     explicit Life(uint32_t seed) : random(seed), watch({ 2026, 12, 26, 6, 50, 10 }, random()), model(now())
@@ -270,16 +111,16 @@ struct Life {
             else watch.person_sets(time);
             settle();
             if (!is_by_network) model.person_after_lost_power(now());
-            else model.start(now());
+            else model.network_after_lost_power(now());
             return;
         } else if (kind == 7) {
             if (!may_go_back()) return;
             return set_clock(watch.rtc.now() + 60 * LocalSecond(any(-120, 120)));
-        } else if (kind == 8) {                                         /* wrong since the start, by hours or days */
+        } else if (kind == 8) {                                         /* wrong since the start, ahead or behind */
             if (!may_go_back()) return;
             const LocalSecond then = watch.rtc.now();
             watch.stop();
-            watch.rtc.set(local_time_at((then / 60 + any(3, 5000)) * 60 + 20));
+            watch.rtc.set(local_time_at((then / 60 + (any(0, 1) ? any(3, 5000) : -any(3, 2000))) * 60 + 20));
             watch.start();
             settle();
             model.start(now());

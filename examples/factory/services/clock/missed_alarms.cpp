@@ -4,60 +4,60 @@
 
 bool MissedAlarms::add(size_t slot, LocalMinute at)
 {
-    std::optional<Entry> &entry = entries_[slot];
-    if (entry && entry->at == at && entry->is_told) return false;
-    entry = Entry{ at, false };
+    if (entries_[slot].told == at) return false;
+    entries_[slot].to_tell = at;
     return true;
 }
 
-void MissedAlarms::was_not_missed(size_t slot)
+void MissedAlarms::was_told_wrongly(Entry &entry)
 {
-    if (entries_[slot]->is_told) has_untrue_notice_[slot] = true;
-    entries_[slot].reset();
+    entry.told.reset();
+    entry.has_untrue_notice = true;
 }
 
 void MissedAlarms::rang(size_t slot, LocalMinute at)
 {
-    if (entries_[slot] && entries_[slot]->at == at) was_not_missed(slot);
+    Entry &entry = entries_[slot];
+    if (entry.to_tell == at) entry.to_tell.reset();
+    if (entry.told == at) was_told_wrongly(entry);
 }
 
 void MissedAlarms::clock_went_back(LocalMinute now)
 {
-    for (size_t slot = 0; slot < entries_.size(); slot++) {
-        if (entries_[slot] && entries_[slot]->at > now) was_not_missed(slot);
+    for (Entry &entry : entries_) {
+        if (entry.to_tell > now) entry.to_tell.reset();
+        if (entry.told > now) was_told_wrongly(entry);
     }
 }
 
 bool MissedAlarms::is_any() const
 {
-    return std::any_of(entries_.begin(), entries_.end(), [](const auto &entry) { return entry.has_value(); });
-}
-
-bool MissedAlarms::is_to_tell(size_t slot) const
-{
-    return entries_[slot] && !entries_[slot]->is_told;
+    return std::any_of(entries_.begin(), entries_.end(), [](const Entry &entry) { return entry.to_tell || entry.told; });
 }
 
 std::optional<MissedAlarms::Missed> MissedAlarms::to_tell() const
 {
     std::optional<Missed> oldest;
     for (size_t slot = 0; slot < entries_.size(); slot++) {
-        if (is_to_tell(slot) && (!oldest || entries_[slot]->at < oldest->at)) oldest = Missed{ slot, entries_[slot]->at };
+        const std::optional<LocalMinute> &at = entries_[slot].to_tell;
+        if (at && (!oldest || *at < oldest->at)) oldest = Missed{ slot, *at };
     }
     return oldest;
 }
 
-void MissedAlarms::was_told(LocalMinute at)
+bool MissedAlarms::was_told(size_t slot, LocalMinute at)
 {
-    for (std::optional<Entry> &entry : entries_) {
-        if (entry && entry->at == at) entry->is_told = true;
-    }
+    Entry &entry = entries_[slot];
+    if (entry.to_tell != at) return false;
+    entry.told = at;
+    entry.to_tell.reset();
+    return true;
 }
 
 std::optional<size_t> MissedAlarms::untrue_notice() const
 {
-    for (size_t slot = 0; slot < has_untrue_notice_.size(); slot++) {
-        if (has_untrue_notice_[slot]) return slot;
+    for (size_t slot = 0; slot < entries_.size(); slot++) {
+        if (entries_[slot].has_untrue_notice) return slot;
     }
     return std::nullopt;
 }

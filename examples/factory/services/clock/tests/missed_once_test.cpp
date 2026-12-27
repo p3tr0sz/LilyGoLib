@@ -226,6 +226,31 @@ TEST(missed_alarm_not_told_yet_is_forgotten_when_its_minute_comes_again)
     EXPECT_EQ(watch.hour_and_minute(), 701);
 }
 
+TEST(notice_is_taken_back_when_the_alarm_was_missed_again_and_the_clock_goes_back_before_both)
+{
+    WatchThatMissed watch;
+    watch.ringing().missed_was_told();
+    watch.sleep(A_DAY);                                                 /* a message is open: this one waits */
+    EXPECT_FALSE(watch.rings_within(500));
+    EXPECT_EQ(missed_at(watch), 701);
+    watch.network_sets({ 2026, 12, 26, 6, 0, 0 });
+    EXPECT_FALSE(watch.rings_within(500));
+    EXPECT_EQ(watch.ringing().untrue_notice(), std::optional<size_t>(0));
+    EXPECT_EQ(missed_at(watch), -1);
+}
+
+TEST(only_the_alarm_that_was_told_is_written)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, once(7, 1));
+    watch.alarms().write(1, on_days(EVERY_DAY, 7, 2));
+    watch.sleep(AN_HOUR);
+    EXPECT_FALSE(watch.rings_within(500));
+    const int writes = watch.store.writes;
+    watch.ringing().missed_was_told();
+    EXPECT_EQ(watch.store.writes, writes + 1);
+}
+
 TEST(missed_alarm_is_told_when_its_flash_is_full)
 {
     WatchWithAClock watch;

@@ -47,4 +47,16 @@ TEST(saved_minute_does_not_count_when_it_or_the_clock_is_nonsense)
     EXPECT_FALSE(still_counts(minute(2000, 1, 1), minute(2000, 1, 1, 7)));
     EXPECT_FALSE(still_counts(minute(2024, 1, 1), minute(2024, 1, 1) - 1));
 }
+
+TEST(saved_minute_may_count_later_when_it_is_up_to_a_day_ahead)
+{
+    EXPECT_FALSE(may_count_later(std::nullopt, NOW));
+    EXPECT_FALSE(may_count_later(NOW, NOW));
+    EXPECT_TRUE(may_count_later(NOW + 1, NOW));
+    EXPECT_TRUE(may_count_later(NOW + MINUTES_A_DAY, NOW));
+    EXPECT_FALSE(may_count_later(NOW + MINUTES_A_DAY + 1, NOW));
+    EXPECT_FALSE(may_count_later(minute(2000, 1, 1, 7), minute(2000, 1, 1)));
+    EXPECT_FALSE(may_count_later(minute(2024, 1, 1), minute(2024, 1, 1) - 1));
+    EXPECT_FALSE(may_count_later(minute(2099, 12, 31, 23, 59) + 1, minute(2099, 12, 31, 23, 59)));
+}
 #endif /* LIFECYCLE_HOST_TEST */

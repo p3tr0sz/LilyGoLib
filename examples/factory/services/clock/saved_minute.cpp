@@ -11,3 +11,8 @@ bool still_counts(const std::optional<LocalMinute> &saved, LocalMinute now)
     constexpr LocalMinute SMALL_CORRECTION = 2, A_YEAR = 366 * MINUTES_A_DAY;
     return saved && is_known(*saved) && is_known(now) && *saved <= now + SMALL_CORRECTION && now - *saved <= A_YEAR;
 }
+
+bool may_count_later(const std::optional<LocalMinute> &saved, LocalMinute now)
+{
+    return saved && is_known(*saved) && is_known(now) && *saved > now && *saved - now <= MINUTES_A_DAY;
+}
