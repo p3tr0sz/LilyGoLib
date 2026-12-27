@@ -12,8 +12,11 @@
 #include "web_server.h"
 #include "services/board/board_lock.h"
 #include "core/lifecycle/refusal_switch.h"
+#include "core/time/clock.h"
 #include "services/clock/clock.h"
 #include "services/haptics/haptics.h"
+#include "services/motion/motion.h"
+#include "services/motion/rotation.h"
 #include "services/wifi/wifi_station.h"
 #include <math.h>
 #include <time.h>
@@ -4358,8 +4361,6 @@ void hw_get_monitor_params(monitor_params_t &params)
 static imu_params_t imu_params = {};
 
 #if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
-static uint16_t bhi260_imu_process_refs = 0;
-static bool bhi260_imu_process_configured = false;
 static constexpr float BHI260_FACTORY_IMU_SAMPLE_RATE_HZ = 50.0f;
 #endif
 
@@ -4435,6 +4436,12 @@ void _map_ori_lvgl(imu_params_t &params)
 }
 
 void hw_get_imu_params(imu_params_t &params)
+{
+    motion_service().read();     /* switches the sensor on late, if it was not ready when its user registered */
+    hw_imu_last_reading(params);
+}
+
+void hw_imu_last_reading(imu_params_t &params)
 {
     params = imu_params_t();
 #ifdef ARDUINO
@@ -4563,11 +4570,14 @@ void imu_data_process(uint8_t sensor_id, const uint8_t *data, uint32_t size,
     (void)timestamp;
     (void)user_data;
 
-    float roll, pitch, yaw;
-    bhy2_quaternion_to_euler(data, &roll,  &pitch, &yaw);
-    imu_params.roll = roll;
-    imu_params.pitch = pitch;
-    imu_params.heading = yaw;
+    struct bhy2_data_quaternion raw;
+    bhy2_parse_quaternion(data, &raw);
+    const RotationAngles angles = angles_of({ raw.x / 16384.0f, raw.y / 16384.0f, raw.z / 16384.0f, raw.w / 16384.0f });
+    imu_params.roll = angles.roll;
+    imu_params.pitch = angles.pitch;
+    imu_params.heading = angles.heading;
+    imu_params.angle_ms = milliseconds_since_start();
+    if (++imu_params.angle_sequence == 0) imu_params.angle_sequence = 1;
 }
 
 void imu_accel_data_process(uint8_t sensor_id, const uint8_t *data, uint32_t size,
@@ -4586,87 +4596,72 @@ void imu_accel_data_process(uint8_t sensor_id, const uint8_t *data, uint32_t siz
 
 void hw_register_imu_process()
 {
-#if defined(ARDUINO)
-#if defined(USING_BHI260_SENSOR)
-    if (hw_get_device_online() & HW_BHI260AP_ONLINE) {
-        if (bhi260_imu_process_refs < UINT16_MAX) {
-            bhi260_imu_process_refs++;
-        }
-        if (bhi260_imu_process_configured) {
-            LILYGO_LOG_D("BHI260 IMU process already active refs=%u", bhi260_imu_process_refs);
-            return;
-        }
-
-        float sample_rate = BHI260_FACTORY_IMU_SAMPLE_RATE_HZ;
-        uint32_t report_latency_ms = 0; /* Report immediately */
-        // LilyGoLib has already processed it
-        // instance.sensor.setRemapAxes(SensorBHI260AP::BOTTOM_LAYER_TOP_LEFT_CORNER);
-        // Enable rotation and acceleration streams.
-        instance.sensor.removeResultEvent(BoschSensorID::GAME_ROTATION_VECTOR,
-                                          imu_data_process);
-        instance.sensor.removeResultEvent(BoschSensorID::ACCEL_PASSTHROUGH,
-                                          imu_accel_data_process);
-
-        bool ok = instance.sensor.configure(BoschSensorID::GAME_ROTATION_VECTOR,
-                                            sample_rate, report_latency_ms);
-        ok = instance.sensor.onResultEvent(BoschSensorID::GAME_ROTATION_VECTOR,
-                                           imu_data_process) && ok;
-        ok = instance.sensor.configure(BoschSensorID::ACCEL_PASSTHROUGH,
-                                       sample_rate, report_latency_ms) && ok;
-        ok = instance.sensor.onResultEvent(BoschSensorID::ACCEL_PASSTHROUGH,
-                                           imu_accel_data_process) && ok;
-        if (!ok) {
-            instance.sensor.configure(BoschSensorID::GAME_ROTATION_VECTOR, 0, 0);
-            instance.sensor.removeResultEvent(BoschSensorID::GAME_ROTATION_VECTOR,
-                                              imu_data_process);
-            instance.sensor.configure(BoschSensorID::ACCEL_PASSTHROUGH, 0, 0);
-            instance.sensor.removeResultEvent(BoschSensorID::ACCEL_PASSTHROUGH,
-                                              imu_accel_data_process);
-            bhi260_imu_process_refs = 0;
-            bhi260_imu_process_configured = false;
-            imu_params.accel_valid = false;
-            LILYGO_LOG_E("BHI260 IMU process register failed");
-            return;
-        }
-
-        bhi260_imu_process_configured = true;
-        LILYGO_LOG_I("BHI260 IMU process registered refs=%u rate=%.1fHz",
-                     bhi260_imu_process_refs, sample_rate);
-    }
-#elif defined(USING_BMA423_SENSOR)
-    instance.enableSensor(true);
-#endif // SENSOR
-#endif // ARDUINO
+    motion_service().add_user();
 }
 
 void hw_unregister_imu_process()
 {
-#if defined(ARDUINO)
-#if defined(USING_BHI260_SENSOR)
-    if (hw_get_device_online() & HW_BHI260AP_ONLINE) {
-        if (bhi260_imu_process_refs > 0) {
-            bhi260_imu_process_refs--;
-        }
-        if (bhi260_imu_process_refs > 0) {
-            LILYGO_LOG_D("BHI260 IMU process still active refs=%u", bhi260_imu_process_refs);
-            return;
-        }
-        if (!bhi260_imu_process_configured) {
-            return;
-        }
+    motion_service().remove_user();
+}
 
-        instance.sensor.configure(BoschSensorID::GAME_ROTATION_VECTOR, 0, 0);
-        instance.sensor.removeResultEvent(BoschSensorID::GAME_ROTATION_VECTOR, imu_data_process);
-        instance.sensor.configure(BoschSensorID::ACCEL_PASSTHROUGH, 0, 0);
-        instance.sensor.removeResultEvent(BoschSensorID::ACCEL_PASSTHROUGH, imu_accel_data_process);
-        bhi260_imu_process_configured = false;
-        imu_params.accel_valid = false;
-        LILYGO_LOG_I("BHI260 IMU process unregistered");
+bool hw_imu_is_ready()
+{
+#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
+    return hw_get_device_online() & HW_BHI260AP_ONLINE;
+#elif defined(ARDUINO) && defined(USING_BMA423_SENSOR)
+    return hw_get_device_online() & HW_BMA_ONLINE;
+#else
+    return false;
+#endif
+}
+
+bool hw_imu_switch_on()
+{
+#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
+    float sample_rate = BHI260_FACTORY_IMU_SAMPLE_RATE_HZ;
+    uint32_t report_latency_ms = 0; /* Report immediately */
+    // LilyGoLib has already processed it
+    // instance.sensor.setRemapAxes(SensorBHI260AP::BOTTOM_LAYER_TOP_LEFT_CORNER);
+    // Enable rotation and acceleration streams.
+    instance.sensor.removeResultEvent(BoschSensorID::GAME_ROTATION_VECTOR,
+                                      imu_data_process);
+    instance.sensor.removeResultEvent(BoschSensorID::ACCEL_PASSTHROUGH,
+                                      imu_accel_data_process);
+
+    bool ok = instance.sensor.configure(BoschSensorID::GAME_ROTATION_VECTOR,
+                                        sample_rate, report_latency_ms);
+    ok = instance.sensor.onResultEvent(BoschSensorID::GAME_ROTATION_VECTOR,
+                                       imu_data_process) && ok;
+    ok = instance.sensor.configure(BoschSensorID::ACCEL_PASSTHROUGH,
+                                   sample_rate, report_latency_ms) && ok;
+    ok = instance.sensor.onResultEvent(BoschSensorID::ACCEL_PASSTHROUGH,
+                                       imu_accel_data_process) && ok;
+    if (!ok) {
+        hw_imu_switch_off();
+        LILYGO_LOG_E("BHI260 IMU process register failed");
+        return false;
     }
-#elif defined(USING_BMA423_SENSOR)
+    LILYGO_LOG_I("BHI260 IMU process registered rate=%.1fHz", sample_rate);
+    return true;
+#elif defined(ARDUINO) && defined(USING_BMA423_SENSOR)
+    return instance.enableSensor(true);
+#else
+    return false;
+#endif
+}
+
+void hw_imu_switch_off()
+{
+#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
+    instance.sensor.configure(BoschSensorID::GAME_ROTATION_VECTOR, 0, 0);
+    instance.sensor.removeResultEvent(BoschSensorID::GAME_ROTATION_VECTOR, imu_data_process);
+    instance.sensor.configure(BoschSensorID::ACCEL_PASSTHROUGH, 0, 0);
+    instance.sensor.removeResultEvent(BoschSensorID::ACCEL_PASSTHROUGH, imu_accel_data_process);
+    imu_params.accel_valid = false;
+    LILYGO_LOG_I("BHI260 IMU process unregistered");
+#elif defined(ARDUINO) && defined(USING_BMA423_SENSOR)
     instance.disableSensor();
-#endif // SENSOR
-#endif // ARDUINO
+#endif
 }
 
 /* ── Pedometer ── */

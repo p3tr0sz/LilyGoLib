@@ -96,6 +96,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
 - **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
 
+### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who counts as a user, also before the sensor is ready or after it refused; it is
+  off after the last one; old values are not shown again; the age across the wrap of the clock.
+- **Simulator:** the sensor lies at 0, 0, 0. `TWATCH_SIM_MOTION=30,-20,180` holds it otherwise, `missing` takes it away, `silent` lets it measure
+  nothing. It prints `[motion] on` and `[motion] off` on its output.
+- **Only the watch:** the values themselves, the first seconds after a start, a chip that refuses.
+
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
   (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,

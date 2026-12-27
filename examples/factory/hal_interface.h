@@ -449,6 +449,8 @@ typedef struct {
     float accel_z;
     float accel_magnitude;
     uint32_t accel_sequence;
+    uint32_t angle_sequence;    /* counts the samples of roll, pitch and heading; 0: none yet */
+    uint32_t angle_ms;          /* when the last one came: milliseconds_since_start() */
 } imu_params_t;
 
 typedef enum {
@@ -1213,7 +1215,8 @@ void hw_get_monitor_params(monitor_params_t &params);
 void hw_get_power_monitor_snapshot(power_monitor_snapshot_t &snapshot);
 
 /**
- * @brief Register the IMU processing function.
+ * @brief Register the IMU processing function. New code has a MotionSubscription (services/motion/motion.h), which is
+ *        counted together with the callers of this.
  */
 void hw_register_imu_process();
 
@@ -1221,6 +1224,14 @@ void hw_register_imu_process();
  * @brief Unregister the IMU processing function.
  */
 void hw_unregister_imu_process();
+
+/**
+ * @brief The motion sensor itself, without counting its users: only for services/motion/. UI thread.
+ */
+bool hw_imu_is_ready();         /* false: there is none, or its start after the boot has not ended */
+bool hw_imu_switch_on();        /* false: it refused and is off */
+void hw_imu_switch_off();
+void hw_imu_last_reading(imu_params_t &params);
 
 /**
  * @brief Get the IMU parameters.
