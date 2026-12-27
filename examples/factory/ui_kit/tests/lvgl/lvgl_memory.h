@@ -25,4 +25,8 @@ public:
     /* From now on there is this much for LVGL, all it holds newly at once. */
     void allow(size_t bytes);
     size_t most_held() const;           /* of that, so far */
+
+    /* One block as large as this one is refused, after `before` others: a widget like it, in the middle of a build that had
+     * asked for its room and got it. Ask right before the build: what draws the display takes blocks of any size. */
+    void refuse_one_like(const void *block, int before);
 };

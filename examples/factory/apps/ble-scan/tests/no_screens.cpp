@@ -18,14 +18,14 @@ const ScanOptionsStore &saved_options()
     abort();
 }
 
-std::unique_ptr<AppScreen> create_watch_screen(const ScannerParts &)
+AppInstance create_watch_screen(const ScannerParts &)
 {
-    return nullptr;
+    return {};
 }
 
-std::unique_ptr<AppScreen> create_board_screen(const ScannerParts &)
+AppInstance create_board_screen(const ScannerParts &)
 {
-    return nullptr;
+    return {};
 }
 
 }   // namespace ble_scan

@@ -65,20 +65,22 @@ def kind_of_block(head):
 
 def file_level(code):
     """The statements outside every function and type; what is in a namespace counts as outside."""
-    kept, blocks, head = "", [], 0
-    for at, char in enumerate(code):
+    kept, blocks, head = [], [], 0          # head: behind the last { } or ;
+    for mark in re.finditer(r"[{};]", code):
+        char, before = mark[0], code[head:mark.start()]
         is_outside = all(block == "namespace" for block in blocks)
+        if is_outside:
+            kept.append(before)
         if char == "{":
-            blocks.append(kind_of_block(code[head:at]))
+            blocks.append(kind_of_block(before))
         elif char == "}" and blocks:
             ended = blocks.pop()
             char = ";" if ended != "other" else ""      # no semicolon follows those
             is_outside = all(block == "namespace" for block in blocks)
         if is_outside:
-            kept += ";" if blocks and blocks[-1] == "namespace" and char == "{" else char
-        if char in "{;" or code[at] == "}":
-            head = at + 1
-    return kept.split(";")
+            kept.append(";" if blocks and blocks[-1] == "namespace" and char == "{" else char)
+        head = mark.end()
+    return "".join([*kept, code[head:]]).split(";")
 
 
 def static_statements(code):

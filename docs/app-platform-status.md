@@ -110,7 +110,8 @@ comes back; its timer went with 4fc0c6e. And a review of the whole architecture 
 
 **The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
 the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
-Decided by the user: all five corrections. In this order: `unit/ble-scanner-rules` and `unit/stricter-checks` (in work), these documents, the
+Decided by the user: all five corrections. In this order: `unit/stricter-checks` (merged; it notices 18 of the 24 now), `unit/ble-scanner-rules` (merged: nothing is drawn in the dark, and
+the rows stay when there is no memory for new ones; still to try on the watch: a filled list goes dark and is lit again by a touch), these documents, the
 real cards and colours into `ui_kit/`, a folder for the wiring. The last two come before milestone 5. Brief: `briefs/corrections-20261227.md`.
 
 **`dev` has all of this** since 2026-12-27, merged at the user's word and pushed with `feat/app-platform` (b0db562, both repositories). Work goes on in `feat/app-platform`.
@@ -367,7 +368,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 331 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 375 exceptions, 20 of them with the rules added on 2026-12-26 and 44 with those of 2026-12-27 (old code that the check did not see before) |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -581,6 +582,7 @@ With a real card: none yet.
   [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
 - Older than `unit/web-faults`: no roll-back after the first update from the desktop that follows a flash over USB. `boot_app0.bin`, which USB
   writes, gives the slot the state "undefined", and `can_rollback` wants "valid". Same plan, its change 6.
+- An app that the desktop opens while the display is dark is not told that it is dark, so it draws until the light comes. Every app; only read in the code.
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or
@@ -673,8 +675,7 @@ With a real card: none yet.
   it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
 - `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
   without one it fails in places that have nothing to do with the change under test.
-- Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
-  exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
+- Test tools, older than `unit/test-tools`, for a small unit of its own: a test in a folder that no
   script searches (`services/memory/tests/deep/`) or with another kind of name is silently not run.
 - Structure check: a `.cc` file in `core/` is not looked at, and an `#include` of a macro is not seen. (Includes in angle brackets are
   looked up since then.)

@@ -211,7 +211,7 @@ TEST(ble_watch_screen_closes_when_it_was_not_built)
     FakeMemory memory;
     FakeBluetooth bluetooth;
     FakeStore store;
-    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get(), Letters::Latin }).reset();
+    create_watch_screen({ bluetooth, store, lv_tick_get, memory.get(), Letters::Latin }).screen.reset();
     EXPECT_EQ(bluetooth.log, "");
     EXPECT_TRUE(gives_up_without_a_scan(create_watch_screen));
 }
