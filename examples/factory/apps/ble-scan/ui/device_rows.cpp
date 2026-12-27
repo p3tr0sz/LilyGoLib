@@ -8,6 +8,7 @@
 #include "ui_kit/theme.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace ble_scan {
 
@@ -30,20 +31,29 @@ void DeviceRows::hide()
 
 void DeviceRows::draw(const Scanner &scanner)
 {
-    lv_obj_clean(list_);
+    const uint32_t old_ones = lv_obj_get_child_count(list_);
+    const size_t room = room_for_rows(std::min(scanner.shown().count, MOST_ROWS));
+    if (!build_.try_on(list_, [&](lv_obj_t *) { add_rows(scanner); }, room)) return;
+    for (uint32_t i = 0; i < old_ones; i++) lv_obj_delete(lv_obj_get_child(list_, 0));
+    std::swap(listed_, next_);
+}
+
+void DeviceRows::add_rows(const Scanner &scanner)
+{
     const ShownDevices &shown = scanner.shown();
-    if (!shown.count) ui_create_note(list_, scanner.empty_list_text());
+    if (!shown.count) ui_made(ui_create_note(list_, scanner.empty_list_text()));
     const uint32_t now = scanner.now_ms();
-    for (size_t i = 0; i < std::min(shown.count, rows_.size()); i++) {
+    for (size_t i = 0; i < std::min(shown.count, MOST_ROWS); i++) {
         const FoundDevice &device = shown.devices[i];
         const RowTexts texts = watch_row(device, now);
-        rows_[i] = { &picker_, device.id };
-        ui_create_card_signal_row(list_, LV_SYMBOL_BLUETOOTH, texts.title, texts.detail, texts.signal,
-                                  color_of(strength_of(device.rssi)), tapped_cb, &rows_[i]);
+        Row &row = (*next_)[i];
+        row = { &picker_, device.id };
+        ui_made(ui_create_card_signal_row(list_, LV_SYMBOL_BLUETOOTH, texts.title, texts.detail, texts.signal,
+                                          color_of(strength_of(device.rssi)), tapped_cb, &row));
     }
     MoreText more;
-    write_more(shown, rows_.size(), more);
-    if (more[0]) ui_create_note(list_, more);
+    write_more(shown, MOST_ROWS, more);
+    if (more[0]) ui_made(ui_create_note(list_, more));
 }
 
 void DeviceRows::tapped_cb(lv_event_t *event)
