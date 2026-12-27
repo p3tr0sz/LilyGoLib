@@ -97,6 +97,7 @@ TEST(wifi_scan_without_memory_for_the_copy_fails_only_for_whoever_waits)
     }
 }
 
+#if !__has_feature(thread_sanitizer)         /* PeakMemory counts nothing there */
 /* What is held at the end shows as the peak of one more block, larger than all before it together. */
 TEST(two_wifi_scans_at_once_leave_no_copy_of_the_networks_behind)
 {
@@ -111,6 +112,7 @@ TEST(two_wifi_scans_at_once_leave_no_copy_of_the_networks_behind)
     const std::vector<char> large(LARGE);
     EXPECT_TRUE(peak.so_far() - LARGE < MANY * sizeof(WifiNetwork) / 2);
 }
+#endif
 
 TEST(wifi_scans_one_after_the_other_each_use_the_radio)
 {
