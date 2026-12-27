@@ -8,8 +8,8 @@
 #include "services/display/display.h"
 
 #include <memory>
+#include <new>
 #include <optional>
-#include <stdexcept>
 #include <type_traits>
 
 TEST(display_may_go_dark_when_nobody_needs_it)
@@ -45,12 +45,12 @@ TEST(display_is_given_back_when_building_the_owner_fails)
 {
     struct Screen {
         ScreenStaysOn stays_on;
-        Screen() { throw std::runtime_error("no memory"); }
+        Screen() { throw std::bad_alloc(); }
     };
     bool has_failed = false;
     try {
         const Screen screen;
-    } catch (const std::runtime_error &) {
+    } catch (const std::bad_alloc &) {
         has_failed = true;
     }
     EXPECT_TRUE(has_failed);
