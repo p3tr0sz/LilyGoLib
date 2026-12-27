@@ -163,6 +163,10 @@ struct ClockService {
 
 const ClockService &clock_service();
 
+/* The time a person reads on the watch, in seconds since the beginning of 1970, without a time zone. Nothing: the watch does
+ * not know the time yet, so its clock stands before 2024. Reads the RTC. */
+std::optional<int64_t> time_of_day_now();
+
 /* Whoever sets the time of day says so afterwards, from any task. Without it the alarms notice within a minute, as the
  * RTC is read once a minute. */
 void time_of_day_was_set();

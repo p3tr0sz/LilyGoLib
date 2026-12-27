@@ -25,6 +25,7 @@
 #include "memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
+#include "services/steps/steps.h"
 #include "services/wifi/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
@@ -98,6 +99,7 @@ void hal_loop(void)
         board_lock_take();      // as in the watch's loop()
         lv_timer_handler(); // Update the UI-
         wifi_retry(current);
+        step_counter().poll();
         memory_tracking::poll(current);
         board_lock_give();
     }

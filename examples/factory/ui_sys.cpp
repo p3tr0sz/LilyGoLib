@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "display_speed.h"
 #include "ui_watch_shell.h"
+#include "shell/steps_settings.h"
 
 #define UI_SYS_DEFERRED_PERIOD_MS 10
 #define UI_SYS_LOW_RES_SAFE_MIN_BRIGHTNESS 1
@@ -1116,6 +1117,7 @@ static const sys_section_t sys_sections[] = {
 #endif
     {"Keyboard", LV_SYMBOL_KEYBOARD,    {}, ui_keyboard_settings_build},
     {"Vibration", LV_SYMBOL_BELL,       {}, watch_haptics_build},
+    {"Steps",   LV_SYMBOL_GPS,          {}, [](lv_obj_t *content) { build_steps_settings(content, step_counter()); }},
     {"Display", LV_SYMBOL_IMAGE,        {{UI_SYS_BUILD_DISPLAY_CARD, UI_SYS_BUILD_ROTARY}}},
     {"Input",   LV_SYMBOL_KEYBOARD,     {{UI_SYS_BUILD_ROTARY, UI_SYS_BUILD_AUDIO}}},
     {"Sound",   LV_SYMBOL_VOLUME_MAX,   {{UI_SYS_BUILD_AUDIO, UI_SYS_BUILD_POWER_CARD}}},

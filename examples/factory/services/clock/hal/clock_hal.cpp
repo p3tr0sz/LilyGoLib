@@ -2,6 +2,7 @@
  * @file  clock_hal.cpp
  * @brief The one clock service, on the RTC and settings.json, which hal_interface.cpp reads and writes.
  */
+#include "../saved_minute.h"
 #include "../whole_clock.h"
 
 #include "hal_interface.h"
@@ -92,6 +93,12 @@ WholeClock &whole_clock()
 const ClockService &clock_service()
 {
     return whole_clock().service;
+}
+
+std::optional<int64_t> time_of_day_now()
+{
+    const std::optional<LocalSecond> now = whole_clock().time.read();
+    return now && is_known(minute_of(*now)) ? now : std::nullopt;
 }
 
 void time_of_day_was_set()

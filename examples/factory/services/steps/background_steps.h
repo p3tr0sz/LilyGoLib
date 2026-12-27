@@ -1,0 +1,62 @@
+/**
+ * @file  background_steps.h
+ * @brief When the sensor counts, when its queue is read and when the count is written (steps.h).
+ */
+#pragma once
+
+#include "chip_total.h"
+#include "core/time/clock.h"
+#include "core/time/elapsed_time.h"
+#include "step_part.h"
+#include "step_store.h"
+#include "steps.h"
+
+struct StepParts {
+    bool can_count;
+    StepPart &part;
+    StepStore &store;
+    Clock clock;
+    std::optional<int64_t> (*time_of_day)();        /* time_of_day_now() of services/clock/ */
+};
+
+class BackgroundSteps final : public StepCounter, private StepListener {
+public:
+    static constexpr uint32_t SAVE_AFTER_STEPS = 10;
+    static constexpr uint32_t SAVE_EVERY_MS = 30 * 1000;        /* the flash and the card wear, and are slow */
+    static constexpr uint32_t TRY_AGAIN_MS = 60 * 1000;
+
+    explicit BackgroundSteps(const StepParts &parts) : parts_(parts) {}
+    BackgroundSteps(const BackgroundSteps &) = delete;
+    BackgroundSteps &operator=(const BackgroundSteps &) = delete;
+
+    void start(bool is_on);
+
+    bool can_count() const override { return parts_.can_count; }
+    bool is_on() const override { return is_on_; }
+    bool switch_on() override;
+    bool switch_off() override;
+    std::optional<uint32_t> today() override;
+    void poll() override;
+    void watch_was_asleep() override { must_read_queue_ = true; }
+    bool save_now() override;
+
+private:
+    void steps_reported(const StepReport &report) override;
+    void read_queue();
+    void count_if_possible();
+    bool save_switch();
+    bool is_worth_saving() const;
+    void save_from_time_to_time();
+
+    const StepParts parts_;
+    StepDays days_;
+    ChipTotal chip_total_;
+    KeptDays saved_;
+    std::optional<ElapsedTime> since_last_save_;
+    std::optional<ElapsedTime> since_refusal_;
+    std::optional<bool> saved_switch_;      /* nothing: not known, as the last writing failed */
+    bool is_on_ = false;
+    bool is_counting_ = false;
+    bool must_read_queue_ = false;
+    bool is_reading_queue_ = false;
+};
