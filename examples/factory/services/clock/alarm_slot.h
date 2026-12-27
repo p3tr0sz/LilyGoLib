@@ -8,7 +8,8 @@
  * is, and so does one up to a day ahead of the first look: the clock may be behind.
  *
  * An alarm that is off has a minute there only if it rings once and rang late, for a minute from before the start. If that
- * clock was ahead, also over more restarts, the minute is still to come, and the alarm comes on again (is_too_early()).
+ * clock was ahead, the minute is still to come when Network Time sets it, also after more restarts, and the alarm comes on
+ * again. Not at a first look: a clock that is behind then would repeat a ring that was right.
  */
 #pragma once
 
@@ -16,7 +17,7 @@
 #include "clock_store.h"
 
 /* What the clock said, and when. */
-struct Look {
+struct ClockLook {
     LocalSecond second;
     uint64_t at_ms;
 
@@ -31,20 +32,20 @@ public:
     AlarmSlot(AlarmStore &store, size_t slot) : store_(store), slot_(slot) {}
 
     std::optional<Alarm> read() const;
-    bool write(const Alarm &alarm, const std::optional<Look> &now);
+    bool write(const Alarm &alarm, const std::optional<ClockLook> &now);
     bool remove() { return store_.save_alarm(slot_, std::nullopt, std::nullopt); }
     bool is_on() const;
 
     void first_look(LocalMinute now);               /* at a time that is not known, too */
     void clock_became_known(LocalMinute now);
-    void clock_went_back(const Look &now, bool was_wrong_since_the_start);
+    void clock_went_back(const ClockLook &now, bool was_wrong_since_the_start);
     void clock_jumped_forward(LocalMinute now);
-    void person_set_the_clock(const Look &now);
+    void person_set_the_clock(const ClockLook &now);
     void save_if_it_matters();
 
     /* A "Once" alarm that rang late and may have to come on again. */
     bool rang_late() const { return late_ring().has_value(); }
-    void come_on_again_if_too_early(const Look &now);
+    void come_on_again_if_too_early(const ClockLook &now);
 
     std::optional<LocalMinute> next_ring_at(LocalMinute now) const;     /* overdue, now or to come */
     /* "Once" only: the last minute that is over by more than MOST_LATE_MIN, if it is not due now. It is over then. */
@@ -64,8 +65,8 @@ private:
 
     std::optional<LocalMinute> late_ring() const;
     std::optional<LocalMinute> settled_by(LocalMinute now) const;
-    bool is_same_ring(const Look &now) const;
-    LocalMinute after_repeated_ring(LocalMinute counts_after, const Look &now) const;
+    bool is_same_ring(const ClockLook &now) const;
+    LocalMinute after_repeated_ring(LocalMinute counts_after, const ClockLook &now) const;
 
     AlarmStore &store_;
     const size_t slot_;

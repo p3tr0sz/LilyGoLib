@@ -140,4 +140,13 @@ TEST(alarm_that_may_not_ring_late_stays_on_when_only_the_last_writing_works)
     watch.restart_after(1000);                              /* now there is room: still within the ten minutes */
     EXPECT_TRUE(watch.rings_within(500));
 }
+
+TEST(alarm_with_a_full_flash_rings_by_a_clock_that_lost_the_time)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, once(0, 3));
+    watch.store.is_writable = false;
+    watch.network_sets({ 2000, 1, 1, 0, 0, 0 });
+    EXPECT_TRUE(watch.rings_within(4 * A_MINUTE));
+}
 #endif /* LIFECYCLE_HOST_TEST */

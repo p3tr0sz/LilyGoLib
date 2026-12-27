@@ -256,4 +256,19 @@ TEST(alarm_that_rang_does_not_ring_again_after_a_clock_that_was_ahead_since_the_
     after_it.network_sets({ 2026, 12, 26, 7, 5, 0 });
     EXPECT_FALSE(after_it.rings_within(20 * A_MINUTE));
 }
+
+/* Set in two steps: what the file says counts for the second one, too. */
+TEST(alarm_missed_during_a_restart_rings_late_when_a_clock_that_was_ahead_is_set_back_twice)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, on_days(EVERY_DAY, 7, 1));
+    watch.stop();
+    watch.rtc.set({ 2026, 12, 26, 9, 0, 0 });
+    watch.start();
+    watch.rings_within(500);
+    watch.network_sets({ 2026, 12, 26, 8, 0, 0 });
+    EXPECT_FALSE(watch.rings_within(500));
+    watch.network_sets({ 2026, 12, 26, 7, 5, 0 });
+    EXPECT_TRUE(watch.rings_within(500));
+}
 #endif /* LIFECYCLE_HOST_TEST */

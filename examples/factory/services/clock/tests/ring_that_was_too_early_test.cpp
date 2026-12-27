@@ -85,6 +85,80 @@ TEST(alarm_that_rang_too_early_comes_on_again_when_the_rtc_lost_its_power_after_
     watch.expect_ring_at_eight();
 }
 
+/* It started with a clock that was behind, so that the ring was too early shows when that is set forward. */
+struct WatchSetForwardToHalfPastSeven : WatchThatRangTooEarly {
+    WatchSetForwardToHalfPastSeven()
+    {
+        stop();
+        rtc.set({ 2026, 12, 26, 6, 0, 0 });
+        start();
+        EXPECT_FALSE(rings_within(A_MINUTE));
+        EXPECT_FALSE(is_on());
+        network_sets(HALF_PAST_SEVEN);
+        EXPECT_FALSE(rings_within(500));
+        EXPECT_TRUE(is_on());
+    }
+};
+
+TEST(alarm_that_rang_too_early_comes_on_again_also_when_the_clock_is_set_forward)
+{
+    WatchSetForwardToHalfPastSeven watch;
+    watch.expect_ring_at_eight();
+
+    WatchSetForwardToHalfPastSeven jumped_over;
+    jumped_over.network_sets({ 2026, 12, 26, 8, 3, 0 });
+    EXPECT_TRUE(jumped_over.rings_within(500));
+
+    WatchSetForwardToHalfPastSeven was_off;
+    was_off.restart_after(35 * A_MINUTE);
+    EXPECT_TRUE(was_off.rings_within(500));
+}
+
+TEST(alarm_comes_on_again_with_one_writing)
+{
+    WatchThatRangTooEarly watch;
+    const int writes = watch.store.writes;
+    watch.network_sets(HALF_PAST_SEVEN);
+    EXPECT_FALSE(watch.rings_within(5 * A_MINUTE));
+    EXPECT_EQ(watch.store.writes, writes + 1);
+}
+
+/* 8:00 is not over a minute before it, but it is within it. */
+TEST(alarm_that_rang_too_early_comes_on_again_only_for_a_minute_that_is_still_to_come)
+{
+    WatchThatRangTooEarly before_it;
+    before_it.network_sets({ 2026, 12, 26, 7, 59, 10 });
+    EXPECT_TRUE(before_it.rings_within(A_MINUTE));
+
+    WatchThatRangTooEarly within_it;
+    within_it.network_sets({ 2026, 12, 26, 8, 0, 10 });
+    within_it.expect_no_ring();
+}
+
+TEST(alarm_that_rang_late_stays_off_when_the_rtc_loses_the_time)
+{
+    WatchThatRangTooEarly watch;
+    watch.network_sets({ 2000, 1, 1, 0, 0, 0 });
+    EXPECT_FALSE(watch.rings_within(A_MINUTE));
+    watch.network_sets({ 2026, 12, 26, 8, 12, 0 });
+    watch.expect_no_ring();
+    EXPECT_FALSE(watch.is_on());
+}
+
+TEST(alarm_that_is_off_with_a_damaged_minute_in_the_file_stays_off)
+{
+    for (const LocalMinute damaged : { INT32_MIN, -1, 1, INT32_MAX }) {
+        WatchWithAClock watch;
+        watch.store.alarms[0] = Alarm{ 8, 0, 0, false };
+        watch.store.minutes[0] = damaged;
+        watch.restart();
+        watch.rings_within(500);
+        watch.network_sets({ 2026, 12, 26, 6, 0, 0 });
+        EXPECT_FALSE(watch.rings_within(3 * AN_HOUR));
+        EXPECT_FALSE(watch.alarms().read(0)->is_on);
+    }
+}
+
 TEST(alarm_that_came_on_again_wakes_the_watch)
 {
     WatchThatRangTooEarly watch;

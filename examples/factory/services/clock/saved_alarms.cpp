@@ -38,13 +38,13 @@ bool SavedAlarms::read_time()
 
 void SavedAlarms::remember_look(LocalSecond second)
 {
-    const Look look = { second, clock_.now_ms() };
+    const ClockLook look = { second, clock_.now_ms() };
     const LocalMinute now = look.minute();
-    const std::optional<Look> last = std::exchange(last_look_, look);
+    const std::optional<ClockLook> last = std::exchange(last_look_, look);
     const bool became_known = is_known(now) && !(last && is_known(last->minute()));
     const bool went_back = last && now < last->minute();
     const bool jumped_forward = last && has_jumped_forward(*last, look);
-    if (last && (became_known || went_back || jumped_forward)) {
+    if (went_back || jumped_forward) {
         for (AlarmSlot &slot : slots_) slot.come_on_again_if_too_early(look);
     }
     if (became_known) {
@@ -59,14 +59,14 @@ void SavedAlarms::remember_look(LocalSecond second)
 }
 
 /* By more than the time that went by: asleep the clock only goes on. */
-bool SavedAlarms::has_jumped_forward(const Look &last, const Look &look)
+bool SavedAlarms::has_jumped_forward(const ClockLook &last, const ClockLook &look)
 {
     constexpr LocalSecond MORE_THAN_A_CORRECTION_S = 2 * 60;
     return look.second - last.second - static_cast<LocalSecond>((look.at_ms - last.at_ms) / 1000) > MORE_THAN_A_CORRECTION_S;
 }
 
 /* To a time before the first look: then it was wrong since the start, and what happened before counts again. */
-void SavedAlarms::clock_went_back(const Look &look)
+void SavedAlarms::clock_went_back(const ClockLook &look)
 {
     const LocalMinute now = look.minute();
     const bool was_wrong_since_the_start = now < known_since_;
@@ -83,7 +83,7 @@ void SavedAlarms::person_set_the_time_of_day()
     const std::optional<LocalSecond> second = time_.read();
     if (!second) return;
     time_.look_again_soon();
-    const Look look = { *second, clock_.now_ms() };
+    const ClockLook look = { *second, clock_.now_ms() };
     if (last_look_ && last_look_->minute() == look.minute()) return;
     last_look_ = look;
     known_since_ = look.minute() - 1;
@@ -113,7 +113,7 @@ void SavedAlarms::find_missed(LocalMinute now)
 
 std::optional<RungAlarm> SavedAlarms::ring(LocalMinute at, LocalMinute now)
 {
-    const AlarmSlot::Due due = is_known(at) && at <= known_since_ ? AlarmSlot::Due::BeforeTheStart : AlarmSlot::Due::InItsMinute;
+    const AlarmSlot::Due due = at <= known_since_ ? AlarmSlot::Due::BeforeTheStart : AlarmSlot::Due::InItsMinute;
     std::optional<RungAlarm> rings;
     for (size_t slot = 0; slot < SLOTS; slot++) {
         if (slots_[slot].next_ring_at(now) == at) {

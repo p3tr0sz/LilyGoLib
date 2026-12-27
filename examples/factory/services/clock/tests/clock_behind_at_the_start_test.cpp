@@ -98,6 +98,7 @@ TEST(alarm_is_missed_in_a_sleep_over_a_minute_in_the_file_that_is_ahead)
         watch.alarms().write(0, once(7, 30));
         starts_at(watch, { 2026, 12, 26, 6, 0, 0 });
         watch.sleep(milliseconds);
+        watch.rtc.run_ahead_by(3000);                       /* no quartz is exact */
         EXPECT_EQ(watch.rings_within(500), milliseconds < 2 * AN_HOUR);
         EXPECT_EQ(missed_at(watch), milliseconds < 2 * AN_HOUR ? -1 : 730);
     }

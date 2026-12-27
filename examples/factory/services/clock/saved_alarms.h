@@ -53,8 +53,8 @@ private:
     bool needs_the_time() const;
     bool read_time();                           /* to last_look_, and follows a clock that was set. false: not known yet */
     void remember_look(LocalSecond second);
-    static bool has_jumped_forward(const Look &last, const Look &look);
-    void clock_went_back(const Look &look);
+    static bool has_jumped_forward(const ClockLook &last, const ClockLook &look);
+    void clock_went_back(const ClockLook &look);
 
     std::optional<LocalMinute> earliest_ring(LocalMinute now) const;
     void find_missed(LocalMinute now);
@@ -65,7 +65,7 @@ private:
     LongClock &clock_;
     SnoozeCountdown &snooze_;
     std::array<AlarmSlot, SLOTS> slots_;
-    std::optional<Look> last_look_;
+    std::optional<ClockLook> last_look_;
     LocalMinute known_since_ = 0;               /* the first look at a known time; what is later comes while the watch runs */
     MissedAlarms missed_;
 };

@@ -18,7 +18,7 @@ bool AlarmSlot::is_on() const
     return alarm && alarm->is_on;
 }
 
-bool AlarmSlot::write(const Alarm &alarm, const std::optional<Look> &now)
+bool AlarmSlot::write(const Alarm &alarm, const std::optional<ClockLook> &now)
 {
     counts_after_ = now ? std::make_optional(now->minute()) : std::nullopt;
     if (now && last_ring_ && now->minute() < last_ring_->minute) last_ring_.reset();
@@ -67,7 +67,7 @@ void AlarmSlot::clock_jumped_forward(LocalMinute now)
     save_if_it_matters();
 }
 
-void AlarmSlot::clock_went_back(const Look &now, bool was_wrong_since_the_start)
+void AlarmSlot::clock_went_back(const ClockLook &now, bool was_wrong_since_the_start)
 {
     LocalMinute counts_after = now.minute() - 1;
     if (was_wrong_since_the_start && still_counts(settled_until_, now.minute())) counts_after = *settled_until_;
@@ -76,7 +76,7 @@ void AlarmSlot::clock_went_back(const Look &now, bool was_wrong_since_the_start)
     if (settled_until_ > counts_after_) settled_until_.reset();     /* that minute comes again */
 }
 
-void AlarmSlot::person_set_the_clock(const Look &now)
+void AlarmSlot::person_set_the_clock(const ClockLook &now)
 {
     counts_after_ = after_repeated_ring(now.minute() - 1, now);
     settled_until_.reset();
@@ -87,10 +87,10 @@ void AlarmSlot::person_set_the_clock(const Look &now)
 std::optional<LocalMinute> AlarmSlot::late_ring() const
 {
     const std::optional<Alarm> alarm = read();
-    return alarm && !alarm->is_on && !alarm->days ? store_.counts_after(slot_) : std::nullopt;
+    return alarm && !alarm->is_on ? store_.counts_after(slot_) : std::nullopt;
 }
 
-void AlarmSlot::come_on_again_if_too_early(const Look &now)
+void AlarmSlot::come_on_again_if_too_early(const ClockLook &now)
 {
     const std::optional<LocalMinute> rang = late_ring();
     if (!rang || !is_known(*rang) || !is_known(now.minute()) || *rang <= now.minute()) return;
@@ -103,13 +103,13 @@ void AlarmSlot::come_on_again_if_too_early(const Look &now)
 }
 
 /* Asked for the moment when the minute of the last ring comes again, or came. */
-bool AlarmSlot::is_same_ring(const Look &now) const
+bool AlarmSlot::is_same_ring(const ClockLook &now) const
 {
     const int64_t since_ms = static_cast<int64_t>(now.at_ms - last_ring_->began_at_ms);
     return since_ms + (LocalSecond(last_ring_->minute) * 60 - now.second) * 1000 < SAME_RING_MS;
 }
 
-LocalMinute AlarmSlot::after_repeated_ring(LocalMinute counts_after, const Look &now) const
+LocalMinute AlarmSlot::after_repeated_ring(LocalMinute counts_after, const ClockLook &now) const
 {
     return last_ring_ && is_same_ring(now) ? std::max(counts_after, last_ring_->minute) : counts_after;
 }
@@ -124,9 +124,11 @@ std::optional<LocalMinute> AlarmSlot::next_ring_at(LocalMinute now) const
 std::optional<LocalMinute> AlarmSlot::take_missed(LocalMinute now)
 {
     const std::optional<Alarm> alarm = read();
-    if (!alarm || !alarm->is_on || alarm->days || !counts_after_) return std::nullopt;
-    const LocalMinute upcoming = *next_ring(*alarm, now - Alarms::MOST_LATE_MIN - 1), last = upcoming - MINUTES_A_DAY;
-    if (upcoming <= now || last <= *counts_after_) return std::nullopt;
+    if (!alarm || alarm->days || !counts_after_) return std::nullopt;
+    const std::optional<LocalMinute> upcoming = next_ring(*alarm, now - Alarms::MOST_LATE_MIN - 1);     /* none: it is off */
+    if (!upcoming || *upcoming <= now) return std::nullopt;
+    const LocalMinute last = *upcoming - MINUTES_A_DAY;
+    if (last <= *counts_after_) return std::nullopt;
     counts_after_ = now;
     return last;
 }
@@ -138,7 +140,8 @@ bool AlarmSlot::begin_ring(LocalMinute at, Due due, uint64_t now_ms)
     const bool is_late = due == Due::BeforeTheStart;
     Alarm rung = alarm;
     rung.is_on = alarm.days != 0;
-    const auto save = [&] { return store_.save_alarm(slot_, rung, rung.is_on || is_late ? std::make_optional(at) : std::nullopt); };
+    const std::optional<LocalMinute> counts_after = rung.is_on || is_late ? std::make_optional(at) : std::nullopt;
+    const auto save = [&] { return store_.save_alarm(slot_, rung, counts_after); };
     if (!alarm.days || is_known(at)) {
         if (!save() && is_late && !save()) {
             store_.save_alarm(slot_, alarm, before);

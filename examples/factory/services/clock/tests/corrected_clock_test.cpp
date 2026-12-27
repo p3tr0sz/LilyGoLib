@@ -143,4 +143,28 @@ TEST(watch_that_sleeps_right_after_the_clock_was_set_back_wakes_for_the_alarm)
     EXPECT_TRUE(watch.rings_within(500));
     EXPECT_EQ(watch.hour_and_minute(), 730);
 }
+
+/* It rang by a clock that was ahead, and that minute is still to come. */
+TEST(alarm_whose_minute_comes_again_rings_late_when_the_clock_then_jumps_over_it)
+{
+    WatchWithAClock watch({ 2026, 12, 26, 7, 29, 50 });
+    watch.alarms().write(0, on_days(0x7F, 7, 30));
+    EXPECT_TRUE(watch.rings_within(A_MINUTE));
+    watch.ringing().stop();
+    watch.rings_within(3 * A_MINUTE);
+    watch.network_sets(SATURDAY_7_00);
+    EXPECT_FALSE(watch.rings_within(500));
+    watch.network_sets({ 2026, 12, 26, 7, 33, 0 });
+    EXPECT_TRUE(watch.rings_within(500));
+}
+
+TEST(alarm_a_person_puts_back_by_seconds_after_its_ring_does_not_repeat_it)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, on_days(0x7F, 7, 1));
+    EXPECT_TRUE(watch.rings_within(A_MINUTE_OR_SO));
+    watch.ringing().stop();
+    watch.person_sets({ 2026, 12, 26, 7, 0, 50 });
+    EXPECT_FALSE(watch.rings_within(5 * A_MINUTE));
+}
 #endif /* LIFECYCLE_HOST_TEST */
