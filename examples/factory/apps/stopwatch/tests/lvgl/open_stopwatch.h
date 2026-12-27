@@ -88,6 +88,7 @@ public:
     ~OpenApp() { close(); }     /* it uses `haptics` */
 
     std::string time() { return words_on(lv_obj_get_child(page(), 0)); }
+    lv_obj_t *hours_from_100() { return lv_obj_get_child(lv_obj_get_child(page(), 0), 0); }
     lv_obj_t *left_button() { return lv_obj_get_child(lv_obj_get_child(page(), 1), 0); }
     lv_obj_t *main_button() { return lv_obj_get_child(lv_obj_get_child(page(), 1), 1); }
     lv_obj_t *lap_card() { return lv_obj_get_child(page(), 2); }

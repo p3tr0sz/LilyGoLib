@@ -5,6 +5,7 @@
  */
 #include "open_stopwatch.h"
 #include "tools/host_test.h"
+#include "ui_kit/theme.h"
 
 using namespace stopwatch;
 
@@ -86,6 +87,7 @@ TEST(stopwatch_time_reads_right_however_long_it_is)
         open.app.run(100);
         EXPECT_EQ(open.app.time(), one.text);
     }
+    EXPECT_TRUE(lv_color_eq(lv_obj_get_style_text_color(open.app.hours_from_100(), LV_PART_MAIN), UI_COLOR_TEXT_SECONDARY));
 }
 
 TEST(stopwatch_reads_the_time_only_while_it_runs)
