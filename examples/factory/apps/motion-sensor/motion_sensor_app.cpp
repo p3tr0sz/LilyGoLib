@@ -2,8 +2,9 @@
  * @file  motion_sensor_app.cpp
  * @brief Shows how the watch is held: a ball that rolls on a dial, and roll, pitch and heading as numbers.
  *
- * domain/ says where the ball is, ui/ has the screen, services/motion/ the values. Boards with a BMA423 are not here: it
- * measures no rotation. They keep their old screen, ui_sensor.cpp, described in shell/old_apps/sensor_apps.cpp.
+ * domain/ says where the ball is, ui/ has the screen, services/motion/ the values. Boards that have only a BMA423 are
+ * not here: it measures no rotation. They keep their old screen, ui_sensor.cpp, described in
+ * shell/old_apps/sensor_apps.cpp.
  */
 #include "core/app/app_code.h"
 #include "services/board/board.h"
@@ -12,7 +13,7 @@
 
 #include <lvgl.h>
 
-#if !FACTORY_HAS_BMA423
+#if FACTORY_HAS_BHI260 || !FACTORY_HAS_BMA423
 
 extern const AppDescription motion_sensor_app;
 

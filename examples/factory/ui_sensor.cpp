@@ -10,7 +10,7 @@
 
 /* Sensor on boards with a BMA423, which measures no rotation: steps, gestures and acceleration. The other boards have
  * apps/motion-sensor/. */
-#if FACTORY_HAS_BMA423 && !defined(EXCLUDE_IMU)
+#if FACTORY_HAS_BMA423 && !FACTORY_HAS_BHI260 && !defined(EXCLUDE_IMU)
 
 typedef struct {
     lv_obj_t *steps;
