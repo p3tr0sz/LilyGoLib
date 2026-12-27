@@ -2734,6 +2734,17 @@ void hw_get_date_time(struct tm &timeinfo)
 #endif
 }
 
+bool hw_rtc_answers()
+{
+#if defined(ARDUINO) && FACTORY_HAS_RTC
+    if (hw_get_device_online() & HW_RTC_ONLINE) {
+        Wire.beginTransmission(0x51);
+        return Wire.endTransmission() == 0;
+    }
+#endif
+    return true;
+}
+
 bool hw_set_date_time(const struct tm &timeinfo)
 {
     struct tm next = timeinfo;

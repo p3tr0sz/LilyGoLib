@@ -593,6 +593,16 @@ void hw_get_date_time(char *param, size_t param_size);
 void hw_get_date_time(struct tm &timeinfo);
 
 /**
+ * @brief Whether the RTC acknowledges its address now.
+ *
+ * hw_get_date_time() does not say when its reading failed: the driver then gives what happened to be in memory, which can
+ * look like a time. Ask this right before when a wrong time would do harm.
+ *
+ * @return false when the chip or the bus does not answer; true on a board without an RTC, where the system clock is read.
+ */
+bool hw_rtc_answers();
+
+/**
  * @brief Set the current device time.
  *
  * On Arduino builds this updates the system clock and writes the RTC when it is present.

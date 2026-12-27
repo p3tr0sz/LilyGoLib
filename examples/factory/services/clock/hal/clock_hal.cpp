@@ -15,9 +15,10 @@ namespace {
 
 class Rtc final : public TimeOfDay {
 public:
-    /* The driver does not say when a reading failed: it gives whatever was there, often a date that does not exist. */
+    /* The driver does not say when a reading failed: it gives whatever was there, the same twice perhaps. */
     std::optional<LocalTime> read() override
     {
+        if (!hw_rtc_answers()) return std::nullopt;
         struct tm now;
         hw_get_date_time(now);
         return LocalTime{ now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec };

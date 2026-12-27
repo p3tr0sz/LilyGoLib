@@ -3,8 +3,8 @@
  * @brief The time of day, with few readings of the RTC: they go over the bus the display and the sensors use too.
  *
  * An RTC that cannot be read, or gives a time that does not exist, is asked again every second; until it answers, time
- * goes on from its last answer. The driver does not say when a reading failed, and what it gives then can look like a
- * time. So one that does not fit the time gone by since the last answer counts only when a second reading agrees.
+ * goes on from its last answer. A reading that fails after the chip answered can still look like a time. So one that does
+ * not fit the time gone by since the last answer counts only when a second reading agrees.
  */
 #pragma once
 

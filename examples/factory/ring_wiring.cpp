@@ -45,10 +45,13 @@ bool notify(const char *title, const char *text)
     return is_told;
 }
 
+/* Never destroyed: when the simulator quits, LVGL takes its objects and timers away before the statics go, and a page that
+ * is open would delete them again. */
 RingPage &ring_page()
 {
-    static RingPage page({ clock_service().ringing, haptics(), watch_shell_wake, ui_toast, notify, ui_create_card_action,
-                           &lv_font_montserrat_32, &font_alibaba_24, &font_alibaba_100, UI_SCREEN_MARGIN });
+    static RingPage &page = *new RingPage({ clock_service().ringing, haptics(), watch_shell_wake, ui_toast, notify,
+                                            ui_create_card_action, &lv_font_montserrat_32, &font_alibaba_24,
+                                            &font_alibaba_100, UI_SCREEN_MARGIN });
     return page;
 }
 
