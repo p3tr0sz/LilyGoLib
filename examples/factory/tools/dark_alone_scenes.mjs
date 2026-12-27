@@ -1,13 +1,14 @@
 // For dark_app_test.mjs: a watch without a desktop, which sleeps on its face. Each wait is longer than a minute.
-import { DIMMEST_LEVEL, FACE_SLOT, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
+import { DIM_CLOCK_LEVEL, DIMMEST_LEVEL, FACE_SLOT, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
 import { looksLike, sleep } from './fresh_watch.mjs';
+
+const ON_ITS_OWN_AFTER_S = 65;
+const CLOCK = 1, DIM_CLOCK = 2;                        // of the lock screen
+const alone = () => sleep((ON_ITS_OWN_AFTER_S + 3) * 1000);
 
 // Without a request for a minute the watch is on its own: the face goes to sleep, or to the page of the lock screen, but
 // an app goes on. Whatever it shows then, the desktop can switch it off, and a touch brings it back as bright as it was.
 async function watchOnItsOwn(onWatchThatHas) {
-  const ON_ITS_OWN_AFTER_S = 65, CLOCK = 1, DIM_CLOCK = 2;
-  const alone = () => sleep((ON_ITS_OWN_AFTER_S + 3) * 1000);
-
   await onWatchThatHas({ screen_timeout_s: TIMEOUT_S }, async (dark, watch) => {
     await dark.expectDark('face, a desktop is there');
     await alone();
@@ -26,7 +27,7 @@ async function watchOnItsOwn(onWatchThatHas) {
     await dark.expectFadedIn('a touch over the app');
     await dark.expectStopwatchRuns('a touch over the app');
   });
-  for (const [name, mode, level] of [['clock', CLOCK, SAVED_LEVEL], ['dim clock', DIM_CLOCK, DIMMEST_LEVEL]]) {
+  for (const [name, mode, level] of [['clock', CLOCK, SAVED_LEVEL], ['dim clock', DIM_CLOCK, DIM_CLOCK_LEVEL]]) {
     await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: mode }, async (dark, watch) => {
       await watch.wake();
       const face = await watch.picture(`face before the ${name}`);
@@ -48,4 +49,19 @@ async function watchOnItsOwn(onWatchThatHas) {
   });
 }
 
-export const ALONE_SCENES = { watchOnItsOwn };
+// The dim clock is dimmer than any display that is lit. Whatever ends it lights at a level that can be read.
+async function dimClockAtZero(onWatchThatHas) {
+  await onWatchThatHas({ brightness: 0, screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: DIM_CLOCK }, async (dark, watch) => {
+    await watch.wake();
+    for (const [name, end] of [['a touch', () => watch.tap(250, 200)], ['the wake button', () => watch.wake()],
+      ['a level of 0', () => watch.call('POST', '/api/display', { brightness: 0 })]]) {
+      await alone();
+      await dark.expectLit(`the dim clock before ${name}`, DIM_CLOCK_LEVEL);
+      await end();
+      await sleep(300);
+      await dark.expectLit(`the dim clock ends with ${name}`, DIMMEST_LEVEL);
+    }
+  });
+}
+
+export const ALONE_SCENES = { watchOnItsOwn, dimClockAtZero };
