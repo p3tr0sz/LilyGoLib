@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <algorithm>
 #include <mutex>
 #include <atomic>
 #include <condition_variable>
@@ -31,6 +32,7 @@
 #define MAX_S           600
 #define WAV_HEADER      44
 #define EVENT_MS        250
+#define LATE_MS         5000     /* the sound may lose a moment while the watch is busy */
 
 /* These hold no microphone, but nothing is recorded while they play. */
 static const char *const PLAYERS[] = { "player", "net-radio", NULL };
@@ -163,15 +165,15 @@ static int peak_level(const int16_t *s, int n)
     return peak * 100 / 32768;
 }
 
-/* Record into an open file until the microphone is called back, the card is full or the time is up. false on a
- * read or write error. */
+/* Record into an open file until the microphone is called back, the card is full or the time is up, also when the
+ * microphone delivers nothing. false on a read or write error. */
 static bool record_into(FILE *f, uint32_t max_samples)
 {
     int16_t buf[320];
-    uint32_t last_event = tools_now_ms();
-    while (s_rec.samples < max_samples) {
-        size_t want = sizeof(buf) / sizeof(buf[0]);
-        if (max_samples - s_rec.samples < want) want = max_samples - s_rec.samples;
+    const uint32_t start = tools_now_ms(), longest_ms = max_samples / SAMPLES_PER_MS + LATE_MS;
+    uint32_t last_event = start;
+    while (s_rec.samples < max_samples && tools_now_ms() - start < longest_ms) {
+        const size_t want = std::min<size_t>(sizeof(buf) / sizeof(buf[0]), max_samples - s_rec.samples);
         int n;
         {
             RecallablePart::Use use(s_microphone);
@@ -179,10 +181,7 @@ static bool record_into(FILE *f, uint32_t max_samples)
             n = web_hw_mic_read(buf, want);
         }
         if (n < 0) return false;
-        if (n == 0) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(5));
-            continue;
-        }
+        if (n == 0) std::this_thread::sleep_for(std::chrono::milliseconds(5));
         s_rec.level = peak_level(buf, n);
         web_plat_io_lock();
         size_t written = fwrite(buf, 2, (size_t)n, f);

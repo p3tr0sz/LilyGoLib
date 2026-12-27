@@ -238,6 +238,35 @@ async function givesPowerOut() {
   });
 }
 
+// Whoever writes keeps the watch on, and not a moment longer. A copy is slow on a slow card.
+async function whoKeepsItOn() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    const isHeld = ({ may_go_off: isFree }) => !isFree, isFree = ({ may_go_off: free }) => free;
+    checks.check('nobody writes: it may go off', isFree(await low.state()), 'it may not');
+
+    await watch.call('POST', '/api/files/mkdir', { path: '/sd/copied' });
+    await watch.call('POST', '/api/_dev/parts', { card_ms: 700 });
+    const copy = watch.call('POST', '/api/files/copy', { from: '/sd/web/index.html', to: '/sd/copied/index.html' });
+    await low.expect('a copy keeps it on', isHeld);
+    await copy;
+    await watch.call('POST', '/api/_dev/parts', { card_ms: 0 });
+    await low.expect('...until it is done', isFree);
+
+    await watch.call('POST', '/api/_dev/link', { rx: { name: 'a.bin', size: 1 }, slow: true });
+    await low.expect('a file from another watch keeps it on', isHeld);
+    await low.expect('...until it is there', isFree);
+
+    await watch.call('POST', '/api/_dev/parts', { mic_silent_ms: 10000 });
+    await watch.call('POST', '/api/recorder/start', { path: '/sd/silent.wav', max_s: 1 });
+    await low.expect('a recording keeps it on', isHeld);
+    const start = Date.now();
+    await low.expect('...until its time is up', isFree);
+    const seconds = (Date.now() - start) / 1000;
+    checks.check('...also when the microphone delivers nothing', seconds < 8, `after ${seconds} s`);
+  });
+}
+
 // The dim clock is there after a minute without a request. A finger rests on it when a page comes over it, and is lifted while
 // that is there: what is below must be the face then.
 const DIM_CLOCK = 2, DIM_AFTER_S = 65, REST_MS = 6000;
@@ -303,7 +332,7 @@ async function anAlarmGoesFirst() {
   });
 }
 
-const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, givesPowerOut, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, whoKeepsItOn, givesPowerOut, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;
   console.log(name);

@@ -17,6 +17,7 @@ static const struct {
     { "card_ms", web_plat_sim_slow_card },
     { "player_stop_ms", web_hw_sim_player_stop_ms },
     { "lora_send_ms", web_hw_sim_send_ms },
+    { "mic_silent_ms", web_hw_sim_mic_silent_ms },
 };
 
 static void set_delays(web_req_t *r)
@@ -27,7 +28,7 @@ static void set_delays(web_req_t *r)
     for (const auto &delay : DELAYS) {
         if (!web_json_has(body, delay.key)) continue;
         if (!web_json_get_num(body, delay.key, &ms) || ms < 0 || ms > SLOWEST_MS) {
-            web_resp_error(r, 400, "bad_request", "card_ms, player_stop_ms, lora_send_ms: 0-10000");
+            web_resp_error(r, 400, "bad_request", "card_ms, player_stop_ms, lora_send_ms, mic_silent_ms: 0-10000");
             return;
         }
         delay.set((int)ms);
