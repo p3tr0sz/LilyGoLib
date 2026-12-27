@@ -1,11 +1,10 @@
 #include "level_page.h"
 
-#include <utility>
-
 bool LevelPage::open(lv_obj_t *from, const char *title, const LevelScale &scale, int32_t value)
 {
     return page_.open(from, title, [&](lv_obj_t *content) {
-        controls_ = LevelControls::build(content, scale, value, listener_);
+        if (controls_) controls_->forget();         /* a page before it in an app that closes: nobody calls left() */
+        LevelControls::build(content, scale, value, listener_, controls_);
     });
 }
 
@@ -17,5 +16,5 @@ void LevelPage::show(int32_t value)
 /* Last: the listener may destroy this. */
 void LevelPage::left()
 {
-    if (LevelControls *const controls = std::exchange(controls_, nullptr)) controls->leave();
+    if (controls_) controls_->leave();
 }

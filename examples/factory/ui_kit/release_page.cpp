@@ -59,4 +59,5 @@ void ui_release_app_page(lv_obj_t *content)
         empty_group(lv_obj_get_group(widget));
     }
     let_go_of_fingers();
+    lv_obj_send_event(lv_obj_get_parent(content), ui_app_closing_event(), nullptr);
 }

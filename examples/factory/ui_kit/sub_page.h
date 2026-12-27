@@ -33,7 +33,9 @@
  *     SubPage list_{ [this] { ... } };
  *     SubPage item_{ [this] { ... } };        // opens over list_, so it is destroyed first
  * The other way round, list_ goes first, and calls the `left` of item_ in an object that is half gone. The compiler does
- * not see that; the simulator writes a line to the log when it happens. Only when the whole app closes it does no harm.
+ * not see that; the simulator writes a line to the log when it happens. Only when the whole app closes it does no harm,
+ * as nobody hears `left` then. So an object that keeps a pointer to a widget of its page forgets it at LV_EVENT_DELETE,
+ * not only in `left`.
  *
  * An encoder reaches rows made on a page below until this one closes, and could tap them: build them after that, or draw
  * the list again then.
