@@ -4049,6 +4049,22 @@ bool hw_apply_mic_input_source()
     return apply_mic_input_source(mic_input_source);
 }
 
+#ifndef ARDUINO
+static uint16_t s_sim_battery_mv = 4178, s_sim_usb_mv = 4998;
+static uint32_t s_sim_shutdowns = 0;
+
+void hw_sim_set_battery(uint16_t battery_mv, uint16_t usb_mv)
+{
+    s_sim_battery_mv = battery_mv;
+    s_sim_usb_mv = usb_mv;
+}
+
+uint32_t hw_sim_shutdowns(void)
+{
+    return s_sim_shutdowns;
+}
+#endif
+
 void hw_shutdown()
 {
 #ifdef ARDUINO
@@ -4058,6 +4074,8 @@ void hw_shutdown()
     }
     instance.decrementBrightness(0, 5, false);
     instance.shutdown();
+#else
+    s_sim_shutdowns++;
 #endif
 }
 
@@ -4353,15 +4371,15 @@ void hw_get_power_monitor_snapshot(power_monitor_snapshot_t &snapshot)
     copy_cstr(snapshot.gauge_name, sizeof(snapshot.gauge_name), "Simulator");
     snapshot.fuel_gauge_present = true;
     snapshot.vbus_present_valid = true;
-    snapshot.vbus_present = true;
+    snapshot.vbus_present = s_sim_usb_mv > 0;
     snapshot.battery_present_valid = true;
-    snapshot.battery_present = true;
-    snapshot.charging = true;
-    copy_cstr(snapshot.charge_state, sizeof(snapshot.charge_state), "Fast charging");
+    snapshot.battery_present = s_sim_battery_mv > 0;
+    snapshot.charging = snapshot.vbus_present;
+    copy_cstr(snapshot.charge_state, sizeof(snapshot.charge_state), snapshot.charging ? "Fast charging" : "Not charging");
     copy_cstr(snapshot.ntc_state, sizeof(snapshot.ntc_state), "Normal");
     power_metric_set(snapshot.battery_percent, 30 + rand() % (100 - 30 + 1), POWER_MONITOR_SRC_ESTIMATED);
-    power_metric_set(snapshot.battery_mv, 4178, POWER_MONITOR_SRC_ESTIMATED);
-    power_metric_set(snapshot.vbus_mv, 4998, POWER_MONITOR_SRC_ESTIMATED);
+    power_metric_set(snapshot.battery_mv, s_sim_battery_mv, POWER_MONITOR_SRC_ESTIMATED);
+    power_metric_set(snapshot.vbus_mv, s_sim_usb_mv, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.sys_mv, 4100, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.temperature_c, 32.0f, POWER_MONITOR_SRC_ESTIMATED);
 #endif

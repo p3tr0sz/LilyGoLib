@@ -2275,6 +2275,9 @@ void hw_set_button_callback(ButtonEventCallback callback);
 #ifndef ARDUINO
 /* What the button of a watch does, for tests. */
 void hw_sim_press_button(ButtonEvent_t event);
+/* What the battery and USB read from now on; 0: no battery, no USB. UI thread. */
+void hw_sim_set_battery(uint16_t battery_mv, uint16_t usb_mv);
+uint32_t hw_sim_shutdowns(void);        /* how often the power would have gone */
 #endif
 
 /**

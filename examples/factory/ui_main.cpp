@@ -10,6 +10,7 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "dark_display_wiring.h"
+#include "low_battery_wiring.h"
 #include "services/display/display.h"
 #include "core/lifecycle/open_app_lease.h"
 #include "core/lifecycle/ram_watch.h"
@@ -25,8 +26,6 @@
 #include "ui_kit/key_holder.h"
 #include <thread>
 #include <math.h>
-
-LV_IMG_DECLARE(img_batter_low);
 
 LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_60);
@@ -308,19 +307,6 @@ static const char *power_menu_primary_label(bool compact)
     }
 }
 
-static const char *power_menu_transition_text()
-{
-    switch (hw_get_power_off_mode()) {
-    case HW_POWER_OFF_SHIP_MODE:
-        return "Entering ship mode...";
-    case HW_POWER_OFF_DEEP_SLEEP:
-        return "Entering deep sleep...";
-    case HW_POWER_OFF_SHUTDOWN:
-    default:
-        return "Powering off...";
-    }
-}
-
 static lv_color_t power_menu_primary_color()
 {
     switch (hw_get_power_off_mode()) {
@@ -350,9 +336,8 @@ static void power_menu_action_cb(lv_event_t *e)
             ui_msg_pop_up("Ship mode unavailable", "Disconnect USB-C, then try again.");
             return;
         }
-        power_action_screen(power_menu_transition_text());
-        lv_delay_ms(hw_get_power_off_mode() == HW_POWER_OFF_SHUTDOWN ? 1000 : 600);
-        hw_shutdown();
+        power_menu_close();
+        ui_switch_off();
         return;
     }
 
@@ -1571,26 +1556,49 @@ void lock_clock_hide(void)
 }
 #endif
 
-
-/* ── Battery low handler ── */
-static void hw_device_poll(lv_timer_t *t)
-{
-    monitor_params_t params;
-    hw_get_monitor_params(params);
-    if (params.battery_voltage < 3300 && params.usb_voltage == 0) {
-        LILYGO_LOG_PRINTF("Low battery voltage: %lu mV USB Voltage: %lu mV\n", params.battery_voltage, params.usb_voltage);
-        char text[48];
-        snprintf(text, sizeof(text), "Battery Low!\n%s", power_menu_transition_text());
-        ui_show_last_screen(text, img_batter_low);
-        lv_delay_ms(3000);
-        hw_shutdown();
-    }
-}
-
 /* (swipe detection handled by swipe zone in setupClock) */
 
 /* ── Custom clock display timeout (independent of LVGL activity) ── */
 static uint32_t clock_display_off_tick = 0;
+
+/* Back to where the person was, with the display on. */
+void leave_clock_page(void)
+{
+    if (lv_obj_has_flag(clock_page, LV_OBJ_FLAG_HIDDEN)) return;
+    hw_set_cpu_freq(240);
+
+#ifdef ENABLE_LOCKSCREEN_PARTICLES
+    if (particle_timer) {
+        lv_timer_del(particle_timer);
+        particle_timer = NULL;
+    }
+    if (particle_count > 0) {
+        for (int i = 0; i < particle_count; i++) {
+            if (particles[i].obj) {
+                lv_obj_delete(particles[i].obj);
+                particles[i].obj = NULL;
+            }
+        }
+        if (particle_has_imu) {
+            hw_unregister_imu_process();
+        }
+        particle_count = 0;
+    }
+#endif
+
+    lv_obj_add_flag(clock_page, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_y(clock_page, 0);
+    lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_pause(clock_timer);
+    hw_set_kb_backlight(keyboard_level);
+    /* Restore hardware feedback */
+    hw_enable_feedback();
+    if (!hw_get_disp_is_on()) {
+        hw_inc_brightness(brightness_level);
+    }
+    /* Reset inactivity timer so lock screen doesn't re-appear immediately */
+    lv_display_trigger_activity(NULL);
+}
 
 /* ── Sleep/wake poll timer ── */
 static void ui_poll_timer_callback(lv_timer_t *t)
@@ -1615,39 +1623,7 @@ static void ui_poll_timer_callback(lv_timer_t *t)
         if (clock_swipe_wake) {
             clock_swipe_wake = false;
 
-            hw_set_cpu_freq(240);
-
-#ifdef ENABLE_LOCKSCREEN_PARTICLES
-            if (particle_timer) {
-                lv_timer_del(particle_timer);
-                particle_timer = NULL;
-            }
-            if (particle_count > 0) {
-                for (int i = 0; i < particle_count; i++) {
-                    if (particles[i].obj) {
-                        lv_obj_delete(particles[i].obj);
-                        particles[i].obj = NULL;
-                    }
-                }
-                if (particle_has_imu) {
-                    hw_unregister_imu_process();
-                }
-                particle_count = 0;
-            }
-#endif
-
-            lv_obj_add_flag(clock_page, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_y(clock_page, 0);
-            lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
-            lv_timer_pause(clock_timer);
-            hw_set_kb_backlight(keyboard_level);
-            /* Restore hardware feedback */
-            hw_enable_feedback();
-            if (!hw_get_disp_is_on()) {
-                hw_inc_brightness(brightness_level);
-            }
-            /* Reset inactivity timer so lock screen doesn't re-appear immediately */
-            lv_display_trigger_activity(NULL);
+            leave_clock_page();
             return;
         }
 
@@ -1936,6 +1912,7 @@ void setupGui()
     /* ── Sleep/wake timer — 200ms for responsive button wake ── */
     disp_timer = lv_timer_create(ui_poll_timer_callback, 200, NULL);
     power_menu_timer = lv_timer_create(power_menu_timer_cb, 200, NULL);
+    low_battery_start();
 
     lv_display_trigger_activity(NULL);
 #if FACTORY_WATCH_UI && !defined(ARDUINO)

@@ -238,7 +238,12 @@ full runs. See the `web-testing-gotchas` memory.
   is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
   power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the
-  simulator (libgmalloc). A deep sleep that fails leads back to Power. **Not tested:** the low-battery screen, which nothing calls.
+  simulator (libgmalloc). A deep sleep that fails leads back to Power.
+- **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
+  (`run_checks.sh`); the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>
+  <port>` (about four minutes, as it waits for an alarm) sets the battery with `POST /api/_dev/battery`, with short times, on the
+  simulator of the watch. **Only the watch:** what the power chip really reads and that it goes off. **Not tested:** the page on the
+  other boards beyond its size, and the firmware upload and the desktop's own update as reasons to wait (the file and the recording are).
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.

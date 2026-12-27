@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+// An almost empty battery, with a short countdown: the page over everything, what makes it go again, "Not now", what must wait
+// (a file being written, a recording, an alarm), and that the watch switches off at the end but never by a reading that cannot be right.
+//
+//   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures>]
+// Not in run_checks.sh: needs a simulator.
+import { request } from 'node:http';
+import { Checks, looksLike, sleep } from './fresh_watch.mjs';
+import { onFreshWatch, onWatchThatHas } from './dark_watch.mjs';
+
+const [program, port, pictures = null] = process.argv.slice(2);
+const SIM = { program, port, pictures };
+const checks = new Checks();
+const onWatch = onFreshWatch(SIM, checks), onWatchWith = onWatchThatHas(SIM, checks);
+
+const LOW = 3200, GOOD = 3500, NOT_RIGHT = 1200;
+const TIMES = { read_every_ms: 200, countdown_ms: 6000, put_off_ms: 5000 };
+const LONGER_THAN_ALL_MS = 9000;
+const WITHIN_MS = 12000;                                // on a busy computer; it goes on as soon as it has changed
+const ALERT = '[haptics] effect 15\n';
+const LAST_SCREEN_MS = 1500;
+const LONG_TIMEOUT_S = 60;                              // the last screen stays lit here, where the power never goes
+
+// The lower slots of the face: the battery is in an upper one, and the time in the middle.
+const lowerSlots = (picture) => picture.subarray(Math.floor(picture.length * 0.7));
+
+class LowWatch {
+  constructor(watch) { this.watch = watch; }
+
+  // {shown, seconds_left, shutdowns}
+  state = async () => (await this.watch.call('GET', '/api/_dev/battery')).json();
+  battery = (mv, usb_mv = 0) => this.watch.call('POST', '/api/_dev/battery', { mv, usb_mv });
+  begin = (mv, usb_mv = 0, times = {}) => this.watch.call('POST', '/api/_dev/battery', { mv, usb_mv, ...TIMES, ...times });
+  alerts = () => this.watch.printed().split(ALERT).length - 1;
+
+  async until(what) {
+    for (const end = Date.now() + WITHIN_MS; Date.now() < end; await sleep(50)) if (what(await this.state())) return true;
+    return false;
+  }
+
+  async expect(name, what) {
+    const is = await this.until(what);
+    checks.check(name, is, JSON.stringify(await this.state()));
+  }
+  expectWarning = (when) => this.expect(`${when}: the page is there`, ({ shown }) => shown);
+  expectNoWarning = (when) => this.expect(`${when}: the page is gone`, ({ shown }) => !shown);
+
+  async expectStays(name, ms, what) {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) {
+      const state = await this.state();
+      if (!what(state)) return checks.check(name, false, JSON.stringify(state));
+    }
+    return checks.check(name, true);
+  }
+
+  // The button is as wide as the page and lies at its lower edge.
+  async notNow() {
+    const { width, height } = await this.size();
+    await this.watch.tap(width / 2, height * 0.87);
+  }
+
+  async size() {
+    const { headers } = await this.watch.call('GET', '/api/screen?format=rgb565');
+    return { width: +headers.get('x-width'), height: +headers.get('x-height') };
+  }
+}
+
+async function warnsAndSwitchesOff() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await dark.settings({ screen_timeout_s: LONG_TIMEOUT_S });
+    const face = await watch.picture('face');
+    const alertsBefore = low.alerts();
+    await low.begin(LOW);
+    await low.expectWarning('low without USB');
+    const page = await watch.picture('warning');
+    checks.check('the page covers the face', !looksLike(page, face), 'the screen is as before');
+    const { seconds_left: before } = await low.state();
+    await low.expect('it counts down', ({ seconds_left: left }) => left < before);
+    checks.check('it has vibrated once', low.alerts() - alertsBefore === 1, `${low.alerts() - alertsBefore} times`);
+    await low.expect('then the watch switches off, once', ({ shutdowns }) => shutdowns === 1);
+    await sleep(LAST_SCREEN_MS);
+    const last = await watch.picture('last screen');
+    checks.check('the last screen is there', !looksLike(last, page) && !looksLike(last, face), 'the page or the face is');
+    checks.check('...and can be seen', !(await dark.isBlack('last screen')), 'it is black');
+    checks.check('...and the page is not', !(await low.state()).shown, 'it is');
+    watch.mustRun();
+  });
+}
+
+async function goesByItself() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    for (const [when, mv, usb] of [['USB comes', LOW, 5000], ['the voltage is good again', GOOD, 0],
+      ['the gauge does not answer', 0, 0], ['the voltage cannot be right', NOT_RIGHT, 0]]) {
+      await low.begin(LOW);
+      await low.expectWarning(`before ${when}`);
+      await low.battery(mv, usb);
+      await low.expectNoWarning(when);
+      await low.expectStays(`${when}: nothing more happens`, LONGER_THAN_ALL_MS, ({ shown, shutdowns }) => !shown && shutdowns === 0);
+    }
+  });
+}
+
+async function putOff() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    const face = await watch.picture('face before');
+    await low.begin(LOW, 0, { put_off_ms: 4000, countdown_ms: 30000 });
+    await low.expectWarning('before "Not now"');
+    await low.notNow();
+    await low.expectNoWarning('"Not now"');
+    const start = Date.now();
+    checks.check('"Not now": the face is there again', looksLike(lowerSlots(await watch.picture('after not now')), lowerSlots(face)), 'another screen');
+    await low.expectWarning('later, still low');
+    const waited = Date.now() - start;
+    checks.check('...but not before its time', waited > 3000, `after ${waited} ms`);
+    checks.check('nothing was switched off', (await low.state()).shutdowns === 0, 'it was');
+  });
+}
+
+async function neverByAWrongReading() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    for (const [name, mv, usb] of [['no battery', 0, 0], ['a voltage that cannot be right', NOT_RIGHT, 0], ['low, but with USB', LOW, 5000]]) {
+      await low.begin(mv, usb);
+      await low.expectStays(`${name}: no warning, no end`, LONGER_THAN_ALL_MS, ({ shown, shutdowns }) => !shown && shutdowns === 0);
+    }
+  });
+}
+
+async function lightsADarkApp() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await dark.open('Stopwatch');
+    await dark.expectDark('the app');
+    await low.begin(LOW, 0, { countdown_ms: 60000 });
+    await low.expectWarning('over the dark app');
+    await dark.expectLitAtOnce('over the dark app');
+    await dark.expectStaysLit('as long as the page is there');
+    await low.notNow();
+    await low.expectNoWarning('"Not now" over the app');
+    await dark.expectApp('"Not now" over the app', 'Stopwatch');
+  });
+}
+
+async function liesOverAMessage() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await low.begin(LOW, 0, { countdown_ms: 60000, put_off_ms: 60000 });
+    await low.expectWarning('before the message');
+    const page = await watch.picture('before the message');
+    await dark.notify('Hello');
+    await dark.expectMessage('while the page is there', 5);
+    await sleep(600);
+    const isBlackNow = looksLike((await watch.picture('with a message below')).subarray(0, 20000), page.subarray(0, 20000));
+    checks.check('the page lies over the message', isBlackNow, 'something else is there');
+    await low.notNow();
+    await low.expectNoWarning('"Not now" over the message');
+    checks.check('the message is still open', (await watch.resources()).message_open, 'it is gone');
+  });
+}
+
+// Sends half of a file, and the rest when it is told to.
+function slowUpload(watch, cookie) {
+  const half = Buffer.alloc(1000, 'a');
+  const upload = request(`${watch.base}/api/files/content?path=/sd/slow.txt`, { method: 'PUT', headers: { cookie, 'content-length': 2000 } });
+  const answered = new Promise((done, failed) => {
+    upload.on('response', (answer) => { answer.resume(); done(answer.statusCode); });
+    upload.on('error', failed);
+  });
+  upload.write(half);
+  return { finish: () => { upload.end(half); return answered; } };
+}
+
+async function waitsForAFile() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    const upload = slowUpload(watch, watch.cookie());
+    await sleep(300);
+    await low.begin(LOW, 0, { countdown_ms: 2000 });
+    await low.expectWarning('while a file is written');
+    await watch.picture('waits for a file');
+    await low.expectStays('...and it waits', 5000, ({ shown, seconds_left: left, shutdowns }) => shown && left === 2 && shutdowns === 0);
+    const status = await upload.finish();
+    checks.check('the file is written', status === 200, status);
+    await low.expect('then the watch switches off', ({ shutdowns }) => shutdowns === 1);
+  });
+}
+
+// It ends by itself. Until then its file has no name yet, and no length in its header.
+async function waitsForARecording() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await watch.call('POST', '/api/recorder/start', { path: '/sd/low.wav', max_s: 10 });
+    await low.begin(LOW, 0, { countdown_ms: 2000 });
+    await low.expectWarning('while the desktop records');
+    await low.expectStays('...and it waits', 4000, ({ shown, seconds_left: left, shutdowns }) => shown && left === 2 && shutdowns === 0);
+    await low.expect('then the watch switches off', ({ shutdowns }) => shutdowns === 1);
+    const wav = Buffer.from(await (await watch.call('GET', '/api/files/content?path=/sd/low.wav')).arrayBuffer());
+    checks.check('the recording is whole', wav.length > 44 && wav.readUInt32LE(40) === wav.length - 44, `${wav.length} bytes`);
+  });
+}
+
+// An alarm in the next minute, or the one after when that is too close.
+async function anAlarmGoesFirst() {
+  const due = new Date(Date.now() + 80_000);
+  await onWatchWith({ alarms: [{ flags: 3, hour: due.getHours(), minute: due.getMinutes(), days: 0 }] }, async (dark, watch) => {
+    const low = new LowWatch(watch);
+    while (Date.now() < due.setSeconds(0, 0) - 5000) await sleep(200);
+    await low.begin(LOW, 0, { countdown_ms: 15000 });
+    await low.expectWarning('before the alarm');
+    for (const end = Date.now() + WITHIN_MS; low.alerts() < 2 && Date.now() < end;) await sleep(100);
+    checks.check('the alarm rings', low.alerts() >= 2, 'only the page has vibrated');
+    await sleep(500);
+    const { seconds_left: left } = await low.state();
+    await watch.picture('alarm over the warning');
+    await low.expectStays('while the alarm rings the countdown stands', 4000, ({ seconds_left: now, shutdowns }) => now === left && shutdowns === 0);
+  });
+}
+
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, anAlarmGoesFirst };
+for (const [name, scene] of Object.entries(SCENES)) {
+  console.log(name);
+  await scene();
+}
+checks.exit();
