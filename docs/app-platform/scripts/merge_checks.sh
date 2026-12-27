@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # merge_checks.sh <name> [env...]: all checks of the merged branch in main/, results in main/checks/<name>/.
-# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8188.
+# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8192.
 set -uo pipefail
 B=/Users/piotrbartkiewicz/Development/app-platform-build
 NAME="$1"; shift; ENVS=("${@:-twatch_ultra}")
@@ -24,9 +24,14 @@ for e in emulator_twatchs3 emulator_lora_pager; do step "build_$e" "$B/build.sh"
 sim api 8180 && step api_simulator node "$T/web_api_test.mjs" --url http://localhost:8180 --dev-pin
 [ -f "$T/app_order_restart_test.mjs" ] && step order_restart node "$T/app_order_restart_test.mjs" "$PROGRAM" 8184
 step hold_rows node "$T/hold_rows_test.mjs" "$PROGRAM" 8181
+[ -f "$T/last_screen_test.mjs" ] && step last_screen node "$T/last_screen_test.mjs" "$PROGRAM" 8192
 step app_list_drag node "$T/app_list_drag_test.mjs" "$PROGRAM" 8182
 [ -f "$T/lvgl_memory_test.mjs" ] && step lvgl_memory node "$T/lvgl_memory_test.mjs" "$PROGRAM" 8187
 [ -f "$T/app_leaks_test.mjs" ] && step app_leaks node "$T/app_leaks_test.mjs" "$PROGRAM" 8188
+[ -f "$T/missed_alarm_restart_test.mjs" ] && step missed_alarm_restart node "$T/missed_alarm_restart_test.mjs" "$PROGRAM" 8189
+[ -f "$T/alarm_file_and_notice_test.mjs" ] && step alarm_file_and_notice node "$T/alarm_file_and_notice_test.mjs" "$PROGRAM" 8190
+# About 25 minutes, so beside the rest; its result is waited for at the end.
+[ -f "$T/dark_app_test.mjs" ] && { step dark_app node "$T/dark_app_test.mjs" "$PROGRAM" 8191 & DARK=$!; }
 mkdir -p "$OUT/run-mock"; (cd "$T" && exec node web_mock_device.mjs --dev --port 8185 --root "$OUT/run-mock" > "$OUT/mock.log" 2>&1) & PIDS+=($!); sleep 2
 step api_mock node "$T/web_api_test.mjs" --url http://localhost:8185 --dev-pin
 step ui_mock node "$T/web_ui_test.mjs" --url http://localhost:8185
@@ -34,4 +39,5 @@ sim ui 8183 && step ui_simulator node "$T/web_ui_test.mjs" --url http://localhos
 step take_shots "$B/shots.sh" "$PROGRAM" 8186 "$OUT/screens"
 step compare_shots node "$T/app_screenshots.mjs" compare "$B/baseline/screens" "$OUT/screens"
 for e in "${ENVS[@]}"; do step "build_$e" "$B/build.sh" main "$e"; done
+[ -n "${DARK:-}" ] && wait "$DARK"
 echo "$(date +%H:%M:%S) end" | tee -a "$OUT/summary.txt"
