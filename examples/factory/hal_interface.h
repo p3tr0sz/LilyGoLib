@@ -1296,12 +1296,6 @@ typedef enum {
 } hw_haptic_t;
 void hw_haptic(hw_haptic_t kind);
 
-/** Get the persisted DRV2605 ROM waveform effect (1-117). */
-uint8_t hw_get_haptic_effect();
-
-/** Set and persist the DRV2605 ROM waveform effect (1-117). */
-bool hw_set_haptic_effect(uint8_t effect);
-
 /* For services/haptics/hal/ only: they write settings.json and change nothing else. false: not written. */
 bool hw_save_haptic_effect(uint8_t effect);
 bool hw_save_watch_haptics(bool on);

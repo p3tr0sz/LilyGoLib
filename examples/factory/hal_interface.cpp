@@ -4879,16 +4879,6 @@ void hw_haptic(hw_haptic_t kind)
     haptics().play(static_cast<Haptic>(kind));
 }
 
-uint8_t hw_get_haptic_effect()
-{
-    return haptics().tap_effect();
-}
-
-bool hw_set_haptic_effect(uint8_t effect)
-{
-    return haptics().choose_tap_effect(effect);
-}
-
 bool hw_save_haptic_effect(uint8_t effect)
 {
     app_settings.haptic_effect = effect;
