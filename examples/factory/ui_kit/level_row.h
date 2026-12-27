@@ -17,10 +17,13 @@ public:
     LevelRow(const LevelRow &) = delete;
     LevelRow &operator=(const LevelRow &) = delete;
 
-    /* Below the rows of `card`; returns the row. Built again, the last row does nothing any more and its page closes, with
-     * a `let_go` when a value is still on the move. icon: an LV_SYMBOL_...,
+    /* Below the rows of `card`; returns the row. Built again, the last row does nothing any more, but a page that is
+     * open stays as it was opened, with its old scale: who changes the scale calls close() first. icon: an LV_SYMBOL_...,
      * or nullptr. Throws std::bad_alloc. */
     lv_obj_t *build(lv_obj_t *card, const char *icon, const char *title, const LevelScale &scale, int32_t value);
+
+    /* The page, not the row. As SubPage::close(). A value on the move is let go, which may destroy this. */
+    void close() { page_.close(); }
 
     /* In the row and on the open page; see LevelPage::show(). */
     void show(int32_t value);
