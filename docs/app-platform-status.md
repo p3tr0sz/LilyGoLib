@@ -96,6 +96,11 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   ring within two minutes when the clock is put right by a little.
 - `unit/ui-parts` (bc2e9ce), first half of B2: sub-pages that tell their owner once, timers and objects that go with their owner, labels,
   pills, round button, digit cells, toast, feedback.
+- `unit/stopwatch` (fdce8dc): Stopwatch on `services/clock`, for the Ultra only. From 100 hours on it shows "100 h 12:34.56". On the T-Watch S3
+  the digits do not fit; on the pager the encoder does not reach round buttons.
+- `unit/motion-sensor` (e2b1a63): `services/motion` and Sensor for the Ultra and the pager. The T-Watch S3 measures no rotation and keeps its
+  old screen. In `sensor-0.png` the dial is 1 px and the numbers are 2 px further left than before: the column keeps the width of the widest
+  number, so nothing moves while the watch is tilted.
 - **All checks on 49d12da** (`main/checks/ui-parts/`) passed: host tests, LVGL 363, API 746 on the simulator and 450 on the mock, UI 244 and
   254, no app leaks, firmware for all three boards (T-Watch S3: 2,736,293 bytes of flash, 78,768 of RAM). Of the pictures only
   `monitor-3.png` differs, as decided.
@@ -104,10 +109,8 @@ In work, each in its folder below `~/Development/app-platform-build`:
 
 - `unit/ui-parts-2`, second half of B2: the level page with an event for the release and `try_tap_effect()` (Vibration needs both; merged
   alone first), message box, wheels, a tappable info row, the hint of a hold as a toast. In review: the level page.
-- `unit/motion-sensor`: `services/motion` and Sensor for the Ultra and the pager; the T-Watch S3 measures no rotation and keeps its old
-  screen. In review.
-- `unit/stopwatch`: Stopwatch on `services/clock`. In review.
-- Vibration comes after the level page. The briefs are in `docs/app-platform/briefs/`, tests of the reviewers in `review-tests/`.
+- `unit/vibration`: Vibration, on top of the level page (branch `unit/level-page`, which is merged alone when its review is done).
+- The briefs are in `docs/app-platform/briefs/`, tests of the reviewers in `review-tests/`.
 
 Questions for the user:
 
@@ -302,7 +305,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 333 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 332 exceptions, 20 of them with the rules added on 2026-12-26 |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -324,6 +327,7 @@ Next, in this order:
 | 3 | Desktop's Wi-Fi scan, firmware upload | Done, 2026-12-27. Not run on the watch yet |
 | 3 | Clock service and ring page | Done, 2026-12-27. Not run on the watch yet |
 | 3 | Shared UI parts, first half | Done, 2026-12-27 |
+| 3 | Stopwatch, Sensor | Done, 2026-12-27. Not run on the watch yet |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -482,11 +486,16 @@ With a real card: none yet.
   (2026-11-05). Seen in the simulator on 2026-12-27, read for the watch. A unit of its own, if the user wants apps to go dark; it also has to
   1. tell the app and draw before the backlight fades in (`app_screen_on()` does it after; the fade blocks for up to about 1.3 s),
   2. tell a dark app when the desktop lights the display (`web_core.cpp:686`, `web_screen.cpp:324-331`), and keep the level just chosen,
-  3. look at each app that must stay lit. A draft and a test are in
+  3. look at the face that is dark while a desktop is connected: a tap shorter than the poll of 200 ms could open an app that stays dark until
+     it closes (read only),
+  4. look at each app that must stay lit. A draft and a test are in
      `~/Development/app-platform-build/review-tests/dark-app/`; the draft was never tried on an app that really went dark.
 - `POST /api/display {"on":false}` turns the display off without telling the shell (`web_screen.cpp:319`), so a touch does not light it
   again: on the face the shell saves the level 0 and lights it to that, in an app nothing lights it. Light comes back with `{"on":true}`, a
   new brightness or a restart. Read in the code on 2026-12-27, not tried on the watch; older than `unit/stopwatch`.
+- After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
+  interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
+  strip. Older than `unit/motion-sensor`.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
