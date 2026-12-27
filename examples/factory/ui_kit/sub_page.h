@@ -33,7 +33,9 @@
  * not see that; the simulator writes a line to the log when it happens. Only when the whole app closes it does no harm.
  *
  * An encoder reaches rows made on a page below until this one closes, and could tap them: build them after that, or draw
- * the list again then. */
+ * the list again then.
+ *
+ * Open a page from the one on top only. Over a covered one it takes the encoder, though the person sees the other. */
 class SubPage {
 public:
     static constexpr size_t ROOM = 64 * 1024;       /* as the shell asks for the page of an app */
@@ -47,9 +49,9 @@ public:
     /* Over the page that holds `from`, laid out like an app's; build(content) fills it. One that is still open is left
      * first. `room`: all that the page takes of LVGL's memory. Never throws, so it may be called in a callback of LVGL.
      * false: nothing is left of the new page. Without `room` the one that was open stays; it is gone when build() got no
-     * memory. The person was told of either. Nobody is told when `left` has destroyed this object, or when open() is called
-     * by a `left` or build() that an open() of the same object has called, or while the object is destroyed: then it does
-     * nothing but write to the log. */
+     * memory. The person was told of either. Nobody is told when build() has closed the page or `left` has destroyed this
+     * object, or when open() is called by a `left` or build() that an open() of the same object has called, or while the
+     * object is destroyed: then it does nothing but write to the log. */
     bool open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room = ROOM);
 
     /* Does nothing when no page is open. The page still slides away after it, and is drawn. */
@@ -66,7 +68,7 @@ private:
     static lv_obj_t *page_of(lv_obj_t *content) { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
     static void back_cb(lv_event_t *event);
     static void page_gone_cb(lv_event_t *event);
-    static void tell_owners(const SubPage *lowest, lv_obj_t *page);
+    static void tell_owners(const lv_obj_t *page);
     static void tell(Listener left);
 
     void show(const Place &place, const char *title, const UiBuild &build, const Opening &opening);
@@ -84,6 +86,7 @@ private:
     std::unique_ptr<ParkedFocus> focus_;        /* of what had it when this page came */
     lv_obj_t *content_ = nullptr;
     lv_obj_t *leaving_ = nullptr;       /* the last page, until it is deleted */
+    lv_obj_t *untold_ = nullptr;        /* the page `left` is still to be called for, while this one waits */
     Opening *opening_ = nullptr;        /* while open() or the destructor runs */
     SubPage *next_ = nullptr;
 };

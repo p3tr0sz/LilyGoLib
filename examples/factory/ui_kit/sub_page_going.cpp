@@ -11,7 +11,7 @@
 SubPage *SubPage::s_open = nullptr;
 SubPage *SubPage::s_waiting = nullptr;
 
-static bool is_on(lv_obj_t *widget, lv_obj_t *page)
+static bool is_on(lv_obj_t *widget, const lv_obj_t *page)
 {
     while (widget && widget != page) widget = lv_obj_get_parent(widget);
     return widget != nullptr;
@@ -36,7 +36,8 @@ std::unique_ptr<ParkedFocus> SubPage::goes()
         above = std::move(at->focus_);
         (newer ? newer->next_ : s_open) = older;
         at->next_ = nullptr;
-        lv_obj_t *const last = std::exchange(at->leaving_, page_of(std::exchange(at->content_, nullptr)));
+        at->untold_ = page_of(std::exchange(at->content_, nullptr));
+        lv_obj_t *const last = std::exchange(at->leaving_, at->untold_);
         if (last) at->discard(last);            /* still on its way from the last time */
         SubPage **end = &s_waiting;
         while (*end) end = &(*end)->next_;
@@ -66,22 +67,21 @@ void SubPage::page_gone(lv_obj_t *page)
     if (page != leaving_) return;
     leaving_ = nullptr;
     if (focus) focus->give_back();
-    tell_owners(this, page);
+    tell_owners(page);
 }
 
-/* From the top down: the owners of the pages over `page`, then that of `lowest`, whose page it is. Both are only compared,
- * as the first to hear it may destroy them. Others may be waiting too, when this is called in a `left`: that is for the
- * call that made their pages go, and their owners may just be half gone. */
-void SubPage::tell_owners(const SubPage *lowest, lv_obj_t *page)
+/* From the top down: the owners of the pages over `page`, then its own. It is only compared, as the first to hear it may
+ * delete it. Others may be waiting too, when this is called in a `left`: that is for the call that made their pages go,
+ * and their owners may just be half gone. */
+void SubPage::tell_owners(const lv_obj_t *page)
 {
     for (SubPage **at = &s_waiting; SubPage *const next = *at;) {
-        if (next != lowest && !is_on(next->leaving_, page)) {
+        if (!is_on(next->untold_, page)) {
             at = &next->next_;
             continue;
         }
         *at = std::exchange(next->next_, nullptr);
-        /* Without a page of its own it is `lowest`, whose page is just being deleted. */
-        if (!ui_is_app_closing(next->leaving_ ? next->leaving_ : page)) tell(next->left_);
+        if (!ui_is_app_closing(std::exchange(next->untold_, nullptr))) tell(next->left_);
         at = &s_waiting;
     }
 }
@@ -108,9 +108,9 @@ void SubPage::trace_wrong_order() const
     if (s_over_the_last == this && lv_tick_elaps(s_last_went_ms) < SAME_OBJECT_MS) {
         lifecycle_log("SubPage: destroyed after the one it lay over; declare it after that one (ui_kit/sub_page.h)");
     }
-    if (!leaving_ || ui_is_app_closing(leaving_)) return;
+    if (!untold_ || ui_is_app_closing(untold_)) return;
     for (const SubPage *at = s_waiting; at; at = at->next_) {
-        if (at == this || !is_on(at->leaving_, leaving_)) continue;
+        if (at == this || !is_on(at->untold_, untold_)) continue;
         s_over_the_last = at;           /* the last one lies directly over it */
         s_last_went_ms = lv_tick_get();
     }

@@ -48,7 +48,7 @@ SubPage::~SubPage()
     left_.reset();
     end();
     trace_wrong_order();
-    tell_owners(this, leaving_);        /* and this one waits no more, even if its page has gone already */
+    tell_owners(untold_);       /* and this one waits no more */
     if (leaving_) discard(leaving_);
 }
 
@@ -63,11 +63,11 @@ bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size
         try {
             const std::string kept_title = title;       /* `left` may delete the label it is from, and `from` */
             const Place place(from);
-            lv_obj_t *const last = content_ ? page_of(content_) : leaving_;
+            const lv_obj_t *const last = content_ ? page_of(content_) : untold_;
             if (content_) slide_away();
-            tell_owners(this, last);
+            tell_owners(last);
             if (!opening.is_gone()) show(place, kept_title.c_str(), build, opening);
-            return !opening.is_gone();
+            return !opening.is_gone() && content_;
         } catch (...) {
         }
     }
@@ -95,7 +95,7 @@ void SubPage::show(const Place &place, const char *title, const UiBuild &build, 
         build(content);
     } catch (...) {
         if (!opening.is_gone()) end();
-        tell_owners(this, page);
+        tell_owners(page);
         if (!opening.is_gone() && leaving_) discard(std::exchange(leaving_, nullptr));
         throw;
     }
@@ -104,9 +104,9 @@ void SubPage::show(const Place &place, const char *title, const UiBuild &build, 
 void SubPage::close()
 {
     if (!content_) return;
-    lv_obj_t *const page = page_of(content_);
+    const lv_obj_t *const page = page_of(content_);
     slide_away();
-    tell_owners(this, page);
+    tell_owners(page);
 }
 
 void SubPage::slide_away()

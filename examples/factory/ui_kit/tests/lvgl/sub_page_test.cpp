@@ -104,7 +104,7 @@ TEST(sub_page_may_be_closed_while_it_is_built)
 {
     AppPage app;
     Opener opener;
-    EXPECT_TRUE(opener.page.open(app.button, "Title", [&](lv_obj_t *content) {
+    EXPECT_FALSE(opener.page.open(app.button, "Title", [&](lv_obj_t *content) {
         opener.page.close();
         lv_label_create(content);
     }));
