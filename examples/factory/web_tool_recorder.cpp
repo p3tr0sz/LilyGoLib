@@ -1,11 +1,9 @@
 /**
  * @file      web_tool_recorder.cpp
  * @brief     Recorder (docs/web-api.md, "Recorder and player").
- *
- *            Writes the microphone straight to <path>.tmp on a worker, then renames it into place, so a cut
- *            never leaves half a recording. Recorder and Walkie Talkie on the watch take the microphone back
- *            when they open: the recording ends and is saved. Mic and Music Eyes do not open while it runs.
- *            Requests get 503 busy while an app has the microphone.
+ *            Writes the microphone straight to <path>.tmp on a worker, then renames it into place: a cut leaves no half
+ *            recording. Recorder and Walkie Talkie take the microphone back when they open: the recording ends and is saved.
+ *            Mic and Music Eyes do not open while it runs. Requests get 503 busy while an app has the microphone.
  */
 #include "web_tools.h"
 
@@ -14,6 +12,7 @@
 #include "core/lifecycle/recallable_part.h"
 #include "core/lifecycle/watch_parts.h"
 #include "core/time/steady_wait.h"
+#include "services/power/power.h"
 
 #include <string.h>
 #include <strings.h>
@@ -244,6 +243,7 @@ static bool finish_file(FILE *f, const std::string &host, uint32_t bytes, bool k
 /* arg: the file to write, or NULL when it could not be created. */
 static void recorder_task(void *arg)
 {
+    const PowerStaysOn until_saved;
     FILE *f = (FILE *)arg;
     std::string host, path;
     uint32_t max_samples;

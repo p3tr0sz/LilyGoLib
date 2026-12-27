@@ -10,6 +10,7 @@
 #include "web_requests.h"
 #include "web_tools.h"
 #include "services/firmware_update/firmware_update.h"
+#include "services/power/power.h"
 
 #if FACTORY_WEB
 
@@ -98,6 +99,7 @@ static void upload_route(web_req_t *r)
         return;
     }
     const UncutRequest whole("A firmware update is being written. Try again when it is done.");
+    const PowerStaysOn until_written;
     const std::unique_ptr<uint8_t[]> piece(new uint8_t[PIECE]);
     const int length = r->read(r, reinterpret_cast<char *>(piece.get()), PIECE);
     if (length <= 0) {

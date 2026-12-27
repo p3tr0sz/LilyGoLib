@@ -13,6 +13,7 @@
  *            Runs on its own task; GET /api/desktop shows it, POST /api/desktop/install starts it.
  */
 #include "web_internal.h"
+#include "services/power/power.h"
 
 #if FACTORY_WEB
 
@@ -609,6 +610,7 @@ static bool download_pinned(void)
 
 static void job(void *arg)
 {
+    const PowerStaysOn until_written;
     char source[12];
     snprintf(source, sizeof(source), "%s", (const char *)arg);
     free(arg);
