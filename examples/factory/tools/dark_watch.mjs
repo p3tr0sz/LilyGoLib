@@ -1,6 +1,8 @@
-// A watch in the simulator whose display goes dark after two seconds, for dark_app_test.mjs: what its backlight does, and
-// what a person sees.
-import { looksLike, sleep } from './fresh_watch.mjs';
+// A watch in the simulator whose display goes dark after two seconds, for the scenes of dark_app_test.mjs: what its
+// backlight does, and what a person sees.
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { looksLike, makeCard, sleep, withFreshWatch, withWatchOn } from './fresh_watch.mjs';
 
 export const TIMEOUT_S = 2;
 const LOOK_EVERY_MS = 100;
@@ -10,12 +12,18 @@ const DIM_GREEN = 32;                                  // of 63: the hint on the
 export const LEVEL_OF = (percent) => Math.floor(255 * percent / 100);
 export const SAVED_LEVEL = 153;                        // make_test_card.sh
 const PAGE_OPENS_MS = 1200;
+const STARTS_MS = 1500;
+export const START_BUTTON = [323, 217];                // of the stopwatch
+export const ONLY_BUTTON = [250, 340];                 // of a message
+export const FACE_SLOT = [420, 338], FACE_SLOT_APP = 'Settings';
 
 export class DarkWatch {
   constructor(watch, checks) {
     this.watch = watch;
     this.checks = checks;
   }
+
+  check = (name, ok, detail) => this.checks.check(name, ok, detail);
 
   // {dark, backlight, has_faded_in, may_go_dark}
   display = async () => (await this.watch.call('GET', '/api/_dev/display')).json();
@@ -45,32 +53,32 @@ export class DarkWatch {
   async expectDark(when) {
     const isDark = await this.#becomes(true);
     const { backlight } = await this.display();
-    this.checks.check(`${when}: dark`, isDark && backlight === 0, `dark ${isDark}, backlight ${backlight}`);
+    this.check(`${when}: dark`, isDark && backlight === 0, `dark ${isDark}, backlight ${backlight}`);
   }
 
   // Without waiting longer than a person would: the shell looks every 200 ms.
   async expectLit(when, level = SAVED_LEVEL) {
     const isLit = await this.#becomes(false);
     const { backlight } = await this.display();
-    this.checks.check(`${when}: lit`, isLit && backlight === level, `lit ${isLit}, backlight ${backlight}, not ${level}`);
+    this.check(`${when}: lit`, isLit && backlight === level, `lit ${isLit}, backlight ${backlight}, not ${level}`);
   }
 
   // For what has to be seen or was asked for elsewhere: the fade takes more than a second on the watch.
   async expectLitAtOnce(when, level = SAVED_LEVEL) {
     await this.expectLit(when, level);
-    this.checks.check(`${when}: without a fade`, !(await this.display()).has_faded_in, 'it faded in');
+    this.check(`${when}: without a fade`, !(await this.display()).has_faded_in, 'it faded in');
   }
 
   async expectFadedIn(when, level = SAVED_LEVEL) {
     await this.expectLit(when, level);
-    this.checks.check(`${when}: with a fade`, (await this.display()).has_faded_in, 'it was lit at once');
+    this.check(`${when}: with a fade`, (await this.display()).has_faded_in, 'it was lit at once');
   }
 
   async #stays(dark, when) {
     for (const end = Date.now() + LONGER_THAN_THE_TIMEOUT_MS; Date.now() < end; await sleep(LOOK_EVERY_MS)) {
-      if ((await this.display()).dark !== dark) return this.checks.check(when, false, `it is ${dark ? 'lit' : 'dark'}`);
+      if ((await this.display()).dark !== dark) return this.check(when, false, `it is ${dark ? 'lit' : 'dark'}`);
     }
-    return this.checks.check(when, true);
+    return this.check(when, true);
   }
 
   expectStaysLit = (when) => this.#stays(false, `${when}: stays lit`);
@@ -78,7 +86,7 @@ export class DarkWatch {
 
   async expectApp(when, app) {
     const open = await this.watch.openApp();
-    this.checks.check(`${when}: ${app || 'no app'} is open`, open === app, `"${open}" is`);
+    this.check(`${when}: ${app || 'no app'} is open`, open === app, `"${open}" is`);
   }
 
   async isBlack(name) {
@@ -94,10 +102,32 @@ export class DarkWatch {
   }
 
   async expectStopwatchRuns(when) {
-    this.checks.check(`${when}: the time runs`, await this.#moves(when), 'it stands still');
+    this.check(`${when}: the time runs`, await this.#moves(when), 'it stands still');
   }
 
   async expectStopwatchStands(when) {
-    this.checks.check(`${when}: the time stands`, !(await this.#moves(when)), 'it runs');
+    this.check(`${when}: the time stands`, !(await this.#moves(when)), 'it runs');
   }
 }
+
+export const onFreshWatch = (simulator, checks) => (work) => withFreshWatch(simulator, async (watch) => {
+  await sleep(STARTS_MS);
+  await watch.wake();
+  const dark = new DarkWatch(watch, checks);
+  await dark.settings({ screen_timeout_s: TIMEOUT_S });
+  await work(dark, watch);
+});
+
+// A watch that starts with other settings than those of the test card.
+export const onWatchThatHas = (simulator, checks) => async (settings, work) => {
+  const card = makeCard(), file = join(card, 'sim_flash/config/settings.json');
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...settings }));
+  try {
+    await withWatchOn(card, simulator, async (watch) => {
+      await sleep(STARTS_MS);
+      await work(new DarkWatch(watch, checks), watch);
+    });
+  } finally {
+    rmSync(card, { recursive: true, force: true });
+  }
+};
