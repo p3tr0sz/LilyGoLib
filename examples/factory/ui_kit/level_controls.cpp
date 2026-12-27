@@ -27,28 +27,35 @@ static void call(const Hear &hear, int32_t value)
     }
 }
 
-LevelControls *LevelControls::build(lv_obj_t *content, const LevelScale &scale, int32_t value, const Listener &listener)
+void LevelControls::build(lv_obj_t *content, const LevelScale &scale, int32_t value, const Listener &listener,
+                          LevelControls *&place)
 {
     LevelControls *const controls = new LevelControls(scale, value, listener);
     /* First, so they also go with a page that is only built in part. */
     lv_obj_add_event_cb(content, [](lv_event_t *event) {
         delete static_cast<LevelControls *>(lv_event_get_user_data(event));
     }, LV_EVENT_DELETE, controls);
+    controls->app_page_ = ui_app_page_of(content);
+    lv_obj_add_event_cb(controls->app_page_, [](lv_event_t *event) {
+        static_cast<LevelControls *>(lv_event_get_user_data(event))->let_go(PressEnd::None);
+    }, ui_app_closing_event(), controls);
     /* Everything fits, so the page does not scroll and a drag only moves the bar. */
     lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_align(content, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     controls->add_steps(content);
     controls->add_bar(content);
     controls->show(value);
-    return controls;
+    controls->place_ = &place;
+    place = controls;
 }
 
 /* LVGL deletes the content before what is on it, and a bar that goes while it has the focus or the finger still says so. */
 LevelControls::~LevelControls()
 {
+    forget();
     if (is_gone_) *is_gone_ = true;
-    for (lv_obj_t *control : { minus_, plus_, bar_ }) {
-        if (control) lv_obj_remove_event_cb_with_user_data(control, nullptr, this);
+    for (lv_obj_t *heard : { app_page_, minus_, plus_, bar_ }) {
+        if (heard) lv_obj_remove_event_cb_with_user_data(heard, nullptr, this);
     }
 }
 
@@ -92,7 +99,7 @@ void LevelControls::add_bar(lv_obj_t *content)
     lv_obj_set_ext_click_area(bar_, 24);
     lv_slider_set_range(bar_, scale_.min, scale_.max);
     for (lv_event_code_t code : { LV_EVENT_PRESSING, LV_EVENT_KEY, LV_EVENT_ROTARY, LV_EVENT_RELEASED,
-                                  LV_EVENT_PRESS_LOST, LV_EVENT_INDEV_RESET, LV_EVENT_DEFOCUSED }) {
+                                  LV_EVENT_PRESS_LOST, LV_EVENT_INDEV_RESET, LV_EVENT_FOCUSED, LV_EVENT_DEFOCUSED }) {
         lv_obj_add_event_cb(bar_, bar_cb, code, this);
     }
 }
@@ -123,15 +130,16 @@ void LevelControls::step_cb(lv_event_t *event)
     self.let_go(PressEnd::None);
 }
 
-/* An encoder and keys never let go of the bar as a finger does: there it is a press on it, or the focus going on. LVGL
- * is in the middle of moving the focus then and goes on with it, so a listener that closes the page has to wait. When the
- * app closes there is no later. */
+/* An encoder and keys never let go of the bar as a finger does: there it is a press on it, or the focus going on. A long
+ * press only ends the editing, and LVGL says LV_EVENT_FOCUSED again then. LVGL is in the middle of its work on the focus
+ * in both and goes on with it, so a listener that closes the page has to wait. When the app closes there is no later. */
 void LevelControls::bar_cb(lv_event_t *event)
 {
     LevelControls &self = *static_cast<LevelControls *>(lv_event_get_user_data(event));
     const lv_event_code_t code = lv_event_get_code(event);
     if (!self.move_to(lv_slider_get_value(self.bar_))) return;
-    if (code == LV_EVENT_DEFOCUSED && !ui_is_app_closing(self.bar_)) return self.let_go_soon();
+    const bool is_focus = code == LV_EVENT_FOCUSED || code == LV_EVENT_DEFOCUSED;
+    if (is_focus && !ui_is_app_closing(self.bar_)) return self.let_go_soon();
     if (press_end(code) != PressEnd::None || code == LV_EVENT_DEFOCUSED) self.let_go(press_end(code));
 }
 
@@ -152,7 +160,8 @@ void LevelControls::let_go(PressEnd how)
     tell(&LevelListener::let_go);
 }
 
-/* In the round of LVGL that is just running. Without memory it waits for the page to be left. */
+/* In the round of LVGL that is just running. When it has no memory, or the app closes before that round, the page being
+ * left or the app closing let it go. */
 void LevelControls::let_go_soon()
 {
     if (!is_moving_ || !memory_has_room_for(HeapToAsk::kPsram, ROOM_FOR_TIMER)) return;
@@ -165,8 +174,15 @@ void LevelControls::let_go_soon()
 
 void LevelControls::leave()
 {
-    const Listener last = std::move(listener_);
+    const Listener last = listener_;
+    forget();
     if (last && std::exchange(is_moving_, false)) call(last->let_go, value_);
+}
+
+void LevelControls::forget()
+{
+    if (place_) *std::exchange(place_, nullptr) = nullptr;
+    listener_.reset();
 }
 
 bool LevelControls::tell(Hear LevelListener::*what)

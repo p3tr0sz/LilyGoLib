@@ -13,6 +13,9 @@
  * the last value: at the latest when the page is left, or when the shell takes the focus and the fingers from an app
  * that closes. It hears nothing once this object is gone, and may destroy it.
  *
+ * With an encoder `let_go` comes when the editing of the bar ends, by a short or a long press, or when the focus goes on.
+ * Without touch only the bar can be reached, not minus and plus: one click of the encoder moves it by 1.
+ *
  *     LevelPage effect_{ { [this](int32_t effect) { haptics_.try_tap_effect(effect); },
  *                          [this](int32_t effect) { haptics_.choose_tap_effect(effect); } } }; */
 class LevelPage {
@@ -35,6 +38,6 @@ private:
     void left();
 
     const LevelControls::Listener listener_;
-    LevelControls *controls_ = nullptr;         /* until the page begins to go */
+    LevelControls *controls_ = nullptr;         /* until the page begins to go; kept by the controls */
     SubPage page_{ [this] { left(); } };
 };

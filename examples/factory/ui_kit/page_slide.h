@@ -23,6 +23,12 @@ void ui_mark_page_leaving(lv_obj_t *page);
 bool ui_is_app_closing(lv_obj_t *page);
 void ui_mark_app_closing(lv_obj_t *page);
 
+/* The page of the app hears it at the end of ui_release_app_page(), when nothing on it has the focus or a finger any
+ * more: the last moment at which the app and all its widgets are still there. For what waits for LVGL's next round. */
+lv_event_code_t ui_app_closing_event();
+/* The one that hears it, for a widget on it or on a page over it; the topmost parent of a widget on no page. */
+lv_obj_t *ui_app_page_of(lv_obj_t *object);
+
 /* Another page lies over it, and that one stays. */
 bool ui_is_page_covered(lv_obj_t *page);
 

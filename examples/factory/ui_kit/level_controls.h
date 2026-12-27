@@ -23,23 +23,25 @@ struct LevelListener {
     std::function<void(int32_t value)> let_go;
 };
 
-/* They go with the page, which still slides away when the app has left it. After leave() or forget() nobody hears of
- * them any more. */
+/* They go with the page, which still slides away when the app has left it. */
 class LevelControls {
 public:
     typedef std::shared_ptr<const LevelListener> Listener;
 
-    /* On the empty content of a page. Throws std::bad_alloc. */
-    static LevelControls *build(lv_obj_t *content, const LevelScale &scale, int32_t value, const Listener &listener);
+    /* On the empty content of a page. `place` points to them from then on, until they are deleted or one of leave() and
+     * forget(). Throws std::bad_alloc. */
+    static void build(lv_obj_t *content, const LevelScale &scale, int32_t value, const Listener &listener,
+                      LevelControls *&place);
 
     /* Nobody hears of it. */
     void show(int32_t value);
     int32_t value() const { return value_; }
 
-    /* The page is being left: a value still on the move is let go. The listener may destroy this. */
+    /* Nobody hears of them any more after these two. The page is being left: a value still on the move is let go. The
+     * listener may destroy this. */
     void leave();
     /* Its owner is gone. */
-    void forget() { listener_.reset(); }
+    void forget();
 
 private:
     LevelControls(const LevelScale &scale, int32_t value, const Listener &listener)
@@ -62,6 +64,8 @@ private:
     const LevelScale scale_;
     int32_t value_;
     Listener listener_;
+    LevelControls **place_ = nullptr;
+    lv_obj_t *app_page_ = nullptr;
     lv_obj_t *minus_ = nullptr, *plus_ = nullptr, *number_ = nullptr, *bar_ = nullptr;
     bool is_moving_ = false;        /* moved since it was let go */
     bool was_held_ = false;         /* the button repeated, so the click at its end is none */
