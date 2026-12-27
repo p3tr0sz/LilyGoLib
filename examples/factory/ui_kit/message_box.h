@@ -28,7 +28,9 @@ public:
     MessageBox &operator=(const MessageBox &) = delete;
 
     /* In place of the one that is still open, which nobody answers then. Never throws, so it may be called in a callback of
-     * LVGL. false: LVGL's memory has no block of UI_ROOM_FOR_MESSAGE (message_view.h) left. A toast says so then, an open message
+     * LVGL.
+     * What the encoder or a key holds down hears that its press is over (key_holder.h); it may close or destroy this.
+     * false: LVGL's memory has no block of UI_ROOM_FOR_MESSAGE (message_view.h) left. A toast says so then, an open message
      * stays, and no answer will come. */
     bool open(const char *title, const char *text, std::initializer_list<const char *> buttons);
     void close();
@@ -37,6 +39,8 @@ public:
 private:
     /* Shared, because `answered` may destroy this object while it runs. */
     typedef std::shared_ptr<const std::function<void(size_t)>> Listener;
+
+    bool show(const char *title, const char *text, std::initializer_list<const char *> buttons);
 
     static void answered_cb(lv_event_t *event);
     static void gone_cb(lv_event_t *event);

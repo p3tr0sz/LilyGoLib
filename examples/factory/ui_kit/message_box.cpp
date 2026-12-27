@@ -1,5 +1,6 @@
 #include "message_box.h"
 
+#include "key_holder.h"
 #include "message_view.h"
 #include "try_build.h"
 
@@ -9,6 +10,13 @@ MessageBox::MessageBox(std::function<void(size_t button)> answered)
     : answered_(std::make_shared<const std::function<void(size_t)>>(std::move(answered))) {}
 
 bool MessageBox::open(const char *title, const char *text, std::initializer_list<const char *> buttons)
+{
+    const bool is_shown = show(title, text, buttons);
+    KeyHolder::end_held_press();            /* last: it may destroy this */
+    return is_shown;
+}
+
+bool MessageBox::show(const char *title, const char *text, std::initializer_list<const char *> buttons)
 {
     try {
         lv_obj_t *const box = ui_show_message(title, text, buttons.begin(), buttons.size());

@@ -10,6 +10,7 @@
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
 #include "ui_kit/click_soon.h"
+#include "ui_kit/key_holder.h"
 #include "ui_kit/message_view.h"
 #include "ui_kit/page_slide.h"
 #include "ui_kit/screen_size.h"
@@ -709,12 +710,14 @@ lv_obj_t *create_msgbox(lv_obj_t *parent, const char *title_txt,
         box = ui_show_message(title_txt, msg_txt, btns, count);
     } catch (const std::bad_alloc &) {
         ui_say_no_memory();
+        KeyHolder::end_held_press();
         return NULL;
     }
     for (size_t i = 0; i < count; i++) {
         lv_obj_add_event_cb(ui_message_button(box, i), btns_event_cb, LV_EVENT_CLICKED, user_data);
     }
-    return box;
+    KeyHolder::end_held_press();
+    return ui_exists(box) ? box : NULL;     /* whoever let go of a key may have closed it */
 }
 
 lv_obj_t *create_text(lv_obj_t *parent, const char *icon, const char *txt,
