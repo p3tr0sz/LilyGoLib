@@ -296,6 +296,41 @@ TEST(low_battery_does_not_switch_off_when_something_begins_at_the_last_moment)
     }
 }
 
+/* The reading that was right when it began may be 5 s old when it ends. */
+TEST(low_battery_reads_again_when_what_it_waited_for_has_ended)
+{
+    for (const Meanwhile meanwhile : { Meanwhile::Ring, Meanwhile::Writing }) {
+        for (uint32_t held_ms = 5 * A_SECOND; held_ms <= 11 * A_SECOND; held_ms += POLL_MS) {
+            Watch watch;
+            watch.warn_and_count_down();
+            watch.meanwhile = meanwhile;
+            watch.run(held_ms);
+            watch.battery = { 3200, true };
+            watch.meanwhile = Meanwhile::Nothing;
+            EXPECT_EQ(watch.run(A_MINUTE), Advice::Nothing);
+            EXPECT_EQ(watch.switched_off, 0);
+
+            Watch still_low;
+            still_low.warn_and_count_down();
+            still_low.meanwhile = meanwhile;
+            still_low.run(held_ms);
+            still_low.meanwhile = Meanwhile::Nothing;
+            EXPECT_TRUE(still_low.ms_until(Advice::SwitchOff) <= 2 * POLL_MS);
+        }
+    }
+}
+
+TEST(low_battery_reads_no_more_often_while_it_waits)
+{
+    Watch watch;
+    watch.warn_and_count_down();
+    watch.meanwhile = Meanwhile::Writing;
+    watch.run(POLL_MS);
+    const int before = watch.readings;
+    watch.run(A_MINUTE);
+    EXPECT_TRUE(watch.readings - before <= 12);
+}
+
 TEST(low_battery_shows_the_warning_while_something_is_written)
 {
     Watch watch;

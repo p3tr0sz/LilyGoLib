@@ -55,7 +55,8 @@ private:
     const LowBatteryTimes times_;
     State state_ = State::Watching;
     bool has_read_ = false;
-    bool is_confirmed_ = false;             /* read once more after the countdown */
+    bool is_held_ = false;                  /* something went on at the last tick() */
+    bool is_confirmed_ = false;             /* read once more after the countdown, with nothing going on */
     uint32_t low_readings_ = 0;
     uint32_t left_ms_ = 0;
     ElapsedTime since_reading_, since_tick_, since_put_off_;

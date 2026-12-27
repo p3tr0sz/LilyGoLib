@@ -18,7 +18,7 @@ Level level_of(const BatteryReading &battery)
 
 bool LowBattery::wants_reading(uint32_t now_ms)
 {
-    const bool is_over = state_ == State::Warning && left_ms_ == 0 && !is_confirmed_;
+    const bool is_over = state_ == State::Warning && left_ms_ == 0 && !is_confirmed_ && !is_held_;
     return !has_read_ || is_over || since_reading_.elapsed(now_ms) >= times_.read_every_ms;
 }
 
@@ -38,6 +38,8 @@ LowBatteryAdvice LowBattery::tick(uint32_t now_ms, Meanwhile meanwhile)
 {
     const uint32_t passed_ms = std::min(since_tick_.elapsed(now_ms), LONGEST_STEP_MS);
     since_tick_.start(now_ms);
+    is_held_ = meanwhile != Meanwhile::Nothing;
+    if (is_held_) is_confirmed_ = false;            /* too old by the time it ends */
 
     if (state_ == State::PutOff && since_put_off_.elapsed(now_ms) >= times_.put_off_ms) state_ = State::Watching;
     if (state_ == State::Watching && low_readings_ >= times_.low_readings && meanwhile != Meanwhile::Ring) {
