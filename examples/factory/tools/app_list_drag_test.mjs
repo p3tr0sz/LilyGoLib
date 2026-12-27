@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Arranging the app list: a row lifted by its handle is always put down again, also when the finger
-// makes a back swipe that is too short; dragging it still moves it.
+// makes a back swipe that is too short; dragging it still moves it, but only a finger that is lifted chooses its place.
 //
 //   node tools/app_list_drag_test.mjs <simulator binary> <port> [<folder for pictures>]
 // Not in run_checks.sh: needs a simulator.
@@ -10,6 +10,7 @@ const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
 const HANDLE_X = 390;
 const ROWS_Y = [146, 242, 338];                        // Stopwatch, Timer and Alarm, with the list at its top
+const MOST_OF_A_SWIPE_MS = 280;                        // of 350: the row has moved
 const PAST_IT = 30;                                    // a row moves once it passes the middle of the next
 const checks = new Checks();
 
@@ -39,6 +40,14 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
 
   const swiped = await drag('swiped', ROWS_Y[0], HANDLE_X + 65, ROWS_Y[0]);
   checks.check('a short back swipe from the handle puts the row down', looksLike(swiped, before), 'the screen changed');
+
+  await watch.swipe(HANDLE_X, ROWS_Y[0], HANDLE_X, ROWS_Y[2] + PAST_IT);
+  await sleep(MOST_OF_A_SWIPE_MS);
+  await watch.call('POST', '/api/display', { on: false });
+  await sleep(SETTLED_MS);
+  await watch.wake();
+  await sleep(SETTLED_MS);
+  checks.check('a row half dragged when the display goes dark is put back', looksLike(await watch.picture('cut off'), before), 'the order is another one');
 
   const moved = await drag('moved', ROWS_Y[0], HANDLE_X, ROWS_Y[1] + PAST_IT);
   checks.check('dragging the handle moves the row', !looksLike(moved, before), 'nothing changed');

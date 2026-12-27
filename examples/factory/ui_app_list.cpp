@@ -81,6 +81,7 @@ static struct {
 static struct {
     lv_obj_t *row;            /* Lifted row, floating above the list */
     lv_obj_t *gap;            /* Placeholder where it will land */
+    int32_t lifted_from;      /* Its place in the list before */
     int32_t grab_dy;          /* Finger y minus the row's top when lifted */
     bool swallow_click;       /* The release after a drag must not open the app */
 } drag;
@@ -123,6 +124,7 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     lv_point_t point;
     lv_indev_get_point(indev, &point);
     drag.row = row;
+    drag.lifted_from = lv_obj_get_index(row);
     drag.grab_dy = point.y - row->coords.y1;
 
     /* A gap the size of the row keeps the others in place. */
@@ -133,7 +135,7 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     lv_obj_set_style_border_width(drag.gap, 2, 0);
     lv_obj_set_style_border_color(drag.gap, UI_COLOR_DIVIDER, 0);
     lv_obj_remove_flag(drag.gap, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_move_to_index(drag.gap, lv_obj_get_index(row));
+    lv_obj_move_to_index(drag.gap, drag.lifted_from);
 
     /* The row floats above the others (last child draws on top). It doesn't
      * pass vertical drags on, so the list doesn't scroll under the finger. */
@@ -150,7 +152,8 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     hw_feedback();
 }
 
-static void drag_drop(void)
+/* The row takes the place of the gap. */
+static void drag_put_down(void)
 {
     lv_obj_t *row = drag.row;
     int32_t index = lv_obj_get_index(drag.gap);
@@ -165,7 +168,14 @@ static void drag_drop(void)
     lv_obj_set_style_shadow_width(row, 0, 0);
     lv_obj_set_style_bg_color(row, UI_COLOR_CARD_BG, 0);
     lv_obj_remove_state(row, LV_STATE_PRESSED);
-    app_list_save_order();
+}
+
+/* Nobody chose the place where it is now. */
+static void drag_put_back(void)
+{
+    if (!drag.row) return;
+    lv_obj_move_to_index(drag.gap, drag.lifted_from);
+    drag_put_down();
 }
 
 static void app_list_row_event_cb(lv_event_t *e)
@@ -174,8 +184,14 @@ static void app_list_row_event_cb(lv_event_t *e)
     lv_indev_t *indev = lv_indev_active();
     lv_event_code_t code = lv_event_get_code(e);
 
-    if (press_end(code) != PressEnd::None && drag.row == row) {
-        drag_drop();
+    const PressEnd end = press_end(code);
+    if (end != PressEnd::None && drag.row == row) {
+        if (end == PressEnd::Lifted) {
+            drag_put_down();
+            app_list_save_order();
+        } else {
+            drag_put_back();
+        }
         drag.swallow_click = true;
         return;
     }
@@ -534,7 +550,7 @@ size_t watch_app_list_order(const AppDescription **out, size_t max)
 static void app_list_fill(void)
 {
     if (!list_ui.scroll) return;
-    if (drag.row) drag_drop();
+    drag_put_back();
     app_list_drop_pictures();
     lv_obj_clean(list_ui.scroll);
     arrange.arrange_row = NULL;
@@ -682,7 +698,7 @@ void app_list_update(void)
 
 void app_list_scroll_to_top(void)
 {
-    if (drag.row) drag_drop();   /* The screen went off mid-drag */
+    drag_put_back();             /* The screen went off mid-drag */
     /* Reopen on the categories. They are usually what is listed already: then
      * there is nothing to build, only the scroll to undo. */
     if (open_category) {
