@@ -1143,8 +1143,7 @@ static void prov_timer_cb(lv_timer_t *t)
         lv_label_set_text(prov_status_label, "Could not connect. Try again on the phone.");
         lv_obj_set_style_text_color(prov_status_label, lv_color_hex(0xFF6B35), 0);
         break;
-    default:                    /* the watch's own network is gone: nothing to scan */
-        prov_until_connected.reset();
+    default:
         break;
     }
 }

@@ -94,6 +94,15 @@ export class DarkWatch {
     this.check(`${when}: ${app || 'no app'} is open`, open === app, `"${open}" is`);
   }
 
+  // Within so many seconds: some come long after what they tell about.
+  async expectMessage(when, seconds) {
+    let isOpen = false;
+    for (const end = Date.now() + seconds * 1000; !isOpen && Date.now() < end; await sleep(LOOK_EVERY_MS)) {
+      isOpen = (await this.watch.resources()).message_open;
+    }
+    this.check(`${when}: a message is open`, isOpen, `none within ${seconds} s`);
+  }
+
   async isBlack(name) {
     const picture = await this.watch.picture(name);
     for (let i = 0; i < picture.length; i += 2) if ((picture.readUInt16LE(i) >> 5 & 63) > DIM_GREEN) return false;

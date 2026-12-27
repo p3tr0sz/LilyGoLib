@@ -2,7 +2,7 @@
 import { ONLY_BUTTON, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
 import { sleep } from './fresh_watch.mjs';
 
-const WEB_DESKTOP_ROW = [250, 395], SET_UP_FROM_PHONE = [250, 357];
+const WEB_DESKTOP_ROW = [250, 395], WEB_DESKTOP_SWITCH = [420, 112], SET_UP_FROM_PHONE = [250, 357];
 const NFC_CONNECT = [250, 267], NFC_CLOSE = [250, 348];
 
 async function whatHasToBeSeen(dark, watch) {
@@ -97,6 +97,38 @@ async function pagesThatStayLit(dark, watch) {
   await dark.expectDark('a browser has connected');
 }
 
+// The page of the web server shows a PIN for as long as somebody could type it.
+async function serverSwitchedOffAndOn(dark, watch) {
+  const OFF_MS = 6000;
+  await dark.open('Settings');
+  await dark.tap(...WEB_DESKTOP_ROW);
+  await dark.expectStaysLit('the server is on, without a browser');
+  await watch.call('POST', '/api/_dev/server', { off_ms: OFF_MS });
+  await sleep(OFF_MS + 1500);
+  dark.check('while the server was off: it went dark', (await dark.display()).dark, 'it is lit');
+
+  await watch.wake();
+  await Promise.all([watch.tap(...WEB_DESKTOP_SWITCH), watch.tap(...WEB_DESKTOP_SWITCH)]);     // off, and nobody hears more
+  await sleep(1500);
+  await dark.expectStaysLit('its switch turned it on again');
+}
+
+async function setUpFromThePhone(dark, watch) {
+  await dark.open('WiFi');
+  await dark.tap(...SET_UP_FROM_PHONE);
+  await dark.expectStaysLit('the phone has not answered');
+  await watch.call('POST', '/prov/connect', { ssid: 'Home', pass: 'correct horse' });
+  await dark.expectDark('the watch has joined the network of the phone');
+  await watch.wake();
+  await dark.backSwipe();
+  await sleep(1000);
+
+  await watch.call('POST', '/api/_dev/refuse', { resource: 'Wi-Fi setup' });
+  await dark.tap(...SET_UP_FROM_PHONE);
+  await dark.expectDark('the setup did not start');
+  await dark.expectApp('the setup did not start', 'WiFi');
+}
+
 async function questionOfTheNfcReader(dark, watch) {
   await dark.open('Stopwatch');
   for (const [answer, button] of [['Close', NFC_CLOSE], ['Connect', NFC_CONNECT]]) {
@@ -107,6 +139,10 @@ async function questionOfTheNfcReader(dark, watch) {
     await dark.tap(...button);
     await dark.expectDark(`after ${answer}`);
   }
+  await dark.expectMessage('how it went with the network', 20);
+  await dark.expectLitAtOnce('how it went with the network');
+  await dark.expectDark('nobody answers that');
+  await dark.expectMessage('nobody answers that', 1);
 }
 
 // An alarm in the next minute, or the one after when that is too close.
@@ -123,8 +159,12 @@ async function alarmInTheDark(onWatchThatHas) {
     dark.check('the alarm rings: its page is there', !(await dark.isBlack('alarm')), 'the screen is black');
     await dark.expectStaysLit('while it rings');
     await dark.expectApp('while it rings', 'Stopwatch');
+    await dark.expectMessage('nobody heard it', 90);
+    await dark.expectDark('nobody heard it');
+    await dark.expectMessage('nobody heard it, later', 1);
   });
 }
 
-export const LIT_SCENES = { whatHasToBeSeen, appsThatStayLit, pagesThatStayLit, questionOfTheNfcReader };
+export const LIT_SCENES = { whatHasToBeSeen, appsThatStayLit, pagesThatStayLit, serverSwitchedOffAndOn,
+  setUpFromThePhone, questionOfTheNfcReader };
 export const LIT_SCENES_WITH_SETTINGS = { alarmInTheDark };

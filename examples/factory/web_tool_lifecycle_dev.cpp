@@ -28,6 +28,8 @@
  *                                              running requests end first; when one does not, the
  *                                              link stays up and the log says why, unless
  *                                              `unasked`: then the server runs on without it
+ *            POST /api/_dev/server {off_ms}  → after this answer the web server is switched off, as on
+ *                                              the watch's "Web desktop" page, and on again after off_ms
  *            POST /api/_dev/slow {ms}        → answers after ms, without using its connection
  *
  *            A person closes with the /api/input back swipe, as on the watch.
@@ -251,6 +253,33 @@ static void network_go_down(lv_timer_t *timer)
     lv_timer_set_repeat_count(lv_timer_create(network_back_up, s_network_down_ms, NULL), 1);
 }
 
+static void server_goes_off(lv_timer_t *timer)
+{
+    resource_error_t why;
+    if (!web_server_turn_off(&why)) {
+        web_plat_log("[dev] the server stays on: %s", why.message);
+        return;
+    }
+    const uint32_t off_ms = (uint32_t)(uintptr_t)lv_timer_get_user_data(timer);
+    lv_timer_set_repeat_count(lv_timer_create([](lv_timer_t *) { web_server_turn_on(); }, off_ms, NULL), 1);
+}
+
+static void dev_server(web_req_t *r)
+{
+    std::string body;
+    double off_ms = 0;
+    if (!tools_read_json(r, body, 256)) return;
+    if (!web_json_get_num(body, "off_ms", &off_ms) || off_ms < 100 || off_ms > 10000) {
+        web_resp_error(r, 400, "bad_request", "off_ms: 100-10000");
+        return;
+    }
+    web_ui_run([off_ms] {
+        /* After this answer has gone out: the server ends every connection. */
+        lv_timer_set_repeat_count(lv_timer_create(server_goes_off, 50, (void *)(uintptr_t)off_ms), 1);
+    });
+    web_resp_ok(r);
+}
+
 /* A request that neither reads nor writes for a while, like one that copies a large folder. */
 static void dev_slow(web_req_t *r)
 {
@@ -295,6 +324,7 @@ bool web_lifecycle_dev_handle(web_req_t *r)
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
     if (tools_is(r, "POST", "/api/_dev/wifi-switch")) return dev_wifi_switch(r), true;
     if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
+    if (tools_is(r, "POST", "/api/_dev/server")) return dev_server(r), true;
     if (tools_is(r, "POST", "/api/_dev/slow")) return dev_slow(r), true;
     return false;
 }

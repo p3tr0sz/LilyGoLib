@@ -1,5 +1,5 @@
 // For dark_app_test.mjs: a watch without a desktop, which sleeps on its face. Each wait is longer than a minute.
-import { DIM_CLOCK_LEVEL, DIMMEST_LEVEL, FACE_SLOT, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
+import { DIM_CLOCK_LEVEL, DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
 import { looksLike, sleep } from './fresh_watch.mjs';
 
 const ON_ITS_OWN_AFTER_S = 65;
@@ -39,6 +39,9 @@ async function watchOnItsOwn(onWatchThatHas) {
       await watch.tap(5, 200);
       await dark.expectLit(`a touch after the ${name}`);
       await dark.expectApp(`a touch after the ${name}`, '');
+      await sleep(700);
+      await dark.tap(...FACE_SLOT);
+      await dark.expectApp(`a touch after the ${name}: the face is there, the next one opens an app`, FACE_SLOT_APP);
     });
   }
   await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: DIM_CLOCK }, async (dark, watch) => {
@@ -46,6 +49,29 @@ async function watchOnItsOwn(onWatchThatHas) {
     await alone();
     await watch.call('POST', '/api/display', { brightness: 50 });
     await dark.expectLit('a level for the dim clock', LEVEL_OF(50));
+  });
+}
+
+// A display that the timeout or the desktop has put out stays out: no clock comes up by itself later.
+async function desktopLeavesInTheDark(onWatchThatHas) {
+  for (const [name, mode] of [['clock', CLOCK], ['dim clock', DIM_CLOCK]]) {
+    await onWatchThatHas({ screen_timeout_s: TIMEOUT_S, watch_lock_mode: mode }, async (dark, watch) => {
+      await dark.expectDark(`before the desktop leaves, ${name}`);
+      await alone();
+      dark.check(`the desktop has left: no ${name}`, (await dark.display()).backlight === 0 && await dark.isBlack(`no ${name}`), 'it is lit');
+      await watch.tap(5, 200);
+      await dark.expectLit(`the desktop has left, a touch, ${name}`);
+    });
+  }
+}
+
+async function levelWhileAsleep(onWatchThatHas) {
+  await onWatchThatHas({ screen_timeout_s: TIMEOUT_S }, async (dark, watch) => {
+    await alone();
+    dark.check('before a level: asleep', await dark.isBlack('asleep before a level'), 'something is on the screen');
+    await watch.call('POST', '/api/display', { brightness: 50 });
+    await dark.expectLit('a level wakes it', LEVEL_OF(50));
+    dark.check('a level wakes it: the face is there', !(await dark.isBlack('woken by a level')), 'the screen is black');
   });
 }
 
@@ -64,4 +90,4 @@ async function dimClockAtZero(onWatchThatHas) {
   });
 }
 
-export const ALONE_SCENES = { watchOnItsOwn, dimClockAtZero };
+export const ALONE_SCENES = { watchOnItsOwn, desktopLeavesInTheDark, levelWhileAsleep, dimClockAtZero };
