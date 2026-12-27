@@ -353,6 +353,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Haptics and core parts, a3f0505 | 4,526,309 | 114,352 | 3,129,281 | 96,012 |
 | Web faults and clock, b7420b1 | 4,541,301 | 114,904 | 3,139,761 | 96,748 |
 | Shared UI parts, 49d12da | 4,548,073 | 114,912 | 3,142,077 | 96,764 |
+| Stopwatch and Sensor, eb7755a | 4,552,657 | 114,792 | 3,145,013 | 96,724 |
 
 ## Contract changes
 
@@ -496,6 +497,13 @@ With a real card: none yet.
 - After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.
+- With an encoder or a key: a control that is held when a message comes up never hears the end of the press. The only one that minds is
+  push-to-talk in Walkie Talkie, which sends on until the next press. Tried by the reviewer of `unit/ui-parts-2` with the old and the new
+  message box; the new `ui_kit/key_holder.*` would be the place to end the press.
+- Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
+  and acts. NFC does not allow low power again after its Wi-Fi question is closed (read only). The first opening of the wheels of
+  the timer or an alarm can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
+  before as well.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
