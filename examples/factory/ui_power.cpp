@@ -7,6 +7,7 @@
  *
  */
 #include "ui_define.h"
+#include "ui_last_screen.h"
 
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *power_status_label = NULL;
@@ -131,36 +132,6 @@ static void page_delete_cb(lv_event_t *e)
     page_container = NULL;
 }
 
-/* Returns the screen that was there before. */
-static lv_obj_t *show_power_transition(const char *text)
-{
-    lv_obj_t *const before = lv_screen_active();
-    lv_screen_load(lv_obj_create(NULL));     /* the shell's timers go on with what is on the old one */
-    lv_obj_set_style_bg_color(lv_screen_active(), lv_color_black(), LV_PART_MAIN);
-    lv_obj_set_style_radius(lv_screen_active(), 0, 0);
-
-    LV_IMG_DECLARE(img_poweroff);
-    lv_obj_t *image = lv_image_create(lv_screen_active());
-    lv_image_set_src(image, &img_poweroff);
-    lv_obj_center(image);
-
-    lv_obj_t *label = lv_label_create(lv_screen_active());
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_color(label, lv_color_white(), LV_PART_MAIN);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_18, LV_PART_MAIN);
-    lv_obj_align(label, LV_ALIGN_BOTTOM_MID, 0, -30);
-    lv_refr_now(NULL);
-    return before;
-}
-
-/* For a board that could not sleep: nobody could leave the last screen otherwise. */
-static void leave_power_transition(lv_obj_t *before)
-{
-    lv_obj_t *const last = lv_screen_active();
-    lv_screen_load(before);
-    lv_obj_delete(last);
-}
-
 static void shutdown_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
@@ -173,7 +144,7 @@ static void shutdown_event_cb(lv_event_t *e)
         return;
     }
 
-    show_power_transition(power_mode_transition(mode));
+    ui_show_last_screen(power_mode_transition(mode));
     lv_delay_ms(mode == HW_POWER_OFF_SHUTDOWN ? 1000 : 600);
     hw_shutdown();
 }
@@ -182,17 +153,17 @@ static void sleep_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     hw_feedback();
-    lv_obj_t *const before = show_power_transition("Entering deep sleep...");
+    lv_obj_t *const before = ui_show_last_screen("Entering deep sleep...");
     lv_delay_ms(500);
     hw_sleep();
-    leave_power_transition(before);
+    ui_leave_last_screen(before);
 }
 
 static void restart_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     hw_feedback();
-    show_power_transition("Restarting...");
+    ui_show_last_screen("Restarting...");
     lv_delay_ms(300);
 #ifdef ARDUINO
     ESP.restart();
