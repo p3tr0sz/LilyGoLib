@@ -98,4 +98,37 @@ TEST(notice_of_a_missed_alarm_leaves_the_list_when_the_clock_was_wrong)
     watch.run(A_MINUTE);
     EXPECT_EQ(s_told.list.count("alarm-2"), 1u);
 }
+
+/* Off since Saturday 7:00. The clock says Monday 9:00 first, then Sunday 9:00: Monday's notice goes, Sunday's stays. */
+TEST(notice_that_is_taken_back_does_not_take_the_true_one_of_the_same_alarm_with_it)
+{
+    RingingWatch watch;
+    watch.alarms().write(0, once(7, 1));
+    watch.stop();
+    watch.rtc.set({ 2026, 12, 28, 9, 0, 0 });
+    watch.start();
+    watch.run(1000);
+    EXPECT_EQ(s_told.notices.size(), 1u);
+    watch.network_sets({ 2026, 12, 27, 9, 0, 0 });
+    watch.run(1000);
+    EXPECT_EQ(s_told.notices.size(), 2u);
+    EXPECT_EQ(s_told.list["alarm-0"], "Missed alarm: 07:01 did not ring. It rings tomorrow at 07:01.");
+}
+
+/* A message is open when the alarm is found missed; it closes while the timer rings. */
+TEST(notice_of_a_missed_alarm_waits_until_the_ring_page_is_closed)
+{
+    WatchThatMissed watch(AN_HOUR);
+    s_told.can_notify = false;
+    watch.run(1000);
+    watch.countdown().start(1);
+    watch.run(2000);
+    EXPECT_TRUE(watch.shown() != "");
+    s_told.can_notify = true;
+    watch.run(1000);
+    EXPECT_TRUE(s_told.notices.empty());
+    watch.tap("Stop");
+    watch.run(1000);
+    EXPECT_EQ(s_told.notices.size(), 1u);
+}
 #endif /* LVGL_HOST_TEST */
