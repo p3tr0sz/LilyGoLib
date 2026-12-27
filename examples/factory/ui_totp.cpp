@@ -7,6 +7,7 @@
  *            code, mirroring the Scripts/Automation split.
  */
 #include "ui_define.h"
+#include "shell/lit_while_shown.h"
 
 #if FACTORY_WEB
 
@@ -114,6 +115,7 @@ static void back_event_handler(lv_event_t *e)
 static void ui_totp_enter(lv_obj_t *parent)
 {
     page_container = ui_create_main_page(parent, back_event_handler);
+    keep_display_lit_while_shown(page_container);       /* a code is typed elsewhere while it is read here */
     lv_obj_set_flex_flow(page_container, LV_FLEX_FLOW_COLUMN);
 
     list_cont = lv_obj_create(page_container);

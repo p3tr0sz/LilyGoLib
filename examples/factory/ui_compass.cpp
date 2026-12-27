@@ -9,6 +9,7 @@
  * Layout: compass on left, data on right (like sensor page).
  */
 #include "ui_define.h"
+#include "shell/lit_while_shown.h"
 #include <math.h>
 #include <limits.h>
 
@@ -529,6 +530,7 @@ void ui_compass_enter(lv_obj_t *parent)
     reset_compass_filter();
 
     page_container = ui_create_main_page(parent, back_event_handler);
+    keep_display_lit_while_shown(page_container);       /* it is followed without a touch */
     create_calibration_status_widgets((lv_obj_t *)lv_obj_get_user_data(page_container));
 
     bool small = is_screen_small();
