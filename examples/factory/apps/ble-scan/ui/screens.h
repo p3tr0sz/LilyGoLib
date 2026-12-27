@@ -9,7 +9,7 @@
 
 namespace ble_scan {
 
-std::unique_ptr<AppScreen> create_watch_screen(const ScannerParts &parts);  /* a list, with pages for the rest */
-std::unique_ptr<AppScreen> create_board_screen(const ScannerParts &parts);  /* everything on one page */
+AppInstance create_watch_screen(const ScannerParts &parts);     /* a list, with pages for the rest */
+AppInstance create_board_screen(const ScannerParts &parts);     /* everything on one page */
 
 }   // namespace ble_scan

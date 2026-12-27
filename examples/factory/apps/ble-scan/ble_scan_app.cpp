@@ -27,15 +27,13 @@ static constexpr AppCode CODE = LEFT_OUT;
 static AppInstance create(const AppContext &context)
 {
     using namespace ble_scan;
-    AppInstance instance;
 #if FACTORY_WATCH_UI
-    instance.screen = create_watch_screen(
+    return create_watch_screen(
         { bluetooth_scanner(), saved_options(), milliseconds_since_start, context.memory, Letters::Latin });
 #else
-    instance.screen = create_board_screen(
+    return create_board_screen(
         { bluetooth_scanner(), saved_options(), milliseconds_since_start, context.memory, Letters::Ascii });
 #endif
-    return instance;
 }
 
 LV_IMG_DECLARE(img_bluetooth);

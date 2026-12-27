@@ -17,13 +17,14 @@ public:
     explicit BoardScreen(const ScannerParts &parts) : scanner_(parts) {}
 
     void build(lv_obj_t *root) override;
+    PowerListener &power() { return controls_; }
 
 private:
     void build_overview(lv_obj_t *root);
     void build_controls(lv_obj_t *root);
     void device_picked(const DeviceId &id, lv_obj_t *row) override;
-    void refresh() override;
-    void draw_list();
+    void show_texts() override;
+    void draw_list() override;
     void show_status();
     void show_overview();
     void show_selected();

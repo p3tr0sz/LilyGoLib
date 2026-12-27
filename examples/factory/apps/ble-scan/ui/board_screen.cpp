@@ -5,7 +5,6 @@
 #include "ui_kit/cards.h"
 #include "ui_kit/labels.h"
 #include "ui_kit/made.h"
-#include "ui_kit/pressed.h"
 
 #include <cstdio>
 
@@ -16,9 +15,13 @@ static constexpr OptionTitles TITLES = {
     { LV_SYMBOL_SETTINGS, "Interval" }, "15s\n30s\n60s",
 };
 
-std::unique_ptr<AppScreen> create_board_screen(const ScannerParts &parts)
+AppInstance create_board_screen(const ScannerParts &parts)
 {
-    return std::make_unique<BoardScreen>(parts);
+    auto screen = std::make_unique<BoardScreen>(parts);
+    AppInstance instance;
+    instance.power = &screen->power();
+    instance.screen = std::move(screen);
+    return instance;
 }
 
 void BoardScreen::build(lv_obj_t *root)
@@ -30,7 +33,7 @@ void BoardScreen::build(lv_obj_t *root)
 
     scanner_.open();
     table_.draw(scanner_);
-    refresh();
+    controls_.refresh();
     if (scanner_.can_scan()) timer_ = controls_.start_timer();
 }
 
@@ -53,19 +56,17 @@ void BoardScreen::build_controls(lv_obj_t *root)
     controls_.add_clear_button(card, "Clear");
 }
 
-void BoardScreen::refresh()
+void BoardScreen::show_texts()
 {
     show_status();
     show_overview();
     show_selected();
-    if (scanner_.is_list_due() && !ui_is_something_pressed()) draw_list();
 }
 
 void BoardScreen::draw_list()
 {
     table_.draw(scanner_);
     if (const FoundDevice *selected = scanner_.selected_or_first()) table_.mark(selected->id);
-    scanner_.list_drawn();
 }
 
 /* The numbers stand below it here, so it only says that the scan is over. */

@@ -7,7 +7,6 @@
 #include "ui_kit/cards.h"
 #include "ui_kit/labels.h"
 #include "ui_kit/made.h"
-#include "ui_kit/pressed.h"
 
 namespace ble_scan {
 
@@ -16,9 +15,13 @@ static constexpr OptionTitles TITLES = {
     { LV_SYMBOL_BELL, "Every" }, "15 s\n30 s\n60 s",
 };
 
-std::unique_ptr<AppScreen> create_watch_screen(const ScannerParts &parts)
+AppInstance create_watch_screen(const ScannerParts &parts)
 {
-    return std::make_unique<WatchScreen>(parts);
+    auto screen = std::make_unique<WatchScreen>(parts);
+    AppInstance instance;
+    instance.power = &screen->power();
+    instance.screen = std::move(screen);
+    return instance;
 }
 
 void WatchScreen::build(lv_obj_t *root)
@@ -28,7 +31,7 @@ void WatchScreen::build(lv_obj_t *root)
     ui_made(ui_create_menu_row(root, LV_SYMBOL_SETTINGS, "Options", options_cb, this));
 
     scanner_.open();
-    refresh();
+    controls_.refresh();
     if (scanner_.can_scan()) {
         timer_ = controls_.start_timer();
     } else {
@@ -45,16 +48,18 @@ void WatchScreen::build_list(lv_obj_t *root)
     scan_line_ = ui_made(ui_create_caption(card, ""));
 }
 
-void WatchScreen::refresh()
+void WatchScreen::show_texts()
 {
     const StatusLine status = scanner_.status();
     ui_label_set_text_if_changed(status_, status.text);
     lv_obj_set_style_text_color(status_, color_of(status.tone), 0);
     ui_label_set_text_if_changed(scan_line_, scanner_.scan_line());
     show_details();
-    if (!scanner_.is_list_due() || ui_is_something_pressed()) return;
+}
+
+void WatchScreen::draw_list()
+{
     rows_.draw(scanner_);
-    scanner_.list_drawn();
 }
 
 /* "--" while the device is not in the list; another one never takes its place. */

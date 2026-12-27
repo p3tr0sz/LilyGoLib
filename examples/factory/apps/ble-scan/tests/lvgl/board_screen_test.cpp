@@ -4,39 +4,11 @@
  * @brief The screen of boards without the watch UI: its numbers, its list with the encoder's focus, and the selected
  *        device.
  */
-#include "open_scanner_screen.h"
+#include "open_board_screen.h"
 
 #include "tools/host_test.h"
 
 using namespace ble_scan;
-
-namespace {
-
-class OpenBoard : public OpenScannerScreen {
-public:
-    explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, Letters::Ascii, scene) {}
-
-    lv_obj_t *box() { return lv_obj_get_child(card("Nearby Devices"), -1); }
-    lv_obj_t *card(const char *title) { return lv_obj_get_parent(text(title)); }
-
-    /* The row of the list, not the lines about the selected device. */
-    lv_obj_t *row_of(const char *name) { return lv_obj_get_parent(lv_obj_get_parent(find_text(box(), name))); }
-    /* The line above the list has this text and is not hidden. */
-    bool is_seen(const char *text)
-    {
-        lv_obj_t *line = lv_obj_get_child(card("Nearby Devices"), -2);
-        return !lv_obj_has_flag(line, LV_OBJ_FLAG_HIDDEN) && std::string(lv_label_get_text(line)) == text;
-    }
-
-    bool is_marked(const char *name) { return lv_obj_get_style_border_width(row_of(name), LV_PART_MAIN) == 1; }
-    std::string selected(const char *title)
-    {
-        lv_obj_t *label = find_text(card("Selected Device"), title);
-        return lv_label_get_text(lv_obj_get_child(lv_obj_get_parent(label), -1));
-    }
-};
-
-}   // namespace
 
 TEST(ble_board_screen_starts_with_a_scan)
 {
