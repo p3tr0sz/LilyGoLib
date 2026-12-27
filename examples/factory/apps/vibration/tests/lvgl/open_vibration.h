@@ -62,7 +62,8 @@ public:
 
     lv_obj_t *row() { return lv_obj_get_parent(find_text(page(), "Effect")); }
     std::string effect_in_row() { return lv_label_get_text(lv_obj_get_child(row(), -2)); }
-    void tap_play() { tap(lv_obj_get_parent(find_text(page(), "Play"))); }
+    lv_obj_t *play_button() { return lv_obj_get_parent(find_text(page(), "Play")); }
+    void tap_play() { tap(play_button()); }
 
     void open_effect()
     {
@@ -82,6 +83,7 @@ public:
         lv_obj_get_coords(widget, &area);
         screen().press(screen().finger, (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
     }
+    void slide_finger(int32_t dx, int32_t dy) { screen().slide(screen().finger, dx, dy, 100); }
     void lift_finger() { screen().lift(screen().finger); }
     void tap(lv_obj_t *widget)
     {
@@ -92,7 +94,7 @@ public:
     void drag_bar(int32_t dx)
     {
         put_finger_on(bar());
-        screen().slide(screen().finger, dx, 0, 100);
+        slide_finger(dx, 0);
     }
 
 private:

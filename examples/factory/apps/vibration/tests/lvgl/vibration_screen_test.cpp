@@ -33,6 +33,19 @@ TEST(vibration_play_plays_the_effect_also_when_vibration_is_off)
     EXPECT_EQ(open.haptics.heard, " play");
 }
 
+TEST(vibration_play_waits_for_the_finger_to_lift_and_a_scroll_from_the_button_plays_nothing)
+{
+    OpenVibration open;
+    lv_obj_set_height(lv_obj_create(open.app.page()), 2 * lv_obj_get_height(open.app.page()));     /* so it scrolls */
+    open.app.run(50);
+    open.app.put_finger_on(open.app.play_button());
+    EXPECT_EQ(open.haptics.heard, "");
+    open.app.slide_finger(0, -60);
+    open.app.lift_finger();
+    EXPECT_TRUE(lv_obj_get_scroll_y(open.app.page()) > 0);
+    EXPECT_EQ(open.haptics.heard, "");
+}
+
 TEST(vibration_plus_and_minus_are_felt_once_with_the_new_effect_and_saved)
 {
     OpenVibration open;
