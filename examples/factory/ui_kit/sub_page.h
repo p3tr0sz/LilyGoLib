@@ -18,16 +18,18 @@
  * `left` is where the owner stops what it started for the page, such as a timer. Each page for which build() was called
  * has it called once, at the moment the page begins to go and however it goes: back, close(), another open(), a build()
  * without memory, or a page below that goes. Those over that one hear it first, from the top down. All widgets are still
- * there then, but content() is nullptr. Nobody hears it once the app closes, and an owner that is destroyed does not hear
- * it of its own page.
+ * there then, but content() is nullptr. Nobody hears it once the app closes.
+ *
+ * `left` may open and close any page, and destroy any object, this one too. An object that is destroyed hears it of none
+ * of its pages any more, not even of one below that is just going with the page of this `left`. The owners of other pages
+ * that go still hear it.
  *
  * Of two SubPages in one object, declare the one that opens over the other after it:
  *     SubPage list_{ [this] { ... } };
  *     SubPage item_{ [this] { ... } };        // opens over list_, so it is destroyed first
  * The other way round, list_ goes first, and calls the `left` of item_ in an object that is half gone. The compiler does
  * not see that; the simulator writes a line to the log when it happens. Only when the whole app closes it does no harm.
- *
- * `left` may open and close any page, and destroy any object, this one too. */
+ */
 class SubPage {
 public:
     static constexpr size_t ROOM = 64 * 1024;       /* as the shell asks for the page of an app */
@@ -42,7 +44,8 @@ public:
      * first. `room`: all that the page takes of LVGL's memory. Never throws, so it may be called in a callback of LVGL.
      * false: nothing is left of the new page. Without `room` the one that was open stays; it is gone when build() got no
      * memory. The person was told of either. Nobody is told when `left` has destroyed this object, or when open() is called
-     * by a `left` or build() that an open() of the same object has called: then it does nothing but write to the log. */
+     * by a `left` or build() that an open() of the same object has called, or while the object is destroyed: then it does
+     * nothing but write to the log. */
     bool open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room = ROOM);
 
     /* Does nothing when no page is open. The page still slides away after it, and is drawn. */
@@ -59,8 +62,7 @@ private:
     static lv_obj_t *page_of(lv_obj_t *content) { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
     static void back_cb(lv_event_t *event);
     static void page_gone_cb(lv_event_t *event);
-    static bool is_waiting(const SubPage *page);
-    static void tell_who_waits();
+    static void tell_owners(const SubPage *lowest, lv_obj_t *page);
     static void tell(Listener left);
 
     void show(const Place &place, const char *title, const UiBuild &build, const Opening &opening);
@@ -77,6 +79,6 @@ private:
     std::unique_ptr<ParkedFocus> focus_;        /* of what had it when this page came */
     lv_obj_t *content_ = nullptr;
     lv_obj_t *leaving_ = nullptr;       /* the last page, until it is deleted */
-    Opening *opening_ = nullptr;        /* while open() runs */
+    Opening *opening_ = nullptr;        /* while open() or the destructor runs */
     SubPage *next_ = nullptr;
 };

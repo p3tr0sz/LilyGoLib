@@ -12,7 +12,7 @@
 #include <utility>
 #include <vector>
 
-/* On the stack of open(). */
+/* On the stack of open() and of the destructor: until it is gone, open() is refused. */
 struct SubPage::Opening {
     explicit Opening(SubPage &opened) : page(&opened) { opened.opening_ = this; }
     ~Opening() { if (page) page->opening_ = nullptr; }
@@ -44,17 +44,18 @@ SubPage::SubPage(std::function<void()> left)
 SubPage::~SubPage()
 {
     if (opening_) opening_->page = nullptr;
+    const Opening none(*this);
     left_.reset();
     end();
     trace_wrong_order();
-    tell_who_waits();
+    tell_owners(this, leaving_);
     if (leaving_) lv_obj_delete(leaving_);
 }
 
 bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room)
 {
     if (opening_) {
-        lifecycle_log("SubPage: open() refused, called by a left or build() of its own open()");
+        lifecycle_log("SubPage: open() refused, called while the same SubPage opens a page or is destroyed");
         return false;
     }
     const Opening opening(*this);
@@ -62,8 +63,9 @@ bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size
         try {
             const std::string kept_title = title;       /* `left` may delete the label it is from, and `from` */
             const Place place(from);
+            lv_obj_t *const last = content_ ? page_of(content_) : leaving_;
             if (content_) slide_away();
-            tell_who_waits();
+            tell_owners(this, last);
             if (!opening.is_gone()) show(place, kept_title.c_str(), build, opening);
             return !opening.is_gone();
         } catch (...) {
@@ -83,16 +85,17 @@ void SubPage::show(const Place &place, const char *title, const UiBuild &build, 
         focus->give_back();
         throw std::bad_alloc();
     }
+    lv_obj_t *const page = page_of(content);
     content_ = content;
     focus_ = std::move(focus);
     next_ = std::exchange(s_open, this);
-    lv_obj_set_user_data(ui_page_back_button(page_of(content)), this);
-    lv_obj_add_event_cb(page_of(content), page_gone_cb, LV_EVENT_DELETE, this);
+    lv_obj_set_user_data(ui_page_back_button(page), this);
+    lv_obj_add_event_cb(page, page_gone_cb, LV_EVENT_DELETE, this);
     try {
         build(content);
     } catch (...) {
         if (!opening.is_gone()) end();
-        tell_who_waits();
+        tell_owners(this, page);
         if (!opening.is_gone() && leaving_) lv_obj_delete(leaving_);
         throw;
     }
@@ -101,16 +104,15 @@ void SubPage::show(const Place &place, const char *title, const UiBuild &build, 
 void SubPage::close()
 {
     if (!content_) return;
+    lv_obj_t *const page = page_of(content_);
     slide_away();
-    tell_who_waits();
+    tell_owners(this, page);
 }
 
 void SubPage::slide_away()
 {
-    lv_obj_t *const page = page_of(content_);
-    const std::unique_ptr<ParkedFocus> focus = goes();
-    ui_slide_page_out(page, 0);
-    if (focus) focus->give_back();
+    ui_slide_page_out(page_of(content_), 0);
+    if (const std::unique_ptr<ParkedFocus> focus = goes()) focus->give_back();
 }
 
 /* The open page goes without a slide; whoever calls this deletes it, once all have heard of it. */
