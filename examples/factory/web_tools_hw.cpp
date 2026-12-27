@@ -84,10 +84,10 @@ void web_hw_monitor(web_hw_monitor_t *out)
 
 void web_hw_notify(const char *title, const char *body, int level, bool vibrate)
 {
+    ui_msg_pop_up(title, body && *body ? body : " ");
 #if FACTORY_WATCH_UI
     watch_shell_wake();
 #endif
-    ui_msg_pop_up(title, body && *body ? body : " ");
     if (vibrate) hw_haptic(level >= 2 ? HW_HAPTIC_ALERT : level == 1 ? HW_HAPTIC_FAILURE : HW_HAPTIC_TAP);
 }
 

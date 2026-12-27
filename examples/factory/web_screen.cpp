@@ -25,7 +25,10 @@
 
 extern "C" void lilygo_power_menu_request(void);
 #if FACTORY_WATCH_UI
-void watch_shell_wake(void);     /* ui_watch_shell.h */
+/* ui_watch_shell.h */
+void watch_shell_wake(void);
+void watch_shell_go_dark(void);
+void watch_shell_set_brightness(uint8_t level);
 #endif
 
 /* ---------------------------------------------------------------- capture (UI thread) */
@@ -300,6 +303,25 @@ std::string web_screen_last_input(void)
 
 /* ---------------------------------------------------------------- display */
 
+/* Through the shell, which knows whether an app is dark: a touch has to light the display again after this. */
+static void display_off(void)
+{
+#if FACTORY_WATCH_UI
+    watch_shell_go_dark();
+#else
+    hw_set_disp_backlight(0);
+#endif
+}
+
+void web_screen_set_brightness(uint8_t level)
+{
+#if FACTORY_WATCH_UI
+    watch_shell_set_brightness(level);
+#else
+    hw_set_disp_backlight(level);
+#endif
+}
+
 static void handle_display(web_req_t *r)
 {
     std::string body;
@@ -316,19 +338,16 @@ static void handle_display(web_req_t *r)
     }
     web_ui_call([&] {
         if (has_on && !on) {
-            hw_set_disp_backlight(0);
+            display_off();
         } else if (has_on && on) {
             user_setting_params_t s;
             hw_get_user_setting(s);
-#if FACTORY_WATCH_UI
-            watch_shell_wake();
-#endif
-            hw_set_disp_backlight(s.brightness_level);
+            web_screen_set_brightness(s.brightness_level);
             lv_display_trigger_activity(NULL);
         }
         if (has_b) {
             int lo = hw_get_disp_min_brightness(), hi = hw_get_disp_max_brightness();
-            hw_set_disp_backlight((uint8_t)(lo + (hi - lo) * (int)b / 100));
+            web_screen_set_brightness((uint8_t)(lo + (hi - lo) * (int)b / 100));
         }
     });
     web_resp_ok(r);

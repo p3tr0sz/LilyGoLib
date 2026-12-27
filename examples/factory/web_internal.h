@@ -169,6 +169,7 @@ bool web_ui_call(std::function<void()> fn, uint32_t timeout_ms = 3000);
 /* Screen, input and display routes (web_screen.cpp). true when the path was one of them. */
 bool web_screen_handle(web_req_t *r);
 std::string web_screen_last_input(void);
+void web_screen_set_brightness(uint8_t level);     /* UI thread. Lights the display too, if it is dark */
 
 /* Desktop self-install (web_desktop.cpp). */
 void web_desktop_check(const char *source);      /* "auto", "card" or "download"; returns at once */

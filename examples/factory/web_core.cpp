@@ -683,7 +683,7 @@ static void handle_settings_patch(web_req_t *r)
         hw_get_user_setting(s);
         if (brightness >= 0) {
             s.brightness_level = (uint8_t)pct_to_level(brightness);
-            hw_set_disp_backlight(s.brightness_level);
+            web_screen_set_brightness(s.brightness_level);
         }
         if (timeout >= 0) s.disp_timeout_second = (uint8_t)timeout;
         if (theme >= 0) {
