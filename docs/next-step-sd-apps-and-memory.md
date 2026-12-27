@@ -471,7 +471,10 @@ On 2026-12-26, 74 `.cpp` files are over 400 lines. The largest: `hal_interface.c
 a hardware library outside `infrastructure/` and `services/`, or logic without a test. Of an app it also refuses a changeable
 static object, a task, an LVGL timer or a list of resources of its own, a clock in `domain/` or `application/`, a file outside the
 app's namespace, a folder that is not named as the id, and an app with a screen that no test closes
-(`tools/architecture_app_contract.py`); everywhere a timed wait that follows the time of day. Today's violations go into a
+(`tools/architecture_app_contract.py`); everywhere a timed wait that follows the time of day. Since 2026-12-27 it also refuses a new file in the old root folder without a reason, a long old file
+that grows, an include of an app's or a service's inside from the root, a function of another file declared by hand, a task outside
+`services/background_task/`, a clock in the logic of a service, an include of `tests/` in production code, and a test file that checks nothing. What no script
+can judge is a list for reviewers in [`agent-rules.md`](app-platform/agent-rules.md). Today's violations go into a
 list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
 one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app
 cannot be tested alone, it is not isolated.** It gets `core/` and the services without their hardware as a library, so it takes only what it uses.
