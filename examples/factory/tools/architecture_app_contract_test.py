@@ -43,7 +43,8 @@ class PartsMadeForIt(unittest.TestCase):
 
     def test_the_clock_that_is_handed_in_may_be_named_clock(self):
         code = "bool is_over(uint32_t end, Clock clock) { return clock() - end < LIMIT; }"
-        self.assertEqual(app_file(code, "apps/qr/domain/a.cpp"), [])
+        for handed_in in ("Clock clock", "const Clock &clock", "Clock& clock"):
+            self.assertEqual(app_file(code.replace("Clock clock", handed_in), "apps/qr/domain/a.cpp"), [], handed_in)
         self.assertEqual(app_file(code + " int f() { return millis(); }", "apps/qr/domain/a.cpp"), ["reads-a-clock"])
 
     def test_a_method_named_as_a_clock_is_none(self):

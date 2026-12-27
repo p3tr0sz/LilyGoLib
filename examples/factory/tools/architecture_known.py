@@ -50,7 +50,7 @@ def lines_of(path):
 
 def shorter_files(root, known):
     """{file: lines} of the long files that have fewer lines now than their entry says."""
-    lines = {name: lines_of(Path(root) / name) for name in known.sizes}
+    lines = {name: lines_of(Path(root) / name) for name in known.sizes if (Path(root) / name).is_file()}
     return {name: count for name, count in lines.items() if count < known.sizes[name]}
 
 
@@ -58,22 +58,36 @@ def brought_down(text, root, found):
     """The text of the list without the entries that are not needed any more and with the smaller sizes. It gets no new
     entry and no larger size: that is a decision, so it is made by hand. Comments and order stay."""
     known = Known(text)
-    dead, shorter = known.dead(root, found), shorter_files(root, known)
-    kept = []
+    dead, kept = known.dead(root, found), []
     for line in text.splitlines():
-        size = SIZE.match(line)
-        if size and size[1] in shorter:
-            line = f"file-too-long {size[1]} {shorter[size[1]]}" if shorter[size[1]] > MAX_FILE_LINES else None
-        if line is not None and line not in dead:
+        if size := SIZE.match(line):
+            lines = min(known.sizes[size[1]], lines_of(Path(root) / size[1]))
+            line = f"file-too-long {size[1]} {lines}"
+            is_needed = lines > MAX_FILE_LINES and line not in kept
+        else:
+            is_needed = line not in dead
+        if is_needed:
             kept.append(line)
     return "\n".join(kept) + "\n"
 
 
-def text_at(ref, path):
-    """The file at `path` as it is in the commit `ref`, or None when that commit does not have it. A ref that does not
+def git(folder, *words):
+    return subprocess.run(["git", *words], cwd=folder, capture_output=True, text=True)
+
+
+def branch_point(ref, folder):
+    """The commit where this branch left `ref`: what `ref` got since then is no change of this branch. A ref that does not
     exist ends the program: nothing would be compared."""
-    git = lambda *words: subprocess.run(["git", *words], cwd=path.parent, capture_output=True, text=True)
-    if git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}").returncode:
+    commit = git(folder, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}")
+    if commit.returncode:
         raise SystemExit(f"architecture: FAILED, there is no branch or commit {ref!r} to compare with")
-    shown = git("show", f"{ref}:./{path.name}")
+    base = git(folder, "merge-base", commit.stdout.strip(), "HEAD")
+    if base.returncode:
+        raise SystemExit(f"architecture: FAILED, {ref!r} and this branch have no commit in common to compare with")
+    return base.stdout.strip()
+
+
+def text_at(commit, path):
+    """The file at `path` as it is in `commit`, or None when that does not have it."""
+    shown = git(path.parent, "show", f"{commit}:./{path.name}")
     return shown.stdout if shown.returncode == 0 else None

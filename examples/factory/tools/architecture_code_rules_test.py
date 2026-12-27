@@ -32,7 +32,8 @@ class DeclaredByHand(unittest.TestCase):
         for code in ("void show();\nvoid open() { show(); }\nvoid show() { }", "static void show();",
                      "namespace {\nint show(int a);\nint show(int a) { return a; }\n}",
                      "namespace page { void show(); }\nvoid page::show() { }",
-                     "int show(int);\nint show(int a)\n{\n    return a;\n}"):
+                     "int show(int);\nint show(int a)\n{\n    return a;\n}",
+                     "void show(); MACRO(x)\nvoid show() { }", "void show();\nMACRO(x)\nMACRO(y)\nvoid show()\n{\n}"):
             with self.subTest(code):
                 self.assertEqual(self.declared(code), [])
 
@@ -41,7 +42,8 @@ class DeclaredByHand(unittest.TestCase):
                      'Part part("speaker");',
                      "Thing thing(WIDTH * HEIGHT);", "Thing thing(&other, a + b);", "Thing thing(int(a));",
                      "Thing thing(new Other);",
-                     "Thing thing(size(*other), (*other).b);", "extern const AppDescription app;", "int count = size();",
+                     "Thing thing(size(*other), (*other).b);", "extern const AppDescription app;", "extern void (*on_done)(int);",
+                     "void (*on_done)(int);", "int count = size();",
                      "class A {\n    void show();\n    friend void hide();\n};", "using Show = void(int);",
                      "typedef void show_t(int);",
                      "LV_IMAGE_DECLARE(img_low);", "void A::show() { hide(); }", "// void show();\n/* void show(); */",

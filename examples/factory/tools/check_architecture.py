@@ -2,7 +2,7 @@
 """Checks the structure rules of docs/next-step-sd-apps-and-memory.md ("Must-have").
 
     tools/check_architecture.py                    check the working tree
-    tools/check_architecture.py --against dev      also: no exception that ref did not have, and no larger one
+    tools/check_architecture.py --against dev      also: no exception added or made larger since this branch left dev
     tools/check_architecture.py --write-exceptions take out the exceptions that are not needed and lower the sizes
 
 Every finding is one line, "<rule> <file> <detail>: <what to do instead>". Findings that existed when
@@ -19,7 +19,7 @@ import architecture_app_contract as contract
 import architecture_code_rules as code_rules
 import architecture_root as old_root
 from architecture_code_rules import NEEDS_THE_WATCH
-from architecture_known import Known, brought_down, shorter_files, text_at
+from architecture_known import MAX_FILE_LINES, Known, branch_point, brought_down, shorter_files, text_at
 from architecture_layers import ALLOWED, classify_include, including_layer, layer_of, what_instead
 from architecture_statics import changeable_statics
 from cpp_text import A_TEST, without_comments_and_strings, without_disabled_lines
@@ -57,9 +57,14 @@ def source_files():
             yield name, path.read_text(encoding="utf-8", errors="replace")
 
 
-def check_size(name, text, limit):
-    if name not in GENERATED and (lines := text.count("\n")) > limit:
-        yield f"file-too-long {name}: {lines} lines, may have {limit}; put what is new into a file of its own"
+def check_size(name, text, known):
+    if name in GENERATED or (lines := text.count("\n")) <= known.limit(name):
+        return
+    if name in known.sizes:
+        what_to_do = "put what is new into a file of its own, or take out as many lines as you add"
+    else:
+        what_to_do = f"split it, also if it was moved here: only old files in their old place may be over {MAX_FILE_LINES}"
+    yield f"file-too-long {name}: {lines} lines, may have {known.limit(name)}; {what_to_do}"
 
 
 def check_name(name):
@@ -169,7 +174,7 @@ def check_old_file(name, code, listed):
 def findings(known, listed):
     """`known`: the exceptions, for how long a file may be. `listed`: the files of the old root folder."""
     for name, text in source_files():
-        yield from check_size(name, text, known.limit(name))
+        yield from check_size(name, text, known)
         if Path(name).suffix not in FIRMWARE_SUFFIXES:
             continue
         yield from check_includes(name, text)
@@ -205,15 +210,18 @@ def report(title, lines):
 
 
 def compare(ref, known, listed):
-    """What is new in the two lists since `ref`; how many problems that makes."""
-    before, files_before = text_at(ref, EXCEPTIONS), text_at(ref, ROOT_FILES)
+    """What is new in the two lists since this branch left `ref`; how many problems that makes."""
+    base = branch_point(ref, EXCEPTIONS.parent)
+    before, files_before = text_at(base, EXCEPTIONS), text_at(base, ROOT_FILES)
     if before is None:
-        raise SystemExit(f"architecture: FAILED, {ref!r} has no {EXCEPTIONS.name} to compare with")
-    problems = report(f"Exceptions added or made larger since {ref}", known.added_since(Known(before)))
-    if files_before is not None:            # a commit from before that list has nothing to compare
-        without_reason = old_root.added_without_a_reason(listed, old_root.root_files(files_before))
-        problems += report(f"Added to {ROOT_FILES.name} since {ref}, say behind the name why it has to be there", without_reason)
-    return problems
+        raise SystemExit(f"architecture: FAILED, where this branch left {ref!r} there was no {EXCEPTIONS.name} to compare with")
+    problems = report(f"Exceptions added or made larger since this branch left {ref}", known.added_since(Known(before)))
+    if files_before is None:
+        print(f"{ROOT_FILES.name} is not compared: it did not exist where this branch left {ref}")
+        return problems
+    without_reason = old_root.without_a_reason_since(listed, old_root.root_files(files_before))
+    return problems + report(f"Without a reason in {ROOT_FILES.name} since this branch left {ref}, "
+                             "say behind the name why it has to be there", without_reason)
 
 
 def say_what_got_shorter(known):
@@ -238,6 +246,7 @@ def main():
     problems = report("Not allowed", known.not_allowed(found))
     problems += report(f"No longer needed in {EXCEPTIONS.name}, remove", known.dead(ROOT, found))
     problems += report(f"No longer there, remove from {ROOT_FILES.name}", old_root.dead_names(ROOT, listed))
+    problems += report(f"Twice in {ROOT_FILES.name}, keep one line", old_root.named_twice(ROOT_FILES.read_text()))
     problems += compare(options.against, known, listed) if options.against is not None else 0
     say_what_got_shorter(known)
     print(f"architecture: {'FAILED' if problems else 'ok'}, {len(known)} known exceptions left")

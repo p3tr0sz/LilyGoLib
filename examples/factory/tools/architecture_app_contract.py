@@ -22,7 +22,7 @@ RESOURCE_LIST = re.compile(r"\bextern\b[^;({]*\bapp_resource_t\b")
 A_CLOCK = re.compile(r"\w+_clock::now\b|\bmilliseconds_since_start\b|"
                      r"(?<![\w.>:])(?:std::|::)?(?:time\s*\(\s*[^\s,)][^,)]*\)|clock\s*\(\s*\)|"        # the C functions have one argument and none
                      r"(?:millis|micros|lv_tick_get|xTaskGetTickCount|esp_timer_get_time|gettimeofday|clock_gettime)\s*\()")
-HANDED_IN = re.compile(r"\bClock\s+clock\b")        # clock() is that one then
+HANDED_IN = re.compile(r"\bClock\b[\s&]+clock\b")        # clock() is that one then
 A_TYPE_BEFORE = re.compile(r"(?<!\w)(?!(?:return|else|do|case|and|or|not)\s)\w+\s+$")       # so a method is declared
 # condition_variable::wait_for(lock, ...): with two arguments, unlike that of a future or of a StopSign.
 TIMED_WAIT = re.compile(r"(?:\.|->)\s*wait_(?:for|until)\s*\(\s*[^,;()]+(?:\(\))?\s*,|\bpthread_cond_timedwait\s*\(")

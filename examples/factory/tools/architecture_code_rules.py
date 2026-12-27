@@ -2,7 +2,8 @@
 task of its own, no clock in logic, and tests that check something.
 
 Limits: these are patterns, not a compiler. A function that is declared by hand is seen where the compiler can take it for
-nothing else: at file level, or anywhere with `extern`. One that is declared by hand in a header is not seen.
+nothing else: at file level, or anywhere with `extern`. Not seen: one that is declared in a header, or behind a macro
+without a semicolon.
 """
 import re
 from pathlib import Path
@@ -22,7 +23,7 @@ EXTERN_C_BLOCK = re.compile(r'\bextern\s*""\s*\{')
 NO_PROTOTYPE = re.compile(r"\b(?:using|typedef|return|static|template|friend|operator|constexpr|constinit)\b")
 # [1] what is before the name, [2] the name, [3] the parameters, which may hold a pointer to a function
 FUNCTION = re.compile(r'\s*((?:extern\b\s*(?:"")?)?[\w:\s*&]*[\s*&:])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*(?:noexcept\s*)?(?:->.*)?', re.S)
-EXTERN_FUNCTION = re.compile(r'\bextern\b\s*(?:"")?[\w:\s*&]*[\s*&](\w+)\s*\([^;{}]*\)\s*(?:noexcept\s*)?;')
+EXTERN_FUNCTION = re.compile(r'\bextern\b\s*(?:"")?[\w:\s*&]*[\s*&](\w+)\s*\((?!\s*\*)[^;{}]*\)\s*(?:noexcept\s*)?;')
 BUILT_IN_TYPE = r"(?:void|bool|char|short|int|long|float|double|unsigned|size_t|u?int\d+_t)"
 # `int`, `lv_obj_t *`, `Thing thing`, `const Thing &thing`, `void (*done)(int)`. With a space on both sides, `a * b` is a
 # multiplication, and `int(a)` and `new Thing` are values.
@@ -53,10 +54,10 @@ def functions_of_other_files(text):
     declared, defined = set(EXTERN_FUNCTION.findall(code)), set()
     for statement in file_level(EXTERN_C_BLOCK.sub("namespace {", code)):
         head, brace, _ = statement.partition("{")
-        function = FUNCTION.match(head) if brace else FUNCTION.fullmatch(head)
-        if function and brace:
-            defined.add(function[2])
-        elif function and function[1].strip() and not NO_PROTOTYPE.search(head) and declares_a_function(function[1], function[3]):
+        if brace:           # a macro without a semicolon may stand before it
+            defined.update(function[2] for function in FUNCTION.finditer(head))
+        function = None if brace else FUNCTION.fullmatch(head)
+        if function and function[1].strip() and not NO_PROTOTYPE.search(head) and declares_a_function(function[1], function[3]):
             declared.add(function[2])
     return sorted(name for name in declared - defined if not name.startswith("__"))     # __real_x() is the linker's
 

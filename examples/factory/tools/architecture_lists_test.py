@@ -68,7 +68,9 @@ class LongFiles(WholeRun):
 
     def test_one_that_grows_is_refused(self):
         self.write("ui_main.cpp", "\n" * (LONG + 1))
-        self.assertIn(f"file-too-long ui_main.cpp: {LONG + 1} lines, may have {LONG}", self.refused())
+        said = self.refused()
+        self.assertIn(f"file-too-long ui_main.cpp: {LONG + 1} lines, may have {LONG}", said)
+        self.assertIn("or take out as many lines as you add", said)
 
     def test_one_that_gets_shorter_passes_and_is_told(self):
         for lines in (LONG - 30, 10):
@@ -77,7 +79,8 @@ class LongFiles(WholeRun):
 
     def test_a_new_long_file_is_refused(self):
         self.write("web/js/files.js", "\n" * 401)
-        self.assertIn("file-too-long web/js/files.js: 401 lines, may have 400", self.refused())
+        said = self.refused()
+        self.assertIn("file-too-long web/js/files.js: 401 lines, may have 400; split it, also if it was moved here", said)
         self.write("web/js/files.js", "\n" * 400)
         self.passes()
 
@@ -85,7 +88,13 @@ class LongFiles(WholeRun):
         (self.root / "ui_main.cpp").unlink()
         said = self.refused()
         self.assertIn(f"  file-too-long ui_main.cpp {LONG}\n", said)
+        self.assertNotIn("lines less", said)
         self.assertIn(f"remove from {Path(ROOT_FILES).name}:\n  ui_main.cpp\n", said)
+
+    def test_of_two_sizes_the_smaller_one_counts(self):
+        for sizes in ((LONG, LONG - 1), (LONG - 1, LONG)):
+            self.write(EXCEPTIONS, "".join(f"file-too-long ui_main.cpp {size}\n" for size in sizes) + f"{TASK}\n")
+            self.assertIn(f"may have {LONG - 1}", self.refused())
 
     def test_a_line_without_a_size_is_not_understood(self):
         self.write(EXCEPTIONS, f"file-too-long ui_main.cpp over 400 lines\n{TASK}\n")
@@ -108,6 +117,13 @@ class WritingExceptions(WholeRun):
         self.write("ui_main.cpp", "\n" * 400)
         self.write("ui_nes.cpp", "")
         self.assertEqual(self.written(), "# sizes\n\n# tasks\n")
+
+    def test_of_two_sizes_one_stays_and_none_of_a_file_that_is_gone(self):
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG}\nfile-too-long ui_main.cpp {LONG + 9}\n{TASK}\n")
+        self.assertEqual(self.written(), f"file-too-long ui_main.cpp {LONG}\n{TASK}\n")
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG}\nfile-too-long ui_main.cpp {LONG + 9}\n{TASK}\n")
+        (self.root / "ui_main.cpp").unlink()
+        self.assertEqual(self.written(), f"{TASK}\n")
 
     def test_nothing_is_added(self):
         self.write("ui_main.cpp", "\n" * LONG + "std::thread a(b);")
@@ -153,6 +169,42 @@ class Against(WholeRun):
         self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
         self.passes("--against", "trunk")
 
+    def test_a_reason_stays(self):
+        self.write("ring_wiring.cpp", "")
+        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.commit()
+        self.passes("--against", "trunk")
+        self.write(ROOT_FILES, "ring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("why it has to be there:\n  ring_wiring.cpp\n", self.refused("--against", "trunk"))
+
+    def test_a_branch_that_is_behind_has_not_changed_what_the_other_did(self):
+        self.git("branch", "unit")
+        self.write("ui_main.cpp", "\n" * (LONG - 5))
+        self.write("ui_nes.cpp", "")
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG - 5}\n")
+        self.commit()
+        self.git("checkout", "-q", "unit")
+        self.passes("--against", "trunk")
+        self.write("ui_main.cpp", "\n" * LONG + "std::thread a(b);")
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG}\n{TASK}\nown-task ui_main.cpp\n")
+        said = self.refused("--against", "trunk")
+        self.assertIn("since this branch left trunk:\n  own-task ui_main.cpp\n", said)
+        self.assertNotIn("file-too-long", said)
+
+    def test_a_branch_with_another_beginning_fails(self):
+        self.git("checkout", "-q", "--orphan", "other")
+        self.write("ui_main.cpp", "")            # or it would be the very same commit
+        self.commit()
+        with self.assertRaises(SystemExit) as end:
+            self.check("--against", "trunk")
+        self.assertIn("no commit in common", str(end.exception.code))
+
+    def test_a_commit_from_before_the_root_list_is_told(self):
+        self.assertNotIn("not compared", self.passes("--against", "trunk"))
+        self.git("rm", "-q", "--cached", ROOT_FILES)
+        self.git("commit", "-q", "-m", "b")
+        self.assertIn(f"{Path(ROOT_FILES).name} is not compared", self.passes("--against", "trunk"))
+
 
 class OldRootFolder(WholeRun):
     LONG_FUNCTION = "void f()\n{\n" + "    a();\n" * 80 + "}\n"
@@ -177,6 +229,11 @@ class OldRootFolder(WholeRun):
         self.passes()
         self.write("ring_wiring.cpp", self.LONG_FUNCTION)
         self.assertEqual(self.rules("ring_wiring.cpp"), ["function-too-long"])
+
+    def test_a_file_has_one_line(self):
+        self.write("ring_wiring.cpp", "")
+        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("keep one line:\n  ring_wiring.cpp\n", self.refused())
 
     def test_one_from_before_is_left_as_it_is(self):
         self.write("ui_nes.cpp", self.LONG_FUNCTION + "static int s_count; std::thread a(b);\n")
