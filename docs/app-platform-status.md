@@ -409,6 +409,9 @@ On the watch:
   banner has to name the app at once. Whether the message leaves before the radio goes off is not known.
 - `unit/exclusive-mode`: pausing the web desktop alone, once an app declares it. The simulator does it with a real
   server; on the watch the memory it gives back and the return with little memory are not measured.
+- `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
+  is more than 10 minutes late, the alarm does not ring (before: 1 minute). Set an alarm, leave the watch asleep, and compare.
+- `unit/clock`: an alarm and the timer ring out of sleep and over a dark display. The simulator cannot show either.
 
 With a real card: none yet.
 
@@ -548,6 +551,9 @@ With a real card: none yet.
   the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
   the portal's). And if the first join since the start is cut off by "Forget network" or Wi-Fi off, the core may join
   again by itself. To fix with the Wi-Fi tools.
+- Alarms: a time zone that a person picks and "Sync now" in Settings count as Network Time, as both change the clock through it. So an
+  alarm the clock jumps over then still rings up to 10 minutes late, which a clock set by hand does not cause.
+- Ring page: a back swipe that starts on the Snooze button closes the page and seems to snooze. It was so before `unit/clock`.
 
 ## How to build and check
 

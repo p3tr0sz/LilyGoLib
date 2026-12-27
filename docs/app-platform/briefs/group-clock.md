@@ -91,7 +91,7 @@ Files that several of them touch, each only its own lines ("Work by subagents" i
 
 ## 6. Faults of today that concern more than one app
 
-Alarm and engine (1 to 4 and 7 are gone with `services/clock/`, and so is the load; 5 is as before; of 6 the service can show and cancel the snooze):
+Alarm and engine (1 to 4 and 7 are gone with `services/clock/`, and so is the load; 5 is as before, but not within two minutes after the ring began; of 6 the service can show and cancel the snooze):
 1. **An alarm can be missed.** Only a look within its minute rings it. Missed when the watch wakes later: the sleep timer runs on the chip's internal RC clock
    (sdkconfig `CONFIG_ESP32S3_RTC_CLK_SRC_INT_RC`), and one minute in 8 hours is 0.2 %. Also when Network Time, the desktop (`/api/time`) or Settings moves the clock
    over the minute. How far the clock drifts: not measured; `docs/watch-ui-roadmap.md:188` lists the check on hardware as open.
