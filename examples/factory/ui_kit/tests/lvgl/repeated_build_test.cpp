@@ -64,4 +64,19 @@ TEST(repeated_build_that_fails_half_way_leaves_what_was_there)
     EXPECT_EQ(lv_obj_get_child_count(app.content), before);
     EXPECT_TRUE(build.try_on(app.content, add_row));
 }
+
+/* There is room each time, so the question before the build does not hold it back. */
+TEST(repeated_build_that_fails_half_way_each_time_tells_it_once)
+{
+    AppPage app;
+    RepeatedBuild build;
+    for (int time = 0; time < 3; time++) {
+        forget_toast();
+        EXPECT_FALSE(build.try_on(app.content, [](lv_obj_t *parent) {
+            add_row(parent);
+            throw std::bad_alloc();
+        }));
+        EXPECT_EQ(is_person_told(), time == 0);
+    }
+}
 #endif /* LVGL_HOST_TEST */

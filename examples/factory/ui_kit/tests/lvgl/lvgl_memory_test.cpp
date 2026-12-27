@@ -7,6 +7,8 @@
 #include "scripted_screen.h"
 #include "tools/host_test.h"
 
+#include <initializer_list>
+
 TEST(lvgl_gets_no_new_memory_during_a_shortage)
 {
     ScriptedScreen::get();
@@ -44,6 +46,22 @@ TEST(lvgl_gets_what_is_allowed_during_a_shortage_and_no_more)
     EXPECT_EQ(shortage.refused(), 2);
     EXPECT_EQ(shortage.most_held(), 100u);
     lv_free(first);
+}
+
+TEST(lvgl_is_refused_one_block_like_another_and_only_that)
+{
+    ScriptedScreen::get();
+    void *like = lv_malloc(48);
+    LvglShortage shortage;
+    shortage.allow(1024);
+    shortage.refuse_one_like(like, 1);
+    void *other_size = lv_malloc(40), *first = lv_malloc(48);
+    EXPECT_TRUE(other_size && first);
+    EXPECT_TRUE(lv_malloc(48) == nullptr);
+    void *next = lv_malloc(48);
+    EXPECT_TRUE(next != nullptr);
+    EXPECT_EQ(shortage.refused(), 1);
+    for (void *block : { like, other_size, first, next }) lv_free(block);
 }
 
 TEST(lvgl_blocks_are_counted)

@@ -19,6 +19,8 @@ static struct {
     int refused = 0;
     size_t allowed = 0, held = 0, most_held = 0;
     std::unordered_map<void *, size_t> blocks;
+    size_t unlucky_size = 0;
+    int before_unlucky = 0;
 } s_new;
 
 static size_t s_blocks = 0;
@@ -34,10 +36,22 @@ LvglShortage::~LvglShortage() { s_new = {}; }
 int LvglShortage::refused() const { return s_new.refused; }
 void LvglShortage::allow(size_t bytes) { s_new.allowed = bytes; }
 size_t LvglShortage::most_held() const { return s_new.most_held; }
+void LvglShortage::refuse_one_like(const void *block, int before)
+{
+    s_new.unlucky_size = __sanitizer_get_allocated_size(block);
+    s_new.before_unlucky = before;
+}
+
+static bool is_unlucky(size_t size)
+{
+    if (!s_new.is_on || !size || size != s_new.unlucky_size || s_new.before_unlucky-- > 0) return false;
+    s_new.unlucky_size = 0;
+    return true;
+}
 
 static bool is_refused(size_t size)
 {
-    if (!s_new.is_on || s_new.held + size <= s_new.allowed) return false;
+    if (!is_unlucky(size) && (!s_new.is_on || s_new.held + size <= s_new.allowed)) return false;
     s_new.refused++;
     return true;
 }
