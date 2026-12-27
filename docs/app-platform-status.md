@@ -490,10 +490,6 @@ With a real card: none yet.
 - On the watch, every wait for a `std::condition_variable` takes about 100 bytes of internal RAM for as long as it lasts, and
   the library does not look whether it got them: without any the watch restarts. Read in the library's machine code only.
 - `ui_kit/made.h` says that LVGL returns nullptr without memory; on the watch it restarts.
-- A page that opens while a message of the shell is up takes the encoder and the keys away from the message's button: the message
-  has a group of its own (`create_msgbox()`, `ui_tools.cpp:784`), and a new page parks and refills whichever group is the default one.
-  Only an app that opens a page by itself, from a timer, can do that. Older than `unit/ui-parts`, found by its reviewer; for the
-  unit that makes the message box a shared part.
 - With an encoder: rows made on a page below while a `SubPage` is open are reached, and can be tapped, although nobody sees them,
   until the page closes; after that they are reached like the others. LVGL puts every new widget into the default group. No app
   of today does this on the pager. Plan for the first one that needs it, about 6 lines: `ui_try_build()` makes the group in
@@ -540,8 +536,7 @@ With a real card: none yet.
   acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
   an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
 - A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
-  shown (`ui_msg.cpp`). Two message boxes on top of each other lose the keyboard focus (`ui_tools.cpp`), which matters on
-  the pager; read in the code only. For small units of their own.
+  shown (`ui_msg.cpp`). For a small unit of its own.
 - The beep of Presence claims no speaker (decided). While Recorder plays or Walkie Talkie talks it disturbs the sound, and
   its end switches the amplifier off under them.
 - Walkie Talkie is described as "over LoRa" but talks over ESP-NOW (`shell/old_apps/radio_apps.cpp`). `ui_radio.cpp` and

@@ -7,12 +7,13 @@
 
 #include <utility>
 
-static bool is_moved_by_keys(lv_group_t *group)
+/* While a message is open they are with that. */
+static bool are_there_keys()
 {
     for (lv_indev_t *input = lv_indev_get_next(nullptr); input; input = lv_indev_get_next(input)) {
         const lv_indev_type_t type = lv_indev_get_type(input);
         const bool has_keys = type == LV_INDEV_TYPE_ENCODER || type == LV_INDEV_TYPE_KEYPAD;
-        if (has_keys && lv_indev_get_group(input) == group) return true;
+        if (has_keys && lv_indev_get_group(input)) return true;
     }
     return false;
 }
@@ -33,7 +34,7 @@ void ParkedFocus::park()
 {
     forget();
     lv_group_t *group = lv_group_get_default();
-    if (!group || !is_moved_by_keys(group)) return;
+    if (!group || !are_there_keys()) return;
     waiting_ = lv_group_create();
     if (!waiting_) return;
     lv_group_focus_freeze(waiting_, true);      /* or the first one would get the focus of this group */

@@ -39,6 +39,7 @@ void ui_msg_pop_up(const char *title_txt, const char *msg_txt)
     msgbox = create_msgbox(lv_scr_act(), title_txt,
                            msg_txt, btns,
                            msgbox_event, NULL);
+    if (!msgbox) set_low_power_mode_flag(true);
 }
 
 

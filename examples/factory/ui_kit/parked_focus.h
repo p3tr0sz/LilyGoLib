@@ -8,7 +8,7 @@
 
 /* A new page empties the default group (ui_create_app_page()), so without this nothing on the page below could be
  * reached again with an encoder. The widgets wait in a group of their own, which forgets those that are deleted. The
- * default group itself stays the same: a message of the shell remembers it while it is open. */
+ * default group itself stays the same: the shell chose it, and gives the encoder back to it after a message. */
 class ParkedFocus {
 public:
     ParkedFocus() = default;

@@ -61,7 +61,7 @@ TEST(focus_returns_page_by_page)
     EXPECT_TRUE(focused(app) == app.button);
 }
 
-/* The message box of the shell remembers it while it is open. */
+/* The shell chose it, and gives it the encoder after a message. */
 TEST(focus_has_the_same_default_group_all_the_time)
 {
     AppPage app;

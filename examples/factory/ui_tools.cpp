@@ -9,15 +9,17 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
+#include "ui_kit/click_soon.h"
+#include "ui_kit/message_view.h"
 #include "ui_kit/page_slide.h"
 #include "ui_kit/screen_size.h"
+#include "ui_kit/try_build.h"
 #include "ui_kit/widget_life.h"
+
+#include <new>
 
 LV_FONT_DECLARE(font_alibaba_12);
 LV_FONT_DECLARE(font_alibaba_24);
-
-static lv_group_t *msg_group = NULL;
-static lv_group_t *prev_group;
 
 #define UI_NAV_AUTO_HIDE_HOT_ZONE_PX    28
 #define UI_NAV_AUTO_HIDE_SWIPE_MIN_PX   8
@@ -661,18 +663,10 @@ lv_obj_t *ui_create_option(lv_obj_t *parent, const char *title, const char *symb
     return cont;
 }
 
+/* For the apps that are not rewritten yet; the others have MessageBox (ui_kit/message_box.h). */
 void destroy_msgbox(lv_obj_t *msgbox)
 {
-    lv_msgbox_close(msgbox);
-    set_default_group(prev_group);
-}
-
-static void ui_msgbox_keyboard_back_async_cb(void *user_data)
-{
-    lv_obj_t *button = (lv_obj_t *)user_data;
-    if (button && ui_exists(button)) {
-        lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
-    }
+    if (msgbox) lv_msgbox_close(msgbox);
 }
 
 static void ui_msgbox_keyboard_back_cb(lv_event_t *e)
@@ -682,173 +676,46 @@ static void ui_msgbox_keyboard_back_cb(lv_event_t *e)
     uint32_t key = lv_event_get_key(e);
     if (key != LV_KEY_BACKSPACE && key != LV_KEY_ESC) return;
 
-    lv_obj_t *cancel_button = (lv_obj_t *)lv_event_get_user_data(e);
-    if (!cancel_button || !ui_exists(cancel_button)) return;
-
     lv_event_stop_bubbling(e);
     lv_event_stop_processing(e);
     lv_indev_t *indev = lv_indev_active();
     if (indev) {
         lv_indev_wait_release(indev);
     }
-    lv_async_call(ui_msgbox_keyboard_back_async_cb, cancel_button);
+    ui_click_soon((lv_obj_t *)lv_event_get_user_data(e));
 }
 
+void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button)
+{
+    lv_obj_t *footer = lv_msgbox_get_footer(box);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(footer); ++i) {
+        lv_obj_add_event_cb(lv_obj_get_child(footer, i), ui_msgbox_keyboard_back_cb,
+                            (lv_event_code_t)(LV_EVENT_KEY | LV_EVENT_PREPROCESS), button);
+    }
 #if FACTORY_WATCH_UI
-/* Single-button messages close on a tap anywhere. Deferred like the keyboard back,
- * because the button's handler deletes the message. */
-static void ui_msgbox_tap_anywhere_cb(lv_event_t *e)
-{
-    lv_async_call(ui_msgbox_keyboard_back_async_cb, lv_event_get_user_data(e));
-}
-
-/* Watch messages fill the screen. Buttons become stacked pills; the last one
- * (cancel, as for Esc) is plain text and a swipe right presses it. */
-static void ui_msgbox_watch_layout(lv_obj_t *msgbox, lv_obj_t *title_obj, lv_obj_t *text_obj,
-                                   lv_obj_t *last_btn, uint32_t btn_cnt)
-{
-    lv_obj_set_size(msgbox, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_radius(msgbox, 0, 0);
-    lv_obj_set_style_border_width(msgbox, 0, 0);
-    lv_obj_set_style_bg_color(msgbox, UI_COLOR_BG, 0);
-    lv_obj_set_style_pad_hor(msgbox, 40, 0);
-    lv_obj_set_style_pad_ver(msgbox, 20, 0);
-
-    lv_obj_t *header = lv_msgbox_get_header(msgbox);
-    if (header) {
-        lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
-        lv_obj_set_height(header, LV_SIZE_CONTENT);
-    }
-    if (title_obj) {
-        lv_obj_set_flex_grow(title_obj, 1);
-        lv_obj_set_style_text_align(title_obj, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(title_obj, UI_FONT_BODY, 0);
-    }
-    if (text_obj) {
-        lv_obj_set_style_text_align(text_obj, LV_TEXT_ALIGN_CENTER, 0);
-        lv_obj_set_style_text_font(text_obj, UI_FONT_BODY, 0);
-    }
-
-    lv_obj_t *content = lv_msgbox_get_content(msgbox);
-    if (content) {
-        lv_obj_set_flex_align(content, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-    }
-
-    lv_obj_t *footer = lv_msgbox_get_footer(msgbox);
-    if (footer) {
-        lv_obj_set_style_bg_opa(footer, LV_OPA_TRANSP, 0);
-        lv_obj_set_height(footer, LV_SIZE_CONTENT);
-        lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_row(footer, 8, 0);
-        uint32_t count = lv_obj_get_child_count(footer);
-        for (uint32_t i = 0; i < count; i++) {
-            lv_obj_t *b = lv_obj_get_child(footer, i);
-            bool plain = count > 1 && b == last_btn;
-            /* The same pill as ui_create_card_action(): 82 px, dark text on the
-             * accent (reads on every theme). The plain last button is text. */
-            lv_obj_set_size(b, LV_PCT(100), plain ? 64 : 82);
-            lv_obj_set_flex_grow(b, 0);
-            lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-            lv_obj_set_style_shadow_width(b, 0, 0);
-            lv_obj_set_style_bg_color(b, UI_COLOR_ACCENT, 0);
-            lv_obj_set_style_bg_color(b, UI_COLOR_ACCENT_DIM, LV_STATE_PRESSED);
-            lv_obj_set_style_bg_opa(b, plain ? LV_OPA_TRANSP : LV_OPA_COVER, 0);
-            lv_obj_set_style_text_font(b, UI_FONT_BODY, 0);
-            lv_obj_set_style_text_color(b, plain ? UI_COLOR_TEXT_PRIMARY : lv_color_black(), 0);
-            lv_obj_set_style_text_color(b, plain ? UI_COLOR_TEXT_PRIMARY : lv_color_black(), LV_STATE_PRESSED);
-        }
-    }
-
-    if (!last_btn) return;
-    ui_enable_edge_swipe_back(msgbox, last_btn, LV_EVENT_CLICKED);
-    if (btn_cnt == 1) {
-        lv_obj_t *areas[] = { msgbox, header, content };
-        for (size_t i = 0; i < sizeof(areas) / sizeof(areas[0]); i++) {
-            if (areas[i]) lv_obj_add_event_cb(areas[i], ui_msgbox_tap_anywhere_cb, LV_EVENT_CLICKED, last_btn);
-        }
-    }
-}
+    ui_enable_edge_swipe_back(box, button, LV_EVENT_CLICKED);
 #endif
+}
 
+/* nullptr: there was no memory for it, and the person was told. */
 lv_obj_t *create_msgbox(lv_obj_t *parent, const char *title_txt,
                         const char *msg_txt, const char **btns,
                         lv_event_cb_t btns_event_cb, void *user_data)
 {
-
-    prev_group = lv_group_get_default();
-
-    if (!msg_group) {
-        msg_group = lv_group_create();
+    LV_UNUSED(parent);
+    size_t count = 0;
+    while (btns[count] && btns[count][0] != '\0') count++;
+    lv_obj_t *box = NULL;
+    try {
+        box = ui_show_message(title_txt, msg_txt, btns, count);
+    } catch (const std::bad_alloc &) {
+        ui_say_no_memory();
+        return NULL;
     }
-    set_default_group(msg_group);
-
-    lv_obj_t *msgbox;
-
-    msgbox = lv_msgbox_create(NULL);
-    lv_obj_t *title_obj = lv_msgbox_add_title(msgbox, title_txt);
-    lv_obj_t *text_obj = lv_msgbox_add_text(msgbox, msg_txt);
-    /* Give multi-line notices enough room on small displays. */
-    lv_obj_set_size(msgbox, lv_pct(94), lv_pct(78));
-
-    if (text_obj) {
-        /* LVGL 9 does not enable wrapping in lv_msgbox_add_text(). */
-        lv_label_set_long_mode(text_obj, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(text_obj, LV_PCT(100));
+    for (size_t i = 0; i < count; i++) {
+        lv_obj_add_event_cb(ui_message_button(box, i), btns_event_cb, LV_EVENT_CLICKED, user_data);
     }
-
-    lv_obj_t *content_obj = lv_msgbox_get_content(msgbox);
-    if (content_obj) {
-        /* Keep unusually long notices readable instead of clipping them. */
-        lv_obj_add_flag(content_obj, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_scroll_dir(content_obj, LV_DIR_VER);
-    }
-
-    uint32_t btn_cnt = 0;
-    lv_obj_t *btn = NULL;
-    while (btns[btn_cnt] && btns[btn_cnt][0] != '\0') {
-        btn = lv_msgbox_add_footer_button(msgbox, btns[btn_cnt]);
-        lv_obj_add_event_cb(btn, btns_event_cb, LV_EVENT_CLICKED, user_data);
-        lv_group_add_obj(msg_group, btn);
-        btn_cnt++;
-    }
-    if (btn) {
-        lv_obj_t *footer = lv_msgbox_get_footer(msgbox);
-        uint32_t footer_child_count = footer ? lv_obj_get_child_count(footer) : 0;
-        for (uint32_t i = 0; i < footer_child_count; ++i) {
-            lv_obj_t *footer_button = lv_obj_get_child(footer, i);
-            lv_obj_add_event_cb(footer_button, ui_msgbox_keyboard_back_cb,
-                                (lv_event_code_t)(LV_EVENT_KEY | LV_EVENT_PREPROCESS), btn);
-        }
-        lv_group_focus_obj(btn);
-        lv_obj_add_state(btn, LV_STATE_FOCUS_KEY);
-    }
-
-    /* Msgbox container */
-    lv_obj_set_style_bg_color(msgbox, UI_COLOR_CARD_BG, 0);
-    lv_obj_set_style_bg_opa(msgbox, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(msgbox, 20, 0);
-    lv_obj_set_style_border_width(msgbox, 1, 0);
-    lv_obj_set_style_border_color(msgbox, UI_COLOR_DIVIDER, 0);
-
-    /* Title — accent color */
-    if (title_obj) {
-        lv_obj_set_style_text_color(title_obj, UI_COLOR_ACCENT, 0);
-        lv_obj_set_style_text_font(title_obj, &lv_font_montserrat_18, 0);
-    }
-
-    /* Message text — white */
-    if (text_obj) {
-        lv_obj_set_style_text_color(text_obj, UI_COLOR_TEXT_PRIMARY, 0);
-        lv_obj_set_style_text_font(text_obj, &lv_font_montserrat_14, 0);
-    }
-
-#if FACTORY_WATCH_UI
-    ui_msgbox_watch_layout(msgbox, title_obj, text_obj, btn, btn_cnt);
-#endif
-
-    return msgbox;
-
+    return box;
 }
 
 lv_obj_t *create_text(lv_obj_t *parent, const char *icon, const char *txt,

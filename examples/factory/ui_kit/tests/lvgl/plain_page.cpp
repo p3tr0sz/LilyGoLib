@@ -2,6 +2,7 @@
 #include "plain_page.h"
 
 #include "scripted_screen.h"      /* brings LVGL */
+#include "ui_kit/message_view.h"
 #include "ui_kit/page_slide.h"
 
 lv_obj_t *s_back_button = nullptr;
@@ -36,6 +37,8 @@ void ui_enable_page_back(lv_obj_t *, lv_obj_t *back)
     s_back_button = back;
     if (s_has_touch) lv_obj_add_flag(back, LV_OBJ_FLAG_HIDDEN);
 }
+
+void ui_enable_message_back(lv_obj_t *, lv_obj_t *button) { s_back_button = button; }
 
 void ui_destroy_app_page(lv_obj_t *content)
 {

@@ -1,0 +1,24 @@
+/**
+ * @file  message_view.h
+ * @brief The widgets of a message. A screen has a MessageBox (message_box.h); this is what that shows.
+ */
+#pragma once
+
+#include <lvgl.h>
+
+#include <cstddef>
+
+constexpr size_t UI_ROOM_FOR_MESSAGE = 16 * 1024;
+
+/* Over everything. It has the encoder and the keys, with the last button focused, until it is deleted with
+ * lv_msgbox_close(). The person answers with a button, which gets LV_EVENT_CLICKED, or goes back, which clicks the last
+ * one: with a swipe to the right, Esc or, when there is only that button, a tap beside it. There has to be one.
+ * Throws std::bad_alloc, and nothing is left then. */
+lv_obj_t *ui_show_message(const char *title, const char *text, const char *const *buttons, size_t count);
+
+/* The one with this number. */
+lv_obj_t *ui_message_button(lv_obj_t *box, size_t number);
+
+/* Implemented where the swipe and the keys of the board are known (ui_tools.cpp): going back from the message clicks
+ * `button`. */
+void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button);
