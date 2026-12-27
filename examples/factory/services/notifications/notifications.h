@@ -9,6 +9,7 @@
 #include <list>
 #include <mutex>
 #include <string>
+#include <string_view>
 
 struct Notification {
     std::string id;             /* "": gets one of its own */
@@ -41,6 +42,9 @@ public:
     /* Shows it, keeps it and tells the desktop; returns its id. It replaces a kept one with the same id. If this
      * throws, nothing was shown or kept, and raising it again makes no second one. */
     std::string raise(Notification notification, Show show);
+
+    /* It was not true: it leaves the list, if it is still there. A desktop that showed it keeps what it shows. */
+    void take_back(std::string_view id);
 
     /* [{...},...], newest first. */
     std::string list_json() const;
