@@ -20,7 +20,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M1 | Step 1: preparation, memory tracking, Monitor screens | Done: merged, soak run finished on 2026-12-26 |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
-| M4 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
+| M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | In work since 2026-12-26, see "Now" |
+| M5 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Start here: the steps for the next session
 
@@ -82,6 +83,31 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   counts; a desktop scan that fails says so instead of "0 found".
 
 ## Now
+
+**Milestone 4 is in work.** Merged, each reviewed by an agent that did not write it:
+
+- `unit/haptics` (9ad0269): `services/haptics` with one public header; every vibration of the firmware goes through it.
+- `unit/core-parts` (a3f0505), B1: background tasks with one limit for a whole closing, `core/time` (clock, elapsed time, timed wait), typed
+  buffers, `core/app/app_code.h`, and a structure check that asks for the contract.
+- `unit/web-faults` (f9fa9e9): the desktop's Wi-Fi scan lists its networks and says how it ended; a firmware upload starts only after
+  "commit" (`services/firmware_update/`). Not on the watch yet: the steps are under "Open checks".
+- `unit/clock` (b7420b1), B3: `services/clock` (stopwatch, timer, alarms, ringing) and the ring page in `shell/`. An alarm whose minute was
+  missed rings up to 10 minutes late; what is due together rings one after the other; a ring nobody answers leaves a notice; no second
+  ring within two minutes when the clock is put right by a little.
+- **All checks on b7420b1** (`main/checks/web-faults+clock/`) passed: host tests, LVGL 171 on both versions, API 746 on the simulator and
+  450 on the mock, UI 244 and 254, no app leaks, firmware for all three boards (T-Watch S3: 2,734,149 bytes of flash, 78,768 of RAM). Of
+  the pictures only `monitor-3.png` differs, as decided.
+
+In work: `unit/ui-parts`, the first half of B2 (sub-pages, timers and objects that end by themselves, labels, pills, round button, digit
+cells, toast). It is in its second review. Then the second half: message box, wheels, the level page with an event for the release (Vibration
+needs it), a tappable info row, the hint of a hold as a toast. Then the three apps.
+
+Questions for the user:
+
+- An alarm whose minute passes during a restart does not ring, as before. Should it ring up to 10 minutes late?
+- A "Once" alarm missed by more than 10 minutes stays on and rings the next day, without a word. Should a notice say so?
+
+### Milestone 3
 
 **Milestone 3 is finished (2026-12-26).** Its last three units, each reviewed by an agent that did not write it:
 
@@ -268,7 +294,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 341 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 338 exceptions, 20 of them with the rules added on 2026-12-26 |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -285,6 +311,10 @@ Next, in this order:
 | 3 | BLE Scanner | Done, 2026-12-26, with its old flaws. Run on the watch |
 | 3 | Contract text after the pilots, names of the pilots | Done, 2026-12-26 |
 | 3 | lwIP's forgotten messages | Done, 2026-12-26 |
+| 3 | Haptics service | Done, 2026-12-26 |
+| 3 | Background tasks, time, typed buffers | Done, 2026-12-27 |
+| 3 | Desktop's Wi-Fi scan, firmware upload | Done, 2026-12-27. Not run on the watch yet |
+| 3 | Clock service and ring page | Done, 2026-12-27. Not run on the watch yet |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -307,6 +337,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Owners and server stop, c8bfa4d | 4,505,345 | 114,152 | 3,113,793 | 95,836 |
 | Milestone 2, 230f96b | 4,514,133 | 114,264 | 3,119,493 | 95,948 |
 | Milestone 3, 3ce64c1 | 4,522,457 | 114,312 | 3,126,165 | 95,972 |
+| Haptics and core parts, a3f0505 | 4,526,309 | 114,352 | 3,129,281 | 96,012 |
+| Web faults and clock, b7420b1 | 4,541,301 | 114,904 | 3,139,761 | 96,748 |
 
 ## Contract changes
 
