@@ -14,6 +14,7 @@ namespace motion_sensor {
 namespace {
 
 constexpr uint32_t REFRESH_MS = 100;
+constexpr int32_t LEAST_ROOM = 8;       /* above and below the column of numbers */
 
 class DialScreen final : public AppScreen, public ThemeListener, public PowerListener {
 public:
@@ -27,6 +28,7 @@ public:
 private:
     void build_numbers(lv_obj_t *card);
     lv_obj_t *add_number(const char *name);
+    void fit_numbers_into(lv_obj_t *card);
     void refresh();
     void show_whether_it_answers();
 
@@ -70,6 +72,14 @@ void DialScreen::build_numbers(lv_obj_t *card)
     roll_ = add_number("Roll");
     pitch_ = add_number("Pitch");
     heading_ = add_number("Heading");
+    fit_numbers_into(card);
+}
+
+void DialScreen::fit_numbers_into(lv_obj_t *card)
+{
+    lv_obj_update_layout(card);
+    if (lv_obj_get_height(numbers_) + 2 * LEAST_ROOM <= lv_obj_get_height(card)) return;
+    for (lv_obj_t *number : { roll_, pitch_, heading_ }) lv_obj_set_style_text_font(number, ui_button_font(), 0);
 }
 
 lv_obj_t *DialScreen::add_number(const char *name)

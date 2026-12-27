@@ -6,6 +6,7 @@
  */
 #include "apps/motion-sensor/ui/dial_screen.h"
 #include "tools/host_test.h"
+#include "ui_kit/fonts.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
 #include "ui_kit/theme.h"
 
@@ -86,6 +87,39 @@ public:
     PowerListener *power;
 };
 
+/* The same screen on a page of this height. */
+class OnPageOfHeight final : public AppScreen {
+public:
+    explicit OnPageOfHeight(int32_t height)
+        : height_(height), screen_(motion_sensor::create_dial_screen(s_sensor).screen) {}
+
+    void build(lv_obj_t *root) override
+    {
+        lv_obj_set_height(root, height_);
+        screen_->build(root);
+    }
+
+private:
+    int32_t height_;
+    std::unique_ptr<AppScreen> screen_;
+};
+
+struct Column {
+    int32_t above, below, height_of_number;
+};
+
+Column column_on_page_of_height(int32_t height)
+{
+    AppOnPage app;
+    app.open(std::make_unique<OnPageOfHeight>(height));
+    lv_obj_update_layout(app.page());
+    lv_obj_t *caption = find_text(app.page(), "Roll"), *numbers = lv_obj_get_parent(caption);
+    lv_area_t column, card;
+    lv_obj_get_coords(numbers, &column);
+    lv_obj_get_coords(lv_obj_get_parent(numbers), &card);
+    return { column.y1 - card.y1, card.y2 - column.y2, lv_obj_get_height(lv_obj_get_sibling(caption, 1)) };
+}
+
 }   // namespace
 
 TEST(sensor_shows_dashes_until_the_first_value)
@@ -149,6 +183,15 @@ TEST(sensor_has_room_for_the_largest_numbers)
     lv_obj_get_coords(app.dial(), &dial);
     lv_obj_get_coords(lv_obj_get_parent(find_text(app.page(), "Heading")), &numbers);
     EXPECT_TRUE(dial.x1 >= card.x1 && dial.x2 < numbers.x1 && numbers.x2 <= card.x2);
+}
+
+TEST(sensor_has_smaller_numbers_only_on_a_card_too_low_for_the_large_ones)
+{
+    const Column high = column_on_page_of_height(360), low = column_on_page_of_height(200);
+    EXPECT_EQ(high.height_of_number, lv_font_get_line_height(ui_symbol_font()));
+    EXPECT_EQ(low.height_of_number, lv_font_get_line_height(ui_button_font()));
+    EXPECT_TRUE(high.above >= 8 && high.below >= 8 && low.above >= 8 && low.below >= 8);
+    printf("       room above and below: %d %d, on the low page %d %d\n", int(high.above), int(high.below), int(low.above), int(low.below));
 }
 
 TEST(sensor_stops_drawing_while_the_screen_is_dark_but_goes_on_measuring)
