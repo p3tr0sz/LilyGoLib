@@ -13,44 +13,70 @@
 #include <memory>
 
 /* A member of the screen that opens it, used again for each opening. UI thread only. What is on the page may point into
- * its owner: no widget of it is left when this object is gone. */
+ * its owner: no widget of it is left when this object is gone.
+ *
+ * `left` is where the owner stops what it started for the page, such as a timer. Each page for which build() was called
+ * has it called once, at the moment the page begins to go and however it goes: back, close(), another open(), a build()
+ * without memory, or a page below that goes. Those over that one hear it first, from the top down. All widgets are still
+ * there then, but content() is nullptr. Nobody hears it once the app closes, and an owner that is destroyed does not hear
+ * it of its own page.
+ *
+ * Of two SubPages in one object, declare the one that opens over the other after it:
+ *     SubPage list_{ [this] { ... } };
+ *     SubPage item_{ [this] { ... } };        // opens over list_, so it is destroyed first
+ * The other way round, list_ goes first, and calls the `left` of item_ in an object that is half gone. The compiler does
+ * not see that; the simulator writes a line to the log when it happens. Only when the whole app closes it does no harm.
+ *
+ * `left` may open and close any page, and destroy any object, this one too. */
 class SubPage {
 public:
     static constexpr size_t ROOM = 64 * 1024;       /* as the shell asks for the page of an app */
 
     SubPage() = default;
-    /* left: called once for each page, when the person or close() has left it, but not when open() returned false and
-     * never once the app is closing. The page still slides away then. It may open another one. */
     explicit SubPage(std::function<void()> left);
     ~SubPage();
     SubPage(const SubPage &) = delete;
     SubPage &operator=(const SubPage &) = delete;
 
     /* Over the page that holds `from`, laid out like an app's; build(content) fills it. One that is still open is left
-     * first. false: there was no memory; nothing is left of the page and the person was told. Never throws, so it may be
-     * called in a callback of LVGL. `room`: all that the page takes of LVGL's memory. */
+     * first. `room`: all that the page takes of LVGL's memory. Never throws, so it may be called in a callback of LVGL.
+     * false: nothing is left of the new page. Without `room` the one that was open stays; it is gone when build() got no
+     * memory. The person was told of either. Nobody is told when `left` has destroyed this object, or when open() is called
+     * by a `left` or build() that an open() of the same object has called: then it does nothing but write to the log. */
     bool open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room = ROOM);
 
-    /* Does nothing when no page is open. */
+    /* Does nothing when no page is open. The page still slides away after it, and is drawn. */
     void close();
 
-    /* nullptr from the moment the page begins to slide away, before `left` is called. */
     lv_obj_t *content() const { return content_; }
 
 private:
-    static void back_cb(lv_event_t *event);
-    static void page_gone_cb(lv_event_t *event);
-    lv_obj_t *make_way(lv_obj_t *from);
-    void show(lv_obj_t *below, const char *title, const UiBuild &build);
-    void slide_away();
-    void page_gone(lv_obj_t *page);
-
+    struct Opening;
+    struct Place;
     /* Shared, because `left` may destroy this object while it runs. */
     typedef std::shared_ptr<const std::function<void()>> Listener;
+
+    static lv_obj_t *page_of(lv_obj_t *content) { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
+    static void back_cb(lv_event_t *event);
+    static void page_gone_cb(lv_event_t *event);
+    static bool is_waiting(const SubPage *page);
+    static void tell_who_waits();
     static void tell(Listener left);
 
+    void show(const Place &place, const char *title, const UiBuild &build, const Opening &opening);
+    void slide_away();
+    void end();
+    std::unique_ptr<ParkedFocus> goes();
+    void page_gone(lv_obj_t *page);
+    void trace_wrong_order() const;
+
+    static SubPage *s_open;             /* the one opened last, which has the focus; next_ is the one before it */
+    static SubPage *s_waiting;          /* the next to hear `left`; next_ is the one after it */
+
     Listener left_;
-    ParkedFocus focus_;
+    std::unique_ptr<ParkedFocus> focus_;        /* of what had it when this page came */
     lv_obj_t *content_ = nullptr;
-    lv_obj_t *leaving_ = nullptr;       /* the last page, while it slides away */
+    lv_obj_t *leaving_ = nullptr;       /* the last page, until it is deleted */
+    Opening *opening_ = nullptr;        /* while open() runs */
+    SubPage *next_ = nullptr;
 };

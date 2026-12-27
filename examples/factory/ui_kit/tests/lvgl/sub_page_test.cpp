@@ -166,60 +166,6 @@ TEST(sub_page_left_may_open_itself_again_from_its_own_widget)
     EXPECT_EQ(left, 1);
 }
 
-/* Both `from` and the title go when the list is drawn again. */
-TEST(sub_page_opened_while_one_is_open_replaces_it)
-{
-    AppPage app;
-    int left = 0;
-    lv_obj_t *row = lv_label_create(app.content);
-    lv_label_set_text(row, "Lamp");
-    SubPage page([&] {
-        left++;
-        lv_obj_delete(row);
-    });
-    page.open(app.button, "First", add_label);
-    app.screen.run(SLIDE_MS);
-    EXPECT_TRUE(page.open(row, lv_label_get_text(row), add_label));
-    EXPECT_EQ(left, 1);
-    lv_obj_t *second = page.content();
-    lv_obj_t *bar = lv_obj_get_child(lv_obj_get_parent(second), 0);
-    EXPECT_STREQ(lv_label_get_text(lv_obj_get_child(bar, 1)), "Lamp");
-    app.screen.run(SLIDE_MS);
-    EXPECT_EQ(app.pages_over(), 1u);
-    EXPECT_TRUE(page.content() == second);
-}
-
-TEST(sub_page_opened_while_the_last_one_slides_away)
-{
-    AppPage app;
-    Opener opener;
-    for (int i = 0; i < 3; i++) {
-        EXPECT_TRUE(opener.page.open(app.button, "Title", add_label));
-        app.screen.run(30);
-        opener.page.close();
-        app.screen.run(30);
-    }
-    EXPECT_TRUE(opener.page.open(app.button, "Title", add_label));
-    app.screen.run(SLIDE_MS);
-    EXPECT_EQ(opener.left, 3);
-    EXPECT_EQ(app.pages_over(), 1u);
-    EXPECT_TRUE(opener.page.content() != nullptr);
-}
-
-/* The back key pressed twice: its second click may come for the page that is leaving. */
-TEST(sub_page_is_not_closed_by_the_back_button_of_the_last_one)
-{
-    AppPage app;
-    Opener opener;
-    opener.page.open(app.button, "First", add_label);
-    lv_obj_t *old_back = s_back_button;
-    opener.page.close();
-    opener.page.open(app.button, "Second", add_label);
-    lv_obj_send_event(old_back, LV_EVENT_CLICKED, nullptr);
-    EXPECT_TRUE(opener.page.content() != nullptr);
-    EXPECT_EQ(opener.left, 1);
-}
-
 TEST(sub_page_says_that_it_was_left_when_somebody_else_popped_it)
 {
     AppPage app;

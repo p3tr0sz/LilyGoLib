@@ -16,12 +16,18 @@ lv_obj_t *ui_page_back_button(lv_obj_t *page);
 
 /* It slides away and is deleted then. */
 bool ui_is_page_leaving(lv_obj_t *page);
+/* The same without the slide, for one that is about to be deleted. */
+void ui_mark_page_leaving(lv_obj_t *page);
+
+/* From ui_release_app_page() on, for the page of the app and all that lie over it. */
+bool ui_is_app_closing(lv_obj_t *page);
+void ui_mark_app_closing(lv_obj_t *page);
 
 /* Another page lies over it, and that one stays. */
 bool ui_is_page_covered(lv_obj_t *page);
 
-/* What a new page goes over: the page that holds `from`, or the one below when that is leaving or being deleted. The
- * screen when there is none. */
+/* What a new page goes over: the page that holds `from`, or the one below when that is leaving or being deleted, by itself
+ * or with a page it lies on. The screen when there is none. */
 lv_obj_t *ui_page_to_cover(lv_obj_t *from);
 
 /* A page laid out like an app's comes in from the right over ui_page_to_cover(from). Returns its content; the page is

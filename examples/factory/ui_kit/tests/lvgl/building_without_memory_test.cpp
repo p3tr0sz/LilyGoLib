@@ -6,6 +6,7 @@
  */
 #include "app_on_page.h"
 #include "app_page.h"
+#include "ticking_page.h"
 #include "tools/host_test.h"
 #include "ui_kit/made.h"
 #include "ui_kit/sub_page.h"
@@ -35,20 +36,21 @@ static void forget_toast() { ScriptedScreen::get().run(2000); }
 TEST(sub_page_that_cannot_be_built_is_gone_at_once)
 {
     AppPage app;
-    int left = 0;
+    int built = 0, left = 0;
     SubPage page([&] { left++; });
     for (int refused : { 0, PIECES / 2, PIECES - 1 }) {
         forget_toast();
         const size_t before = lvgl_blocks();
         EXPECT_FALSE(page.open(app.button, "Title", rows_without(refused)));
+        EXPECT_EQ(left, ++built);               /* once for each, or a timer it had started would go on */
         EXPECT_TRUE(is_person_told());
         EXPECT_TRUE(page.content() == nullptr);
         EXPECT_EQ(app.pages_over(), 0u);
         forget_toast();
         EXPECT_TRUE(lvgl_blocks() <= before);
     }
-    EXPECT_EQ(left, 0);
     EXPECT_TRUE(page.open(app.button, "Title", ALL_ROWS));
+    EXPECT_EQ(left, built);
     EXPECT_FALSE(is_person_told());
     EXPECT_EQ(lv_obj_get_child_count(page.content()), unsigned(PIECES));
 }
@@ -127,6 +129,33 @@ TEST(sub_page_closed_while_it_is_built_and_then_without_memory)
     EXPECT_EQ(app.pages_over(), 0u);
     app.screen.run(SLIDE_MS);
     EXPECT_TRUE(page.open(app.button, "Title", ALL_ROWS));
+}
+
+/* It writes to a label that is gone unless `left` stops it. */
+TEST(sub_page_whose_build_started_a_timer_and_then_failed_leaves_none)
+{
+    AppPage app;
+    std::string heard;
+    TickingPage ticking("t", heard);
+    EXPECT_FALSE(ticking.page.open(app.button, "Title", [&](lv_obj_t *content) {
+        ticking.build(content);
+        throw std::bad_alloc();
+    }));
+    EXPECT_EQ(heard, "t");
+    app.screen.run(SLIDE_MS);
+}
+
+/* It does not ask for room first, so it has to be little. */
+TEST(sub_page_that_goes_takes_little_memory)
+{
+    AppPage app;
+    SubPage page;
+    page.open(app.button, "Title", ALL_ROWS);
+    app.screen.run(SLIDE_MS);
+    EXPECT_TRUE(memory_for([&] {
+        page.close();
+        app.screen.run(SLIDE_MS);
+    }) < 4096);
 }
 
 TEST(part_of_a_page_that_cannot_be_built_leaves_what_was_there)

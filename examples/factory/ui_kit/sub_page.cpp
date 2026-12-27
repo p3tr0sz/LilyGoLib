@@ -1,5 +1,8 @@
+/* Whatever may call the app comes last in each function here, or is followed by a look whether this object is still there:
+ * the app may destroy it. That is `left`, build(), and giving or taking the focus. */
 #include "sub_page.h"
 
+#include "core/lifecycle/lifecycle_log.h"
 #include "core/memory/memory_room.h"
 #include "made.h"
 #include "page_slide.h"
@@ -7,31 +10,62 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 
-/* While a SubPage goes with its owner, so do the pages that lie over its own. Nobody is told: it is all the same app. */
-static bool s_owner_is_going = false;
+/* On the stack of open(). */
+struct SubPage::Opening {
+    explicit Opening(SubPage &opened) : page(&opened) { opened.opening_ = this; }
+    ~Opening() { if (page) page->opening_ = nullptr; }
+    bool is_gone() const { return !page; }
 
-static lv_obj_t *page_of(lv_obj_t *content) { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
+    SubPage *page;          /* nullptr: destroyed meanwhile */
+};
+
+/* What a page is opened from, and all that is on: the app may delete some of it before the page comes. */
+struct SubPage::Place {
+    explicit Place(lv_obj_t *from)
+    {
+        for (; from; from = lv_obj_get_parent(from)) widgets.push_back(from);
+    }
+    lv_obj_t *nearest() const
+    {
+        for (lv_obj_t *widget : widgets) {
+            if (ui_exists(widget)) return widget;
+        }
+        return lv_screen_active();
+    }
+
+    std::vector<lv_obj_t *> widgets;
+};
 
 SubPage::SubPage(std::function<void()> left)
     : left_(std::make_shared<const std::function<void()>>(std::move(left))) {}
 
 SubPage::~SubPage()
 {
-    const bool was_going = std::exchange(s_owner_is_going, true);
+    if (opening_) opening_->page = nullptr;
+    left_.reset();
+    end();
+    trace_wrong_order();
+    tell_who_waits();
     if (leaving_) lv_obj_delete(leaving_);
-    if (content_) lv_obj_delete(page_of(content_));
-    s_owner_is_going = was_going;
 }
 
 bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size_t room)
 {
+    if (opening_) {
+        lifecycle_log("SubPage: open() refused, called by a left or build() of its own open()");
+        return false;
+    }
+    const Opening opening(*this);
     if (memory_has_room_for(HeapToAsk::kPsram, room)) {
         try {
-            const std::string kept_title = title;       /* `left` may delete the label it is from */
-            lv_obj_t *below = make_way(from);
-            show(below, kept_title.c_str(), build);
-            return true;
+            const std::string kept_title = title;       /* `left` may delete the label it is from, and `from` */
+            const Place place(from);
+            if (content_) slide_away();
+            tell_who_waits();
+            if (!opening.is_gone()) show(place, kept_title.c_str(), build, opening);
+            return !opening.is_gone();
         } catch (...) {
         }
     }
@@ -39,30 +73,27 @@ bool SubPage::open(lv_obj_t *from, const char *title, const UiBuild &build, size
     return false;
 }
 
-/* Leaves the open page. Returns the one below, found before `left` is called, which may delete `from` too. */
-lv_obj_t *SubPage::make_way(lv_obj_t *from)
+void SubPage::show(const Place &place, const char *title, const UiBuild &build, const Opening &opening)
 {
-    const bool was_open = content_ != nullptr;
-    if (was_open) slide_away();
-    lv_obj_t *below = ui_page_to_cover(from);
-    if (was_open) tell(left_);
-    if (content_) slide_away();         /* `left` has opened one, but this call is what the person asked for last */
-    return below;
-}
-
-void SubPage::show(lv_obj_t *below, const char *title, const UiBuild &build)
-{
-    focus_.park();
-    lv_obj_t *content = nullptr;
+    auto focus = std::make_unique<ParkedFocus>();
+    focus->park();
+    if (opening.is_gone()) return focus->give_back();
+    lv_obj_t *const content = ui_slide_page_in(place.nearest(), title, back_cb);
+    if (!content) {
+        focus->give_back();
+        throw std::bad_alloc();
+    }
+    content_ = content;
+    focus_ = std::move(focus);
+    next_ = std::exchange(s_open, this);
+    lv_obj_set_user_data(ui_page_back_button(page_of(content)), this);
+    lv_obj_add_event_cb(page_of(content), page_gone_cb, LV_EVENT_DELETE, this);
     try {
-        content = content_ = ui_made(ui_slide_page_in(below, title, back_cb));
-        lv_obj_set_user_data(ui_page_back_button(page_of(content)), this);
-        lv_obj_add_event_cb(page_of(content), page_gone_cb, LV_EVENT_DELETE, this);
         build(content);
     } catch (...) {
-        if (content_ == content) content_ = nullptr;            /* else build() has closed it */
-        if (content) lv_obj_delete(page_of(content));
-        if (!content_) focus_.give_back();
+        if (!opening.is_gone()) end();
+        tell_who_waits();
+        if (!opening.is_gone() && leaving_) lv_obj_delete(leaving_);
         throw;
     }
 }
@@ -71,15 +102,23 @@ void SubPage::close()
 {
     if (!content_) return;
     slide_away();
-    tell(left_);
+    tell_who_waits();
 }
 
 void SubPage::slide_away()
 {
-    if (leaving_) lv_obj_delete(leaving_);      /* still on its way from the last time */
-    leaving_ = page_of(std::exchange(content_, nullptr));
-    focus_.give_back();
-    ui_slide_page_out(leaving_, 0);
+    lv_obj_t *const page = page_of(content_);
+    const std::unique_ptr<ParkedFocus> focus = goes();
+    ui_slide_page_out(page, 0);
+    if (focus) focus->give_back();
+}
+
+/* The open page goes without a slide; whoever calls this deletes it, once all have heard of it. */
+void SubPage::end()
+{
+    if (!content_) return;
+    ui_mark_page_leaving(page_of(content_));
+    if (const std::unique_ptr<ParkedFocus> focus = goes()) focus->give_back();
 }
 
 /* An encoder's key may still click the button of a page that is leaving. */
@@ -88,32 +127,4 @@ void SubPage::back_cb(lv_event_t *event)
     lv_obj_t *button = lv_event_get_target_obj(event);
     SubPage *self = static_cast<SubPage *>(lv_obj_get_user_data(button));
     if (self && self->content_ && page_of(self->content_) == ui_page_of(button)) self->close();
-}
-
-/* The events of what is on a page may bubble up to it. */
-void SubPage::page_gone_cb(lv_event_t *event)
-{
-    lv_obj_t *page = lv_event_get_target_obj(event);
-    if (page == lv_event_get_current_target_obj(event)) static_cast<SubPage *>(lv_event_get_user_data(event))->page_gone(page);
-}
-
-/* Also when it was not closed here: the page below went, and this one with it. */
-void SubPage::page_gone(lv_obj_t *page)
-{
-    if (page == leaving_) leaving_ = nullptr;
-    if (!content_ || page != page_of(content_)) return;
-    content_ = nullptr;
-    if (!ui_is_being_deleted(lv_obj_get_parent(page))) focus_.give_back();
-    if (!s_owner_is_going) tell(left_);
-}
-
-/* Called from callbacks of LVGL, which no exception may cross. */
-void SubPage::tell(Listener left)
-{
-    if (!left) return;
-    try {
-        (*left)();
-    } catch (...) {
-        ui_say_no_memory();
-    }
 }

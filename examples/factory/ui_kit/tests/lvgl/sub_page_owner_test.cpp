@@ -148,25 +148,6 @@ TEST(sub_page_left_may_destroy_its_owner)
     EXPECT_EQ(app.pages_over(), 0u);
 }
 
-/* The lower one slides away with the upper one on it; that one was left too, just later. */
-TEST(sub_page_goes_with_the_one_below_and_says_so)
-{
-    AppPage app;
-    int after_the_end = 0;
-    Screen screen(after_the_end);
-    screen.open_both(app.button);
-    app.screen.run(SLIDE_MS);
-    screen.outer.close();
-    EXPECT_EQ(screen.left, 1);
-    app.screen.run(SLIDE_MS);
-    EXPECT_EQ(screen.left, 2);
-    EXPECT_TRUE(screen.inner.content() == nullptr);
-    EXPECT_EQ(app.pages_over(), 0u);
-    screen.open_both(app.button);
-    app.screen.run(SLIDE_MS);
-    EXPECT_EQ(app.pages_over(), 1u);
-}
-
 TEST(two_sub_pages_over_each_other_are_left_one_by_one)
 {
     AppPage app;

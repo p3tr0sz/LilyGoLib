@@ -3,6 +3,7 @@
  * LV_EVENT_DELETE: ui_kit/tests/lvgl and shell/tests/lvgl check that with both versions of LVGL in use. */
 #include "lifted_widget.h"
 #include "page.h"
+#include "page_slide.h"
 
 #include <lvgl.h>
 
@@ -47,6 +48,7 @@ static void let_go_of_fingers()
 
 void ui_release_app_page(lv_obj_t *content)
 {
+    ui_mark_app_closing(lv_obj_get_parent(content));
     /* A callback may make new widgets. Without a default group they do not take the focus again. */
     while (lv_group_t *group = lv_group_get_default()) {
         lv_group_set_default(nullptr);

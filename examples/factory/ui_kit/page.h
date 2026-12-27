@@ -17,8 +17,8 @@ lv_obj_t *ui_create_bare_page(lv_obj_t *parent, lv_event_cb_t back_cb);
 void ui_destroy_app_page(lv_obj_t *content);
 
 /* Ends focus, editing and every touch, for a page whose app is about to be destroyed: the widgets are told
- * now, while the app is there to hear it, and not when the page is deleted. There is no default group
- * after this, until the launcher sets its own. */
+ * now, while the app is there to hear it, and not when the page is deleted. No SubPage of the app says any more that
+ * it was left. There is no default group after this, until the launcher sets its own. */
 void ui_release_app_page(lv_obj_t *content);
 
 /* Every other way back this board has clicks `back_btn` too: the swipe, or the back key. With touch the button

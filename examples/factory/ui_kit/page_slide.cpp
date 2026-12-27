@@ -4,7 +4,7 @@
 #include "widget_life.h"
 
 static constexpr uint32_t IN_MS = 200, OUT_MS = 180;
-static constexpr lv_obj_flag_t LEAVING = LV_OBJ_FLAG_USER_4;
+static constexpr lv_obj_flag_t LEAVING = LV_OBJ_FLAG_USER_4, APP_CLOSING = LV_OBJ_FLAG_USER_3;       /* of a page */
 
 static void set_x(void *page, int32_t x)
 {
@@ -54,7 +54,19 @@ lv_obj_t *ui_page_back_button(lv_obj_t *page)
     return bar ? lv_obj_get_child(bar, 0) : nullptr;
 }
 
+static lv_obj_t *page_below(lv_obj_t *page) { return ui_page_of(lv_obj_get_parent(page)); }
+
 bool ui_is_page_leaving(lv_obj_t *page) { return lv_obj_has_flag(page, LEAVING); }
+void ui_mark_page_leaving(lv_obj_t *page) { lv_obj_add_flag(page, LEAVING); }
+
+void ui_mark_app_closing(lv_obj_t *page) { lv_obj_add_flag(page, APP_CLOSING); }
+
+/* Asks every widget below: a page whose deletion has begun may have lost its content, by which it is known. */
+bool ui_is_app_closing(lv_obj_t *page)
+{
+    while (page && !lv_obj_has_flag(page, APP_CLOSING)) page = lv_obj_get_parent(page);
+    return page != nullptr;
+}
 
 bool ui_is_page_covered(lv_obj_t *page)
 {
@@ -68,9 +80,11 @@ bool ui_is_page_covered(lv_obj_t *page)
 /* What goes over a leaving page would be deleted with it. */
 lv_obj_t *ui_page_to_cover(lv_obj_t *from)
 {
-    lv_obj_t *page = ui_page_of(from);
-    while (page && (ui_is_page_leaving(page) || ui_is_being_deleted(page))) page = ui_page_of(lv_obj_get_parent(page));
-    return page ? page : lv_obj_get_screen(from);
+    lv_obj_t *stays = ui_page_of(from);
+    for (lv_obj_t *page = stays; page; page = page_below(page)) {
+        if (ui_is_page_leaving(page) || ui_is_being_deleted(page)) stays = page_below(page);
+    }
+    return stays ? stays : lv_obj_get_screen(from);
 }
 
 lv_obj_t *ui_slide_page_in(lv_obj_t *from, const char *title, lv_event_cb_t back_cb)
@@ -97,7 +111,7 @@ static void take_no_more_taps(lv_obj_t *page)
 void ui_slide_page_out(lv_obj_t *page, uint32_t delay_ms)
 {
     if (!page || ui_is_page_leaving(page)) return;
-    lv_obj_add_flag(page, LEAVING);
+    ui_mark_page_leaving(page);
     lv_obj_add_state(ui_page_back_button(page), LV_STATE_DISABLED);     /* the back swipe leaves it alone then */
     take_no_more_taps(page);
     /* From its style x: the back swipe has just slid the page out, and the laid-out x is still a frame behind, where
