@@ -13,6 +13,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "dark_display_wiring.h"
 #include "apps/app_list.h"
 #include "core/app/app_arranging.h"
 #include "ui_kit/press_end.h"
@@ -152,9 +153,11 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     hw_feedback();
 }
 
-/* The row takes the place of the gap. */
-static void drag_put_down(void)
+static void drag_drop(void)
 {
+    /* The display went dark under the finger, and nobody chose the place where the row is now. Not whenever the touch is
+     * taken away: the back swipe does that to a drag that began a little to the right, and that one was finished. */
+    if (dark_display().is_dark()) lv_obj_move_to_index(drag.gap, drag.lifted_from);
     lv_obj_t *row = drag.row;
     int32_t index = lv_obj_get_index(drag.gap);
     lv_obj_delete(drag.gap);
@@ -168,14 +171,7 @@ static void drag_put_down(void)
     lv_obj_set_style_shadow_width(row, 0, 0);
     lv_obj_set_style_bg_color(row, UI_COLOR_CARD_BG, 0);
     lv_obj_remove_state(row, LV_STATE_PRESSED);
-}
-
-/* Nobody chose the place where it is now. */
-static void drag_put_back(void)
-{
-    if (!drag.row) return;
-    lv_obj_move_to_index(drag.gap, drag.lifted_from);
-    drag_put_down();
+    app_list_save_order();
 }
 
 static void app_list_row_event_cb(lv_event_t *e)
@@ -184,14 +180,8 @@ static void app_list_row_event_cb(lv_event_t *e)
     lv_indev_t *indev = lv_indev_active();
     lv_event_code_t code = lv_event_get_code(e);
 
-    const PressEnd end = press_end(code);
-    if (end != PressEnd::None && drag.row == row) {
-        if (end == PressEnd::Lifted) {
-            drag_put_down();
-            app_list_save_order();
-        } else {
-            drag_put_back();
-        }
+    if (press_end(code) != PressEnd::None && drag.row == row) {
+        drag_drop();
         drag.swallow_click = true;
         return;
     }
@@ -550,7 +540,7 @@ size_t watch_app_list_order(const AppDescription **out, size_t max)
 static void app_list_fill(void)
 {
     if (!list_ui.scroll) return;
-    drag_put_back();
+    if (drag.row) drag_drop();
     app_list_drop_pictures();
     lv_obj_clean(list_ui.scroll);
     arrange.arrange_row = NULL;
@@ -698,7 +688,7 @@ void app_list_update(void)
 
 void app_list_scroll_to_top(void)
 {
-    drag_put_back();             /* The screen went off mid-drag */
+    if (drag.row) drag_drop();   /* The screen went off mid-drag */
     /* Reopen on the categories. They are usually what is listed already: then
      * there is nothing to build, only the scroll to undo. */
     if (open_category) {

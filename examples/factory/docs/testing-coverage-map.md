@@ -132,7 +132,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator (`tools/dark_app_test.mjs <simulator binary> <port>`, about 25 minutes, most of it waiting; a scene can be run alone):**
   - `dark_touch_scenes.mjs`: a stopwatch that runs in the dark; the desktop's switch and brightness; a tap on the dark face; the display put
     out while a finger pulls the list, the shade, its slider or a page; a drag over an app of the face; the button over Display Test; a deep
-    sleep that fails. A row of the app list half dragged: `app_list_drag_test.mjs`.
+    sleep that fails. A row of the app list half dragged, and one whose drag starts to the right: `app_list_drag_test.mjs`.
   - `dark_level_scenes.mjs`: brightness 0 from the desktop, the shade and an older `settings.json`, also after sleep: lit at level 10.
   - `dark_lit_scenes.mjs`: message, power menu, alarm, also one that nobody hears; an app closed in the dark; each app and page that stays
     lit, left by the back swipe, closed from outside, or refused; the server switched off and on; the setup from a phone; a Wi-Fi tag; that the

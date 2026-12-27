@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Arranging the app list: a row lifted by its handle is always put down again, also when the finger
-// makes a back swipe that is too short; dragging it still moves it, but only a finger that is lifted chooses its place.
+// makes a back swipe that is too short; dragging it still moves it, also when the finger
+// goes a little to the right first, but not when the display goes dark under it.
 //
 //   node tools/app_list_drag_test.mjs <simulator binary> <port> [<folder for pictures>]
 // Not in run_checks.sh: needs a simulator.
@@ -40,6 +41,15 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
 
   const swiped = await drag('swiped', ROWS_Y[0], HANDLE_X + 65, ROWS_Y[0]);
   checks.check('a short back swipe from the handle puts the row down', looksLike(swiped, before), 'the screen changed');
+
+  // The back swipe takes such a finger, and the row follows it all the same.
+  for (const right of [12, 25]) {
+    await watch.call('POST', '/api/_dev/swipe', { x: HANDLE_X, y: ROWS_Y[0], via_x: HANDLE_X + right, via_y: ROWS_Y[0] + 4,
+      x2: HANDLE_X + right, y2: ROWS_Y[1] + PAST_IT });
+    await sleep(SETTLED_MS);
+    checks.check(`a drag that starts ${right} px to the right moves the row`, !looksLike(await watch.picture(`right ${right}`), before), 'it went back');
+    checks.check('...and can be undone', looksLike(await drag('undone', ROWS_Y[1], HANDLE_X, ROWS_Y[0] - PAST_IT), before), 'the screen is not as before');
+  }
 
   await watch.swipe(HANDLE_X, ROWS_Y[0], HANDLE_X, ROWS_Y[2] + PAST_IT);
   await sleep(MOST_OF_A_SWIPE_MS);

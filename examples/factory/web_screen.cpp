@@ -220,6 +220,19 @@ static void queue_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
     s_steps.push_back({ x2, y2, false, 60 });
 }
 
+#ifndef ARDUINO
+/* For tests: a finger that goes to one place first, then straight to where it is lifted. */
+void web_screen_bent_swipe(lv_point_t from, lv_point_t via, lv_point_t to)
+{
+    const auto part = [](int32_t a, int32_t b, int i) { return (int16_t)(a + (b - a) * i / 10); };
+    std::lock_guard<std::mutex> lk(s_in_lock);
+    s_steps.push_back({ (int16_t)from.x, (int16_t)from.y, true, 30 });
+    s_steps.push_back({ (int16_t)via.x, (int16_t)via.y, true, 100 });
+    for (int i = 1; i <= 10; i++) s_steps.push_back({ part(via.x, to.x, i), part(via.y, to.y, i), true, 20 });
+    s_steps.push_back({ (int16_t)to.x, (int16_t)to.y, false, 60 });
+}
+#endif
+
 #if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
 /* Test and measuring builds only: the swipe POST /api/input queues, for a serial command and the soak run.
  * The Bluetooth apps pause Wi-Fi, so the web API cannot swipe back out of them. */
