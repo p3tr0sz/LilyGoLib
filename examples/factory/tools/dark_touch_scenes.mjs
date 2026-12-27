@@ -5,6 +5,7 @@ import { looksLike, sleep } from './fresh_watch.mjs';
 const WIDTH = 502, EDGE_ROWS = 20, BETWEEN_THE_SLOTS = [200, 300];
 const HANDLE_PIXELS = 400;                             // at the lower edge of the face, for the list
 const PART_OF_A_SWIPE_MS = 170;                        // of 350
+const SLEEP_BUTTON = [250, 294];                       // of the power menu
 
 async function touchesOverAStopwatch(dark, watch) {
   await dark.open('Stopwatch');
@@ -96,6 +97,20 @@ async function darkFace(dark, watch) {
   await dark.expectApp('the next tap', FACE_SLOT_APP);
 }
 
+// The simulator never sleeps for good, so it does what a watch does that could not.
+async function deepSleepThatFails(dark, watch) {
+  await dark.settings({ screen_timeout_s: 0 });
+  await dark.open('Stopwatch');
+  await watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
+  await sleep(500);
+  await watch.picture('power menu');
+  await dark.tap(...SLEEP_BUTTON);
+  await watch.picture('after sleep');
+  await dark.expectLit('it could not sleep');
+  await dark.tap(...START_BUTTON);
+  await dark.expectStopwatchRuns('it could not sleep, a touch');
+}
+
 // The face is black at both ends of the screen, but for the handle; the list and the shade are not.
 function isFaceBare(picture, edge) {
   const size = WIDTH * 2 * EDGE_ROWS, rows = edge === 'lower' ? picture.subarray(-size) : picture.subarray(0, size);
@@ -161,4 +176,4 @@ async function buttonOverDisplayTest(dark, watch) {
 }
 
 export const TOUCH_SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace,
-  switchedOffDuringADrag, buttonOverDisplayTest };
+  switchedOffDuringADrag, buttonOverDisplayTest, deepSleepThatFails };

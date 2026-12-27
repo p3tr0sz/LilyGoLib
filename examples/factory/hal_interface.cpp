@@ -4122,7 +4122,11 @@ void hw_sleep()
     }
     instance.decrementBrightness(0, 5, false);
     instance.sleep();
+#else
+    hw_dec_brightness(0);
 #endif
+    /* It comes back only when the board could not sleep. In the dark nobody would see what a touch does then. */
+    hw_set_disp_backlight(app_settings.user.brightness_level);
 }
 
 bool hw_get_otg_enable()
