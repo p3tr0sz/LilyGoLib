@@ -105,12 +105,9 @@ std::optional<RungAlarm> SavedAlarms::take_due()
     if (!now) return std::nullopt;
     remember_look(minute_of(*now));
     const std::optional<LocalMinute> at = earliest_ring(*now);
-    if (at && *at <= minute_of(*now)) {
-        time_.look_again_soon();            /* a later one may be due as well */
-        return ring(*at, *now);
-    }
-    counts_after_.fill(minute_of(*now));
-    return std::nullopt;
+    if (!at || *at > minute_of(*now)) return std::nullopt;
+    time_.look_again_soon();                /* a later one may be due as well */
+    return ring(*at, *now);
 }
 
 std::optional<uint32_t> SavedAlarms::rings_in_s(size_t slot)
