@@ -35,7 +35,10 @@
  * An encoder reaches rows made on a page below until this one closes, and could tap them: build them after that, or draw
  * the list again then.
  *
- * Open a page from the one on top only. Over a covered one it takes the encoder, though the person sees the other. */
+ * Open a page from the one on top only. Over a covered one it takes the encoder, though the person sees the other.
+ *
+ * open() and close() move the focus. A widget that hears LV_EVENT_DEFOCUSED may close pages then and destroy objects, but
+ * not open a page: do that in lv_async_call(). */
 class SubPage {
 public:
     static constexpr size_t ROOM = 64 * 1024;       /* as the shell asks for the page of an app */

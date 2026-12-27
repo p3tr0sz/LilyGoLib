@@ -66,6 +66,17 @@ TEST(encoder_moves_the_focus_after_a_page_that_went_while_it_changed_a_value)
     EXPECT_FALSE(lv_group_get_editing(app.screen.group));
 }
 
+TEST(encoder_changes_no_value_after_a_page_over_one_with_nothing_to_reach)
+{
+    AppPage app;
+    SubPage page;
+    lv_group_remove_all_objs(app.screen.group);
+    page.open(app.content, "Title", [](lv_obj_t *content) { lv_group_focus_obj(lv_slider_create(content)); });
+    lv_group_set_editing(app.screen.group, true);
+    page.close();
+    EXPECT_FALSE(lv_group_get_editing(app.screen.group));
+}
+
 TEST(focus_comes_back_when_the_page_deleted_a_widget_as_it_came)
 {
     AppPage app;

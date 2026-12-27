@@ -3,7 +3,9 @@
 #include "page_slide.h"
 #include "widget_life.h"
 
-#include <vector>
+#include <lvgl_private.h>
+
+#include <utility>
 
 static bool is_moved_by_keys(lv_group_t *group)
 {
@@ -15,11 +17,16 @@ static bool is_moved_by_keys(lv_group_t *group)
     return false;
 }
 
-static std::vector<lv_obj_t *> widgets_of(lv_group_t *group)
+/* Nobody has the focus after it, as before a widget is moved: LVGL tells the one that has it in the middle of
+ * lv_group_remove_all_objs(), and crashes when that deletes itself. Here it may. It cannot take the focus again, but when
+ * it closes its page, a widget below gets it: call this until nobody has it. */
+static void take_focus(lv_group_t *group)
 {
-    std::vector<lv_obj_t *> widgets(lv_group_get_obj_count(group));
-    for (uint32_t i = 0; i < widgets.size(); i++) widgets[i] = lv_group_get_obj_by_index(group, i);
-    return widgets;
+    lv_obj_t *const focused = *std::exchange(group->obj_focus, nullptr);
+    const bool was_frozen = group->frozen;
+    lv_group_focus_freeze(group, true);
+    lv_obj_send_event(focused, LV_EVENT_DEFOCUSED, lv_indev_active());
+    lv_group_focus_freeze(group, was_frozen);
 }
 
 void ParkedFocus::park()
@@ -27,17 +34,16 @@ void ParkedFocus::park()
     forget();
     lv_group_t *group = lv_group_get_default();
     if (!group || !is_moved_by_keys(group)) return;
-    const std::vector<lv_obj_t *> widgets = widgets_of(group);
     waiting_ = lv_group_create();
     if (!waiting_) return;
     lv_group_focus_freeze(waiting_, true);      /* or the first one would get the focus of this group */
     taken_from_ = group;
-    focused_ = lv_group_get_focused(group);
-    if (focused_) shown_ = static_cast<lv_state_t>(lv_obj_get_state(focused_) & LV_STATE_FOCUS_KEY);
-    lv_group_remove_all_objs(group);            /* tells the focused one, which may delete others */
-    for (lv_obj_t *widget : widgets) {
-        if (ui_exists(widget)) lv_group_add_obj(waiting_, widget);
+    while (lv_obj_t *widget = lv_group_get_focused(group)) {
+        focused_ = widget;
+        shown_ = static_cast<lv_state_t>(lv_obj_get_state(widget) & LV_STATE_FOCUS_KEY);
+        take_focus(group);
     }
+    while (lv_obj_t *widget = lv_group_get_obj_by_index(group, 0)) lv_group_add_obj(waiting_, widget);
 }
 
 /* On a page that is neither leaving nor being deleted, nor lies on one that is. */
@@ -45,6 +51,12 @@ static bool stays(lv_obj_t *widget)
 {
     lv_obj_t *const page = ui_page_of(widget);
     return page && ui_page_to_cover(widget) == page;
+}
+
+/* Its page may have been closed when the focus was taken from the one above. A widget on no page only goes by itself. */
+static bool goes(lv_obj_t *widget)
+{
+    return ui_is_being_deleted(widget) || (ui_page_of(widget) && !stays(widget));
 }
 
 /* LVGL puts a new widget into the default group, also one that is made on a page below the one that has the focus. */
@@ -61,12 +73,13 @@ void ParkedFocus::take_those_that_stay(lv_group_t *group)
 void ParkedFocus::give_back()
 {
     if (waiting_ && lv_group_get_default()) {
+        while (lv_group_get_focused(taken_from_)) take_focus(taken_from_);
         take_those_that_stay(taken_from_);
         lv_group_remove_all_objs(taken_from_);
         lv_group_set_editing(taken_from_, false);
         lv_group_focus_freeze(taken_from_, true);
         while (lv_obj_t *widget = lv_group_get_obj_by_index(waiting_, 0)) {
-            if (ui_is_being_deleted(widget)) lv_group_remove_obj(widget);
+            if (goes(widget)) lv_group_remove_obj(widget);
             else lv_group_add_obj(taken_from_, widget);
         }
         lv_group_focus_freeze(taken_from_, false);

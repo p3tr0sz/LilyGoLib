@@ -16,7 +16,7 @@ public:
     ParkedFocus(const ParkedFocus &) = delete;
     ParkedFocus &operator=(const ParkedFocus &) = delete;
 
-    /* Before the page is made. Does nothing where only fingers operate the board. May throw std::bad_alloc. */
+    /* Before the page is made. Does nothing where only fingers operate the board. */
     void park();
     /* Takes the focus from the page above, which is leaving. Does nothing while an app is closing: there is no default
      * group then. */

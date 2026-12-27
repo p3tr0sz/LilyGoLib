@@ -241,6 +241,8 @@ close does nothing until an app is opened again.
      simulator writes "SubPage: destroyed after the one it lay over" to the log.
    - The function `left` of a `SubPage` stops what the owner started for the page. It is called once for each page, also when
      the page could not be built to the end, so it does not rely on every widget being there. Not when the app closes.
+   - A callback for `LV_EVENT_DEFOCUSED` opens no page, because `open()` and `close()` move the focus themselves. It may
+     close one, or delete its widget. To open one it uses `lv_async_call()`.
    - A callback that builds widgets does it inside `SubPage::open()`, or `ui_try_build(parent, build)` for a part of a page. Both catch a refused
      allocation, remove what the build had added, and say "Not enough memory" to the person.
 6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
