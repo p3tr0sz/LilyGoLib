@@ -565,6 +565,11 @@ With a real card: none yet.
 - Switched off by the desktop while a message is open, the watch is dark but does not sleep until it is touched (`watch_shell_poll()`). Older than
   `unit/dark-apps`. Let a dark display without an app go on to sleep, but look at USB Disk first.
 - In "Arrange apps" the back swipe takes the finger while a row is dragged. The order is kept.
+- **A swipe that starts on "Restart" or "Power off" can act as a hold** if the UI stands still for longer than the 0.8 s of the hold in the
+  middle of it. Seen in the simulator, stopped for 1.2 s during a swipe of 45 px: "Restarting..." is there (116,700 pixels differ). A
+  simulator with the code of 3549fc2 does the same, so it is older than `unit/low-battery`. It is the likely cause when
+  `tools/hold_rows_test.mjs` fails now and then at "ready for a hold after a swipe" on a busy computer (seen once, without a picture; it
+  keeps one now). On the watch a UI that stands still could restart it under a swiping finger. Gets a unit of its own.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).
