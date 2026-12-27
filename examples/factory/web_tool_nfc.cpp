@@ -141,10 +141,25 @@ static void get_route(web_req_t *r)
 }
 
 #ifndef ARDUINO
+void ui_nfc_pop_up(wifi_conn_params_t &params);     /* ui_nfc_question.cpp */
+
+/* As the reader of the watch does with such a tag, whoever has started it. */
+static void ask_to_join(const std::string &ssid)
+{
+    static wifi_conn_params_t params;       /* the answer comes later */
+    snprintf(params.ssid, sizeof(params.ssid), "%s", ssid.c_str());
+    ui_nfc_pop_up(params);
+}
+
 static void dev_tag(web_req_t *r)
 {
     std::string body, s;
     web_read_body(r, body, 1024);
+    if (web_json_get_str(body, "wifi", s)) {
+        web_ui_call([&] { ask_to_join(s); });
+        web_resp_ok(r, "\"read\":true");
+        return;
+    }
     if (!scanning()) {
         web_resp_ok(r, "\"read\":false");
         return;

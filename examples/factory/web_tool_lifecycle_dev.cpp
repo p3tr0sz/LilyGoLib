@@ -15,6 +15,8 @@
  *                                              styles and timers shows there
  *            POST /api/_dev/launch {name}    → the same, after opening the app the way a tap in
  *                                              the app list does (404 for an unknown name)
+ *            POST /api/_dev/close            → closes the open app from outside; 409 for an old app,
+ *                                              which only ends in its own back handler
  *            POST /api/_dev/refuse {resource} → the next acquire of that resource fails, or for
  *                                              "Web server" its next stop
  *            POST /api/_dev/wifi-switch {on}  → the user's Wi-Fi switch (the quick-settings tile)
@@ -28,7 +30,7 @@
  *                                              `unasked`: then the server runs on without it
  *            POST /api/_dev/slow {ms}        → answers after ms, without using its connection
  *
- *            Closing is the /api/input back swipe, as on the watch.
+ *            A person closes with the /api/input back swipe, as on the watch.
  */
 #include "web_dev_tap.h"
 #include "web_requests.h"
@@ -38,6 +40,7 @@
 
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "shell/app_host.h"
 #include "core/lifecycle/open_app_lease.h"
 #include "core/lifecycle/paused_services.h"
 #include "core/lifecycle/refusal_switch.h"
@@ -182,6 +185,19 @@ static void dev_launch(web_req_t *r)
     web_resp_json(r, 200, lifecycle_json());
 }
 
+/* An old app only ends in its own back handler, which the back swipe calls. */
+static void dev_close(web_req_t *r)
+{
+    auto closes = std::make_shared<bool>(false);
+    on_ui_thread(closes, [](bool &asked) {
+        const AppDescription *app = ui_app_host().current_app();
+        asked = app && app->frame != AppFrame::OldApp;
+        if (asked) ui_app_host().close();
+    });
+    if (*closes) web_resp_ok(r);
+    else web_resp_error(r, 409, "conflict", "no app is open that can be closed from outside");
+}
+
 static void dev_wifi_switch(web_req_t *r)
 {
     std::string body;
@@ -275,6 +291,7 @@ bool web_lifecycle_dev_handle(web_req_t *r)
 {
     if (tools_is(r, "GET", "/api/_dev/resources")) return web_resp_json(r, 200, lifecycle_json()), true;
     if (tools_is(r, "POST", "/api/_dev/launch")) return dev_launch(r), true;
+    if (tools_is(r, "POST", "/api/_dev/close")) return dev_close(r), true;
     if (tools_is(r, "POST", "/api/_dev/refuse")) return dev_refuse(r), true;
     if (tools_is(r, "POST", "/api/_dev/wifi-switch")) return dev_wifi_switch(r), true;
     if (tools_is(r, "POST", "/api/_dev/network")) return dev_network(r), true;
