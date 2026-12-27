@@ -80,6 +80,41 @@ TEST(dark_screen_finger_that_is_down_when_it_goes_dark_presses_nothing_more)
     expect_lit_with("fade in", "lit again", "");
 }
 
+TEST(dark_screen_finger_that_slides_onto_an_icon_after_the_light_does_not_open_it)
+{
+    DarkWatch watch;
+    watch.go_dark();
+    watch.put_finger_on(ON_THE_APP);
+    watch.poll();
+    watch.stage.screen.slide(watch.stage.screen.finger, ON_THE_ICON.x - ON_THE_APP.x, ON_THE_ICON.y - ON_THE_APP.y, 200);
+    watch.lift_finger();
+    EXPECT_EQ(watch.stage.icon_taps, 0);
+}
+
+/* For LVGL the finger and the pointer of the desktop are two devices. */
+TEST(dark_screen_second_pointer_that_was_down_before_presses_nothing)
+{
+    DarkWatch watch;
+    watch.open_app();
+    static bool is_down;
+    is_down = true;
+    lv_indev_t *pointer = lv_indev_create();
+    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(pointer, [](lv_indev_t *, lv_indev_data_t *data) {
+        data->point = ON_THE_APP;
+        data->state = is_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    });
+    watch.stage.screen.run(60);
+    watch.go_dark();
+    watch.put_finger_on(ON_THE_APP);
+    watch.poll();
+    is_down = false;
+    watch.stage.screen.run(60);
+    watch.lift_finger();
+    EXPECT_EQ(s_lamp_taps, 0);
+    lv_indev_delete(pointer);
+}
+
 TEST(dark_screen_short_tap_on_the_dark_face_opens_nothing)
 {
     DarkWatch watch;
@@ -212,19 +247,33 @@ TEST(dark_screen_app_that_closes_when_it_is_told_leaves_a_lit_launcher)
     EXPECT_EQ(watch.stage.icon_taps, 1);
 }
 
-TEST(dark_screen_app_that_closes_when_it_goes_dark_stays_dark_until_a_touch)
+TEST(dark_screen_app_that_closes_when_it_goes_dark_leaves_a_lit_launcher)
 {
     DarkWatch watch;
     watch.open_app();
     s_lamp.on_dark = [](AppCloser &closer) { closer.close(); };
     watch.go_dark();
     EXPECT_TRUE(watch.host.current_app() == nullptr);
-    watch.poll();
     EXPECT_EQ(s_backlight.level, 0);
-    watch.tap_shortly(ON_THE_ICON);
     watch.poll();
     expect_lit_with("fade in", "", "");
-    EXPECT_EQ(watch.stage.icon_taps, 0);
+    EXPECT_FALSE(is_covered());
+    watch.tap_shortly(ON_THE_ICON);
+    EXPECT_EQ(watch.stage.icon_taps, 1);
+}
+
+TEST(dark_screen_app_that_throws_when_it_is_told_is_lit_all_the_same)
+{
+    DarkWatch watch;
+    watch.open_app();
+    s_lamp.on_dark = s_lamp.on_lit = [](AppCloser &) { throw std::bad_alloc(); };
+    watch.go_dark();
+    EXPECT_TRUE(watch.display.is_dark());
+    watch.tap_shortly(ON_THE_APP);
+    watch.poll();
+    EXPECT_FALSE(watch.display.is_dark());
+    EXPECT_EQ(s_backlight.level, LIT_LEVEL);
+    EXPECT_FALSE(is_covered());
 }
 
 TEST(dark_screen_app_that_closes_in_the_dark_is_not_told_any_more)
