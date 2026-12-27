@@ -403,8 +403,11 @@ Asked for: swipe down on the face for the controls reached most often, the way a
   2500 mV). Such a reading never switches the watch off. The battery is read once more right before the end.
 - **"Not now"** closes it for 5 minutes. USB or a good voltage ends that sooner.
 - **It waits:** for a ringing alarm or timer, which lies over it; and for a file that is being saved (`PowerStaysOn` in `services/power/`:
-  upload, copy, firmware, the desktop's own update, a recording of the desktop, which takes 10 minutes at most). The page then says
-  "Switching off when the file is saved".
+  upload, copy, firmware, the desktop's own update, a file from another watch, a recording of the desktop, which takes 10 minutes at most
+  also when the microphone delivers nothing). The page then says "Switching off when the file is saved". A sender that is silent for 10 s
+  is not waited for. After the wait the battery is read once more.
+- **The last screen** lies over everything, also over an open message. If the power chip refuses to switch off (the pager's does with USB in),
+  the watch says so and goes on as before. The pager stops giving power out at its USB port before it switches off.
 - **A sleeping watch is not checked.** Nothing wakes it for this. Readings are counted, not timed, so short looks add up; if nobody looks, the
   power chip has the last word and cuts the power at its own limit, without a warning. The firmware does not set that limit.
 - **Not seen in NES on the pager:** the game draws over the whole display and has the keys, so no message is seen there. The watch still

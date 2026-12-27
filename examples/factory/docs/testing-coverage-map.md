@@ -238,12 +238,14 @@ full runs. See the `web-testing-gotchas` memory.
   is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
   power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the
-  simulator (libgmalloc). A deep sleep that fails leads back to Power.
+  simulator (libgmalloc). It lies over an open message. A power-off that is refused and a deep sleep that fails lead back to Power.
 - **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
-  (`run_checks.sh`); the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>
-  <port>` (about four minutes, as it waits for an alarm) sets the battery with `POST /api/_dev/battery`, with short times, on the
-  simulator of the watch. **Only the watch:** what the power chip really reads and that it goes off. **Not tested:** the page on the
-  other boards beyond its size, and the firmware upload and the desktop's own update as reasons to wait (the file and the recording are).
+  (`run_checks.sh`); what is believed of the power chip is `battery_reading.*` and how long a file from another watch keeps the power on
+  is `power_while_growing.*`, both there too; the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>
+  <port>` (about eight minutes, as it waits for alarms; names of scenes after the folder for the pictures run only those) sets the battery with `POST /api/_dev/battery`, with short times, on the
+  simulator of the watch. **Only the watch:** what the power chip really reads and that it goes off, a file that really comes from another
+  watch, and the pager that ends giving power out. **Not tested:** the page on the other boards beyond its size, and the firmware upload and
+  the desktop's own update as reasons to wait (an upload, a copy, a received file and a recording are).
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.

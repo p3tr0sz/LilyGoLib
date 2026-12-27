@@ -519,6 +519,8 @@ With a real card: none yet.
   `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
+- Older than `unit/low-battery`, read only: the T-Deck has no power chip that says whether USB is in; the firmware takes more than 4200 mV
+  for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery warning can come there.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).
