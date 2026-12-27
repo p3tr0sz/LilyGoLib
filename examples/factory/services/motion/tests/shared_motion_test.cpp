@@ -61,8 +61,8 @@ TEST(motion_sensor_ignores_one_who_leaves_without_having_come)
     FakeMotion watch;
     watch.sensor.remove_user();
     EXPECT_EQ(watch.part.times_off, 0);
-    const MotionSubscription app(watch.sensor);
-    EXPECT_TRUE(watch.part.on);
+    { const MotionSubscription app(watch.sensor); EXPECT_TRUE(watch.part.on); }
+    EXPECT_FALSE(watch.part.on);
 }
 
 TEST(motion_sensor_that_refused_keeps_counting_so_the_first_to_leave_does_not_switch_it_off)
