@@ -411,7 +411,8 @@ On the watch:
   server; on the watch the memory it gives back and the return with little memory are not measured.
 - `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
   is more than 10 minutes late, the alarm does not ring (before: 1 minute). Set an alarm, leave the watch asleep, and compare.
-- `unit/clock`: an alarm and the timer ring out of sleep and over a dark display. The simulator cannot show either.
+- `unit/clock`: an alarm and the timer ring out of sleep and over a dark display. The simulator has no light sleep, and in an app its
+  pictures did not show the dark display, with the old program neither.
 
 With a real card: none yet.
 
