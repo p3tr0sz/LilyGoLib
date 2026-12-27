@@ -148,4 +148,21 @@ TEST(level_page_deleted_by_a_closing_app_is_not_open_any_more)
         owner.reset();
     });
 }
+
+/* Nobody tells the level that the page before is left when the app closes: that one may go without a word about this. */
+TEST(level_page_opened_by_a_closing_app_stays_open_when_the_one_before_it_goes)
+{
+    AppPage app;
+    auto owner = std::make_unique<LevelOwner>();
+    owner->open(app);
+    lv_obj_t *const before = lv_obj_get_child(app.page(), -1);
+    app.close([&] {
+        EXPECT_TRUE(owner->page.open(app.button, "Again", EFFECTS, 3));
+        lv_obj_delete(before);
+        EXPECT_TRUE(owner->page.is_open());
+        owner->page.show(9);
+        EXPECT_EQ(LevelWidgets(app).text(), "9");
+        owner.reset();
+    });
+}
 #endif /* LVGL_HOST_TEST */
