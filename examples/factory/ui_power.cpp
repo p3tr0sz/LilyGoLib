@@ -124,23 +124,19 @@ static void shutdown_event_cb(lv_event_t *e)
     LV_UNUSED(e);
     hw_feedback();
 
-    if (!hw_can_shutdown()) {
-        ui_msg_pop_up("Ship mode unavailable", "Disconnect USB-C, then try again.");
-        refresh_power_status();
-        return;
-    }
-
-    ui_switch_off();
+    if (ui_switch_off()) return;
+    ui_say_not_switched_off();
+    refresh_power_status();
 }
 
 static void sleep_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     hw_feedback();
-    lv_obj_t *const before = ui_show_last_screen("Entering deep sleep...");
+    lv_obj_t *const last = ui_show_last_screen("Entering deep sleep...");
     lv_delay_ms(500);
     hw_sleep();
-    ui_leave_last_screen(before);
+    lv_obj_delete(last);
 }
 
 static void restart_event_cb(lv_event_t *e)

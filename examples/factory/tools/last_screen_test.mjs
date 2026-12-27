@@ -46,6 +46,36 @@ for (const [action, [fromApp, fromMenu]] of Object.entries(lastScreens)) {
 }
 checks.check('Power off and Restart end differently', !looksLike(lastScreens['Power off'][0], lastScreens.Restart[0]), 'the same screen');
 
+// A message that is open stays below the last screen, as whatever else lies over everything.
+await withFreshWatch(SIM, async (watch) => {
+  await watch.call('POST', '/api/notify', { title: 'Hello', vibrate: false });
+  await sleep(OPENS_MS);
+  checks.check('a message is open', (await watch.resources()).message_open, 'none');
+  await openMenu(watch);
+  await sleep(OPENS_MS);
+  await holdAt(250, 121)(watch);
+  await sleep(EVERY_TIMER_HAS_RUN_MS);
+  checks.check('Power off over a message: the same last screen', looksLike(await watch.picture('last screen over a message'), lastScreens['Power off'][0]),
+    'another one');
+});
+
+// The power chip refuses, as that of the pager does when USB comes at the last moment.
+await withFreshWatch(SIM, async (watch) => {
+  await openPower(watch);
+  await sleep(OPENS_MS);
+  await watch.call('POST', '/api/_dev/battery', { mv: 4000, refuse_shutdown: true });
+  await holdAt(200, 110)(watch);
+  await sleep(EVERY_TIMER_HAS_RUN_MS);
+  await watch.picture('refused');
+  checks.check('refused: a message says so', (await watch.resources()).message_open, 'none is open');
+  checks.check('refused: the display is lit', (await (await watch.call('GET', '/api/_dev/display')).json()).backlight > 0, 'it is dark');
+  await watch.tap(250, 340);
+  await sleep(OPENS_MS);
+  await watch.swipe(40, 270, 470, 270);
+  await sleep(OPENS_MS);
+  checks.check('refused: Power can be left', (await watch.openApp()) === '', 'it is still open');
+});
+
 await withFreshWatch(SIM, async (watch) => {
   await openPower(watch);
   await sleep(OPENS_MS);

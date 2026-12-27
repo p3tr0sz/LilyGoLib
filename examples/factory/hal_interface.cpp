@@ -4050,13 +4050,12 @@ bool hw_apply_mic_input_source()
 }
 
 #ifndef ARDUINO
-static uint16_t s_sim_battery_mv = 4178, s_sim_usb_mv = 4998;
+static sim_battery_t s_sim_battery = { 4178, 4998, false, false, false };
 static uint32_t s_sim_shutdowns = 0;
 
-void hw_sim_set_battery(uint16_t battery_mv, uint16_t usb_mv)
+void hw_sim_set_battery(const sim_battery_t &battery)
 {
-    s_sim_battery_mv = battery_mv;
-    s_sim_usb_mv = usb_mv;
+    s_sim_battery = battery;
 }
 
 uint32_t hw_sim_shutdowns(void)
@@ -4065,18 +4064,24 @@ uint32_t hw_sim_shutdowns(void)
 }
 #endif
 
-void hw_shutdown()
+bool hw_shutdown()
 {
 #ifdef ARDUINO
     if (hw_get_power_off_mode() == HW_POWER_OFF_DEEP_SLEEP) {
         hw_sleep();
-        return;
+        return false;
     }
     instance.decrementBrightness(0, 5, false);
-    instance.shutdown();
+    if (instance.shutdown()) delay(2000);           /* the chip may need a moment */
 #else
-    s_sim_shutdowns++;
+    hw_dec_brightness(0);
+    if (!s_sim_battery.refuses_shutdown) {
+        s_sim_shutdowns++;
+        return true;
+    }
 #endif
+    hw_set_disp_backlight(app_settings.user.brightness_level);
+    return false;
 }
 
 hw_power_off_mode_t hw_get_power_off_mode()
@@ -4371,15 +4376,16 @@ void hw_get_power_monitor_snapshot(power_monitor_snapshot_t &snapshot)
     copy_cstr(snapshot.gauge_name, sizeof(snapshot.gauge_name), "Simulator");
     snapshot.fuel_gauge_present = true;
     snapshot.vbus_present_valid = true;
-    snapshot.vbus_present = s_sim_usb_mv > 0;
+    snapshot.otg_enabled = s_sim_battery.gives_power_out;
+    snapshot.vbus_present = s_sim_battery.usb_mv > 0 || snapshot.otg_enabled;
     snapshot.battery_present_valid = true;
-    snapshot.battery_present = s_sim_battery_mv > 0;
-    snapshot.charging = snapshot.vbus_present;
+    snapshot.battery_present = !s_sim_battery.is_battery_missing;
+    snapshot.charging = s_sim_battery.usb_mv > 0;
     copy_cstr(snapshot.charge_state, sizeof(snapshot.charge_state), snapshot.charging ? "Fast charging" : "Not charging");
     copy_cstr(snapshot.ntc_state, sizeof(snapshot.ntc_state), "Normal");
     power_metric_set(snapshot.battery_percent, 30 + rand() % (100 - 30 + 1), POWER_MONITOR_SRC_ESTIMATED);
-    power_metric_set(snapshot.battery_mv, s_sim_battery_mv, POWER_MONITOR_SRC_ESTIMATED);
-    power_metric_set(snapshot.vbus_mv, s_sim_usb_mv, POWER_MONITOR_SRC_ESTIMATED);
+    power_metric_set(snapshot.battery_mv, s_sim_battery.battery_mv, POWER_MONITOR_SRC_ESTIMATED);
+    power_metric_set(snapshot.vbus_mv, s_sim_battery.usb_mv, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.sys_mv, 4100, POWER_MONITOR_SRC_ESTIMATED);
     power_metric_set(snapshot.temperature_c, 32.0f, POWER_MONITOR_SRC_ESTIMATED);
 #endif

@@ -50,7 +50,7 @@ void switch_off()
     page().close();
     not_now();
     LILYGO_LOG_PRINTF("Low battery: switching off\n");
-    if (hw_can_shutdown()) ui_switch_off(img_batter_low);
+    ui_switch_off(img_batter_low);
 }
 
 /* What nobody can see must not switch the watch off. */

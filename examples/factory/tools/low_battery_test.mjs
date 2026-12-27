@@ -2,13 +2,13 @@
 // An almost empty battery, with a short countdown: the page over everything, what makes it go again, "Not now", what must wait
 // (a file being written, a recording, an alarm), and that the watch switches off at the end but never by a reading that cannot be right.
 //
-//   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>]]
+//   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>...]]
 // Not in run_checks.sh: needs a simulator.
 import { request } from 'node:http';
 import { Checks, looksLike, sleep } from './fresh_watch.mjs';
 import { FACE_SLOT, FACE_SLOT_APP, onFreshWatch, onWatchThatHas } from './dark_watch.mjs';
 
-const [program, port, pictures = null, only = null] = process.argv.slice(2);
+const [program, port, pictures = null, ...only] = process.argv.slice(2);
 const SIM = { program, port, pictures };
 const checks = new Checks();
 const onWatch = onFreshWatch(SIM, checks), onWatchWith = onWatchThatHas(SIM, checks);
@@ -25,12 +25,14 @@ const LONG_TIMEOUT_S = 60;                              // the last screen stays
 // The lower slots of the face: the battery is in an upper one, and the time in the middle.
 const lowerSlots = (picture) => picture.subarray(Math.floor(picture.length * 0.7));
 
+let lastScreen = null;                                  // of warnsAndSwitchesOff, for liesOverAMessage
+
 class LowWatch {
   constructor(watch) { this.watch = watch; }
 
-  // {shown, seconds_left, shutdowns}
+  // {shown, seconds_left, shutdowns, may_go_off}
   state = async () => (await this.watch.call('GET', '/api/_dev/battery')).json();
-  battery = (mv, usb_mv = 0) => this.watch.call('POST', '/api/_dev/battery', { mv, usb_mv });
+  battery = (mv, usb_mv = 0, more = {}) => this.watch.call('POST', '/api/_dev/battery', { mv, usb_mv, ...more });
   begin = (mv, usb_mv = 0, times = {}) => this.watch.call('POST', '/api/_dev/battery', { mv, usb_mv, ...TIMES, ...times });
   alerts = () => this.watch.printed().split(ALERT).length - 1;
 
@@ -72,7 +74,7 @@ async function warnsAndSwitchesOff() {
     await dark.settings({ screen_timeout_s: LONG_TIMEOUT_S });
     const face = await watch.picture('face');
     const alertsBefore = low.alerts();
-    await low.begin(LOW);
+    await low.begin(LOW, 0, { put_off_ms: 60000 });      // or the page is there again before the end of this
     await low.expectWarning('low without USB');
     const page = await watch.picture('warning');
     checks.check('the page covers the face', !looksLike(page, face), 'the screen is as before');
@@ -81,10 +83,10 @@ async function warnsAndSwitchesOff() {
     checks.check('it has vibrated once', low.alerts() - alertsBefore === 1, `${low.alerts() - alertsBefore} times`);
     await low.expect('then the watch switches off, once', ({ shutdowns }) => shutdowns === 1);
     await sleep(LAST_SCREEN_MS);
-    const last = await watch.picture('last screen');
+    const last = lastScreen = await watch.picture('last screen');
     checks.check('the last screen is there', !looksLike(last, page) && !looksLike(last, face), 'the page or the face is');
     checks.check('...and can be seen', !(await dark.isBlack('last screen')), 'it is black');
-    checks.check('...and the page is not', !(await low.state()).shown, 'it is');
+    await low.expectStays('...and the page is not, nor does it switch off again', 3000, ({ shown, shutdowns }) => !shown && shutdowns === 1);
     watch.mustRun();
   });
 }
@@ -120,11 +122,27 @@ async function putOff() {
   });
 }
 
+// As the pager's chip when USB comes at the last moment.
+async function refusedByTheChip() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await dark.settings({ screen_timeout_s: LONG_TIMEOUT_S });
+    const face = lowerSlots(await watch.picture('face before the refusal'));
+    await low.begin(LOW, 0, { refuse_shutdown: true, countdown_ms: 1000, put_off_ms: 6000 });
+    await low.expectWarning('before the refusal');
+    await low.expectNoWarning('refused');
+    await sleep(LAST_SCREEN_MS);
+    checks.check('refused: the face is there again', looksLike(lowerSlots(await watch.picture('refused')), face), 'another screen');
+    checks.check('refused: it is lit', (await dark.display()).backlight > 0, 'it is dark');
+    await low.expectWarning('later, after the refusal');
+  });
+}
+
 async function neverByAWrongReading() {
   await onWatch(async (dark, watch) => {
     const low = new LowWatch(watch);
-    for (const [name, mv, usb] of [['no battery', 0, 0], ['a voltage that cannot be right', NOT_RIGHT, 0], ['low, but with USB', LOW, 5000]]) {
-      await low.begin(mv, usb);
+    for (const [name, mv, usb, more] of [['no answer', 0, 0], ['a voltage that cannot be right', NOT_RIGHT, 0], ['low, but with USB', LOW, 5000]]) {
+      await low.begin(mv, usb, more);
       await low.expectStays(`${name}: no warning, no end`, LONGER_THAN_ALL_MS, ({ shown, shutdowns }) => !shown && shutdowns === 0);
     }
   });
@@ -147,6 +165,7 @@ async function lightsADarkApp() {
 
 async function liesOverAMessage() {
   await onWatch(async (dark, watch) => {
+    await dark.settings({ screen_timeout_s: LONG_TIMEOUT_S });
     const low = new LowWatch(watch);
     await low.begin(LOW, 0, { countdown_ms: 60000, put_off_ms: 60000 });
     await low.expectWarning('before the message');
@@ -159,6 +178,11 @@ async function liesOverAMessage() {
     await low.notNow();
     await low.expectNoWarning('"Not now" over the message');
     checks.check('the message is still open', (await watch.resources()).message_open, 'it is gone');
+    await low.begin(LOW, 0, { countdown_ms: 1000 });
+    await low.expect('over the message the watch switches off', ({ shutdowns }) => shutdowns === 1);
+    await sleep(LAST_SCREEN_MS);
+    checks.check('the last screen lies over the message', lastScreen && looksLike(await watch.picture('last screen over a message'), lastScreen),
+      'another screen than without one');
   });
 }
 
@@ -259,12 +283,18 @@ async function anAlarmGoesFirst() {
     const { seconds_left: left } = await low.state();
     await watch.picture('alarm over the warning');
     await low.expectStays('while the alarm rings the countdown stands', 4000, ({ seconds_left: now, shutdowns }) => now === left && shutdowns === 0);
+    await watch.tap(...STOP_BUTTON);
+    await sleep(1500);
+    const rung = low.alerts();
+    await low.expectStays('"Stop" was in reach: the page of the battery is below, and counts on', 3000, ({ shown }) => shown);
+    checks.check('...and the alarm is silent', low.alerts() === rung, 'it vibrates');
+    checks.check('...and the countdown went on', (await low.state()).seconds_left < left, 'it stands');
   });
 }
 
-const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
 for (const [name, scene] of Object.entries(SCENES)) {
-  if (only && only !== name) continue;
+  if (only.length && !only.includes(name)) continue;
   console.log(name);
   await scene();
 }

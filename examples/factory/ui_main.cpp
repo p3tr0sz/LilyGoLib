@@ -331,13 +331,8 @@ static void power_menu_action_cb(lv_event_t *e)
     }
 
     if (action == POWER_MENU_SHUTDOWN) {
-        if (!hw_can_shutdown()) {
-            power_menu_close();
-            ui_msg_pop_up("Ship mode unavailable", "Disconnect USB-C, then try again.");
-            return;
-        }
         power_menu_close();
-        ui_switch_off();
+        if (!ui_switch_off()) ui_say_not_switched_off();
         return;
     }
 
