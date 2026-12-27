@@ -125,6 +125,20 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   second review showed why: the unit's own tests noticed 12 of 22 faults, now 20; the other two have no effect.
 - One finding was confirmed by the coordinator from reading only and was wrong: the code was never reached. Check that a path runs first.
 
+**Milestone 4 on the watch, 2026-12-27** (measuring build of 7cdfa90, Wi-Fi weak at -86 dBm):
+
+- The desktop's Wi-Fi scan listed networks 5 of 5 times, after 6.5 to 9.3 s. WiFi Analyzer opened during a scan 9 times: 6 times the desktop said
+  "stopped" and kept its last list, 3 times the scan had just ended. The app lists networks.
+- Firmware upload: without a commit the watch keeps its slot, also after a restart; cut off half-way it says so and the next one works; a
+  commit starts the other slot. 94 to 98 s for 4.6 MB, once 322 s on the weak Wi-Fi.
+- **Roll back** is refused after the first upload that follows a flash over USB, because such an image is never marked as one that has worked, as
+  `next-step-ota-rollback.md` expected. From the second upload on it works.
+- Stopwatch runs on while its app is closed. Sensor shows values at once. Stopwatch, Sensor and Vibration leave no memory behind.
+- Not tried: what needs hands (does it vibrate, does the ball follow the watch), light sleep, alarms.
+- `http://watch.local` takes 5 s to look up on this Mac, because it asks for an IPv6 address first. A check with a shorter limit
+  says "asleep" when the watch is awake: use `curl -4` or the address.
+- **The watch runs from `app1` now.** Before the next flash over USB write `boot_app0.bin` to 0xe000.
+
 Decided by the user on 2026-12-27, all as recommended:
 
 - **Dark apps:** an open app goes dark after the display timeout. `unit/dark-apps`, see the first entry of "Known problems".
@@ -465,12 +479,6 @@ On the watch:
   does not report the end of the stopped scan within 0.3 s, the app waits for it with "Scanning..." instead of scanning itself.
 - `unit/ble-flaws`: a real reset of the chip, or Bluetooth switched off, during a scan. Real accented names. The S3 and the pager with more
   than 24 devices.
-- `unit/web-faults`, scan: with the watch on Wi-Fi, Scanners lists networks after about 7 s, 5 of 5 times; Net Tools shows its channels; WiFi
-  Analyzer opened during a scan lists networks, and the desktop says that an app ended its scan and keeps the last list.
-- `unit/web-faults`, update, with a USB cable at hand. After each step `GET /api/ota`: an upload without commit, then a restart from the Power
-  app: the same `slot`, `can_rollback` false. An upload cut off half-way: `error`, the next one works. Upload and commit: the other
-  `slot`. Roll back: the first one again. How long an upload takes, because the flash is erased in steps of 4 KB, and whether the
-  screen stays usable.
 - `unit/lwip-revival`: the line "revived, about N" has never been seen on the watch; the burst of 172,800 packets came before this unit.
 - Needs hands, a card or another board: web desktop off during a download and on again (5 times); phone setup with the server
   off; Scanner, BLE HID with a computer, Sentinel, Scanner; Recorder after a recording of the desktop (needs a card); real
