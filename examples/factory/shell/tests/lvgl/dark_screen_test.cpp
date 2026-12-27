@@ -119,6 +119,25 @@ TEST(dark_screen_key_that_goes_on_after_the_light_presses_nothing)
     EXPECT_EQ(watch.stage.icon_taps, 0);
 }
 
+TEST(dark_screen_key_that_is_down_when_it_goes_dark_presses_nothing_more)
+{
+    for (ScriptedInput ScriptedScreen::*input : { &ScriptedScreen::encoder, &ScriptedScreen::keyboard }) {
+        DarkWatch watch;
+        int long_presses = 0;
+        lv_obj_add_event_cb(watch.stage.launcher_icon, [](lv_event_t *event) {
+            ++*static_cast<int *>(lv_event_get_user_data(event));
+        }, LV_EVENT_LONG_PRESSED, &long_presses);
+        watch.stage.screen.press(watch.stage.screen.*input);
+        watch.go_dark();
+        watch.stage.screen.run(1000);
+        watch.stage.screen.lift(watch.stage.screen.*input);
+        EXPECT_EQ(watch.stage.icon_taps, 0);
+        EXPECT_EQ(long_presses, 0);
+        EXPECT_FALSE(lv_obj_has_state(watch.stage.launcher_icon, LV_STATE_PRESSED));
+        lv_obj_remove_event_cb_with_user_data(watch.stage.launcher_icon, nullptr, &long_presses);
+    }
+}
+
 TEST(dark_screen_encoder_that_is_turned_lights_it_and_moves_no_focus)
 {
     DarkWatch watch;
@@ -266,6 +285,21 @@ TEST(dark_screen_leaves_no_memory_after_twenty_times)
         if (time == 3) settled = lvgl_blocks();
         if (time > 3) EXPECT_EQ(lvgl_blocks(), settled);
     }
+}
+
+TEST(dark_screen_cover_takes_the_touches_from_when_it_is_shown_until_it_is_hidden)
+{
+    ScriptedScreen &screen = ScriptedScreen::get();
+    lv_point_t corner = { lv_obj_get_width(lv_layer_sys()) - 1, lv_obj_get_height(lv_layer_sys()) - 1 };
+    const auto is_met = [&corner] { return lv_indev_search_obj(lv_layer_sys(), &corner) != nullptr; };
+    DarkCover cover;
+    cover.show();
+    EXPECT_TRUE(is_met());                      /* before the next frame: LVGL may read the finger first */
+    cover.hide();
+    EXPECT_FALSE(is_met());
+    const DarkCover never_shown;
+    screen.run(50);
+    EXPECT_FALSE(is_met());
 }
 
 TEST(dark_screen_cover_draws_nothing)
