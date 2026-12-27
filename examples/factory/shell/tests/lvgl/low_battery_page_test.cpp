@@ -135,6 +135,7 @@ TEST(low_battery_page_lets_no_tap_through_to_the_app_below)
     watch.tap(below);
     EXPECT_EQ(taps, 1);
     EXPECT_TRUE(watch.page.is_open());
+    lv_obj_delete(below);                       /* the screen stays for the next test, `taps` does not */
 }
 
 /* On a board without keys nothing else makes LVGL work out where it is. */
