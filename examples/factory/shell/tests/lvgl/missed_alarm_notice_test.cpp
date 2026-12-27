@@ -94,7 +94,8 @@ TEST(notice_of_a_missed_alarm_leaves_the_list_when_the_clock_was_wrong)
     EXPECT_EQ(s_told.list.size(), 2u);
     EXPECT_EQ(s_told.list.count("alarm-0"), 1u);            /* 7:01 is over by the right time too */
     EXPECT_EQ(s_told.list.count("alarm-2"), 0u);
-    watch.run(20 * A_MINUTE);
-    EXPECT_EQ(watch.shown(), LV_SYMBOL_BELL "|Alarm|07:30|Snooze 9 min|Stop|");
+    watch.network_sets({ 2026, 12, 26, 9, 0, 0 });          /* right after all, and missed */
+    watch.run(A_MINUTE);
+    EXPECT_EQ(s_told.list.count("alarm-2"), 1u);
 }
 #endif /* LVGL_HOST_TEST */

@@ -155,6 +155,8 @@ TEST(alarms_missed_at_once_are_told_one_by_one_and_those_of_a_minute_together)
     watch.ringing().stop();
     EXPECT_EQ(missed_at(watch), 710);
     watch.ringing().missed_was_told();
+    watch.restart();                                                    /* the others are not lost */
+    watch.rings_within(500);
     EXPECT_EQ(missed_at(watch), 730);
     watch.ringing().missed_was_told();
     EXPECT_EQ(missed_at(watch), -1);

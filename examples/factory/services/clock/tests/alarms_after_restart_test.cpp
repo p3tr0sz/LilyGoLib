@@ -227,6 +227,39 @@ TEST(alarm_with_a_full_flash_rings_in_its_minute_but_not_late_after_a_restart)
     }
 }
 
+TEST(alarm_with_a_full_flash_rings_in_its_minute_also_after_the_clock_went_back)
+{
+    WatchWithAClock by_network;
+    by_network.alarms().write(0, once(7, 30));
+    by_network.network_sets({ 2026, 12, 26, 9, 0, 0 });
+    by_network.rings_within(500);
+    by_network.store.is_writable = false;
+    by_network.network_sets({ 2026, 12, 26, 7, 30, 20 });
+    EXPECT_TRUE(by_network.rings_within(500));
+
+    WatchWithAClock by_a_person;
+    by_a_person.alarms().write(0, once(6, 30));
+    by_a_person.store.is_writable = false;
+    by_a_person.person_sets({ 2026, 12, 26, 6, 29, 0 });
+    EXPECT_TRUE(by_a_person.rings_within(A_MINUTE_OR_SO));
+}
+
+TEST(late_alarm_with_a_full_flash_does_not_ring_after_a_clock_that_was_wrong_since_the_start)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, once(7, 1));
+    watch.stop();
+    watch.rtc.set({ 2026, 12, 26, 9, 0, 0 });
+    watch.start();
+    watch.rings_within(500);
+    watch.store.is_writable = false;
+    watch.network_sets({ 2026, 12, 26, 7, 1, 30 });
+    EXPECT_FALSE(watch.rings_within(A_MINUTE));
+    EXPECT_TRUE(watch.alarms().read(0)->is_on);
+    watch.alarms().write(1, once(7, 10));                   /* from now on every minute comes while the watch runs */
+    EXPECT_TRUE(watch.rings_within(8 * A_MINUTE));
+}
+
 TEST(alarm_that_could_not_be_saved_when_it_rang_rings_a_second_time_once_the_flash_has_room)
 {
     WatchWithAClock watch;

@@ -96,6 +96,15 @@ TEST(alarm_written_anew_before_its_minute_comes_again_rings)
     EXPECT_TRUE(watch.rings_within(A_MINUTE));
 }
 
+TEST(alarm_written_for_a_minute_that_is_over_stays_quiet_when_the_clock_goes_back_to_a_later_one)
+{
+    WatchThatRang watch;
+    watch.rings_within(3 * A_MINUTE);
+    watch.alarms().write(0, once(7, 2));
+    watch.network_sets({ 2026, 12, 26, 7, 3, 0 });
+    EXPECT_FALSE(watch.rings_within(10 * A_MINUTE));
+}
+
 TEST(alarm_switched_on_for_tomorrow_does_not_ring_after_a_small_correction)
 {
     WatchThatRang watch;

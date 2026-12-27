@@ -130,11 +130,15 @@ full runs. See the `web-testing-gotchas` memory.
   a clock set forward and back by a person and by the network, put right by a few seconds after a ring, an RTC that gives a
   wrong time once, two in one minute, timer, snooze and alarm in the same tick, a ring
   nobody answers, the wrap of the milliseconds, how often the RTC is read, an RTC and a store that refuse, damaged saved alarms,
-  and when the watch must wake up.
+  and when the watch must wake up. Over a restart: late up to 10 minutes, never twice, damaged minutes and those missing in a
+  file of older firmware, a full flash, how often the file is written, a clock that is not set or wrong until Network Time comes. A "Once"
+  alarm that was missed: told once, also over restarts and while a message is open, and taken back when the clock was wrong.
+  `restarts_against_a_model_test.cpp` mixes all of it at random.
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** the ring page over an app that opens and closes below it, Stop and Snooze,
-  the next page after the first, the notice.
+  the next page after the first, the notices and their words on another day.
 - **Simulator:** `tools/run_still_sim.sh`, then `POST /api/time` onto the minute of an alarm rings it. A clock that Settings sets counts as a
-  person, `/api/time` does not. A timer counts real time there.
+  person, `/api/time` does not. A timer counts real time there. `tools/missed_alarm_restart_test.mjs <simulator binary> <port>`: an alarm
+  whose minute passes while the simulator is off, a missed one, and what `settings.json` holds.
 - **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is; the ring over a dark display.
 
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)

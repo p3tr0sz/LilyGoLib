@@ -72,7 +72,7 @@ void SavedAlarms::clock_became_known(LocalMinute now)
 void SavedAlarms::clock_went_back(LocalSecond second)
 {
     const LocalMinute now = minute_of(second);
-    const bool was_never_right = is_known(now) && now < known_since_;
+    const bool was_never_right = now < known_since_;
     missed_.clock_went_back(now);
     for (size_t slot = 0; slot < SLOTS; slot++) {
         LocalMinute counts_after = now - 1;
@@ -81,7 +81,7 @@ void SavedAlarms::clock_went_back(LocalSecond second)
         counts_after_[slot] = counts_after;
         if (!missed_.is_to_tell(slot)) save_if_it_matters(slot);
     }
-    known_since_ = was_never_right ? now : std::min(known_since_, now - 1);
+    known_since_ = std::min(known_since_, now);
 }
 
 std::optional<LocalSecond> SavedAlarms::read_time()
@@ -171,7 +171,7 @@ bool SavedAlarms::save_ring(size_t slot, LocalMinute at)
     if (alarm.days && !is_known(at)) return true;
     Alarm rung = alarm;
     rung.is_on = alarm.days != 0;
-    if (store_.save_alarm(slot, rung, at) || !is_known(at) || at > known_since_) return true;
+    if (store_.save_alarm(slot, rung, at) || at > known_since_) return true;
     store_.save_alarm(slot, alarm, at);
     return false;
 }

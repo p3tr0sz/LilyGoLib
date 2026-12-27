@@ -132,6 +132,23 @@ TEST(alarm_saved_by_a_clock_that_is_not_set_rings_after_a_restart_once_the_time_
     EXPECT_TRUE(watch.rings_within(500));
 }
 
+TEST(alarm_saved_by_a_clock_that_is_not_set_rings_late_when_network_time_jumps_over_it)
+{
+    WatchWithAClock watch(RTC_WITHOUT_POWER);
+    watch.alarms().write(0, once(7, 1));
+    watch.network_sets({ 2026, 12, 26, 7, 11, 0 });
+    EXPECT_TRUE(watch.rings_within(500));
+}
+
+TEST(alarm_missed_by_a_clock_that_is_not_set_is_not_told)
+{
+    WatchWithAClock watch(RTC_WITHOUT_POWER);
+    watch.alarms().write(0, once(0, 3));
+    watch.sleep(AN_HOUR);
+    EXPECT_FALSE(watch.rings_within(500));
+    EXPECT_EQ(missed_at(watch), -1);
+}
+
 TEST(clock_a_person_sets_after_the_start_leaves_nothing_of_before)
 {
     for (const LocalTime &time : { LocalTime{ 2026, 12, 26, 7, 5, 0 }, LocalTime{ 2026, 12, 26, 9, 0, 0 } }) {
@@ -228,14 +245,14 @@ TEST(alarm_that_rang_does_not_ring_again_after_a_clock_that_was_ahead_since_the_
     before_the_start.network_sets({ 2026, 12, 26, 7, 5, 0 });
     EXPECT_FALSE(before_the_start.rings_within(20 * A_MINUTE));
 
-    WatchWithAClock after_it;                               /* 7:09 on the watch when it is 7:01 */
+    WatchWithAClock after_it;                               /* a quarter of an hour ahead */
     after_it.alarms().write(0, on_days(EVERY_DAY, 7, 1));
     after_it.stop();
-    after_it.rtc.set({ 2026, 12, 26, 7, 9, 0 });
+    after_it.rtc.set({ 2026, 12, 26, 7, 11, 0 });
     after_it.start();
     EXPECT_TRUE(after_it.rings_within(500));
     after_it.ringing().stop();
-    after_it.rings_within(4 * A_MINUTE);
+    after_it.rings_within(8 * A_MINUTE);
     after_it.network_sets({ 2026, 12, 26, 7, 5, 0 });
     EXPECT_FALSE(after_it.rings_within(20 * A_MINUTE));
 }
