@@ -9,7 +9,7 @@
 namespace motion_sensor {
 
 static constexpr int32_t LEAST_ROOM = 8;        /* above and below the column */
-static constexpr char WIDEST_NUMBER[] = "-140.4";
+static constexpr char WIDEST_NUMBER[] = "-144.8";
 
 void AngleNumbers::build(lv_obj_t *card, const Fonts &fonts)
 {

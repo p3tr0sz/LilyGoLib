@@ -101,7 +101,7 @@ TEST(sensor_numbers_leave_the_dial_where_it_is_however_wide_they_are)
     for (int32_t height : { 176, 360 }) {
         Card card(height);
         const int32_t place = card.place_of_dial(0);
-        for (float number : { -180.0f, -140.4f, -100.0f, 11.1f, 180.0f }) {
+        for (float number : { -180.0f, -144.8f, -100.0f, 11.1f, 180.0f }) {
             EXPECT_EQ(card.place_of_dial(number), place);
             EXPECT_TRUE(card.has_whole_numbers());
         }
