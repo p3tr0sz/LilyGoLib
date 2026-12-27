@@ -21,7 +21,7 @@ public:
     }
 
     void switch_off() override { listener_ = nullptr; }
-    void read_queue() override {}
+    bool read_queue() override { return true; }
 
     void walk(uint32_t steps)
     {

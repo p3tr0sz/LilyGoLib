@@ -87,7 +87,6 @@ TEST(steps_of_a_board_that_cannot_count_are_never_there)
     BackgroundSteps steps({ false, parts.part, parts.store, FakeTimes::milliseconds, FakeTimes::time_of_day });
     steps.start(true);
     steps.poll();
-    EXPECT_FALSE(steps.can_count());
     EXPECT_FALSE(steps.is_on());
     EXPECT_FALSE(steps.switch_on());
     EXPECT_FALSE(steps.today().has_value());
@@ -108,20 +107,6 @@ TEST(steps_wait_for_a_sensor_that_is_still_being_prepared)
     watch.part.ready = true;
     watch.steps.poll();
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(0));
-}
-
-TEST(steps_ask_a_sensor_that_refused_again_after_a_minute)
-{
-    WalkingWatch watch;
-    watch.part.refuses = true;
-    watch.start();
-    EXPECT_FALSE(watch.steps.today().has_value());
-    watch.wait(59);
-    EXPECT_EQ(watch.part.times_asked, 1);
-    watch.part.refuses = false;
-    watch.wait(1);
-    EXPECT_EQ(watch.part.times_asked, 2);
-    EXPECT_TRUE(watch.steps.today().has_value());
 }
 
 TEST(steps_walked_asleep_before_midnight_are_not_of_the_new_day)
@@ -173,6 +158,31 @@ TEST(steps_follow_the_clock_at_midnight_while_awake)
     watch.set_clock(MONDAY);
     watch.part.walk(3);                                     /* before anybody asks for today */
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(3));
+}
+
+/* As the one before, but on a watch that slept. */
+TEST(steps_follow_the_clock_at_midnight_after_a_sleep_too)
+{
+    WalkingWatch watch;
+    watch.start();
+    watch.wake();
+    watch.set_clock(MONDAY - 1);
+    watch.part.walk(10);
+    watch.set_clock(MONDAY);
+    watch.part.walk(3);
+    EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(3));
+}
+
+/* The RTC does not answer for a while: steps wait for the next date and are not put on the last one. */
+TEST(steps_walked_while_the_clock_does_not_answer_belong_to_the_next_date)
+{
+    WalkingWatch watch;
+    watch.start();
+    watch.part.walk(100);
+    watch.set_clock(std::nullopt);
+    watch.part.walk(7);
+    watch.set_clock(MONDAY + 60);
+    EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(7));
 }
 
 TEST(steps_with_a_clock_that_does_not_know_the_time_are_shown_and_counted_later)

@@ -37,4 +37,5 @@ void StepDays::walked(uint32_t steps, uint32_t seconds_ago)
     const int32_t day = day_of(*now_ - seconds_ago);
     if (kept_.today->day == day) kept_.today->steps += steps;
     else if (kept_.other && kept_.other->day == day) kept_.other->steps += steps;
+    else if (!kept_.other || kept_.other->day < day) kept_.other = DayOfSteps{ day, steps };
 }

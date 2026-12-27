@@ -25,13 +25,18 @@ public:
 
     void switch_off() override { listener_ = nullptr; }
 
-    void read_queue() override
+    bool read_queue() override
     {
         times_read++;
+        if (failing_reads > 0) {
+            failing_reads--;
+            return false;
+        }
         for (const StepReport &report : std::vector<StepReport>(std::move(queue))) {
             if (listener_) listener_->steps_reported(report);
         }
         queue.clear();
+        return true;
     }
 
     bool is_on() const { return listener_ != nullptr; }
@@ -49,7 +54,7 @@ public:
     }
 
     bool ready = true, refuses = false;
-    int times_asked = 0, times_read = 0;
+    int times_asked = 0, times_read = 0, failing_reads = 0;
     uint32_t total = 0;
     std::vector<StepReport> queue;
 

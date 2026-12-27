@@ -24,7 +24,7 @@ public:
     virtual bool is_ready() = 0;            /* false: there is none, or it is still being prepared */
     virtual bool switch_on(StepListener &listener) = 0;     /* false: it refused and is off */
     virtual void switch_off() = 0;
-    virtual void read_queue() = 0;          /* all that waits, before it returns; not only steps */
+    virtual bool read_queue() = 0;          /* all that waits, before it returns; not only steps. false: some may still wait */
 
 protected:
     ~StepPart() = default;

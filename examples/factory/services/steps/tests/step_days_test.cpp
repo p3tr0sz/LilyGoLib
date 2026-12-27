@@ -66,12 +66,27 @@ TEST(steps_read_after_midnight_belong_to_the_day_they_were_walked_on)
     EXPECT_EQ(days.today(), 1050u);
 }
 
-TEST(steps_of_a_day_that_is_not_kept_are_dropped)
+TEST(steps_walked_asleep_on_a_day_that_had_none_are_kept_for_it)
+{
+    for (const uint32_t steps_of_older_day : { 0, 1000 }) {
+        StepDays days = walked_at(YESTERDAY, steps_of_older_day);
+        days.clock_shows(TODAY + 20 * HOUR);
+        days.clock_shows(TOMORROW + 7 * HOUR);
+        days.walked(70, 8 * HOUR);
+        days.walked(5, 8 * HOUR);
+        EXPECT_EQ(days.today(), 0u);
+        days.clock_shows(TODAY + 23 * HOUR);
+        EXPECT_EQ(days.today(), 75u);
+    }
+}
+
+TEST(steps_from_before_both_days_are_dropped)
 {
     StepDays days = walked_at(TODAY, 1000);
-    days.clock_shows(TODAY + 2 * DAY + HOUR);
-    days.walked(70, 5 * HOUR);                              /* tomorrow, which nobody ever looked at */
+    days.clock_shows(TOMORROW + HOUR);
+    days.walked(70, 2 * 24 * HOUR);
     EXPECT_EQ(days.today(), 0u);
+    EXPECT_EQ(days.kept().other->day, StepDays::day_of(TODAY));
     EXPECT_EQ(days.kept().other->steps, 1000u);
 }
 

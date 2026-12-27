@@ -96,4 +96,64 @@ TEST(steps_that_could_not_be_written_are_tried_again_after_half_a_minute)
     EXPECT_EQ(watch.store.saved.today->steps, 50u);
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(50));
 }
+
+/* It must be in the file all the same, or a restart brings the old day back. */
+TEST(steps_of_a_new_day_are_written_although_they_are_fewer)
+{
+    WalkingWatch watch;
+    watch.start();
+    watch.part.walk(5000);
+    watch.wait(60);
+    watch.set_clock(MONDAY + 60);
+    watch.part.walk(30);
+    watch.wait(60);
+    EXPECT_EQ(watch.store.saved.today->day, StepDays::day_of(MONDAY));
+    EXPECT_EQ(watch.store.saved.today->steps, 30u);
+}
+
+TEST(steps_save_now_writes_late_steps_of_the_day_before_too)
+{
+    WalkingWatch watch;
+    watch.start();
+    watch.part.walk(1000);
+    watch.set_clock(MONDAY + AN_HOUR);
+    watch.steps.today();
+    watch.wait(60);
+    EXPECT_EQ(watch.store.saved.other->steps, 1000u);
+    watch.part.walk_asleep(200, 2 * AN_HOUR);
+    watch.wake();
+    EXPECT_TRUE(watch.steps.save_now());
+    EXPECT_EQ(watch.store.saved.other->steps, 1200u);
+}
+
+/* The watch wakes and is switched off, or the counter is, before the loop comes to poll(). */
+TEST(steps_of_the_sleep_are_saved_when_the_end_comes_before_the_next_poll)
+{
+    for (const bool only_the_counter : { false, true }) {
+        WalkingWatch watch;
+        watch.start();
+        watch.part.walk(1000);
+        watch.steps.save_now();
+        watch.part.walk_asleep(3000, 60);
+        watch.steps.watch_was_asleep();
+        EXPECT_TRUE(only_the_counter ? watch.steps.switch_off() : watch.steps.save_now());
+        EXPECT_EQ(watch.store.saved.today->steps, 4000u);
+        watch.steps.poll();
+        EXPECT_EQ(watch.part.times_read, 1);
+    }
+}
+
+TEST(steps_save_now_does_not_say_saved_as_long_as_steps_have_no_date)
+{
+    WalkingWatch watch;
+    watch.set_clock(std::nullopt);
+    watch.start();
+    EXPECT_TRUE(watch.steps.save_now());                    /* no step, so nothing is lost */
+    watch.part.walk(4000);
+    EXPECT_FALSE(watch.steps.save_now());
+    EXPECT_EQ(watch.store.times_tried, 0);
+    watch.set_clock(SUNDAY);
+    EXPECT_TRUE(watch.steps.save_now());                    /* it looks at the clock itself */
+    EXPECT_EQ(watch.store.saved.today->steps, 4000u);
+}
 #endif

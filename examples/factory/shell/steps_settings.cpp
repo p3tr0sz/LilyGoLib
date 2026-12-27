@@ -4,12 +4,21 @@
 #include "ui_kit/labels.h"
 #include "ui_kit/toast.h"
 
+static void tell_unless(bool is_saved)
+{
+    if (!is_saved) ui_toast("The switch was not saved");
+}
+
+void switch_steps_on(StepCounter &counter)
+{
+    tell_unless(counter.switch_on());
+}
+
 static void switched_cb(lv_event_t *event)
 {
     StepCounter &counter = *static_cast<StepCounter *>(lv_event_get_user_data(event));
     const bool is_on = lv_obj_has_state(lv_event_get_target_obj(event), LV_STATE_CHECKED);
-    const bool is_saved = is_on ? counter.switch_on() : counter.switch_off();
-    if (!is_saved) ui_toast("The switch was not saved");
+    tell_unless(is_on ? counter.switch_on() : counter.switch_off());
 }
 
 void build_steps_settings(lv_obj_t *page, StepCounter &counter)

@@ -1,6 +1,7 @@
 /**
  * @file  background_steps.h
- * @brief When the sensor counts, when its queue is read and when the count is written (steps.h).
+ * @brief When the sensor counts, when its queue is read and when the count is written (steps.h). What the sensor fails at is
+ *        in the log once, until it works again: a line for each time would push out all others.
  */
 #pragma once
 
@@ -24,6 +25,8 @@ public:
     static constexpr uint32_t SAVE_AFTER_STEPS = 10;
     static constexpr uint32_t SAVE_EVERY_MS = 30 * 1000;        /* the flash and the card wear, and are slow */
     static constexpr uint32_t TRY_AGAIN_MS = 60 * 1000;
+    static constexpr uint32_t READ_AGAIN_MS = 2 * 1000;         /* the bus may be disturbed for a moment */
+    static constexpr int READS_AFTER_SLEEP = 5;
 
     explicit BackgroundSteps(const StepParts &parts) : parts_(parts) {}
     BackgroundSteps(const BackgroundSteps &) = delete;
@@ -31,22 +34,23 @@ public:
 
     void start(bool is_on);
 
-    bool can_count() const override { return parts_.can_count; }
     bool is_on() const override { return is_on_; }
     bool switch_on() override;
     bool switch_off() override;
     std::optional<uint32_t> today() override;
     void poll() override;
-    void watch_was_asleep() override { must_read_queue_ = true; }
+    void watch_was_asleep() override;
     bool save_now() override;
 
 private:
     void steps_reported(const StepReport &report) override;
     void read_queue();
+    void read_queue_if_due();
     void count_if_possible();
     bool save_switch();
     bool is_worth_saving() const;
     void save_from_time_to_time();
+    bool write();
 
     const StepParts parts_;
     StepDays days_;
@@ -54,9 +58,12 @@ private:
     KeptDays saved_;
     std::optional<ElapsedTime> since_last_save_;
     std::optional<ElapsedTime> since_refusal_;
+    std::optional<ElapsedTime> since_failed_read_;
     std::optional<bool> saved_switch_;      /* nothing: not known, as the last writing failed */
     bool is_on_ = false;
     bool is_counting_ = false;
-    bool must_read_queue_ = false;
+    int reads_left_ = 0;                    /* more than 0: the queue of the last sleep waits */
     bool is_reading_queue_ = false;
+    bool is_refusal_in_log_ = false;
+    bool is_failed_read_in_log_ = false;
 };

@@ -15,11 +15,9 @@
 
 class StepCounter {
 public:
-    /* false: this board has no such sensor, or no watch face and Settings to show it. It never counts then. */
-    virtual bool can_count() const = 0;
-
     /* The switch in Settings. It holds at once; false: it was not saved and is lost with the next restart. Switched off
-     * nothing is counted, and the number of today is kept for when it is switched on again. */
+     * nothing is counted, and the number of today is kept for when it is switched on again. A board without the sensor, or
+     * without a watch face to show it, is always off, and switch_on() is false. */
     virtual bool is_on() const = 0;
     virtual bool switch_on() = 0;
     virtual bool switch_off() = 0;
@@ -35,7 +33,9 @@ public:
      * full queue takes long and the display is to be lit first. */
     virtual void watch_was_asleep() = 0;
 
-    /* For whoever ends the watch: poll() may be up to 9 steps or half a minute behind. false: not written. */
+    /* For whoever ends the watch: poll() may be up to 9 steps or half a minute behind. Reads what waits after a sleep, which
+     * can take long. false: not written, or there are steps that belong to no day, as the clock has had no date since they
+     * were walked. Those are never in the file and end with the watch. */
     virtual bool save_now() = 0;
 
 protected:

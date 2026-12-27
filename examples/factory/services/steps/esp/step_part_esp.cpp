@@ -37,7 +37,6 @@ public:
         const bool is_on = listen() && instance.sensor.configure(BoschSensorID::STEP_COUNTER, 1.0f, 0);    /* 1 event/s at most */
         if (!is_on) {
             switch_off();
-            lifecycle_log("steps: the sensor refused to count");
             return false;
         }
         char line[64];
@@ -52,15 +51,16 @@ public:
         instance.sensor.removeResultEvent(BoschSensorID::STEP_COUNTER, count_changed);
     }
 
-    void read_queue() override
+    bool read_queue() override
     {
         const uint32_t start_ms = millis();
         reports_ = oldest_s_ = 0;
         uint64_t now = 0;
         if (bhy2_hif_req_and_get_hw_timestamp(&now, &instance.sensor.getDev()->hif) == BHY2_OK) now_ticks_ = now;
-        instance.sensor.update();
-        log_if_worth_it(millis() - start_ms);
+        const bool is_read = instance.sensor.update();
+        if (is_read) log_if_worth_it(millis() - start_ms);
         now_ticks_.reset();
+        return is_read;
     }
 
 private:
@@ -74,12 +74,14 @@ private:
         }
     }
 
-    /* The log keeps 200 lines, and the watch may sleep hundreds of times a day. */
-    void log_if_worth_it(uint32_t took_ms) const
+    /* The log keeps 200 lines, and the watch may sleep hundreds of times a day. A missing time is there once until it is back. */
+    void log_if_worth_it(uint32_t took_ms)
     {
         constexpr uint32_t LONG_READ_MS = 50, LONG_WAIT_S = 10 * 60;
         const bool has_time = now_ticks_.has_value();
-        const bool is_of_interest = took_ms >= LONG_READ_MS || oldest_s_ >= LONG_WAIT_S || (reports_ && !has_time);
+        const bool has_lost_its_time = reports_ > 0 && !has_time && !is_missing_time_in_log_;
+        if (reports_ > 0) is_missing_time_in_log_ = !has_time;
+        const bool is_of_interest = took_ms >= LONG_READ_MS || oldest_s_ >= LONG_WAIT_S || has_lost_its_time;
         if (!is_of_interest) return;
         char line[128];
         snprintf(line, sizeof(line), "steps: queue read in %u ms, %u step events, the oldest %u s old%s", unsigned(took_ms),
@@ -105,6 +107,7 @@ private:
     StepListener *listener_ = nullptr;
     std::optional<uint64_t> now_ticks_;     /* only while the queue is read after a sleep: otherwise events do not wait */
     uint32_t reports_ = 0, oldest_s_ = 0;
+    bool is_missing_time_in_log_ = false;
 };
 #else
 class BoardSteps final : public StepPart {
@@ -112,7 +115,7 @@ public:
     bool is_ready() override { return false; }
     bool switch_on(StepListener &) override { return false; }
     void switch_off() override {}
-    void read_queue() override {}
+    bool read_queue() override { return true; }
 };
 #endif
 

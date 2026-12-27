@@ -16,7 +16,6 @@ constexpr uint32_t TOAST_GOES_MS = 3000;
 
 class FakeSwitch final : public StepCounter {
 public:
-    bool can_count() const override { return true; }
     bool is_on() const override { return on; }
     bool switch_on() override { return change_to(true); }
     bool switch_off() override { return change_to(false); }
@@ -98,5 +97,17 @@ TEST(steps_switch_that_was_not_saved_is_told_and_holds)
     EXPECT_TRUE(steps.tells_not_saved());
     EXPECT_FALSE(steps.counter.on);
     EXPECT_FALSE(steps.shows_on());
+}
+
+TEST(steps_chosen_for_a_corner_switch_on_and_tell_when_that_was_not_saved)
+{
+    for (const bool can_save : { true, false }) {
+        OpenSteps steps(false);
+        steps.counter.can_save = can_save;
+        switch_steps_on(steps.counter);
+        steps.app.screen.run(50);
+        EXPECT_TRUE(steps.counter.on);
+        EXPECT_EQ(steps.tells_not_saved(), !can_save);
+    }
 }
 #endif
