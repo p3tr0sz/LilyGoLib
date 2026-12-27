@@ -117,4 +117,20 @@ TEST(focus_goes_on_to_the_page_above_when_the_owner_of_one_goes)
     second.page.close();
     EXPECT_TRUE(focused(app) == app.other_button);
 }
+
+/* A page of the old kind is deleted with the SubPage that has the focus on it. The other one had it before, and stays. */
+TEST(focus_goes_to_the_page_that_stays_when_an_old_page_takes_the_newest_along)
+{
+    AppPage app;
+    WithButton beside, over_old;
+    lv_group_focus_obj(app.other_button);
+    lv_obj_t *old_content = ui_push_page(app.button, "Old");
+    beside.open(app.button);
+    over_old.open(old_content);
+    app.screen.run(SLIDE_MS);
+    ui_pop_page(old_content);
+    app.screen.run(SLIDE_MS);
+    EXPECT_TRUE(over_old.page.content() == nullptr);
+    EXPECT_TRUE(reaches_only(app, beside.button));
+}
 #endif /* LVGL_HOST_TEST */

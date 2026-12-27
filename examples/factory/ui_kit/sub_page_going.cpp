@@ -4,7 +4,6 @@
 
 #include "core/lifecycle/lifecycle_log.h"
 #include "page_slide.h"
-#include "widget_life.h"
 
 #include <utility>
 
@@ -57,7 +56,7 @@ void SubPage::page_gone(lv_obj_t *page)
     if (content_ && page == page_of(content_)) focus = goes();
     if (page != leaving_) return;
     leaving_ = nullptr;
-    if (focus && !ui_is_being_deleted(lv_obj_get_parent(page))) focus->give_back();
+    if (focus) focus->give_back();
     tell_owners(this, page);        /* nobody, when it is goes() that deletes the page */
 }
 

@@ -65,7 +65,10 @@ void ParkedFocus::give_back()
         lv_group_remove_all_objs(taken_from_);
         lv_group_set_editing(taken_from_, false);
         lv_group_focus_freeze(taken_from_, true);
-        while (lv_obj_t *widget = lv_group_get_obj_by_index(waiting_, 0)) lv_group_add_obj(taken_from_, widget);
+        while (lv_obj_t *widget = lv_group_get_obj_by_index(waiting_, 0)) {
+            if (ui_is_being_deleted(widget)) lv_group_remove_obj(widget);
+            else lv_group_add_obj(taken_from_, widget);
+        }
         lv_group_focus_freeze(taken_from_, false);
         focus_again();
     }
