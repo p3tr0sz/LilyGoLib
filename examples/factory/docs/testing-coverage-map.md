@@ -27,7 +27,7 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 
 | Cap / area | Tool file | What the contract test proves (hardware-independent) |
 |---|---|---|
-| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp`, `apps/ble-scan/web/` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result; a Bluetooth scan that fails, hears nothing or is ended by an app says which (mock) |
+| `wifi.scan`, `ble.scan` | `web_tool_scan.cpp`, `services/wifi/`, `apps/ble-scan/web/` | POST starts a task → 202; 2nd POST joins (no restart); result event shape + sorted-by-RSSI; GET keeps result; a scan that fails, finds nothing or is ended by an app says which (mock; Wi-Fi in the simulator too) |
 | `wardrive` | `web_tool_wardrive.cpp` | start/stop gating; logs networks w/ GNSS fix; dedupe by BSSID |
 | `wifi.sniffer` | `web_tool_sniffer.cpp` | capture lifecycle; PCAP written; `max_bytes` stop reason |
 | `evil.portal.*` | `web_tool_evilportal.cpp` | template catalog, path-traversal fails closed, clone state machine, PSK verify |
@@ -41,7 +41,8 @@ cap is exercised. Add a module here = add a cap + mock stub + a `caps.includes(.
 | `audio.play`, `recorder` | `web_tool_audio.cpp`, `web_tool_recorder.cpp` | playback/record state; file written |
 | `fido2` | `web_tool_fido2.cpp` | never fakes registration when transport off; stable cred index |
 | `totp` | `web_tool_totp.cpp` | code generation / secret storage contract |
-| `monitor`, `notify`, `ota`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
+| `ota` | `web_tool_ota.cpp`, `services/firmware_update/` | host tests: which slot starts after a restart, for every way an upload, a commit or a roll-back can end; API: 409 without an upload, refused commit answers 500 and does not restart, slots change places after a commit. Only on the watch: `esp/firmware_slots_esp.cpp` |
+| `monitor`, `notify`, `x.scr` (automation), script | `web_tool_system/automation/script.cpp` | uptime/mem shape incl. per-task stack headroom (`tasks[]`) and the console log mirrored to `<sd>/log/session.log` (`web_log_sd.cpp`, survives a crash reboot); rule engine match/fire; sh-DSL exit status |
 
 \* The presence **Faro frame-counter / alarm-zone** checks and a few evilportal/link checks are
 **known-flaky** (async-settle races, shift between runs) — not regressions. Restart the mock between
@@ -94,6 +95,19 @@ full runs. See the `web-testing-gotchas` memory.
   an effect is chosen, also under the thread sanitizer.
 - **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
 - **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
+
+### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
+  (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,
+  a clock set forward and back by a person and by the network, put right by a few seconds after a ring, an RTC that gives a
+  wrong time once, two in one minute, timer, snooze and alarm in the same tick, a ring
+  nobody answers, the wrap of the milliseconds, how often the RTC is read, an RTC and a store that refuse, damaged saved alarms,
+  and when the watch must wake up.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** the ring page over an app that opens and closes below it, Stop and Snooze,
+  the next page after the first, the notice.
+- **Simulator:** `tools/run_still_sim.sh`, then `POST /api/time` onto the minute of an alarm rings it. A clock that Settings sets counts as a
+  person, `/api/time` does not. A timer counts real time there.
+- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is; the ring over a dark display.
 
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never

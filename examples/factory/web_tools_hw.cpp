@@ -6,7 +6,7 @@
  *            Fakes (docs/web-api.md, Test hooks): a GNSS fix walking around one spot, a slowly
  *            turning IMU, a LoRa station that answers each packet with "ack: <text>", a tag one
  *            second after the NFC reader starts, a 440 Hz tone as the microphone, playback that
- *            lasts as long as the WAV, and a few Wi-Fi networks and BLE devices.
+ *            lasts as long as the WAV, and a few BLE devices.
  */
 #include "web_tools.h"
 #include "psram_static.h"
@@ -30,7 +30,6 @@
 
 #ifdef ARDUINO
 #include <LilyGoLib.h>
-#include <WiFi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #endif
@@ -680,96 +679,6 @@ int web_hw_audio_volume(void)
 void web_hw_audio_set_volume(int pct)
 {
     s_sim_volume = pct;
-}
-
-#endif
-
-/* ---------------------------------------------------------------- Wi-Fi scan */
-
-#ifdef ARDUINO
-
-static const char *auth_name(uint8_t a)
-{
-    switch (a) {
-    case WIFI_AUTH_OPEN: return "open";
-    case WIFI_AUTH_WEP: return "wep";
-    case WIFI_AUTH_WPA_PSK: return "wpa";
-    case WIFI_AUTH_WPA2_PSK: return "wpa2";
-    case WIFI_AUTH_WPA_WPA2_PSK: return "wpa/wpa2";
-    case WIFI_AUTH_WPA2_ENTERPRISE: return "wpa2-ent";
-    case WIFI_AUTH_WPA3_PSK: return "wpa3";
-    case WIFI_AUTH_WPA2_WPA3_PSK: return "wpa2/wpa3";
-    default: return "other";
-    }
-}
-
-/* The driver says when it has stopped, normally within a few ms. */
-static void abort_wifi_scan(void)
-{
-    wifi_driver_scan_stop();
-    for (int waited = 0; WiFi.scanComplete() == WIFI_SCAN_RUNNING && waited < 300; waited += 10) sleep_ms(10);
-    WiFi.scanDelete();
-}
-
-bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out)
-{
-    out.clear();
-    const BackgroundScan scan;
-    if (!scan) return false;
-    if (WiFi.scanComplete() == WIFI_SCAN_RUNNING) {
-        /* The watch's own Wi-Fi page is scanning: use its result. */
-    } else if (WiFi.scanNetworks(true) == WIFI_SCAN_FAILED) {
-        return false;
-    }
-    for (int waited = 0; WiFi.scanComplete() == WIFI_SCAN_RUNNING && waited < 15000; waited += 100) {
-        if (scan.is_broken_off()) return abort_wifi_scan(), false;
-        sleep_ms(100);
-    }
-    int n = WiFi.scanComplete();
-    for (int i = 0; i < n; i++) {
-        web_hw_wifi_t w;
-        memset(&w, 0, sizeof(w));
-        snprintf(w.ssid, sizeof(w.ssid), "%s", WiFi.SSID(i).c_str());
-        snprintf(w.bssid, sizeof(w.bssid), "%s", WiFi.BSSIDstr(i).c_str());
-        w.rssi = WiFi.RSSI(i);
-        w.channel = WiFi.channel(i);
-        w.auth = auth_name(WiFi.encryptionType(i));
-        out.push_back(w);
-    }
-    WiFi.scanDelete();
-    return n >= 0;
-}
-
-#else
-
-bool web_hw_wifi_scan(std::vector<web_hw_wifi_t> &out)
-{
-    static const struct { const char *ssid, *bssid; int rssi, channel; const char *auth; } NETS[] = {
-        { "LilyGo-AABB0", "a4:cf:12:aa:bb:c0", -42, 6, "wpa2" },
-        { "Home Network 5G", "3c:84:6a:10:22:31", -58, 36, "wpa2/wpa3" },
-        { "Cafe Guest", "f0:9f:c2:7a:01:9e", -71, 11, "open" },
-        { "Lab PMF", "f0:9f:c2:7a:01:9f", -72, 3, "wpa3" },
-        { "Office", "00:1d:7e:55:42:10", -77, 1, "wpa2-ent" },
-        { "Neighbour's very long network name", "b0:be:76:43:19:aa", -84, 1, "wpa" },
-    };
-    out.clear();
-    const BackgroundScan scan;
-    if (!scan) return false;
-    for (int waited = 0; waited < 1000; waited += 100) {
-        if (scan.is_broken_off()) return false;
-        sleep_ms(100);
-    }
-    for (auto &n : NETS) {
-        web_hw_wifi_t w;
-        memset(&w, 0, sizeof(w));
-        snprintf(w.ssid, sizeof(w.ssid), "%s", n.ssid);
-        snprintf(w.bssid, sizeof(w.bssid), "%s", n.bssid);
-        w.rssi = n.rssi;
-        w.channel = n.channel;
-        w.auth = n.auth;
-        out.push_back(w);
-    }
-    return true;
 }
 
 #endif

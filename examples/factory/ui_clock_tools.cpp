@@ -8,10 +8,11 @@
  * Timezone, manual clock setting, and NTP sync tools.
  *
  * On the watch, these live in Settings > Date & time (ui_clock_settings_build()),
- * and Stopwatch, Timer and Alarm are apps of their own (ui_watch_clock.cpp).
+ * and Stopwatch, Timer and Alarm are apps of their own (ui_watch_stopwatch.cpp, ui_watch_timer.cpp, ui_watch_alarm.cpp).
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "services/clock/clock.h"
 
 #if !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -333,6 +334,7 @@ static lv_obj_t *wheel_page(lv_obj_t *from, const char *title, lv_obj_t **wheels
 static bool set_clock(struct tm *next, const char *done)
 {
     if (hw_set_date_time(*next)) {
+        person_set_the_time_of_day();
         set_status(done, UI_COLOR_ACCENT);
         update_current_time_label();
         update_set_rows();

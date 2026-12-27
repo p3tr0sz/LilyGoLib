@@ -4,88 +4,53 @@
  *            POST starts it, the result is published when it ends and kept for GET.
  */
 #include "web_tools.h"
-#include "services/background_scans/background_scans.h"
+#include "services/wifi/background_wifi_scan.h"
+#include "services/wifi/kept_wifi_scan.h"
 
 #if FACTORY_WEB
 
 #include <string.h>
-#include <algorithm>
-#include <mutex>
 
-/* One scanner's state; T is the hardware's result type. */
-template <typename T>
-struct web_scanner_t {
-    std::mutex mx;
-    bool scanning = false;
-    long long ts = 0;
-    int seconds = 5;
-    std::vector<T> found;
-
-    /* Mark a scan as started; false when one is already running (the caller joins it). */
-    bool begin(int secs)
-    {
-        std::lock_guard<std::mutex> lk(mx);
-        if (scanning) return false;
-        scanning = true;
-        seconds = secs;
-        return true;
-    }
-
-    void finish(std::vector<T> &v)
-    {
-        std::lock_guard<std::mutex> lk(mx);
-        found.swap(v);
-        ts = tools_epoch();
-        scanning = false;
-    }
-
-    /* An app has paused the scans: the last result stays. */
-    void give_up(void)
-    {
-        std::lock_guard<std::mutex> lk(mx);
-        scanning = false;
-    }
-
-    std::string head(void)              /* call with mx held */
-    {
-        return std::string("{\"scanning\":") + (scanning ? "true" : "false") + ",\"ts\":" + (ts ? tools_int(ts) : "null");
-    }
-};
-
-/* ---------------------------------------------------------------- Wi-Fi */
-
-static web_scanner_t<web_hw_wifi_t> s_wifi;
+static KeptWifiScan s_wifi;
 
 static std::string wifi_json(void)
 {
-    std::lock_guard<std::mutex> lk(s_wifi.mx);
-    std::string j = s_wifi.head() + ",\"networks\":[";
-    for (size_t i = 0; i < s_wifi.found.size(); i++) {
-        const web_hw_wifi_t &w = s_wifi.found[i];
-        if (i) j += ",";
+    const KeptWifiNetworks last = s_wifi.result();
+    const char *outcome = wifi_scan_outcome(last.outcome);
+    std::string j = std::string("{\"scanning\":") + (last.is_scanning ? "true" : "false") + ",\"outcome\":";
+    if (outcome) web_json_str(j, outcome); else j += "null";
+    j += ",\"ts\":" + (last.ended_at ? tools_int(last.ended_at) : std::string("null")) + ",\"networks\":[";
+    bool is_first = true;
+    for (const WifiNetwork &network : last.networks) {
+        if (!is_first) j += ",";
+        is_first = false;
         j += "{\"ssid\":";
-        web_json_str(j, w.ssid);
+        web_json_str(j, network.ssid);
         j += ",\"bssid\":";
-        web_json_str(j, w.bssid);
-        j += ",\"rssi\":" + tools_int(w.rssi) + ",\"channel\":" + tools_int(w.channel) + ",\"auth\":";
-        web_json_str(j, w.auth ? w.auth : "other");
+        web_json_str(j, network.bssid);
+        j += ",\"rssi\":" + tools_int(network.rssi) + ",\"channel\":" + tools_int(network.channel) + ",\"auth\":";
+        web_json_str(j, network.auth ? network.auth : "other");
         j += "}";
     }
     return j + "]}";
 }
 
+static void log_end(WifiScanEnd end, size_t networks)
+{
+    switch (end) {
+    case WifiScanEnd::Complete: return web_plat_log("[web] Wi-Fi scan: %u networks", (unsigned)networks);
+    case WifiScanEnd::Stopped: return web_plat_log("[web] Wi-Fi scan: ended by an app on the watch");
+    case WifiScanEnd::Failed: return web_plat_log("[web] Wi-Fi scan: failed");
+    }
+}
+
 static void wifi_task(void *arg)
 {
     (void)arg;
-    std::vector<web_hw_wifi_t> v;
-    web_hw_wifi_scan(v);
-    std::sort(v.begin(), v.end(), [](const web_hw_wifi_t &a, const web_hw_wifi_t &b) { return a.rssi > b.rssi; });
-    if (background_scans_are_paused()) {
-        s_wifi.give_up();
-    } else {
-        web_plat_log("[web] Wi-Fi scan: %u networks", (unsigned)v.size());
-        s_wifi.finish(v);
-    }
+    std::vector<WifiNetwork> found;
+    const WifiScanEnd end = background_wifi_scan(shared_wifi_scan(), found);
+    log_end(end, found.size());
+    s_wifi.end(end, std::move(found), tools_epoch(), tools_now_ms());
     web_events_publish("wifi.scan", wifi_json().c_str());
 }
 
@@ -96,7 +61,7 @@ static bool wifi_handle(web_req_t *r)
         web_resp_json(r, 200, wifi_json());
     } else if (!strcmp(r->method, "POST")) {
         if (tools_scans_paused(r)) return true;
-        if (s_wifi.begin(0)) web_spawn(wifi_task, NULL);
+        if (s_wifi.begin()) web_spawn(wifi_task, NULL);
         web_resp_json(r, 202, "{\"ok\":true}");
     } else {
         web_resp_error(r, 405, "bad_request", "GET or POST");

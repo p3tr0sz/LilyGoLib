@@ -21,6 +21,10 @@ Compass shares nothing with the others. Vibration shares only the haptics.
 
 ## 2. The engine, exactly
 
+This is the old program. Since 2026-12-26 `services/clock/` and `shell/ring_page.*` do this work (section 3), the pages are in
+`ui_watch_stopwatch.cpp`, `ui_watch_timer.cpp`, `ui_watch_alarm.cpp` and `ui_watch_clock_parts.*`, and `ui_watch_clock.cpp` is gone:
+line numbers with `WC` are those of commit 0cacce3.
+
 1. Each 250 ms: end of the timer, then due snooze, then the clock. Each opens a ring page; a later one closes the earlier (WC:425).
 2. The clock is read over I2C from the RTC every time, four times a second, all the time (`hw_get_date_time`, `hal_interface.cpp:2735`).
 3. When the minute differs from the last one seen, the first alarm that fits rings (`break`, WC:518). "Once" is switched off and saved first.
@@ -31,21 +35,23 @@ Compass shares nothing with the others. Vibration shares only the haptics.
 
 ## 3. As services
 
-**`services/clock/`** (the plan calls the context "time"; a header `time.h` could be mistaken for the C one, so another name is safer). No LVGL, no app.
-- `stopwatch`: start, pause, lap, reset, elapsed, laps (30, newest kept as today).
-- `countdown`: start, pause, resume, cancel, left, length; the recent lengths.
-- `alarms`: 4 slots, read, write, delete, next ring in seconds. One class holds "when is it next" and "is it due", today WC:303 and :509 separately.
-- `ringing`: `tick(now, clock)` gives what rings; `snooze()`, `stop()`; `next_wake_ms()`.
-- Interfaces: a monotonic clock, the wall clock, the store. `hal/` implements them on `millis()`, `hw_get_date_time()`,
-  `hw_get/set_watch_alarm()` and `hw_get/add_watch_timer_recent()`, so the saved form in `settings.json` stays as it is.
-- Everything is testable on the Mac with a clock that the test moves. The rules of the week and of "Once" belong here, not to the Alarm app: they work when it is closed, and a service may not include an app.
+**`services/clock/`** is built. Its header `clock.h` is the only one others include: `clock_service()` gives four objects, on the UI thread only.
+- `stopwatch` (`LapStopwatch`): start, pause, reset, lap, elapsed, laps as time since the start. `lap()` answers Added, Full or NotRunning. 64 bits, so 49.7 days are no limit.
+- `countdown` (`Countdown`): start in seconds, pause, resume, cancel, state, left, length; the recent lengths, read and remembered. The app decides that a preset is not remembered.
+- `alarms` (`Alarms`): 4 slots, read, write, remove, `rings_in_s(slot)`; the running snooze and its cancelling. The rule "when does it ring next" is once, in `alarm_rule.*`.
+- `ringing` (`Ringing`): for the shell only.
+- `write()`, `remove()` and `remember_length()` say when nothing was saved. The old pages do not tell the person yet; the new ones can.
+- The RTC is read once a minute, only while an alarm is on, and after sleep or when somebody set the clock. So an alarm rings up to about a second after its minute began. A time that does not fit the time gone by counts only when a second reading agrees, 250 ms later: the driver does not say when a reading failed.
+- The clock set back: a minute that comes again rings again, except within two minutes (of the clock that never goes back) after the ring began, as after a small correction by the network.
+- Interfaces for the milliseconds, the RTC and the store; `hal/clock_hal.cpp` has them on `milliseconds_since_start()` (`core/time/clock.h`), `hw_get_date_time()` and settings.json, whose form did not change.
+- Tests: `services/clock/tests/`, on a watch whose time the test moves (`fake_clock_parts.h`). An app's own tests write a fake of the interface it uses.
 
-**The ring page goes to `shell/`** (for example `ring_page.cpp`): it opens over every app and wakes the display. The shell's timer asks the service each 250 ms, shows
-the page, vibrates each 1.2 s, gives up after 60 s, and passes on Stop and Snooze. `ui_watch_shell.cpp:354` and :559 then call the service. Close it before a new one opens, as today.
+**The ring page is `shell/ring_page.*`**, connected in `ring_wiring.cpp`. It lies on LVGL's top layer over every app, asks the service each 250 ms, wakes the
+display, and vibrates each 1.2 s. A ring nobody answered in 60 s leaves the notice "Missed alarm" or "Missed timer".
 
 **`services/haptics/`**: `play(kind)`, the chosen tap effect, on or off, muted. `hw_feedback()` and `hw_haptic()` stay as calls into it. Users: these apps, the ring page, hold-to-confirm, `/api/notify`, Settings.
 
-An open Timer page must learn that the timer ended (`tmr_ui_show()` is called by the engine, WC:491). Simplest: the page's own refresh (200 ms) reads the state from the service and changes the view itself.
+An open Timer page learns that the timer ended from its own refresh (200 ms), which reads the state from the service.
 
 ## 4. What `ui_kit` and the contract lack
 
@@ -85,7 +91,7 @@ Files that several of them touch, each only its own lines ("Work by subagents" i
 
 ## 6. Faults of today that concern more than one app
 
-Alarm and engine:
+Alarm and engine (1 to 4 and 7 are gone with `services/clock/`, and so is the load; 5 is as before, but not within two minutes after the ring began; of 6 the service can show and cancel the snooze):
 1. **An alarm can be missed.** Only a look within its minute rings it. Missed when the watch wakes later: the sleep timer runs on the chip's internal RC clock
    (sdkconfig `CONFIG_ESP32S3_RTC_CLK_SRC_INT_RC`), and one minute in 8 hours is 0.2 %. Also when Network Time, the desktop (`/api/time`) or Settings moves the clock
    over the minute. How far the clock drifts: not measured; `docs/watch-ui-roadmap.md:188` lists the check on hardware as open.

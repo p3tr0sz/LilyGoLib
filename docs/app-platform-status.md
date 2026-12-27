@@ -399,6 +399,12 @@ On the watch:
   does not report the end of the stopped scan within 0.3 s, the app waits for it with "Scanning..." instead of scanning itself.
 - `unit/ble-flaws`: a real reset of the chip, or Bluetooth switched off, during a scan. Real accented names. The S3 and the pager with more
   than 24 devices.
+- `unit/web-faults`, scan: with the watch on Wi-Fi, Scanners lists networks after about 7 s, 5 of 5 times; Net Tools shows its channels; WiFi
+  Analyzer opened during a scan lists networks, and the desktop says that an app ended its scan and keeps the last list.
+- `unit/web-faults`, update, with a USB cable at hand. After each step `GET /api/ota`: an upload without commit, then a restart from the Power
+  app: the same `slot`, `can_rollback` false. An upload cut off half-way: `error`, the next one works. Upload and commit: the other
+  `slot`. Roll back: the first one again. How long an upload takes, because the flash is erased in steps of 4 KB, and whether the
+  screen stays usable.
 - `unit/lwip-revival`: the line "revived, about N" has never been seen on the watch; the burst of 172,800 packets came before this unit.
 - Needs hands, a card or another board: web desktop off during a download and on again (5 times); phone setup with the server
   off; Scanner, BLE HID with a computer, Sentinel, Scanner; Recorder after a recording of the desktop (needs a card); real
@@ -409,6 +415,10 @@ On the watch:
   banner has to name the app at once. Whether the message leaves before the radio goes off is not known.
 - `unit/exclusive-mode`: pausing the web desktop alone, once an app declares it. The simulator does it with a real
   server; on the watch the memory it gives back and the return with little memory are not measured.
+- `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
+  is more than 10 minutes late, the alarm does not ring (before: 1 minute). Set an alarm, leave the watch asleep, and compare.
+- `unit/clock`: an alarm and the timer ring out of sleep and over a dark display. The simulator has no light sleep, and in an app its
+  pictures did not show the dark display, with the old program neither.
 
 With a real card: none yet.
 
@@ -425,17 +435,15 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
-- **The desktop's Wi-Fi scan shows 0 networks while the watch is on Wi-Fi.** Seen on the watch on 2026-12-26 each time, also in `dev`, code of
-  2026-11-05. `web_hw_wifi_scan()` in `web_tools_hw.cpp` asks Arduino's `WiFi.scanComplete()`, which gives up after 6 s; the scan
-  takes about 6.6 s here. The apps on the watch wait for the bit of the scan (`hw_get_wifi_scanning()`) and list networks at the same time.
-  Fix: wait as they do, and let a scan that failed say so, as the Bluetooth one does now. While it scans, the watch answers
-  other requests only after about 6 s, once after 13 s.
-- **A firmware upload from the desktop takes effect without "commit".** Seen on the watch on 2026-12-26; code of 2026-11-05, so `dev` has it
-  too. `web_hw_ota_end()` in `web_tools_hw2.cpp` calls `Update.end()`, which already sets the boot slot. An upload that nobody commits starts
-  at the next restart, and flashing over USB then seems to do nothing. Fix: set the slot back after `Update.end()`, and set the new one
-  in `web_hw_ota_commit()`.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
+- While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
+  than `unit/web-faults`.
+- Older than `unit/web-faults`: new firmware counts as good before `setup()` runs (`esp32-hal-misc.c:225` of the Arduino core), so a build
+  that crashes later is not rolled back and restarts until it is flashed over USB. The plan is
+  [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
+- Older than `unit/web-faults`: no roll-back after the first update from the desktop that follows a flash over USB. `boot_app0.bin`, which USB
+  writes, gives the slot the state "undefined", and `can_rollback` wants "valid". Same plan, its change 6.
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or
@@ -556,6 +564,9 @@ With a real card: none yet.
   the station off, over the running tool (`web_core.cpp`, only phone setup is excepted; with Evil Portal it would replace
   the portal's). And if the first join since the start is cut off by "Forget network" or Wi-Fi off, the core may join
   again by itself. To fix with the Wi-Fi tools.
+- Alarms: a time zone that a person picks and "Sync now" in Settings count as Network Time, as both change the clock through it. So an
+  alarm the clock jumps over then still rings up to 10 minutes late, which a clock set by hand does not cause.
+- Ring page: a back swipe that starts on the Snooze button closes the page and seems to snooze. It was so before `unit/clock`.
 
 ## How to build and check
 
