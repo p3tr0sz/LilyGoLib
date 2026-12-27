@@ -14,27 +14,40 @@ class DeclaredByHand(unittest.TestCase):
         return [finding.split()[2] for finding in rules.check_declared_functions("ui_kit/toast.cpp", code)]
 
     def test_a_function_of_another_file(self):
-        for code in ("void menu_show();", "extern void menu_show(void);", 'extern "C" void menu_show();', "bool menu_show(int page);",
-                     'extern "C" {\nvoid menu_show();\n}', "namespace {\nvoid menu_show(lv_obj_t *page);\n}", "int menu_show(int);",
-                     "[[noreturn]] void menu_show();", "const char *menu_show(const Page &page, int a = 1);", "auto menu_show() -> int;",
+        for code in ("void menu_show();", "extern void menu_show(void);", 'extern "C" void menu_show();',
+                     "bool menu_show(int page);",
+                     'extern "C" {\nvoid menu_show();\n}', "namespace {\nvoid menu_show(lv_obj_t *page);\n}",
+                     "int menu_show(int);",
+                     "[[noreturn]] void menu_show();", "const char *menu_show(const Page &page, int a = 1);",
+                     "auto menu_show() -> int;",
                      "std::vector<int> menu_show(std::function<void(int)> done);", "void menu_show() noexcept;",
-                     "lv_obj_t *menu_show(void (*done)(int));", "#include <a.h>\n#define A(b) \\\n    b\nvoid menu_show();",
-                     "void open() { extern void menu_show(); menu_show(); }", "void menu_show();\nvoid f() { if (menu_show()) { f(); } }"):
+                     "lv_obj_t *menu_show(void (*done)(int));", "bool menu_show(unsigned int);",
+                     "bool menu_show(int *page, long);", "#include <a.h>\n#define A(b) \\\n    b\nvoid menu_show();",
+                     "void open() { extern void menu_show(); menu_show(); }",
+                     "void menu_show();\nvoid f() { if (menu_show()) { f(); } }"):
             with self.subTest(code):
                 self.assertEqual(self.declared(code), ["menu_show():"])
 
     def test_one_that_the_file_has_itself(self):
-        for code in ("void show();\nvoid open() { show(); }\nvoid show() { }", "static void show();", "namespace {\nint show(int a);\nint show(int a) { return a; }\n}",
-                     "namespace page { void show(); }\nvoid page::show() { }", "int show(int);\nint show(int a)\n{\n    return a;\n}"):
+        for code in ("void show();\nvoid open() { show(); }\nvoid show() { }", "static void show();",
+                     "namespace {\nint show(int a);\nint show(int a) { return a; }\n}",
+                     "namespace page { void show(); }\nvoid page::show() { }",
+                     "int show(int);\nint show(int a)\n{\n    return a;\n}"):
             with self.subTest(code):
                 self.assertEqual(self.declared(code), [])
 
     def test_what_declares_no_function(self):
-        for code in ("Thing thing(other);", "const milliseconds LONG(20000);", "constexpr int AREA(WIDTH * HEIGHT);", 'Part part("speaker");',
-                     "Thing thing(WIDTH * HEIGHT);", "Thing thing(&other, a + b);", "extern const AppDescription app;", "int count = size();",
-                     "class A {\n    void show();\n    friend void hide();\n};", "using Show = void(int);", "typedef void show_t(int);",
-                     "LV_IMAGE_DECLARE(img_low);", "void A::show() { hide(); }", "// void show();\n/* void show(); */", "#define SHOW void show();",
-                     "template <class T> void show(T);", "A::A(int a) : a_(a), b_{ a } { show(); }", 'extern "C" void *__real_malloc(size_t bytes);',
+        for code in ("Thing thing(other);", "const milliseconds LONG(20000);", "constexpr int AREA(WIDTH * HEIGHT);",
+                     'Part part("speaker");',
+                     "Thing thing(WIDTH * HEIGHT);", "Thing thing(&other, a + b);", "Thing thing(int(a));",
+                     "Thing thing(new Other);",
+                     "Thing thing(size(*other), (*other).b);", "extern const AppDescription app;", "int count = size();",
+                     "class A {\n    void show();\n    friend void hide();\n};", "using Show = void(int);",
+                     "typedef void show_t(int);",
+                     "LV_IMAGE_DECLARE(img_low);", "void A::show() { hide(); }", "// void show();\n/* void show(); */",
+                     "#define SHOW void show();",
+                     "template <class T> void show(T);", "A::A(int a) : a_(a), b_{ a } { show(); }",
+                     'extern "C" void *__real_malloc(size_t bytes);',
                      "extern const lv_image_dsc_t img = one_pixel();", "bool operator==(const A &a, const A &b);"):
             with self.subTest(code):
                 self.assertEqual(self.declared(code), [])
@@ -47,13 +60,15 @@ class DeclaredByHand(unittest.TestCase):
 class TasksAndClocks(unittest.TestCase):
     def test_a_task_of_its_own(self):
         tasks = lambda name, code: names(rules.check_tasks(name, "void f() { " + code + " }"))
-        for name in ("apps/qr/ui/a.cpp", "services/radio/esp/driver.cpp", "core/memory/a.cpp", "ui_kit/a.cpp", "shell/a.cpp", "ui_radio.cpp"):
+        for name in ("apps/qr/ui/a.cpp", "services/radio/esp/driver.cpp", "core/memory/a.cpp", "ui_kit/a.cpp", "shell/a.cpp",
+                     "ui_radio.cpp"):
             for code in ("std::thread worker(work);", "xTaskCreate(a, b);", "xTaskCreatePinnedToCore(a, b);", "std::async(work);",
                          "std::jthread worker(work);", "pthread_create(&a, 0, b, 0);"):
                 self.assertEqual(tasks(name, code), ["own-task"], (name, code))
             for good in ("std::this_thread::yield();", "task_.start(work);", "std::thread::id caller;"):
                 self.assertEqual(tasks(name, good), [], (name, good))
-        for name in ("services/background_task/esp/start_task_esp.cpp", "services/radio/tests/radio_test.cpp", "tools/fake_freertos.cpp"):
+        for name in ("services/background_task/esp/start_task_esp.cpp", "services/radio/tests/radio_test.cpp",
+                     "tools/fake_freertos.cpp"):
             self.assertEqual(tasks(name, "std::thread worker(work);"), [], name)
 
     def test_logic_reads_no_clock(self):
@@ -61,8 +76,10 @@ class TasksAndClocks(unittest.TestCase):
         for name in ("services/radio/radio.cpp", "services/radio/last_call.h", "core/memory/uptime.cpp"):
             self.assertEqual(clocks(name), ["reads-a-clock"], name)
             self.assertEqual(clocks(name, "return clock_();"), [], name)
-        for name in ("services/radio/esp/driver.cpp", "services/radio/sim/driver.cpp", "services/radio/hal/driver.cpp", "core/time/clock.cpp",
-                     "services/radio/tests/radio_test.cpp", "core/memory/tests/uptime_test.cpp", "ui_kit/hold.cpp", "shell/dark.cpp"):
+        for name in ("services/radio/esp/driver.cpp", "services/radio/sim/driver.cpp", "services/radio/hal/driver.cpp",
+                     "core/time/clock.cpp",
+                     "services/radio/tests/radio_test.cpp", "core/memory/tests/uptime_test.cpp", "ui_kit/hold.cpp",
+                     "shell/dark.cpp"):
             self.assertEqual(clocks(name), [], name)
 
     def test_a_service_made_of_parts_named_after_clocks(self):

@@ -24,8 +24,11 @@ NO_PROTOTYPE = re.compile(r"\b(?:using|typedef|return|static|template|friend|ope
 FUNCTION = re.compile(r'\s*((?:extern\b\s*(?:"")?)?[\w:\s*&]*[\s*&:])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*(?:noexcept\s*)?(?:->.*)?', re.S)
 EXTERN_FUNCTION = re.compile(r'\bextern\b\s*(?:"")?[\w:\s*&]*[\s*&](\w+)\s*\([^;{}]*\)\s*(?:noexcept\s*)?;')
 BUILT_IN_TYPE = r"(?:void|bool|char|short|int|long|float|double|unsigned|size_t|u?int\d+_t)"
-# `int`, `lv_obj_t *`, `Thing thing`, `const Thing &thing`. With a space on both sides, `a * b` is a multiplication.
-PARAMETER = re.compile(rf"\s*(?:\b{BUILT_IN_TYPE}\b.*|(?:\w+\s+)*[\w:]+(?:\s+[*&]+|[*&]+\s*|\s+)(?:const\s+)?\w*\s*|.*\(\s*\*.*)", re.S)
+# `int`, `lv_obj_t *`, `Thing thing`, `const Thing &thing`, `void (*done)(int)`. With a space on both sides, `a * b` is a
+# multiplication, and `int(a)` and `new Thing` are values.
+PARAMETER = re.compile(rf"\s*(?!(?:new|sizeof|not)\b)(?:(?:{BUILT_IN_TYPE}\b\s*)+|"
+                       r"(?:\w+\s+)*[\w:]+(?:\s+[*&]+|[*&]+\s*|\s+)(?:const\s+)?\w*\s*|"
+                       r".*\(\s*\*\s*\w*\s*\)\s*\(.*)", re.S)
 A_CALCULATION = re.compile(r"\s[*&]+\s")
 
 INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
