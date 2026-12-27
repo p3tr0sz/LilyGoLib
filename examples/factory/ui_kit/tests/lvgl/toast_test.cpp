@@ -6,6 +6,7 @@
 #include "app_on_page.h"
 #include "app_page.h"
 #include "tools/host_test.h"
+#include "ui_kit/sub_page.h"
 #include "ui_kit/toast.h"
 
 static constexpr uint32_t SHOWN_MS = 1400;
@@ -93,5 +94,21 @@ TEST(toast_without_memory_is_not_shown_and_asks_lvgl_for_nothing)
     ui_toast("Saved");
     EXPECT_EQ(toasts(), 0u);
     EXPECT_EQ(shortage.refused(), 0);
+}
+TEST(toast_from_a_page_that_slides_away_outlives_the_app)
+{
+    AppPage app;
+    NoToast none;
+    SubPage page([] { ui_toast("left"); });
+    page.open(app.button, "Title", [](lv_obj_t *content) { lv_button_create(content); });
+    app.screen.run(50);
+    ui_toast("one");
+    page.close();
+    EXPECT_EQ(toasts(), 1u);
+    app.screen.run(50);
+    app.close([] {});
+    EXPECT_EQ(toasts(), 1u);
+    app.screen.run(2 * SHOWN_MS);
+    EXPECT_EQ(toasts(), 0u);
 }
 #endif /* LVGL_HOST_TEST */

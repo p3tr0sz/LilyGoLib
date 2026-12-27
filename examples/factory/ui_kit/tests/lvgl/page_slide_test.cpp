@@ -80,4 +80,47 @@ TEST(page_pushed_goes_back_with_its_back_button)
     app.screen.run(SLIDE_MS);
     EXPECT_EQ(app.pages_over(), 0u);
 }
+/* As the back swipe leaves it. */
+TEST(page_moved_by_a_finger_leaves_from_where_it_is)
+{
+    AppPage app;
+    lv_obj_t *page = page_of(ui_push_page(app.button, "Title"));
+    app.screen.run(SLIDE_MS);
+    lv_obj_set_x(page, 150);
+    ui_slide_page_out(page, 0);
+    app.screen.run(20);
+    EXPECT_TRUE(lv_obj_get_style_x(page, LV_PART_MAIN) >= 150);
+}
+
+TEST(page_that_leaves_takes_no_back_swipe_and_does_not_start_again)
+{
+    AppPage app;
+    lv_obj_t *content = ui_push_page(app.button, "Title");
+    app.screen.run(SLIDE_MS);
+    ui_pop_page(content);
+    EXPECT_TRUE(lv_obj_has_state(ui_page_back_button(page_of(content)), LV_STATE_DISABLED));
+    app.screen.run(120);
+    ui_pop_page(content);
+    app.screen.run(100);
+    EXPECT_EQ(app.pages_over(), 0u);
+}
+
+/* It lifts on the page below. */
+TEST(page_that_goes_under_a_finger_leaves_no_tap_for_the_one_below)
+{
+    AppPage app;
+    int taps = 0;
+    lv_obj_t *content = ui_push_page(app.button, "Title");
+    for (lv_obj_t *button : { app.button, lv_button_create(content) }) {
+        lv_obj_set_size(button, LV_PCT(100), LV_PCT(100));
+        lv_obj_add_event_cb(button, [](lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); },
+                            LV_EVENT_CLICKED, &taps);
+    }
+    app.screen.run(SLIDE_MS);
+    app.screen.press(app.screen.finger, 200, 250);
+    ui_pop_page(content);
+    app.screen.run(SLIDE_MS);
+    app.screen.lift(app.screen.finger);
+    EXPECT_EQ(taps, 0);
+}
 #endif /* LVGL_HOST_TEST */

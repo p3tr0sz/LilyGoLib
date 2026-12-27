@@ -5,6 +5,7 @@
  */
 #include "app_page.h"
 #include "tools/host_test.h"
+#include "ui_kit/page_slide.h"
 #include "ui_kit/sub_page.h"
 
 static lv_obj_t *s_on_sub_page = nullptr;
@@ -78,5 +79,76 @@ TEST(focus_is_left_alone_when_the_app_closes_with_a_sub_page_open)
     page->open(app.button, "Title", add_button);
     app.close([&] { page.reset(); });
     EXPECT_EQ(lv_group_get_obj_count(app.screen.group), 0u);
+}
+TEST(focus_comes_back_when_somebody_else_deletes_the_sub_page)
+{
+    AppPage app;
+    SubPage page;
+    lv_group_focus_obj(app.other_button);
+    page.open(app.button, "Title", add_button);
+    app.screen.run(SLIDE_MS);
+    lv_obj_delete(ui_page_of(page.content()));
+    EXPECT_TRUE(focused(app) == app.other_button);
+    EXPECT_TRUE(lv_obj_get_group(app.button) == app.screen.group);
+}
+
+TEST(focus_comes_back_after_a_page_that_could_not_be_built)
+{
+    AppPage app;
+    SubPage page;
+    lv_group_focus_obj(app.other_button);
+    EXPECT_FALSE(page.open(app.button, "Title", [](lv_obj_t *content) {
+        lv_button_create(content);
+        throw std::bad_alloc();
+    }));
+    EXPECT_TRUE(focused(app) == app.other_button);
+    lv_group_focus_next(app.screen.group);
+    EXPECT_TRUE(focused(app) == app.button);
+}
+
+/* An encoder shows where it is, a finger does not. */
+TEST(focus_that_was_shown_is_shown_again)
+{
+    AppPage app;
+    SubPage page;
+    lv_group_focus_obj(app.other_button);
+    lv_obj_add_state(app.other_button, LV_STATE_FOCUS_KEY);
+    page.open(app.button, "Title", add_button);
+    app.screen.run(SLIDE_MS);
+    page.close();
+    EXPECT_TRUE(lv_obj_has_state(app.other_button, LV_STATE_FOCUS_KEY));
+}
+
+static void count_cb(lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); }
+
+static void count_focus(AppPage &app, int &times)
+{
+    lv_obj_add_event_cb(app.button, count_cb, LV_EVENT_FOCUSED, &times);
+    lv_obj_add_event_cb(app.other_button, count_cb, LV_EVENT_FOCUSED, &times);
+}
+
+TEST(focus_does_not_pass_through_the_widgets_below_when_a_sub_page_opens)
+{
+    int times = 0;
+    AppPage app;
+    SubPage page;
+    lv_group_focus_obj(app.other_button);
+    count_focus(app, times);
+    page.open(app.button, "Title", add_button);
+    app.screen.run(SLIDE_MS);
+    EXPECT_EQ(times, 0);
+}
+
+/* Nothing of the page hears more than LV_EVENT_DELETE then (ui_kit/release_page.cpp). */
+TEST(focus_does_not_pass_through_the_widgets_below_when_the_app_closes)
+{
+    int times = 0;
+    AppPage app;
+    auto page = std::make_unique<SubPage>();
+    page->open(app.button, "Title", add_button);
+    app.screen.run(SLIDE_MS);
+    count_focus(app, times);
+    app.close([&] { page.reset(); });
+    EXPECT_EQ(times, 0);
 }
 #endif /* LVGL_HOST_TEST */

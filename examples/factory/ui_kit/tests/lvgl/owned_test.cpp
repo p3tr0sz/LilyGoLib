@@ -5,8 +5,10 @@
  *        that is gone, or deletes it twice.
  */
 #include "app_on_page.h"
+#include "app_page.h"
 #include "tools/host_test.h"
 #include "ui_kit/owned.h"
+#include "ui_kit/sub_page.h"
 
 static constexpr uint32_t PERIOD_MS = 100;
 
@@ -118,5 +120,48 @@ TEST(owned_object_goes_with_its_owner_with_all_that_is_on_it)
         EXPECT_EQ(LeftBehind::now().widgets, before + 1);
     }
     EXPECT_EQ(LeftBehind::now().widgets, before);
+}
+TEST(owned_timer_may_be_replaced_in_its_own_callback)
+{
+    ScriptedScreen &screen = ScriptedScreen::get();
+    struct Both { OwnedTimer timer; int first = 0, second = 0; } both;
+    both.timer = ui_start_timer([](lv_timer_t *timer) {
+        Both &both = *static_cast<Both *>(lv_timer_get_user_data(timer));
+        both.first++;
+        both.timer = ui_start_timer([](lv_timer_t *next) { static_cast<Both *>(lv_timer_get_user_data(next))->second++; },
+                                    PERIOD_MS, &both);
+    }, PERIOD_MS, &both);
+    screen.run(PERIOD_MS * 4 + 50);
+    EXPECT_EQ(both.first, 1);
+    EXPECT_EQ(both.second, 3);
+}
+
+/* With a page open. */
+TEST(owned_timer_may_destroy_its_owner_in_its_callback)
+{
+    AppPage app;
+    struct Owner { std::unique_ptr<Owner> *self; SubPage page; OwnedTimer timer; };
+    std::unique_ptr<Owner> owner = std::make_unique<Owner>();
+    owner->self = &owner;
+    owner->page.open(app.button, "Title", [](lv_obj_t *content) { lv_label_create(content); });
+    owner->timer = ui_start_timer([](lv_timer_t *timer) { static_cast<Owner *>(lv_timer_get_user_data(timer))->self->reset(); },
+                                  PERIOD_MS, owner.get());
+    app.screen.run(PERIOD_MS * 4);
+    EXPECT_TRUE(!owner);
+    EXPECT_EQ(app.pages_over(), 0u);
+}
+
+TEST(owned_object_may_be_given_up_in_its_own_callback)
+{
+    AppPage app;
+    OwnedObject first(lv_button_create(app.content));
+    OwnedObject object(std::move(first));
+    EXPECT_TRUE(!first && object);
+    lv_obj_add_event_cb(object.get(), [](lv_event_t *event) {
+        static_cast<OwnedObject *>(lv_event_get_user_data(event))->reset();
+    }, LV_EVENT_CLICKED, &object);
+    lv_obj_send_event(object.get(), LV_EVENT_CLICKED, nullptr);
+    EXPECT_TRUE(!object);
+    EXPECT_EQ(lv_obj_get_child_count(app.content), 2u);
 }
 #endif /* LVGL_HOST_TEST */
