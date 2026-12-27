@@ -7,6 +7,8 @@
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
+#include "ui_kit/link_row.h"
+#include "ui_kit/tappable_row.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -22,8 +24,8 @@ static Alarms &alarms(void) { return clock_service().alarms; }
 static struct {
     lv_obj_t *list;         /* Alarm list page: box the rows are rebuilt in */
     lv_obj_t *add_row;
-    lv_obj_t *edit_time;    /* Edit page: the time value label */
-    lv_obj_t *edit_repeat;  /* Edit page: the repeat value label */
+    lv_obj_t *edit_time;    /* Edit page: the row with the time */
+    lv_obj_t *edit_repeat;  /* Edit page: the row with the repeat */
     int edit_index;
     lv_obj_t *wheel[2];     /* Hour and minute on a time page */
     int wheel_target;       /* Alarm index, or -1 for a new alarm */
@@ -112,7 +114,9 @@ static void alarm_time_set_cb(lv_event_t *e)
     alarms().write(index, *a);
 
     if (alarm_ui.edit_time) {
-        lv_label_set_text_fmt(alarm_ui.edit_time, "%02d:%02d  " LV_SYMBOL_RIGHT, a->hour, a->minute);
+        char text[12];
+        lv_snprintf(text, sizeof(text), "%02d:%02d", a->hour, a->minute);
+        ui_set_link_value(alarm_ui.edit_time, text);
     }
     alarm_list_refresh();
     toast_rings_in(index);
@@ -175,8 +179,7 @@ static void edit_repeat_label_update(uint8_t days)
     if (!alarm_ui.edit_repeat) return;
     char buf[40];
     repeat_name(buf, sizeof(buf) - 6, days);
-    lv_strcat(buf, "  " LV_SYMBOL_RIGHT);
-    lv_label_set_text(alarm_ui.edit_repeat, buf);
+    ui_set_link_value(alarm_ui.edit_repeat, buf);
 }
 
 static void repeat_sync(uint8_t days)
@@ -222,17 +225,6 @@ static void repeat_page_delete_cb(lv_event_t *e)
     memset(&repeat_ui, 0, sizeof(repeat_ui));
 }
 
-static lv_obj_t *tappable_info_row(lv_obj_t *card, const char *icon, const char *title,
-                                   const char *value, lv_event_cb_t cb, void *user_data)
-{
-    lv_obj_t *row = ui_create_card_info(card, icon, title, value);
-    lv_obj_set_style_bg_color(row, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_radius(row, 12, 0);
-    lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, user_data);
-    return row;
-}
-
 static void edit_repeat_cb(lv_event_t *e)
 {
     uint8_t days = edited_days();
@@ -241,8 +233,8 @@ static void edit_repeat_cb(lv_event_t *e)
 
     lv_obj_t *card = ui_create_card(content, NULL);
     for (uint8_t i = 0; i < REPEAT_PRESETS; ++i) {
-        lv_obj_t *row = tappable_info_row(card, NULL, repeat_preset_names[i], "",
-                                          repeat_preset_cb, (void *)(uintptr_t)i);
+        lv_obj_t *row = ui_create_card_info(card, NULL, repeat_preset_names[i], "");
+        ui_make_row_tappable(row, repeat_preset_cb, (void *)(uintptr_t)i);
         repeat_ui.check[i] = lv_obj_get_child(row, -1);
         lv_obj_add_style(repeat_ui.check[i], &ui_styles.accent_text, 0);
     }
@@ -288,18 +280,8 @@ static void open_alarm_edit_cb(lv_event_t *e)
 
     lv_obj_t *card = ui_create_card(content, NULL);
     ui_create_card_switch(card, LV_SYMBOL_BELL, "Alarm", a.is_on, edit_switch_cb);
-    lv_obj_t *row = ui_create_card_info(card, LV_SYMBOL_EDIT, "Time", title);
-    lv_obj_set_style_bg_color(row, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_radius(row, 12, 0);
-    lv_obj_add_event_cb(row, edit_time_cb, LV_EVENT_CLICKED, NULL);
-    alarm_ui.edit_time = lv_obj_get_child(row, -1);
-    lv_obj_set_style_text_color(alarm_ui.edit_time, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_label_set_text_fmt(alarm_ui.edit_time, "%02d:%02d  " LV_SYMBOL_RIGHT, a.hour, a.minute);
-    lv_obj_t *repeat_row = tappable_info_row(card, LV_SYMBOL_LOOP, "Repeat", "", edit_repeat_cb, NULL);
-    alarm_ui.edit_repeat = lv_obj_get_child(repeat_row, -1);
-    lv_obj_set_style_text_color(alarm_ui.edit_repeat, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_label_set_long_mode(alarm_ui.edit_repeat, LV_LABEL_LONG_DOT);
+    alarm_ui.edit_time = ui_create_link_row(card, LV_SYMBOL_EDIT, "Time", title, edit_time_cb, NULL);
+    alarm_ui.edit_repeat = ui_create_link_row(card, LV_SYMBOL_LOOP, "Repeat", "", edit_repeat_cb, NULL);
     edit_repeat_label_update(a.days);
 
     /* Directly in content: edit_delete_cb finds the page from the pill's row. */
