@@ -25,6 +25,7 @@ public:
     void play_tap_effect_although_off() override;
     uint8_t tap_effect() const override { return tap_effect_; }
     bool choose_tap_effect(uint8_t effect) override;
+    void try_tap_effect(uint8_t effect) override { tap_effect_ = valid_tap_effect(effect); }
     bool is_on() const override { return is_on_; }
     bool switch_on() override { return switch_to(true); }
     bool switch_off() override { return switch_to(false); }
@@ -43,6 +44,6 @@ private:
 
     /* UI thread. */
     bool is_started_ = false;           /* before that a write would replace the settings that were not read yet */
-    bool is_effect_saved_ = false;
+    uint8_t saved_effect_ = 0;          /* 0: not known, as the last write failed */
     bool is_switch_saved_ = false;
 };
