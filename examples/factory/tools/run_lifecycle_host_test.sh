@@ -33,7 +33,8 @@ BLOCKS+=( "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp"
           "$ROOT/ui_kit/feedback.cpp" )                         # needs no LVGL; shell/feedback_wiring.cpp sets it
 for SOURCE in "$ROOT"/shell/*.cpp; do
     case "$(basename "$SOURCE")" in
-        ring_page.cpp|dark_cover.cpp|dark_screen.cpp|lit_while_shown.cpp) ;;   # need LVGL itself: run_lvgl_host_test.sh
+        # These need LVGL itself: run_lvgl_host_test.sh
+        ring_page.cpp|dark_cover.cpp|dark_screen.cpp|lit_while_shown.cpp|usb_disk_overlay.cpp) ;;
         *) BLOCKS+=( "$SOURCE" ) ;;
     esac
 done
