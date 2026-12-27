@@ -80,7 +80,8 @@ TEST(notices_of_alarms_missed_at_once_come_one_by_one)
 
 TEST(notice_of_a_missed_alarm_leaves_the_list_when_the_clock_was_wrong)
 {
-    WatchThatMissed watch(0);
+    RingingWatch watch;
+    watch.alarms().write(0, once(7, 5));
     watch.alarms().write(2, once(7, 30));
     watch.countdown().start(1);
     watch.run(1000);
@@ -92,7 +93,7 @@ TEST(notice_of_a_missed_alarm_leaves_the_list_when_the_clock_was_wrong)
     watch.network_sets({ 2026, 12, 26, 7, 10, 0 });
     watch.run(1000);
     EXPECT_EQ(s_told.list.size(), 2u);
-    EXPECT_EQ(s_told.list.count("alarm-0"), 1u);            /* 7:01 is over by the right time too */
+    EXPECT_EQ(s_told.list.count("alarm-0"), 1u);            /* 7:05 is over by the right time too */
     EXPECT_EQ(s_told.list.count("alarm-2"), 0u);
     watch.network_sets({ 2026, 12, 26, 9, 0, 0 });          /* right after all, and missed */
     watch.run(A_MINUTE);
