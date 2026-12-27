@@ -109,4 +109,22 @@ TEST(level_moved_with_the_encoder_is_let_go_by_a_long_press)
     app.screen.lift(app.screen.encoder);
     EXPECT_EQ(owner.heard, " 8 =8");
 }
+
+/* It waited and was let go: what waits then is over, and a finger that drags the bar next lets it go by lifting. */
+TEST(level_dragged_after_the_focus_went_on_is_let_go_when_the_finger_lifts)
+{
+    AppPage app;
+    LevelOwner owner;
+    owner.open(app);
+    const LevelWidgets level(app);
+    lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
+    level.key(LV_KEY_RIGHT);
+    lv_group_focus_obj(other);
+    app.screen.run(100);
+    EXPECT_EQ(owner.heard, " 11 =11");
+    level.drag(80);
+    EXPECT_EQ(times_let_go(owner.heard), 1);
+    level.lift();
+    EXPECT_EQ(times_let_go(owner.heard), 2);
+}
 #endif /* LVGL_HOST_TEST */

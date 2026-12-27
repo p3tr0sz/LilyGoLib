@@ -214,6 +214,9 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
+- **A message over a control that is held** (`ui_kit/key_holder.*`): `key_held_under_message_test.cpp`,
+  `held_press_ends_once_test.cpp` and `message_in_key_event_test.cpp` in the same folder. **Not tested:** `create_msgbox()` of
+  the old apps (`ui_tools.cpp`), and LVGL refusing memory once the message has the keys: LVGL ends the program then.
 
 ### The order of the app list (`core/app/app_order*`, `app_arranging.*`, `ui_app_list.cpp`)
 - **Host (seconds):** `core/app/tests/`, in `run_checks.sh`: reading and writing the file, files of older firmware,

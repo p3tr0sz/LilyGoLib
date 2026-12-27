@@ -159,4 +159,20 @@ TEST(level_let_go_by_a_closing_app_may_destroy_its_owner)
         app.screen.lift(app.screen.finger);
     }
 }
+
+/* "One case apart" in sub_page.h: the page of the level stays, hidden, until LVGL works on its timers next. */
+TEST(level_destroyed_while_the_page_over_it_is_deleted_hears_nothing_more)
+{
+    AppPage app;
+    auto owner = std::make_unique<LevelOwner>();
+    SubPage above{ [&] { owner.reset(); } };
+    owner->open(app);
+    lv_obj_t *const level_page = lv_obj_get_child(app.page(), -1);
+    above.open(LevelWidgets(app).bar, "Above", [](lv_obj_t *content) { lv_button_create(content); });
+    app.screen.run(SLIDE_MS);
+    lv_obj_delete(lv_obj_get_child(level_page, -1));
+    EXPECT_TRUE(owner == nullptr);
+    app.screen.run(SLIDE_MS);
+    EXPECT_EQ(app.pages_over(), 0u);
+}
 #endif /* LVGL_HOST_TEST */

@@ -3,7 +3,7 @@
  * @file  key_held_under_message_test.cpp
  * @brief A control of the app is held down with the encoder or a key, as push-to-talk is, when a message takes them.
  */
-#include "message_over_app.h"
+#include "held_control.h"
 #include "tools/host_test.h"
 #include "ui_kit/while_held.h"
 
@@ -34,8 +34,6 @@ struct AppBeingHeld : AppBelow {
         screen.run(200);
     }
 };
-
-static ScriptedInput ScriptedScreen::*const KEYS[] = { &ScriptedScreen::encoder, &ScriptedScreen::keyboard };
 
 TEST(control_held_with_a_key_hears_its_end_when_a_message_comes)
 {
