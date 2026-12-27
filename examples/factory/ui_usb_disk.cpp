@@ -10,6 +10,7 @@
  * with the host computer.
  */
 #include "ui_define.h"
+#include "shell/usb_disk_overlay.h"
 
 #ifdef ARDUINO
 #include <SD.h>
@@ -186,47 +187,6 @@ static void exclusive_poll_cb(lv_timer_t *timer)
     }
 }
 
-static void create_exclusive_overlay(lilygo_usb_msc_backend_t backend)
-{
-    exclusive_overlay = lv_obj_create(lv_screen_active());
-    lv_obj_set_size(exclusive_overlay, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(exclusive_overlay, UI_COLOR_BG, 0);
-    lv_obj_set_style_bg_opa(exclusive_overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(exclusive_overlay, 0, 0);
-    lv_obj_set_style_radius(exclusive_overlay, 0, 0);
-    lv_obj_set_style_pad_all(exclusive_overlay, 16, 0);
-    lv_obj_remove_flag(exclusive_overlay, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(exclusive_overlay, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_flex_flow(exclusive_overlay, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(exclusive_overlay,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t *icon = lv_label_create(exclusive_overlay);
-    lv_label_set_text(icon, LV_SYMBOL_USB);
-    lv_obj_set_style_text_color(icon, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_28, 0);
-
-    lv_obj_t *title = lv_label_create(exclusive_overlay);
-    lv_label_set_text(title, "USB Disk Mode");
-    lv_obj_set_style_text_color(title, UI_COLOR_TEXT_PRIMARY, 0);
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
-
-    lv_obj_t *storage = lv_label_create(exclusive_overlay);
-    lv_label_set_text_fmt(storage, "%s exposed", lilygo_usb_msc_backend_name(backend));
-    lv_obj_set_style_text_color(storage, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_text_font(storage, &lv_font_montserrat_14, 0);
-
-    lv_obj_t *hint = lv_label_create(exclusive_overlay);
-    lv_label_set_text(hint, "Please wait for the disk to appear on your computer.\nEject from computer to return.");
-    lv_obj_set_style_text_color(hint, UI_COLOR_WARNING, 0);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
-    lv_obj_set_width(hint, LV_PCT(90));
-    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
-    lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
-}
-
 static bool enter_exclusive_mode(lilygo_usb_msc_backend_t backend)
 {
     if (exclusive_mode) return true;
@@ -240,7 +200,7 @@ static bool enter_exclusive_mode(lilygo_usb_msc_backend_t backend)
         ui_app_page_disable_nav_auto_hide(page_container);
     }
 
-    create_exclusive_overlay(backend);
+    exclusive_overlay = create_usb_disk_overlay(lilygo_usb_msc_backend_name(backend));
     lv_refr_now(NULL);
 
     disable_input_devices();
