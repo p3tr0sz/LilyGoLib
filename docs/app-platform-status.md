@@ -20,21 +20,22 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M1 | Step 1: preparation, memory tracking, Monitor screens | Done: merged, soak run finished on 2026-12-26 |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
-| M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | In work since 2026-12-26, see "Now" |
-| M5 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
+| M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked. Not run on the watch yet, see "Open checks" |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power | Open. The user has to start it |
+| M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Start here: the steps for the next session
 
 1. Read this file, then in the plan "Must-have: structure and code rules" and "The app contract". Agents get
    [`app-platform/agent-rules.md`](app-platform/agent-rules.md) as their first reading.
 2. Make sure no other session coordinates. Then look at what is open: `git worktree list`, `git branch --list 'unit/*'`, and "Now" below.
-3. Nothing is outside this branch: every `unit/*` branch of M1 to M3 is merged. `unit/device` holds only the serial logger's folder.
+3. Nothing is outside this branch: every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
    The old copies of `unit/*` on GitHub are deleted.
-4. **Milestone 4**, in the order of section 7 of [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md): first
-   what the apps need, three units that can go at the same time (B1: changes 6 and 13, and `installed` of change 9; B2: change 4 in `ui_kit/`;
-   B3: `services/haptics`, merged first on its own, then `services/clock` and the ring page). Then Vibration and Sensor, and Stopwatch
-   once the clock is there. After these three look once at size, closing and review findings. What the contract names but
-   does not exist yet is in the plan under "Not built yet"; a unit that builds a part removes its row.
+4. **After milestone 4**: read "Now", then ask the user the questions there. First comes the run on the watch ("Open checks", the entries of M4),
+   because three services and three apps have not been on it. Then waves 2 and 3 of section 7 of
+   [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md): Timer, Alarm and SD Card, then Display Test, Help
+   and Power. What the contract names but does not exist yet is in the plan under "Not built yet"; a unit that builds a part
+   removes its row.
 5. [`app-platform/briefs/`](app-platform/briefs/) has one inventory per app,
    `group-*.md` with what a group shares and what can go at the same time, `HOW.md` with how they were made, and
    `watch-tests.md` with what to try on the watch. Paths in the briefs that start with `lifecycle/` are older than the move:
@@ -84,7 +85,7 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 
 ## Now
 
-**Milestone 4 is in work.** Merged, each reviewed by an agent that did not write it:
+**Milestone 4 is finished (2026-12-27), except for the run on the watch.** Its units, each reviewed by an agent that did not write it:
 
 - `unit/haptics` (9ad0269): `services/haptics` with one public header; every vibration of the firmware goes through it.
 - `unit/core-parts` (a3f0505), B1: background tasks with one limit for a whole closing, `core/time` (clock, elapsed time, timed wait), typed
@@ -101,22 +102,36 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 - `unit/motion-sensor` (e2b1a63): `services/motion` and Sensor for the Ultra and the pager. The T-Watch S3 measures no rotation and keeps its
   old screen. In `sensor-0.png` the dial is 1 px and the numbers are 2 px further left than before: the column keeps the width of the widest
   number, so nothing moves while the watch is tilted.
-- **All checks on 49d12da** (`main/checks/ui-parts/`) passed: host tests, LVGL 363, API 746 on the simulator and 450 on the mock, UI 244 and
-  254, no app leaks, firmware for all three boards (T-Watch S3: 2,736,293 bytes of flash, 78,768 of RAM). Of the pictures only
-  `monitor-3.png` differs, as decided.
+- `unit/level-page` and `unit/vibration` (e12bc55, 6c9906c): the page with a bar, a number, plus and minus, which says when it is let go; and
+  Vibration on it, with one look for all boards. The bar vibrates once, when it is let go; plus and minus do after a hold, a tap as before.
+- `unit/ui-parts-2` (8eb884c), second half of B2: message box, wheels, a row that opens a page, the hint of a hold as a toast. Eight old apps
+  close when there is no memory for their message. What a key holds hears the end of its press when a message comes.
+- `unit/key-holder` (e15cea2), from a second full review of the level page and of the last fix: a message that opens in an event of the encoder or
+  a key now stops LVGL's work on the control below, which could be deleted by then. No app reached that.
+- **All checks on e15cea2** (`main/checks/milestone-4-final/`): passed: host tests, LVGL 527, API 746 on the simulator
+  and 450 on the mock, UI 244 and 254, no app leaks, firmware for all three boards (T-Watch S3: 2,895,769 bytes of flash, 78,840 of RAM).
+  Of the pictures only `monitor-3.png` and `sensor-0.png` differ, as decided. The Ultra firmware for the run on the watch is
+  `device/run/milestone-4-e15cea2.bin`.
 
-In work, each in its folder below `~/Development/app-platform-build`:
+**The closing look at the first three apps.**
 
-- `unit/ui-parts-2`, second half of B2: the level page with an event for the release and `try_tap_effect()` (Vibration needs both; merged
-  alone first), message box, wheels, a tappable info row, the hint of a hold as a toast. In review: the level page.
-- `unit/vibration`: Vibration, on top of the level page (branch `unit/level-page`, which is merged alone when its review is done).
-- The briefs are in `docs/app-platform/briefs/`, tests of the reviewers in `review-tests/`.
+- **Size.** Without tests: Vibration 110 lines, Sensor 367, Stopwatch 368. The review of the contract asked for Vibration below about 200, so change 5
+  holds. All of M4 costs the Ultra 39,432 bytes of flash and 496 bytes of static RAM. The S3 and the pager grew more, because
+  Vibration is the first there with the large fonts of `ui_number_font()` (92 KB) and, on the S3, `ui_symbol_font()` (41 KB). That
+  is paid once; the S3 is at 46.0 % and the pager at 51.8 %.
+- **Closing.** All three leave no page, timer or memory behind in the simulator (`app_leaks`).
+- **Reviews.** The serious findings in the shared UI parts were lifetimes: a listener or a page that goes while LVGL is still in its callback.
+  One came in with the fix of another. So a part of `ui_kit` that calls a listener gets a random test over all orders and deliberate faults from the start. The
+  second review showed why: the unit's own tests noticed 12 of 22 faults, now 20; the other two have no effect.
+- One finding was confirmed by the coordinator from reading only and was wrong: the code was never reached. Check that a path runs first.
 
 Questions for the user:
 
 - An alarm whose minute passes during a restart does not ring, as before. Should it ring up to 10 minutes late?
 - A "Once" alarm missed by more than 10 minutes stays on and rings the next day, without a word. Should a notice say so?
 - No app ever goes dark after the display timeout, though that was built (first entry of "Known problems"). Should apps go dark?
+- The T-Watch S3 keeps its old Sensor screen, because it measures no rotation. Should that stay?
+- On the pager it takes 116 clicks from effect 1 to 117 of Vibration, as before. Should it become faster?
 
 ### Milestone 3
 
@@ -200,7 +215,7 @@ Questions for the user:
   the simulator passed at the first try. `music-eyes-12.png` was missing once and came with the repeat: timing.
 - `unit/other-boards`: the S3 and pager simulators did not link since `unit/monitor`; fixed, checks running. The pager firmware was
   not hit. `merge_checks.sh` builds all three simulators from now on.
-- **Contract review of M3: done, `~/Development/app-platform-build/briefs/contract-review.md`** (exact wordings, order of M4, questions).
+- **Contract review of M3: done, `docs/app-platform/briefs/contract-review.md`** (exact wordings, order of M4, questions).
   First wave of M4: Vibration, Sensor, Stopwatch.
 - `unit/soak-wait`: **merged** (7b21b8c). `settle_ms` holds for one soak run and goes back afterwards; `-nan` is refused; the test scripts
   need `--url`, since one ran against the mock of another session.
@@ -250,8 +265,8 @@ Questions for the user:
 
 Next, in this order:
 
-1. M4 in a fresh session, see "Start here", 4.
-2. The desktop's Wi-Fi scan that always shows 0 networks ("Known problems", first entry): small, and a person notices it.
+1. The run of M4 on the watch, then the next wave, see "Start here", 4.
+2. Apps that go dark, if the user wants it ("Known problems", first entry).
 3. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
@@ -327,7 +342,8 @@ Next, in this order:
 | 3 | Desktop's Wi-Fi scan, firmware upload | Done, 2026-12-27. Not run on the watch yet |
 | 3 | Clock service and ring page | Done, 2026-12-27. Not run on the watch yet |
 | 3 | Shared UI parts, first half | Done, 2026-12-27 |
-| 3 | Stopwatch, Sensor | Done, 2026-12-27. Not run on the watch yet |
+| 3 | Shared UI parts, second half | Done, 2026-12-27 |
+| 3 | Stopwatch, Sensor, Vibration | Done, 2026-12-27. Not run on the watch yet |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -354,6 +370,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Web faults and clock, b7420b1 | 4,541,301 | 114,904 | 3,139,761 | 96,748 |
 | Shared UI parts, 49d12da | 4,548,073 | 114,912 | 3,142,077 | 96,764 |
 | Stopwatch and Sensor, eb7755a | 4,552,657 | 114,792 | 3,145,013 | 96,724 |
+| Milestone 4, e15cea2 | 4,561,889 | 114,808 | 3,256,469 | 96,724 |
 
 ## Contract changes
 
@@ -369,6 +386,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 
 ## Accepted changes to the look
 
+- Sensor on the Ultra: the dial is 1 px and the numbers are 2 px further left. Vibration has the look of the Ultra on every board. Stopwatch
+  shows "100 h 12:34.56" from 100 hours on.
 - BLE Scanner: the texts named under "Now". "Scan interrupted." in place of "Bluetooth is off." for every scan that ended early while
   Bluetooth is on; "Bluetooth is off." stays for when it is. Decided by the user on 2026-12-26.
 - Apps take their colour from the category in their description. Renamed apps fell back to the grey of "Tools", because
@@ -462,6 +481,11 @@ On the watch:
   banner has to name the app at once. Whether the message leaves before the radio goes off is not known.
 - `unit/exclusive-mode`: pausing the web desktop alone, once an app declares it. The simulator does it with a real
   server; on the watch the memory it gives back and the return with little memory are not measured.
+- `unit/clock` and Stopwatch: it runs on through sleep and a closed app, and shows the right time at once when the display comes back.
+- `unit/motion-sensor`: "--" only for a moment, the ball follows the watch without delay, the numbers stay in place while it is tilted, and
+  Sensor works again after light sleep with the step counter off ("Known problems").
+- `unit/vibration`: one vibration when the bar is let go, none while it moves; the effect survives a restart; "Play" vibrates with vibration off.
+- `unit/ui-parts-2`, on a board with an encoder and with a real radio: push-to-talk of Walkie Talkie stops when a message comes up.
 - `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
   is more than 10 minutes late, the alarm does not ring (before: 1 minute). Set an alarm, leave the watch asleep, and compare.
 - `unit/clock`: an alarm and the timer ring out of sleep and over a dark display. The simulator has no light sleep, and in an app its
@@ -497,9 +521,6 @@ With a real card: none yet.
 - After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.
-- With an encoder or a key: a control that is held when a message comes up never hears the end of the press. The only one that minds is
-  push-to-talk in Walkie Talkie, which sends on until the next press. Tried by the reviewer of `unit/ui-parts-2` with the old and the new
-  message box; the new `ui_kit/key_holder.*` would be the place to end the press.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
   and acts. NFC does not allow low power again after its Wi-Fi question is closed (read only). The first opening of the wheels of
   the timer or an alarm can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
@@ -526,6 +547,10 @@ With a real card: none yet.
   are in the exceptions.
 - On the watch, every wait for a `std::condition_variable` takes about 100 bytes of internal RAM for as long as it lasts, and
   the library does not look whether it got them: without any the watch restarts. Read in the library's machine code only.
+- `ui_sensor_logger.cpp` is used by nobody (listed as dead code in `contract-review.md`). On the T-Watch S3 `seq` of the motion data grows by 2 to 3
+  for each read of the desktop.
+- `create_msgbox()` of the old apps has no test of its own. A message that a reset handler opens through `ui_msg_pop_up()` could no longer be
+  closed (`ui_msg.cpp:39`, read only); no handler does that.
 - `ui_kit/made.h` says that LVGL returns nullptr without memory; on the watch it restarts.
 - With an encoder: rows made on a page below while a `SubPage` is open are reached, and can be tapped, although nobody sees them,
   until the page closes; after that they are reached like the others. LVGL puts every new widget into the default group. No app
