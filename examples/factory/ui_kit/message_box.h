@@ -28,7 +28,8 @@ public:
     MessageBox &operator=(const MessageBox &) = delete;
 
     /* In place of the one that is still open, which nobody answers then. Never throws, so it may be called in a callback of
-     * LVGL. false: there was no memory, the person was told and an open message stays. */
+     * LVGL. false: LVGL's memory has no block of UI_ROOM_FOR_MESSAGE (message_view.h) left. A toast says so then, an open message
+     * stays, and no answer will come. */
     bool open(const char *title, const char *text, std::initializer_list<const char *> buttons);
     void close();
     bool is_open() const { return box_ != nullptr; }

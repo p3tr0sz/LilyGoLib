@@ -238,6 +238,8 @@ lv_obj_t *create_switch(lv_obj_t *parent, const char *icon, const char *txt, boo
 lv_obj_t *create_button(lv_obj_t *parent, const char *icon, const char *txt, lv_event_cb_t cb);
 lv_obj_t *create_label(lv_obj_t *parent, const char *icon, const char *txt, const char *default_text);
 lv_obj_t *create_dropdown(lv_obj_t *parent, const char *icon, const char *txt, const char *options, uint8_t default_sel, lv_event_cb_t cb);
+/* NULL: LVGL's memory has no block of UI_ROOM_FOR_MESSAGE (ui_kit/message_view.h) left, which is asked for before anything
+ * is made; a toast says so. The buttons never come then: whatever waits for one has to go on without. */
 lv_obj_t *create_msgbox(lv_obj_t *parent, const char *title_txt,
                         const char *msg_txt, const char **btns,
                         lv_event_cb_t btns_event_cb, void *user_data);

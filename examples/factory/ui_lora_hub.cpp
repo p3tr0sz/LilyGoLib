@@ -1710,6 +1710,7 @@ static void factory_mode_cb(lv_event_t *e)
                                          session_mode_to_dropdown(session_mode));
             }
         }, NULL);
+    if (!cw_warning_msgbox && dd) lv_dropdown_set_selected(dd, session_mode_to_dropdown(session_mode));
 }
 
 static void factory_payload_mode_cb(lv_event_t *e)

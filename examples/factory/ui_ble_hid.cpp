@@ -278,6 +278,7 @@ static void show_unavailable_msgbox()
                              buttons,
                              unavailable_msgbox_cb,
                              nullptr);
+    if (!unavailable_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 void ui_ble_hid_enter(lv_obj_t *parent)

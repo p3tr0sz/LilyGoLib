@@ -230,6 +230,7 @@ static void show_sensor_unavailable_msgbox(void)
                         btns,
                         sensor_msgbox_cb,
                         NULL);
+    if (!sensor_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 static bool probe_sensor(void)

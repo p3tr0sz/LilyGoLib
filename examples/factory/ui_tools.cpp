@@ -697,7 +697,6 @@ void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button)
 #endif
 }
 
-/* nullptr: there was no memory for it, and the person was told. */
 lv_obj_t *create_msgbox(lv_obj_t *parent, const char *title_txt,
                         const char *msg_txt, const char **btns,
                         lv_event_cb_t btns_event_cb, void *user_data)
