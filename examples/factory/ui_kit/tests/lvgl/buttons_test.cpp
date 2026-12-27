@@ -85,14 +85,16 @@ TEST(round_button_is_round_and_answers_a_tap)
     EXPECT_TRUE(lv_obj_get_group(button) == nullptr);
 }
 
+/* An icon of one point. */
+static const uint8_t FULL = 0xFF;
+static const lv_image_dsc_t DOT = { { LV_IMAGE_HEADER_MAGIC, LV_COLOR_FORMAT_A8, 0, 1, 1, 1, 0 }, 1, &FULL, nullptr, nullptr };
+
 static void expect_look(RoundButton kind, lv_color_t fill, lv_color_t pressed, lv_color_t ink)
 {
-    static const uint8_t DOT = 0xFF;
-    static const lv_image_dsc_t ICON = { { LV_IMAGE_HEADER_MAGIC, LV_COLOR_FORMAT_A8, 0, 1, 1, 1, 0 }, 1, &DOT, nullptr, nullptr };
     AppPage app;
     lv_obj_t *button = ui_create_round_button(app.content, 96, kind, nullptr, nullptr);
     lv_obj_t *text = ui_add_button_text(button, "5\nmin", ui_button_font());
-    lv_obj_t *icon = ui_add_button_icon(button, &ICON);
+    lv_obj_t *icon = ui_add_button_icon(button, &DOT);
     EXPECT_TRUE(is_same(fill_of(button), fill) && is_same(ink_of(text), ink));
     EXPECT_TRUE(is_same(lv_obj_get_style_image_recolor(icon, LV_PART_MAIN), ink));
     lv_obj_add_state(button, LV_STATE_PRESSED);
@@ -127,5 +129,21 @@ TEST(round_button_that_is_idle_is_dim_with_its_text_and_silent)
     EXPECT_EQ(taps, 1);
     app.screen.run(500);
     EXPECT_EQ(lv_obj_get_style_text_opa(text, LV_PART_MAIN), LV_OPA_COVER);
+}
+/* A screen may set the button idle before it has all its parts. */
+TEST(round_button_that_is_idle_dims_what_is_put_on_it_later)
+{
+    AppPage app;
+    lv_obj_t *button = ui_create_round_button(app.content, 96, RoundButton::Quiet, nullptr, nullptr);
+    ui_round_button_set_idle(button, true);
+    lv_obj_t *text = ui_add_button_text(button, "Lap", ui_button_font());
+    lv_obj_t *icon = ui_add_button_icon(button, &DOT);
+    app.screen.run(500);
+    EXPECT_EQ(lv_obj_get_style_text_opa(text, LV_PART_MAIN), LV_OPA_40);
+    EXPECT_EQ(lv_obj_get_style_image_opa(icon, LV_PART_MAIN), LV_OPA_40);
+    ui_round_button_set_idle(button, false);
+    app.screen.run(500);
+    EXPECT_EQ(lv_obj_get_style_text_opa(text, LV_PART_MAIN), LV_OPA_COVER);
+    EXPECT_EQ(lv_obj_get_style_image_opa(icon, LV_PART_MAIN), LV_OPA_COVER);
 }
 #endif /* LVGL_HOST_TEST */

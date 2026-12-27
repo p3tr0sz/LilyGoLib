@@ -35,6 +35,14 @@ lv_obj_t *ui_create_round_button(lv_obj_t *parent, int32_t diameter, RoundButton
     return button;
 }
 
+/* The state of the button is not passed on by itself. */
+static lv_obj_t *put_on(lv_obj_t *button, lv_obj_t *part)
+{
+    lv_obj_center(part);
+    lv_obj_set_state(part, LV_STATE_DISABLED, lv_obj_has_state(button, LV_STATE_DISABLED));
+    return part;
+}
+
 lv_obj_t *ui_add_button_text(lv_obj_t *button, const char *text, const lv_font_t *font)
 {
     lv_obj_t *label = lv_label_create(button);
@@ -43,8 +51,7 @@ lv_obj_t *ui_add_button_text(lv_obj_t *button, const char *text, const lv_font_t
     lv_obj_set_style_text_font(label, font, 0);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_opa(label, LV_OPA_40, LV_STATE_DISABLED);
-    lv_obj_center(label);
-    return label;
+    return put_on(button, label);
 }
 
 lv_obj_t *ui_add_button_icon(lv_obj_t *button, const lv_image_dsc_t *icon)
@@ -56,8 +63,7 @@ lv_obj_t *ui_add_button_icon(lv_obj_t *button, const lv_image_dsc_t *icon)
     lv_obj_set_style_image_recolor_opa(image, LV_OPA_COVER, 0);
     lv_obj_set_style_image_opa(image, LV_OPA_40, LV_STATE_DISABLED);
     lv_obj_remove_flag(image, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_center(image);
-    return image;
+    return put_on(button, image);
 }
 
 void ui_round_button_set_idle(lv_obj_t *button, bool idle)
