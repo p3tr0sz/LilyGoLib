@@ -231,6 +231,6 @@ inline const std::vector<Row> TABLE = {
       "img_mic", "ui_microphone_main",
       "Live microphone level and waveform." },
     { "motion-sensor", "Sensor", Category::Sensors, EVERY, NOTHING, Holds::None, { "IMU", "Accel", "Sensor" },
-      "img_gyroscope", "ui_sensor_main",
+      "img_gyroscope", nullptr,
       "Motion sensor: orientation and movement." },
 };

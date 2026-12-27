@@ -105,6 +105,8 @@ constexpr AppDescription max30102_app = old_app(
     "Heart-rate and SpO2 readings from the MAX30102 sensor.",
     AppCategory::Sensors, &img_monitoring, max30102_code);
 
+/* These boards keep the old screen; for the others the app is in apps/motion-sensor/. */
+#if FACTORY_HAS_BMA423
 #if defined(EXCLUDE_IMU)
 static constexpr OldAppCode motion_sensor_code = LEFT_OUT;
 #else
@@ -115,3 +117,4 @@ constexpr AppDescription motion_sensor_app = old_app(
     "motion-sensor", "Sensor",
     "Motion sensor: orientation and movement.",
     AppCategory::Sensors, &img_gyroscope, motion_sensor_code);
+#endif

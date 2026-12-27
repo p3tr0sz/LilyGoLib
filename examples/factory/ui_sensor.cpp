@@ -8,13 +8,9 @@
  */
 #include "ui_define.h"
 
-#if !defined(EXCLUDE_IMU)
-
-typedef struct {
-    lv_obj_t *roll;
-    lv_obj_t *pitch;
-    lv_obj_t *heading;
-} imu_label_t;
+/* Sensor on boards with a BMA423, which measures no rotation: steps, gestures and acceleration. The other boards have
+ * apps/motion-sensor/. */
+#if FACTORY_HAS_BMA423 && !defined(EXCLUDE_IMU)
 
 typedef struct {
     lv_obj_t *steps;
@@ -29,7 +25,6 @@ typedef struct {
     lv_obj_t *peak_g;
 } bma_label_t;
 
-static imu_label_t label_imu;
 static bma_label_t label_bma;
 static lv_obj_t *page_container = NULL;
 static lv_timer_t *timer = NULL;
@@ -199,169 +194,6 @@ void ui_sensor_enter(lv_obj_t *parent)
 
     page_container = ui_create_main_page(parent, back_event_handler);
 
-#if  defined(USING_BHI260_SENSOR)
-    /* ── IMU display ── */
-    lv_obj_t *card = ui_create_card(page_container, FACTORY_WATCH_UI ? NULL : "IMU");
-    lv_obj_set_height(card, LV_PCT(100));
-    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
-
-    bool small = is_screen_small();
-    int arc_size = small ? 80 : 140;
-    int ball_size = small ? 20 : 36;
-
-    lv_obj_t *lbl;
-
-#if defined(ARDUINO_T_WATCH_S3_ULTRA)
-    /* Watch-Ultra: the dial on the left, the three numbers big on the right
-     * (watch-ux-guidelines.md 4.3), centred in the card. No caption: the page
-     * title says what this is. */
-    LV_UNUSED(small);
-    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    arc_size = 150;
-    ball_size = 34;
-
-    lv_obj_t *arc = lv_arc_create(card);
-    lv_arc_set_bg_angles(arc, 0, 360);
-    lv_arc_set_value(arc, 360);
-    lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
-    lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(arc, arc_size, arc_size);
-
-    lv_obj_t *led1 = lv_obj_create(arc);
-    lv_obj_set_size(led1, ball_size, ball_size);
-    lv_obj_set_style_radius(led1, LV_RADIUS_CIRCLE, 0);
-    lv_obj_add_style(led1, &ui_styles.accent_btn, 0);
-    lv_obj_set_style_shadow_width(led1, 12, 0);
-    lv_obj_set_style_shadow_color(led1, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_shadow_opa(led1, LV_OPA_40, 0);
-    lv_obj_center(led1);
-
-    lv_obj_t *col = lv_obj_create(card);
-    lv_obj_remove_style_all(col);
-    lv_obj_set_size(col, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(col, 2, 0);
-    lv_obj_remove_flag(col, LV_OBJ_FLAG_CLICKABLE);
-
-    const char *names[3] = {"Roll", "Pitch", "Heading"};
-    lv_obj_t **values[3] = {&label_imu.roll, &label_imu.pitch, &label_imu.heading};
-    for (int i = 0; i < 3; i++) {
-        lbl = lv_label_create(col);
-        lv_label_set_text(lbl, names[i]);
-        lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
-        lv_obj_set_style_text_font(lbl, UI_FONT_CAPTION, 0);
-        if (i) lv_obj_set_style_pad_top(lbl, 8, 0);
-        *values[i] = lv_label_create(col);
-        lv_label_set_text(*values[i], "0.0");
-        lv_obj_add_style(*values[i], &ui_styles.accent_text, 0);
-        lv_obj_set_style_text_font(*values[i], &lv_font_montserrat_32, 0);
-    }
-
-#else
-    /* Other devices: arc left, data right in a row */
-    lv_obj_t *row = lv_obj_create(card);
-    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(row, 0, 0);
-    lv_obj_set_style_radius(row, 0, 0);
-    lv_obj_set_style_pad_all(row, 0, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t *arc_cont = lv_obj_create(row);
-    lv_obj_set_size(arc_cont, arc_size + 4, arc_size + 4);
-    lv_obj_set_style_bg_opa(arc_cont, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(arc_cont, 0, 0);
-    lv_obj_set_style_radius(arc_cont, 0, 0);
-    lv_obj_set_style_pad_all(arc_cont, 0, 0);
-    lv_obj_remove_flag(arc_cont, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(arc_cont, LV_OBJ_FLAG_CLICKABLE);
-
-    lv_obj_t *arc = lv_arc_create(arc_cont);
-    lv_arc_set_bg_angles(arc, 0, 360);
-    lv_arc_set_value(arc, 360);
-    lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
-    lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_size(arc, arc_size, arc_size);
-    lv_obj_center(arc);
-
-    lv_obj_t *led1 = lv_obj_create(arc);
-    lv_obj_set_size(led1, ball_size, ball_size);
-    lv_obj_set_style_radius(led1, LV_RADIUS_CIRCLE, 0);
-    lv_obj_add_style(led1, &ui_styles.accent_btn, 0);
-    lv_obj_set_style_shadow_width(led1, 8, 0);
-    lv_obj_set_style_shadow_color(led1, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_shadow_opa(led1, LV_OPA_40, 0);
-    lv_obj_center(led1);
-
-    lv_obj_t *data_col = lv_obj_create(row);
-    lv_obj_set_height(data_col, LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(data_col, 1);
-    lv_obj_set_style_bg_opa(data_col, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(data_col, 0, 0);
-    lv_obj_set_style_radius(data_col, 0, 0);
-    lv_obj_set_style_pad_all(data_col, 0, 0);
-    lv_obj_set_style_pad_row(data_col, 4, 0);
-    lv_obj_set_flex_flow(data_col, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(data_col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER);
-
-    lbl = lv_label_create(data_col);
-    lv_label_set_text(lbl, "Roll");
-    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-    label_imu.roll = lv_label_create(data_col);
-    lv_label_set_text(label_imu.roll, "0.0");
-    lv_obj_add_style(label_imu.roll, &ui_styles.accent_text, 0);
-    lv_obj_set_style_text_font(label_imu.roll, &lv_font_montserrat_16, 0);
-
-    lbl = lv_label_create(data_col);
-    lv_label_set_text(lbl, "Pitch");
-    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-    label_imu.pitch = lv_label_create(data_col);
-    lv_label_set_text(label_imu.pitch, "0.0");
-    lv_obj_add_style(label_imu.pitch, &ui_styles.accent_text, 0);
-    lv_obj_set_style_text_font(label_imu.pitch, &lv_font_montserrat_16, 0);
-
-    lbl = lv_label_create(data_col);
-    lv_label_set_text(lbl, "Heading");
-    lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
-    label_imu.heading = lv_label_create(data_col);
-    lv_label_set_text(label_imu.heading, "0.0");
-    lv_obj_add_style(label_imu.heading, &ui_styles.accent_text, 0);
-    lv_obj_set_style_text_font(label_imu.heading, &lv_font_montserrat_16, 0);
-#endif
-
-    timer = lv_timer_create([](lv_timer_t *t) {
-        lv_obj_t *obj = (lv_obj_t *)lv_timer_get_user_data(t);
-        imu_params_t param;
-        hw_get_imu_params(param);
-        lv_label_set_text_fmt(label_imu.roll, "%.1f", param.roll);
-        lv_label_set_text_fmt(label_imu.pitch, "%.1f", param.pitch);
-        lv_label_set_text_fmt(label_imu.heading, "%.1f", param.heading);
-
-        float posY = param.roll * 2;
-        float posX = param.pitch;
-        /* Constrain ball within the arc using actual object sizes */
-        lv_obj_t *arc_parent = lv_obj_get_parent(obj); /* the arc object */
-        int arc_r = lv_obj_get_width(arc_parent) / 2;
-        int ball_r = lv_obj_get_width(obj) / 2;
-        int max_move = arc_r - ball_r - 2;
-        if (max_move < 10) max_move = 10;
-#ifdef ARDUINO
-        posX = constrain(posX, -max_move, max_move);
-        posY = constrain(posY, -max_move, max_move);
-#endif
-        lv_obj_align(obj, LV_ALIGN_CENTER, posX, posY);
-
-    }, 100, led1);
-#endif // USING_BHI260_SENSOR
-
-
-#ifdef USING_BMA423_SENSOR
-
     memset(&label_bma, 0, sizeof(label_bma));
     bma_orientation_led = NULL;
     bool small = is_screen_small();
@@ -414,8 +246,6 @@ void ui_sensor_enter(lv_obj_t *parent)
     if (timer) {
         lv_timer_ready(timer);
     }
-
-#endif // USING_BMA423_SENSOR
 
 #ifdef USING_TOUCHPAD
     quit_btn  = create_floating_button([](lv_event_t*e) {

@@ -45,7 +45,6 @@ file-too-long ui_radio.cpp over 400 lines
 file-too-long ui_recorder.cpp over 400 lines
 file-too-long ui_sd_manager.cpp over 400 lines
 file-too-long ui_sdcard.cpp over 400 lines
-file-too-long ui_sensor.cpp over 400 lines
 file-too-long ui_sensor_logger.cpp over 400 lines
 file-too-long ui_sys.cpp over 400 lines
 file-too-long ui_theme.cpp over 400 lines
