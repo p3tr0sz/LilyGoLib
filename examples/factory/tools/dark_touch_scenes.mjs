@@ -137,5 +137,27 @@ async function switchedOffDuringADrag(dark, watch) {
   dark.check('a page half swiped away: it is back', looksLike(await watch.picture('page cut off'), page), 'it is not as before');
 }
 
+// The one app that listens to the button of the watch: a press shows the next picture, a long one closes it.
+async function buttonOverDisplayTest(dark, watch) {
+  const CAPTION_IS_GONE_MS = 2500;
+  const picture = async (name) => { await sleep(CAPTION_IS_GONE_MS); return watch.picture(name); };
+  await dark.open('Display Test');
+  await dark.pressButton('click');
+  const second = await picture('second picture');
+  for (const press of ['click', 'long']) {
+    await dark.switchOff();
+    await dark.expectDark(`before the button, ${press}`);
+    await dark.pressButton(press);
+    await dark.expectLit(`the button, ${press}`);
+    await dark.expectApp(`the button, ${press}`, 'Display Test');
+    dark.check(`the button, ${press}: still the same picture`, looksLike(await picture(`button ${press}`), second), 'it is another one');
+  }
+  await dark.pressButton('click');
+  dark.check('the next press shows the next picture', !looksLike(await picture('third picture'), second), 'it is the same');
+  await dark.pressButton('long');
+  await sleep(1000);
+  await dark.expectApp('the next long press closes it', '');
+}
+
 export const TOUCH_SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace,
-  switchedOffDuringADrag };
+  switchedOffDuringADrag, buttonOverDisplayTest };

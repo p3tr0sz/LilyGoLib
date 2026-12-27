@@ -34,6 +34,7 @@ export class DarkWatch {
   switchOff = () => this.watch.call('POST', '/api/display', { on: false });
   openShade = async () => { await this.watch.swipe(250, 60, 250, 380); await sleep(PAGE_OPENS_MS); };
   savedPercent = async () => (await (await this.watch.call('GET', '/api/settings')).json()).brightness;
+  pressButton = (press) => this.watch.call('POST', '/api/_dev/button', { press });
   backSwipe = () => this.watch.swipe(40, 270, 470, 270);
   closeFromOutside = () => this.watch.call('POST', '/api/_dev/close');
 

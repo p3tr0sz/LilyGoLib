@@ -5786,8 +5786,18 @@ void hw_set_button_callback(ButtonEventCallback callback)
         instance.removeEvent(BUTTON_EVENT, buttonEventCallback);
         _button_cb = NULL;
     }
+#else
+    _button_cb = callback;
 #endif
 }
+
+#ifndef ARDUINO
+void hw_sim_press_button(ButtonEvent_t event)
+{
+    note_button_as_activity();
+    if (_button_cb) _button_cb(0, event);
+}
+#endif
 
 bool hw_has_button_monitor()
 {

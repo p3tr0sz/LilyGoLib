@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2025 ShenZhen XinYuan Electronic Technology Co., Ltd
  */
 #include "ui_define.h"
+#include "dark_display_wiring.h"
 #include "shell/lit_while_shown.h"
 #include <atomic>
 
@@ -258,11 +259,12 @@ static void control_event(lv_event_t *e)
 
 static void button_callback(uint8_t id, uint8_t state)
 {
-#ifdef ARDUINO
+#if FACTORY_WATCH_UI
+    if (dark_display().is_dark()) return;       /* this press lights the display and does nothing else, like a touch */
+#endif
     // Hardware events may originate outside the LVGL thread.
     if (state == BUTTON_EVENT_CLICK) pending_steps.fetch_add(1);
     else if (state == BUTTON_EVENT_LONG_PRESSED) pending_exit.store(true);
-#endif
 }
 
 static void input_timer_callback(lv_timer_t *timer)

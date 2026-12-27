@@ -86,6 +86,16 @@ typedef enum {
     WL_DISCONNECTED = 6
 } wl_status_t;
 
+/* As in the library (src/core/LilyGoEventManage.h). One press is one event, once the button is known to be let go or held. */
+typedef enum {
+    BUTTON_EVENT_NONE,
+    BUTTON_EVENT_RELEASED,
+    BUTTON_EVENT_PRESSED,
+    BUTTON_EVENT_CLICK,
+    BUTTON_EVENT_LONG_PRESSED,
+    BUTTON_EVENT_DOUBLE_CLICK
+} ButtonEvent_t;
+
 #define DEVICE_MAX_BRIGHTNESS_LEVEL 255
 #define DEVICE_MIN_BRIGHTNESS_LEVEL 0
 #define DEVICE_MAX_CHARGE_CURRENT   1000
@@ -2259,6 +2269,11 @@ void hw_set_pointer_button_callback(PointerButtonEventCallback callback);
  * @param callback The callback function to set.
  */
 void hw_set_button_callback(ButtonEventCallback callback);
+
+#ifndef ARDUINO
+/* What the button of a watch does, for tests. */
+void hw_sim_press_button(ButtonEvent_t event);
+#endif
 
 /**
  * @brief Check whether board-level button event monitoring is available.
