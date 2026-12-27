@@ -41,6 +41,22 @@ TEST(ring_page_vibrates_at_once_when_it_opens)
     EXPECT_EQ(s_told.alerts, 1);
 }
 
+/* A display that comes on slowly holds everything up, and nothing vibrates before it is on (haptics.h). */
+TEST(ring_page_is_complete_when_it_lights_the_display_and_vibrates_after_that)
+{
+    RingingWatch watch;
+    std::string shown;
+    int alerts = -1;
+    s_told.on_wake = [&] {
+        shown = watch.shown();
+        alerts = s_told.alerts;
+    };
+    watch.alarms().write(0, once(7, 1));
+    watch.run(61 * 1000);
+    EXPECT_EQ(shown, ALARM_PAGE);
+    EXPECT_EQ(alerts, 0);
+}
+
 TEST(ring_page_snoozes_an_alarm_and_opens_again)
 {
     RingingWatch watch;

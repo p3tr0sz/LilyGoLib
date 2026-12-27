@@ -109,8 +109,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
   100 hours and beyond 49 days; 30 laps, one too many, and one without memory for its row; that nothing is refreshed while the
   stopwatch stands or the app was told that the display is off, and that the time is right as soon as it is told that it is
-  on (the shell tells it neither yet: it does not switch the display off over an open app); opened over a stopwatch that
-  runs, and closed from every state.
+  on; opened over a stopwatch that runs, and closed from every state.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
@@ -123,6 +122,26 @@ full runs. See the `web-testing-gotchas` memory.
   nothing. It prints `[motion] on` and `[motion] off` on its output. `apps/motion-sensor/tests/motion_sensor_screen_test.mjs` looks at six
   positions and closes the app 20 times.
 - **Only the watch:** the values themselves, the first seconds after a start, a chip that refuses.
+
+### The display that goes dark over an app (`shell/dark_*`, `shell/lit_while_shown.*`, `services/display/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who keeps the display lit, in any order; the order of what happens when it goes dark
+  and when it is lit: the app is told and drawn before the backlight comes; a touch, a message, a level chosen in the dark, two at once.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** no touch, hold, drag, key or turn of the encoder reaches what is below in the
+  dark, nor when the finger was down before; two pointers; the ring page and a message above the cover; without memory; an app that closes or
+  throws when it is told; a widget that keeps the display lit, and the page of USB Disk, which no simulator has.
+- **Simulator (`tools/dark_app_test.mjs <simulator binary> <port>`, about 25 minutes, most of it waiting; a scene can be run alone):**
+  - `dark_touch_scenes.mjs`: a stopwatch that runs in the dark; the desktop's switch and brightness; a tap on the dark face; the display put
+    out while a finger pulls the list, the shade, its slider or a page; a drag over an app of the face; the button over Display Test; a deep
+    sleep that fails. A row of the app list half dragged, and one whose drag starts to the right: `app_list_drag_test.mjs`.
+  - `dark_level_scenes.mjs`: brightness 0 from the desktop, the shade and an older `settings.json`, also after sleep: lit at level 10.
+  - `dark_lit_scenes.mjs`: message, power menu, alarm, also one that nobody hears; an app closed in the dark; each app and page that stays
+    lit, left by the back swipe, closed from outside, or refused; the server switched off and on; the setup from a phone; a Wi-Fi tag; that the
+    timeout starts when nothing keeps the display lit any more.
+  - `dark_alone_scenes.mjs`: a watch without a desktop: sleep, also after a message, both clocks of the lock screen, and what
+    ends them.
+  - `GET /api/_dev/display` says what the backlight does, `POST /api/_dev/button` presses the button.
+- **Only the watch:** how well level 10 can be read; the fade of up to 1.3 s, in which the UI thread stands still; the two buttons; light sleep
+  after a dark face; PN532; USB Disk with a computer.
 
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
@@ -141,7 +160,7 @@ full runs. See the `web-testing-gotchas` memory.
   person, `/api/time` does not. A timer counts real time there. `tools/missed_alarm_restart_test.mjs <simulator binary> <port>`: an alarm
   whose minute passes while the simulator is off, a missed one, and what `settings.json` holds. `tools/alarm_file_and_notice_test.mjs`, the
   same way: flash and card, a later slot, the id of the notice and that it goes, an alarm that rang too early, a flash that cannot be written.
-- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is; the ring over a dark display.
+- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is.
 
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never

@@ -50,5 +50,6 @@ void LvglStage::before_build(const AppDescription &)
 void LvglStage::show_launcher()
 {
     ui_set_default_group(launcher_group);
+    lv_display_trigger_activity(nullptr);       /* leaving an app counts as activity, as in ui_main.cpp */
 }
 #endif /* LVGL_HOST_TEST */

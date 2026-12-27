@@ -8,7 +8,9 @@
 
 #if FACTORY_WATCH_UI && FACTORY_WEB
 
+#include "services/display/display.h"
 #include "web_server.h"
+#include <optional>
 #include <stdio.h>
 #include <string.h>
 
@@ -29,6 +31,9 @@ static struct {
     char qr_text[128];
 } w;
 
+/* A PIN and a code that somebody types or scans elsewhere: until the first browser is there. */
+static std::optional<ScreenStaysOn> until_connected;
+
 static lv_obj_t *value_label(lv_obj_t *row)
 {
     return lv_obj_get_child(row, lv_obj_get_child_count(row) - 1);
@@ -48,6 +53,7 @@ static void refresh(void)
                 ? (st.ap_active ? "No known Wi-Fi nearby, so the watch made its own network. Join it, then open the address."
                    : "Open the address in a browser on the same Wi-Fi and enter the PIN.")
                 : "Turn on to use the watch from a browser: files, settings and the screen.");
+    if (!st.running || st.desktop_connected) until_connected.reset();
     if (!st.running) return;
 
     char url[64], buf[96];
@@ -95,6 +101,7 @@ static void switch_cb(lv_event_t *e)
             lv_obj_remove_state(sw, LV_STATE_CHECKED);
             ui_toast("The web server could not start");
         }
+        until_connected.emplace();
     } else if (!web_server_turn_off(&why)) {
         lv_obj_add_state(sw, LV_STATE_CHECKED);
         ui_toast(why.message);
@@ -115,6 +122,7 @@ static void page_delete_cb(lv_event_t *e)
     LV_UNUSED(e);
     if (w.timer) lv_timer_delete(w.timer);
     web_server_set_pairing(false);
+    until_connected.reset();
     memset(&w, 0, sizeof(w));
 }
 
@@ -132,6 +140,7 @@ static lv_obj_t *caption(lv_obj_t *parent, const char *text)
 void ui_web_settings_build(lv_obj_t *content)
 {
     memset(&w, 0, sizeof(w));
+    lv_obj_add_event_cb(content, page_delete_cb, LV_EVENT_DELETE, NULL);
     lv_obj_t *card = ui_create_card(content, NULL);
     ui_create_card_switch(card, LV_SYMBOL_WIFI, "Web desktop", web_server_running(), switch_cb);
     w.note = caption(content, "");
@@ -188,9 +197,9 @@ void ui_web_settings_build(lv_obj_t *content)
     ui_require_hold_hint(lv_obj_get_child(forget, -1), "Hold to forget all browsers");
 
     if (web_server_running()) web_server_set_pairing(true);
+    until_connected.emplace();
     refresh();
     w.timer = lv_timer_create(timer_cb, 1000, NULL);
-    lv_obj_add_event_cb(content, page_delete_cb, LV_EVENT_DELETE, NULL);
 }
 
 #endif /* FACTORY_WATCH_UI && FACTORY_WEB */

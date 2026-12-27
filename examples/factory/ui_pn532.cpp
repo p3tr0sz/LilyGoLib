@@ -7,6 +7,7 @@
  *
  */
 #include "ui_define.h"
+#include "shell/lit_while_shown.h"
 
 #if defined(ARDUINO) && defined(ARDUINO_TWATCH_BASE) && !defined(EXCLUDE_PN532)
 
@@ -167,7 +168,7 @@ static void back_event_handler(lv_event_t *event)
 static void ui_pn532_enter(lv_obj_t *parent)
 {
     page_container = ui_create_main_page(parent, back_event_handler);
-    set_low_power_mode_flag(false);
+    keep_display_lit_while_shown(page_container);
     read_count = 0;
     firmware_label = create_label("Firmware: --");
     lv_obj_set_style_text_color(firmware_label, UI_COLOR_TEXT_SECONDARY, 0);

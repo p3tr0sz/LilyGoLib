@@ -1,12 +1,14 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  input_and_size_test.cpp
- * @brief Whether something is pressed, by a finger, the encoder or a key, and which screens count as small.
+ * @brief Whether something is pressed, by a finger, the encoder or a key, the end of that, and which screens count as small.
  */
 #include "scripted_screen.h"
 #include "tools/host_test.h"
 #include "ui_kit/pressed.h"
 #include "ui_kit/screen_size.h"
+
+#include <initializer_list>
 
 static void expect_pressed_until_lifted(ScriptedInput &input)
 {
@@ -21,6 +23,31 @@ static void expect_pressed_until_lifted(ScriptedInput &input)
 TEST(finger_on_the_screen_is_something_pressed) { expect_pressed_until_lifted(ScriptedScreen::get().finger); }
 TEST(encoder_held_is_something_pressed) { expect_pressed_until_lifted(ScriptedScreen::get().encoder); }
 TEST(key_held_is_something_pressed) { expect_pressed_until_lifted(ScriptedScreen::get().keyboard); }
+
+/* Without a widget that takes the finger over, as the cover of a dark display does. */
+TEST(finger_that_was_let_go_of_does_nothing_until_it_is_lifted)
+{
+    ScriptedScreen &screen = ScriptedScreen::get();
+    static int touches, taps;
+    lv_obj_t *button = lv_button_create(lv_screen_active());
+    lv_obj_set_pos(button, 0, 0);
+    for (lv_event_code_t code : { LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_LONG_PRESSED, LV_EVENT_RELEASED }) {
+        lv_obj_add_event_cb(button, [](lv_event_t *) { touches++; }, code, nullptr);
+    }
+    lv_obj_add_event_cb(button, [](lv_event_t *) { taps++; }, LV_EVENT_CLICKED, nullptr);
+    screen.run(50);                             /* it has its size with the next frame */
+    screen.press(screen.finger, 5, 5);
+    ui_let_go_of_fingers();
+    touches = taps = 0;
+    screen.run(500);
+    screen.lift(screen.finger);
+    EXPECT_EQ(touches, 0);
+    EXPECT_EQ(taps, 0);
+    screen.press(screen.finger, 5, 5);
+    screen.lift(screen.finger);
+    EXPECT_EQ(taps, 1);
+    lv_obj_delete(button);
+}
 
 /* Puts the size back, because all tests use the same screen. */
 struct ScreenOfSize {

@@ -14,6 +14,7 @@
 #include "core/lifecycle/refusal_switch.h"
 #include "core/time/clock.h"
 #include "services/clock/clock.h"
+#include "services/display/display.h"
 #include "services/haptics/haptics.h"
 #include "services/motion/motion.h"
 #include "services/motion/rotation.h"
@@ -289,9 +290,15 @@ static bool apply_mic_input_source(uint8_t source)
 #endif
 #endif
 
+#if FACTORY_WATCH_UI
+static constexpr uint16_t MIN_BRIGHTNESS_LEVEL = LV_MAX(DIMMEST_LIT_LEVEL, DEVICE_MIN_BRIGHTNESS_LEVEL);
+#else
+static constexpr uint16_t MIN_BRIGHTNESS_LEVEL = DEVICE_MIN_BRIGHTNESS_LEVEL;
+#endif
+
 static device_limits_t device_limits = {
     .max_brightness_level = DEVICE_MAX_BRIGHTNESS_LEVEL,
-    .min_brightness_level = DEVICE_MIN_BRIGHTNESS_LEVEL,
+    .min_brightness_level = MIN_BRIGHTNESS_LEVEL,
 #if FACTORY_HAS_POWER_MANAGE
     .max_charge_current_ma = DEVICE_MAX_CHARGE_CURRENT,
     .min_charge_current_ma = DEVICE_MIN_CHARGE_CURRENT,
@@ -367,6 +374,7 @@ static void normalize_app_settings(app_settings_storage_t &settings)
     settings.magic = APP_SETTINGS_MAGIC;
     settings.version = APP_SETTINGS_VERSION;
     settings.size = (uint16_t)sizeof(settings);
+    settings.user.brightness_level = LV_MAX(settings.user.brightness_level, MIN_BRIGHTNESS_LEVEL);    /* 0 was allowed once */
     settings.nav_auto_hide_enabled = settings.nav_auto_hide_enabled ? 1 : 0;
     settings.rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
     settings.audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
@@ -498,6 +506,15 @@ static void update_pmu_button_monitor_state(uint8_t event)
 {
     pmu_button_monitor_event = event;
     pmu_button_monitor_count++;
+}
+
+/* Of a board whose display goes dark while an app is open: a button lights it, as a touch does. The buttons are read in
+ * instance.loop(), on the UI thread. */
+static void note_button_as_activity(void)
+{
+#if FACTORY_WATCH_UI
+    lv_display_trigger_activity(NULL);
+#endif
 }
 
 static const char *button_event_name(uint8_t event)
@@ -2399,6 +2416,7 @@ void hw_init()
         PMUEventType_t type = instance.getPMUEventType(event);
         if (type == PMU_EVENT_KEY_CLICKED || type == PMU_EVENT_KEY_LONG_PRESSED) {
             update_pmu_button_monitor_state(type);
+            note_button_as_activity();
         }
         if (type == PMU_EVENT_KEY_CLICKED) {
             LILYGO_LOG_D("ON EVENT PMU CLICK");
@@ -2416,6 +2434,7 @@ void hw_init()
         const ButtonEventParam_t *p = instance.getButtonEventParam(event);
         if (p) {
             update_button_monitor_state(p->id, p->event);
+            note_button_as_activity();
         }
         if (instance.getButtonEventType(event) == BUTTON_EVENT_CLICK) {
             LILYGO_LOG_D("ON EVENT BUTTON CLICK");
@@ -3210,10 +3229,16 @@ void hw_disp_enable_backlight(bool enable)
     }
 }
 
+#ifndef ARDUINO
+static uint8_t s_sim_backlight = DEVICE_MAX_BRIGHTNESS_LEVEL;
+#endif
+
 void hw_set_disp_backlight(uint8_t level)
 {
 #ifdef ARDUINO
     instance.setBrightness(level);
+#else
+    s_sim_backlight = level;
 #endif
 }
 
@@ -3222,7 +3247,7 @@ uint8_t hw_get_disp_backlight()
 #ifdef ARDUINO
     return instance.getBrightness();
 #else
-    return 100;
+    return s_sim_backlight;
 #endif
 }
 
@@ -4104,7 +4129,11 @@ void hw_sleep()
     }
     instance.decrementBrightness(0, 5, false);
     instance.sleep();
+#else
+    hw_dec_brightness(0);
 #endif
+    /* It comes back only when the board could not sleep. In the dark nobody would see what a touch does then. */
+    hw_set_disp_backlight(app_settings.user.brightness_level);
 }
 
 bool hw_get_otg_enable()
@@ -5082,6 +5111,8 @@ void hw_inc_brightness(uint8_t level, bool async)
 {
 #ifdef ARDUINO
     instance.incrementalBrightness(level, DISP_BACKLIGHT_DELAY_MS, async);
+#else
+    if (level > s_sim_backlight) s_sim_backlight = level;
 #endif
 }
 
@@ -5089,6 +5120,8 @@ void hw_dec_brightness(uint8_t level, bool async)
 {
 #ifdef ARDUINO
     instance.decrementBrightness(level, DISP_BACKLIGHT_DELAY_MS, async);
+#else
+    if (level < s_sim_backlight) s_sim_backlight = level;
 #endif
 }
 
@@ -5764,8 +5797,18 @@ void hw_set_button_callback(ButtonEventCallback callback)
         instance.removeEvent(BUTTON_EVENT, buttonEventCallback);
         _button_cb = NULL;
     }
+#else
+    _button_cb = callback;
 #endif
 }
+
+#ifndef ARDUINO
+void hw_sim_press_button(ButtonEvent_t event)
+{
+    note_button_as_activity();
+    if (_button_cb) _button_cb(0, event);
+}
+#endif
 
 bool hw_has_button_monitor()
 {

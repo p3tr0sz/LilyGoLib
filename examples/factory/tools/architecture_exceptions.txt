@@ -51,7 +51,6 @@ file-too-long ui_theme.cpp over 400 lines
 file-too-long ui_thermal.cpp over 400 lines
 file-too-long ui_tools.cpp over 400 lines
 file-too-long ui_track_logger.cpp over 400 lines
-file-too-long ui_usb_disk.cpp over 400 lines
 file-too-long ui_walkie.cpp over 400 lines
 file-too-long ui_watch_face.cpp over 400 lines
 file-too-long ui_watch_pages.cpp over 400 lines

@@ -24,6 +24,7 @@
 #include "web_tools.h"
 #include "hal_interface.h"
 #include "psram_static.h"
+#include "core/lifecycle/refusal_switch.h"
 #include "services/wifi/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #include <lvgl.h>
@@ -334,6 +335,15 @@ static void release_all(void)
     s_state = WEB_PROV_IDLE;
 }
 
+static bool has_joined(void)
+{
+#ifdef ARDUINO
+    return hw_get_wifi_connected();
+#else
+    return true;                /* without a radio: whatever the phone sends is right */
+#endif
+}
+
 static void prov_tick(lv_timer_t *t)
 {
     LV_UNUSED(t);
@@ -342,7 +352,7 @@ static void prov_tick(lv_timer_t *t)
     s_dns.processNextRequest();
 #endif
     if (s_state == WEB_PROV_CONNECTING) {
-        if (hw_get_wifi_connected()) {
+        if (has_joined()) {
             s_state = WEB_PROV_CONNECTED;
 #ifdef ARDUINO
             strncpy(s_result_ip, WiFi.localIP().toString().c_str(), sizeof(s_result_ip) - 1);
@@ -399,6 +409,11 @@ bool web_provision_start(void)
     if (!ap_bringup()) {
         web_plat_log("[prov] could not start the setup AP");
         release_all();
+        s_starting = false;
+        return false;
+    }
+#else
+    if (refusal_switch_take("Wi-Fi setup")) {
         s_starting = false;
         return false;
     }

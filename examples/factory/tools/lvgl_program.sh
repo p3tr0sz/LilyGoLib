@@ -4,6 +4,7 @@
 # LVGL's defaults, with what matters here as in src/lv_conf.h; memory from ui_kit/tests/lvgl/lvgl_memory.cpp, which
 # counts what it refuses, so LVGL's own check for that is off.
 SETTINGS=( -DLV_CONF_SKIP -DLV_DEF_REFR_PERIOD=16 -DLV_USE_STDLIB_MALLOC=LV_STDLIB_CUSTOM -DLV_USE_QRCODE=1
+           -DLV_FONT_MONTSERRAT_12=1 -DLV_FONT_MONTSERRAT_20=1 -DLV_FONT_MONTSERRAT_28=1
            -DLV_USE_ASSERT_NULL=1 -DLV_USE_ASSERT_MALLOC=0 "-DLV_ASSERT_HANDLER=__builtin_trap();" )
 LVGL_FLAGS=( -O1 -g -w -fno-omit-frame-pointer -fsanitize=address "${SETTINGS[@]}" )
 

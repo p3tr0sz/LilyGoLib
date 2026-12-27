@@ -9,12 +9,14 @@
 #include "services/clock/tests/fake_clock_parts.h"
 #include "shell/ring_page.h"
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
 
 struct Told {
     int wake_ups = 0;
+    std::function<void()> on_wake = [] {};
     int alerts = 0;
     bool can_notify = true;
     std::vector<std::string> toasts, notices;
@@ -126,6 +128,6 @@ struct RingingWatch : WatchWithAClock {
 
     LvglStage stage;
     CountingHaptics haptics;
-    RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; }, [](const char *text) { s_told.toasts.push_back(text); },
+    RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; s_told.on_wake(); }, [](const char *text) { s_told.toasts.push_back(text); },
                      notify, [](const char *id) { s_told.list.erase(id); }, create_pill, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, 24 } };
 };

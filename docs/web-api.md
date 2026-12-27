@@ -26,7 +26,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 | `GET /api/caps` | public | → `{api:1, board:"twatch-ultra", fw:"<version>", caps:[...]}` |
 | `GET /api/device` | public | → see below. Without pairing only `board`, `fw`, `battery`, `theme`, `sd.present` |
 | `POST /api/time` | paired | `{epoch, offset_min?, tz?}` → `{ok}`. `epoch` is UTC seconds; `offset_min` the UTC offset the watch shows (it has no DST rules, so the desktop sends the current one); `tz` an IANA name kept for display. The desktop sends the browser's clock when the watch's is not synced |
-| `GET /api/settings` | paired | → `{brightness, screen_timeout_s, web_idle_off_s}`. `brightness` 0–100 (mapped to the display's levels, so a value may come back ±1), `screen_timeout_s` 0–255, `web_idle_off_s` 0–86400 |
+| `GET /api/settings` | paired | → `{brightness, screen_timeout_s, web_idle_off_s}`. `brightness` 0–100 (mapped to the display's levels, so a value may come back ±1; 0 is the dimmest level that can be read, never off), `screen_timeout_s` 0–255, `web_idle_off_s` 0–86400 |
 | `PATCH /api/settings` | paired | any subset of those fields → the full settings. Out of range: `400`. Publishes `settings.changed` |
 | `POST /api/system/reboot` | paired | → `{ok}` |
 
@@ -51,7 +51,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 |---|---|---|
 | `GET /api/screen?format=rle565\|rgb565` | paired | the screen as it is now (screen and top layer, from an LVGL snapshot). Headers `X-Width`, `X-Height`, `ETag` (a hash of the frame); `If-None-Match` with the same frame → `304`. `rle565` (default): runs of `[count u16 LE][colour u16 LE]` row by row, count 1–65535 (a watch face is about 20–45 KB instead of 400 KB). `rgb565`: raw little-endian pixels. No PNG: the browser makes images itself |
 | `POST /api/input` | paired | `{type:"tap", x, y}`, `{type:"long", x, y}` (held 0.9 s), `{type:"swipe", x, y, x2, y2}` (about 0.2 s), or `{type:"button", name:"wake"\|"power_menu"}` → `{ok}`. Coordinates in screen pixels; outside the screen → `400`. Played through a second LVGL pointer device, so the watch UI treats it like a finger |
-| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the backlight off (the watch stays awake); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it |
+| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the display off at once, also over an app that stays lit (the watch stays awake; the next touch or button lights it in the same place and presses nothing); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it, and lights a dark display at that level, as `brightness` in `PATCH /api/settings` does. 0 is the dimmest level that can be read; only `on:false` turns the display off |
 
 ## Desktop install (P3)
 
@@ -590,9 +590,12 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
 | `POST /api/_dev/wifi-scan` | `{outcome, empty?}`: how the desktop's next Wi-Fi scan ends, `complete` or `failed`, in the mock also `stopped`; in the simulator an app that pauses the scans does that (`POST /api/_dev/pauses`). `empty:true` lets a complete one find nothing. In the simulator it holds for the next scan of any tool |
 | `POST /api/_dev/ble-scan` | `{outcome, empty?}`: how the desktop's next Bluetooth scan ends, `complete`, `failed` or `stopped`; `empty:true` lets a complete one hear nothing (mock only) |
-| `POST /api/_dev/refuse` | `{resource}`: the next time that resource is taken it is refused. `Firmware slot`: the next commit or roll-back of the firmware (the mock knows only this one) |
+| `POST /api/_dev/refuse` | `{resource}`: the next time that resource is taken it is refused. `Firmware slot`: the next commit or roll-back of the firmware (the mock knows only this one). `Wi-Fi setup`: the next setup from a phone does not start |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
-| `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
+| `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans). `{wifi:"name"}`: a tag with that network, so the watch asks whether to connect (simulator only) |
+| `GET /api/_dev/display` | `{dark, backlight, has_faded_in, may_go_dark}`: whether the shell has the display dark, the level of the backlight (0–255), whether the last light over a dark app came with the fade or at once, and whether nothing asks it to stay lit (simulator only) |
+| `POST /api/_dev/button` | `{press}`: the button of the watch, `click` or `long`, for the display and for an app that listens to it (simulator only) |
+| `POST /api/_dev/close` | closes the open app from outside. An old app only ends in its own back handler: 409 `conflict` for it, and when none is open (simulator only) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
 | `POST /api/_dev/hid` | `{available}`: pretend the USB keyboard is or is not enumerated by a host |
 | `POST /api/_dev/fido2` | `{available, reset?}`: enable the fake transport or clear fake credentials |
@@ -613,6 +616,8 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/network` | `{down_ms, emit?, unasked?}`: after the answer, the network link goes down for `down_ms` (100–10000) as when Wi-Fi pauses: no connections, the tools and automation keep running, `emit` is published meanwhile; then it comes back with the same PIN and paired browsers. Open requests get 0.3 s to finish, then they are cut off; the link stays up, with a line in the log, while a firmware upload runs, or when they or the server do not end. `unasked`: the link goes down all the same, as when nobody wants Wi-Fi any more; the server then runs on without a network (simulator only) |
 | `POST /api/_dev/pauses` | `{services:[…], open_ms, bluetooth?}`: the sample app opens a moment after the answer, pauses these services while it is open (`background_scans`, `audio`, `web_desktop`, `wifi`), holds Bluetooth too with `bluetooth:true`, and closes after `open_ms` (1–10000). Of the apps, only WiFi and WiFi Analyzer pause something, the background scans. `GET /api/_dev/resources` has the open app's in `paused` and, in `list_problems`, the apps whose list contradicts itself; the rest is in `GET /api/logs`: `paused for`, `back after`, `refused`. The mock has no apps: it only sends the event for `web_desktop` or `wifi`, drops every connection and answers nothing for `open_ms` |
 | `POST /api/_dev/ui-busy` | `{ms}` 1–10000: after the answer the UI thread does nothing else for that time (simulator only) |
+| `POST /api/_dev/swipe` | `{x, y, via_x, via_y, x2, y2}`: a finger that goes to one place first and from there to where it is lifted, about 0.35 s (simulator only) |
+| `POST /api/_dev/server` | `{off_ms}` 100–10000: after the answer the web server is switched off, as on the watch's own page for it, and on again after that time, with the same paired browsers (simulator only) |
 | `POST /api/_dev/slow` | `{ms}` 1–10000: answers after that time and does not notice a cut connection, like a request that does not end when the network link goes down (simulator only) |
 
 The simulator and the mock also fake the hardware: a GNSS fix walking slowly around one spot, a slowly turning IMU, Wi-Fi and BLE devices, a LoRa station that answers each packet with `ack: <text>`, a recording of a tone, playback that lasts as long as the file, a fake watch in range for the link, a USB host for the keyboard, and an OTA write that progresses but never reboots: a commit or a roll-back changes the names of the two slots.

@@ -7,6 +7,7 @@
 #include "apps/qr-code/domain/qr_template.h"
 #include "code_card.h"
 #include "core/app/app_instance.h"
+#include "services/display/display.h"
 
 namespace qr_code {
 
@@ -22,6 +23,7 @@ private:
 
     const WatchInfo &watch_;
     CodeCard card_;
+    ScreenStaysOn while_it_is_scanned_;
 };
 
 }   // namespace qr_code

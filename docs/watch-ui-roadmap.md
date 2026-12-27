@@ -392,7 +392,7 @@ Asked for: swipe down on the face for the controls reached most often, the way a
 
 **Not done / deferred:**
 - **Bluetooth toggle.** This build has no global BLE radio owner — NimBLE is brought up and torn down per feature (HID, FIDO, scanner), so a shade toggle would read a meaningless state or tear down a stack an app is using. Left out until a global BLE owner exists. This is why the shade has a Torch tile where the original plan said "BLE".
-- **Torch and the screen timeout:** the idle poll dims the backlight after the display timeout even while the torch is on, which kills the light. A torch should hold the screen awake (call `set_low_power_mode_flag(false)` equivalent) — do this when checking on hardware.
+- **Torch and the screen timeout:** the idle poll dims the backlight after the display timeout even while the torch is on, which kills the light. A torch should hold the screen awake (a `ScreenStaysOn`, `services/display/`) — do this when checking on hardware.
 - **Check on hardware:** the real backlight tracks the slider and the torch; Wi-Fi connect/disconnect from the tile; the swipe-down doesn't fight apps that scroll (it only starts on the face, so it shouldn't).
 
 ### Always-on clock (2026-11-27)
@@ -500,7 +500,7 @@ Items 2–6 of the previous next-steps list.
   The old names are in `app_renames[]`, so saved corners and the saved order still find them. `FACTORY_SIM_APP` takes the new names.
 - **Messages:** `create_msgbox()` buttons are 82 px pills with dark text and the body font, like action pills. The plain last button is 64 px text.
 - **Text floor:** 20 px Montserrat draws at 22 px too.
-- **Screen off inside apps:** after the display timeout an open app keeps running with the backlight off. There's no light sleep, so music, recording, scans and timers carry on. The next touch or button lights it again in the same app, and that touch presses nothing. Apps that call `set_low_power_mode_flag(false)` stay lit. The simulator shows a black overlay; click it.
+- **Screen off inside apps:** after the display timeout an open app keeps running with the backlight off. There's no light sleep, so music, recording, scans and timers carry on. The next touch or button lights it again in the same app, and that touch presses nothing. Until 2026-12-27 this did not happen: the timer that looks for it was paused in apps. What holds a `ScreenStaysOn` (`services/display/`) stays lit: QR Code, Music Eyes, Display Test, LED Strip, PN532, USB Disk while a computer has the card, the code of Web desktop and of WiFi's "Set up from phone" until somebody is connected, the power menu, the question of a Wi-Fi tag, and every message box that did before. The timeout starts when the last of them is gone. The simulator shows a black screen; click it.
 - **Lock clock:** no breathing glows on the watch.
 - **Pages follow the finger** (10.1, `ui_navigation.cpp`): a sideways drag moves the page with the finger instead of showing the bubble. Letting go past the threshold slides it out and goes back; short of it, it slides back. While the page follows, the long press is suspended and the 1 s swipe limit doesn't apply, so a slow or paused swipe still works and doesn't lift an app list row. Pushed pages show the page below. An app's top page shows black behind it, because the list or face is on another tile.
 - **Apps outside the simulator**, from the audit:
@@ -653,9 +653,6 @@ Items 2–6 of the previous next-steps list.
 
 ## Later
 
-- **Screen timeout inside apps:** the screen never turns off while an app is open, because the idle timer is paused in apps, as it was before this work.
-  - A global timeout could respect `set_low_power_mode_flag(false)`. Today only NFC, PN532, Music Eyes, LED Strip, Display Test and message pop-ups call it.
-  - Apps that must keep running with the screen off (music player, recorder, walkie) would need to call it, or keep working while the screen is off.
 - **Page transitions** that slide with the finger instead of the edge-bubble indicator.
 - **Always-on display:** a dim clock kept on, which needs a timer wake-up from light sleep.
 - **App list ordering and favourites.**
@@ -664,7 +661,8 @@ Items 2–6 of the previous next-steps list.
 
 ## Rules for changes
 
-- `main_screen` stays the long-lived object, because `set_low_power_mode_flag()` stores the stay-awake flag on it.
+- `main_screen` stays the long-lived object: the tile of the shell and the tile of the open app are its children.
+- What must keep the display lit holds a `ScreenStaysOn`, or its widget is given to `keep_display_lit_while_shown()` (`shell/lit_while_shown.h`). Nothing else switches the timeout off.
 - Apps run on the single active screen, inside tile (0,1) of `main_screen`. Many msgboxes and keyboards use `lv_scr_act()`.
 - `menu_show()` stays the app-exit API (53 app files call it). The shell redirects it to the list or the face.
 - `ui_create_app_page()` keeps its child order (nav = 0, divider = 1, content = 2, back button = nav child 0). Content's user_data still holds the page root. `ui_nfc_emulation.cpp`, the nav auto-hide code and `ui_push_page()` depend on both.

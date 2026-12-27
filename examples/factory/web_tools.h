@@ -95,6 +95,7 @@ bool web_pauses_dev_handle(web_req_t *r);            /* web_tool_pauses_dev.cpp 
 bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp */
 bool web_wifi_scan_dev_handle(web_req_t *r);         /* web_tool_wifi_scan_dev.cpp */
 bool web_ui_busy_dev_handle(web_req_t *r);           /* web_tool_ui_busy_dev.cpp */
+bool web_display_dev_handle(web_req_t *r);           /* web_tool_display_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif

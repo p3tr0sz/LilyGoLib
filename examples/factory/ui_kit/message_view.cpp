@@ -12,6 +12,8 @@
 
 namespace {
 
+uint32_t s_messages_shown = 0;
+
 struct MessageDeleter {
     void operator()(lv_obj_t *box) const { lv_msgbox_close(box); }
 };
@@ -67,5 +69,11 @@ lv_obj_t *ui_show_message(const char *title, const char *text, const char *const
     lv_group_focus_obj(last);
     lv_obj_add_state(last, LV_STATE_FOCUS_KEY);
     lv_obj_add_event_cb(box.get(), give_keys_back_cb, LV_EVENT_DELETE, keys.release());
+    s_messages_shown++;
     return box.release();
+}
+
+uint32_t ui_messages_shown()
+{
+    return s_messages_shown;
 }

@@ -25,7 +25,10 @@
 
 extern "C" void lilygo_power_menu_request(void);
 #if FACTORY_WATCH_UI
-void watch_shell_wake(void);     /* ui_watch_shell.h */
+/* ui_watch_shell.h */
+void watch_shell_wake(void);
+void watch_shell_go_dark(void);
+void watch_shell_set_brightness(uint8_t level);
 #endif
 
 /* ---------------------------------------------------------------- capture (UI thread) */
@@ -217,6 +220,19 @@ static void queue_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
     s_steps.push_back({ x2, y2, false, 60 });
 }
 
+#ifndef ARDUINO
+/* For tests: a finger that goes to one place first, then straight to where it is lifted. */
+void web_screen_bent_swipe(lv_point_t from, lv_point_t via, lv_point_t to)
+{
+    const auto part = [](int32_t a, int32_t b, int i) { return (int16_t)(a + (b - a) * i / 10); };
+    std::lock_guard<std::mutex> lk(s_in_lock);
+    s_steps.push_back({ (int16_t)from.x, (int16_t)from.y, true, 30 });
+    s_steps.push_back({ (int16_t)via.x, (int16_t)via.y, true, 100 });
+    for (int i = 1; i <= 10; i++) s_steps.push_back({ part(via.x, to.x, i), part(via.y, to.y, i), true, 20 });
+    s_steps.push_back({ (int16_t)to.x, (int16_t)to.y, false, 60 });
+}
+#endif
+
 #if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)
 /* Test and measuring builds only: the swipe POST /api/input queues, for a serial command and the soak run.
  * The Bluetooth apps pause Wi-Fi, so the web API cannot swipe back out of them. */
@@ -300,6 +316,25 @@ std::string web_screen_last_input(void)
 
 /* ---------------------------------------------------------------- display */
 
+/* Through the shell, which knows whether an app is dark: a touch has to light the display again after this. */
+static void display_off(void)
+{
+#if FACTORY_WATCH_UI
+    watch_shell_go_dark();
+#else
+    hw_set_disp_backlight(0);
+#endif
+}
+
+void web_screen_set_brightness(uint8_t level)
+{
+#if FACTORY_WATCH_UI
+    watch_shell_set_brightness(level);
+#else
+    hw_set_disp_backlight(level);
+#endif
+}
+
 static void handle_display(web_req_t *r)
 {
     std::string body;
@@ -316,19 +351,16 @@ static void handle_display(web_req_t *r)
     }
     web_ui_call([&] {
         if (has_on && !on) {
-            hw_set_disp_backlight(0);
+            display_off();
         } else if (has_on && on) {
             user_setting_params_t s;
             hw_get_user_setting(s);
-#if FACTORY_WATCH_UI
-            watch_shell_wake();
-#endif
-            hw_set_disp_backlight(s.brightness_level);
+            web_screen_set_brightness(s.brightness_level);
             lv_display_trigger_activity(NULL);
         }
         if (has_b) {
             int lo = hw_get_disp_min_brightness(), hi = hw_get_disp_max_brightness();
-            hw_set_disp_backlight((uint8_t)(lo + (hi - lo) * (int)b / 100));
+            web_screen_set_brightness((uint8_t)(lo + (hi - lo) * (int)b / 100));
         }
     });
     web_resp_ok(r);

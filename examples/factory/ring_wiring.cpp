@@ -19,8 +19,6 @@
 LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_100);
 
-bool get_enter_low_power_flag();
-
 namespace {
 
 constexpr uint32_t POLL_MS = 250;
@@ -30,7 +28,6 @@ constexpr uint32_t POLL_MS = 250;
 bool notify(const char *id, const char *title, const char *text)
 {
     if (ui_msg_is_open()) return false;         /* a second message would not be shown */
-    const bool may_go_dark = get_enter_low_power_flag();
     bool is_told = true;
 #if FACTORY_WEB
     try {
@@ -42,7 +39,7 @@ bool notify(const char *id, const char *title, const char *text)
     LV_UNUSED(id);
     ui_msg_pop_up(title, text);
 #endif
-    set_low_power_mode_flag(may_go_dark);
+    ui_msg_let_display_go_dark();
     return is_told;
 }
 

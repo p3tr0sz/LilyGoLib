@@ -13,6 +13,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "dark_display_wiring.h"
 #include "apps/app_list.h"
 #include "core/app/app_arranging.h"
 #include "ui_kit/press_end.h"
@@ -81,6 +82,7 @@ static struct {
 static struct {
     lv_obj_t *row;            /* Lifted row, floating above the list */
     lv_obj_t *gap;            /* Placeholder where it will land */
+    int32_t lifted_from;      /* Its place in the list before */
     int32_t grab_dy;          /* Finger y minus the row's top when lifted */
     bool swallow_click;       /* The release after a drag must not open the app */
 } drag;
@@ -123,6 +125,7 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     lv_point_t point;
     lv_indev_get_point(indev, &point);
     drag.row = row;
+    drag.lifted_from = lv_obj_get_index(row);
     drag.grab_dy = point.y - row->coords.y1;
 
     /* A gap the size of the row keeps the others in place. */
@@ -133,7 +136,7 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     lv_obj_set_style_border_width(drag.gap, 2, 0);
     lv_obj_set_style_border_color(drag.gap, UI_COLOR_DIVIDER, 0);
     lv_obj_remove_flag(drag.gap, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_move_to_index(drag.gap, lv_obj_get_index(row));
+    lv_obj_move_to_index(drag.gap, drag.lifted_from);
 
     /* The row floats above the others (last child draws on top). It doesn't
      * pass vertical drags on, so the list doesn't scroll under the finger. */
@@ -152,6 +155,9 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
 
 static void drag_drop(void)
 {
+    /* The display went dark under the finger, and nobody chose the place where the row is now. Not whenever the touch is
+     * taken away: the back swipe does that to a drag that began a little to the right, and that one was finished. */
+    if (dark_display().is_dark()) lv_obj_move_to_index(drag.gap, drag.lifted_from);
     lv_obj_t *row = drag.row;
     int32_t index = lv_obj_get_index(drag.gap);
     lv_obj_delete(drag.gap);

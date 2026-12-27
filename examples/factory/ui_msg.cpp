@@ -8,8 +8,12 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "services/display/display.h"
+
+#include <optional>
 
 static lv_obj_t *msgbox = NULL;
+static std::optional<ScreenStaysOn> msgbox_stays_on;
 
 static void msgbox_event(lv_event_t *e)
 {
@@ -17,7 +21,7 @@ static void msgbox_event(lv_event_t *e)
     LILYGO_LOG_PRINTF("msgbox event destroy\n");
     destroy_msgbox(msgbox);
     msgbox = NULL;
-    set_low_power_mode_flag(true);
+    msgbox_stays_on.reset();
 }
 
 bool ui_msg_is_open(void)
@@ -28,7 +32,7 @@ bool ui_msg_is_open(void)
 void ui_msg_pop_up(const char *title_txt, const char *msg_txt)
 {
 
-    set_low_power_mode_flag(false);
+    msgbox_stays_on.emplace();
 
     static const char *btns[] = {"Close", ""};
     if (msgbox) {
@@ -39,7 +43,12 @@ void ui_msg_pop_up(const char *title_txt, const char *msg_txt)
     msgbox = create_msgbox(lv_scr_act(), title_txt,
                            msg_txt, btns,
                            msgbox_event, NULL);
-    if (!msgbox) set_low_power_mode_flag(true);
+    if (!msgbox) msgbox_stays_on.reset();
+}
+
+void ui_msg_let_display_go_dark(void)
+{
+    msgbox_stays_on.reset();
 }
 
 
@@ -98,7 +107,7 @@ static void _ui_process_bar_cb(lv_timer_t*t)
             }
         }
 
-        set_low_power_mode_flag(true);
+        ui_msg_let_display_go_dark();
 
         return ;
     }

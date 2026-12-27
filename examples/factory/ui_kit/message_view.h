@@ -17,6 +17,9 @@ constexpr size_t UI_ROOM_FOR_MESSAGE = 16 * 1024;
  * Throws std::bad_alloc when LVGL's memory has no block of UI_ROOM_FOR_MESSAGE left, before anything is made. */
 lv_obj_t *ui_show_message(const char *title, const char *text, const char *const *buttons, size_t count);
 
+/* How many messages have been shown so far. The shell lights a dark display for a new one. */
+uint32_t ui_messages_shown();
+
 /* The one with this number. */
 lv_obj_t *ui_message_button(lv_obj_t *box, size_t number);
 

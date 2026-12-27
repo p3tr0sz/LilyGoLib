@@ -86,6 +86,16 @@ typedef enum {
     WL_DISCONNECTED = 6
 } wl_status_t;
 
+/* As in the library (src/core/LilyGoEventManage.h). One press is one event, once the button is known to be let go or held. */
+typedef enum {
+    BUTTON_EVENT_NONE,
+    BUTTON_EVENT_RELEASED,
+    BUTTON_EVENT_PRESSED,
+    BUTTON_EVENT_CLICK,
+    BUTTON_EVENT_LONG_PRESSED,
+    BUTTON_EVENT_DOUBLE_CLICK
+} ButtonEvent_t;
+
 #define DEVICE_MAX_BRIGHTNESS_LEVEL 255
 #define DEVICE_MIN_BRIGHTNESS_LEVEL 0
 #define DEVICE_MAX_CHARGE_CURRENT   1000
@@ -1330,6 +1340,9 @@ void ui_show_wifi_process_bar();
 void ui_msg_pop_up(const char *title_txt, const char *msg_txt);
 bool ui_msg_is_open(void);
 
+/* An open message keeps the display lit until somebody closes it. Not this one: nobody may be there. */
+void ui_msg_let_display_go_dark(void);
+
 /* ── Crash recovery ──
  * A crash can't safely be continued, so the watch restarts and comes back on the
  * face, skipping the logo, and says which app stopped. hw_crash_note_app() names
@@ -1649,11 +1662,10 @@ const char *hw_get_expands_fw_version();
 bool hw_has_otg_function();
 
 /**
- * @brief Get the minimum display brightness level.
+ * @brief The dimmest level of a display that is lit: where the brightness sliders of the shade and the desktop start, and
+ *        what 0 % means. The one in Settings starts at a brighter level (ui_sys.cpp).
  *
- * This function retrieves the minimum display brightness level.
- *
- * @return The minimum display brightness level.
+ * @return On a board with the watch shell never 0, which is a display that is off.
  */
 uint8_t hw_get_disp_min_brightness();
 
@@ -2259,6 +2271,11 @@ void hw_set_pointer_button_callback(PointerButtonEventCallback callback);
  * @param callback The callback function to set.
  */
 void hw_set_button_callback(ButtonEventCallback callback);
+
+#ifndef ARDUINO
+/* What the button of a watch does, for tests. */
+void hw_sim_press_button(ButtonEvent_t event);
+#endif
 
 /**
  * @brief Check whether board-level button event monitoring is available.

@@ -286,8 +286,6 @@ void ui_add_accent_focus_style(lv_obj_t *obj);
 void disable_input_devices();
 void enable_input_devices();
 
-void set_low_power_mode_flag(bool enable);
-
 lv_obj_t *create_floating_button(lv_event_cb_t event_cb, void* user_data);
 lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);

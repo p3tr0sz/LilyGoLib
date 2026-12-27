@@ -16,6 +16,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "ui_kit/press_end.h"
 #include "services/wifi/wifi_resource.h"   /* the saved Wi-Fi switch */
 
 #if FACTORY_WATCH_UI
@@ -109,8 +110,8 @@ static void brightness_cb(lv_event_t *e)
         int32_t max = lv_slider_get_max_value(slider);
         int32_t pct = (max > min) ? (val - min) * 100 / (max - min) : 0;
         if (qs.bright_value) lv_label_set_text_fmt(qs.bright_value, "%d%%", (int)pct);
-    } else if (code == LV_EVENT_RELEASED) {
-        brightness_persist(val);   /* One flash write when the finger lifts, not per step */
+    } else if (press_end(code) != PressEnd::None) {
+        brightness_persist(val);   /* One flash write when the finger is gone, not per step */
     }
 }
 
@@ -264,8 +265,9 @@ lv_obj_t *quick_settings_create(lv_obj_t *parent)
     lv_obj_add_style(qs.bright_slider, &ui_styles.slider_knob, LV_PART_KNOB);
     lv_slider_set_range(qs.bright_slider, hw_get_disp_min_brightness(),
                         hw_get_disp_max_brightness());
-    lv_obj_add_event_cb(qs.bright_slider, brightness_cb, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_add_event_cb(qs.bright_slider, brightness_cb, LV_EVENT_RELEASED, NULL);
+    for (lv_event_code_t code : { LV_EVENT_VALUE_CHANGED, LV_EVENT_RELEASED, LV_EVENT_PRESS_LOST, LV_EVENT_INDEV_RESET }) {
+        lv_obj_add_event_cb(qs.bright_slider, brightness_cb, code, NULL);
+    }
 
     /* Tile row: Wi-Fi + Torch */
     lv_obj_t *tiles = lv_obj_create(col);
