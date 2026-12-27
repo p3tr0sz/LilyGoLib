@@ -15,4 +15,4 @@ lv_obj_t *ui_show_last_screen(const char *text, const lv_image_dsc_t &picture = 
 /* As "Power off" does on this board: the last screen, then the power goes. false: the power chip refuses, and the screen
  * is as before. true comes back only in the simulator, where the last screen stays. */
 bool ui_switch_off(const lv_image_dsc_t &picture = img_poweroff);
-void ui_say_not_switched_off();         /* a message, for whoever asked for it */
+void ui_say_not_switched_off();         /* a message */

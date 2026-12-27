@@ -19,13 +19,14 @@ const LONGER_THAN_ALL_MS = 9000;
 const WITHIN_MS = 12000;                                // on a busy computer; it goes on as soon as it has changed
 const ALERT = '[haptics] effect 15\n';
 const STOP_BUTTON = [250, 340];                        // of the ring page
+const CLOSE_BUTTON = [250, 340];                       // of a message
 const LAST_SCREEN_MS = 1500;
 const LONG_TIMEOUT_S = 60;                              // the last screen stays lit here, where the power never goes
 
 // The lower slots of the face: the battery is in an upper one, and the time in the middle.
 const lowerSlots = (picture) => picture.subarray(Math.floor(picture.length * 0.7));
 
-let lastScreen = null;                                  // of warnsAndSwitchesOff, for liesOverAMessage
+let lastScreen = null;                                  // of warnsAndSwitchesOff, for what comes after it
 
 class LowWatch {
   constructor(watch) { this.watch = watch; }
@@ -132,6 +133,9 @@ async function refusedByTheChip() {
     await low.expectWarning('before the refusal');
     await low.expectNoWarning('refused');
     await sleep(LAST_SCREEN_MS);
+    checks.check('refused: a message says so', (await watch.resources()).message_open, 'none is open');
+    await watch.tap(...CLOSE_BUTTON);
+    await sleep(LAST_SCREEN_MS);
     checks.check('refused: the face is there again', looksLike(lowerSlots(await watch.picture('refused')), face), 'another screen');
     checks.check('refused: it is lit', (await dark.display()).backlight > 0, 'it is dark');
     await low.expectWarning('later, after the refusal');
@@ -161,6 +165,49 @@ async function lightsADarkApp() {
     await low.notNow();
     await low.expectNoWarning('"Not now" over the app');
     await dark.expectApp('"Not now" over the app', 'Stopwatch');
+  });
+}
+
+async function isLitAgainWhenTheDesktopDarkensIt() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await low.begin(LOW, 0, { refuse_shutdown: true, put_off_ms: 60000 });
+    await low.expectWarning('before the desktop darkens the display');
+    await dark.switchOff();
+    await dark.expectLitAtOnce('darkened by the desktop, the page');
+    checks.check('...and it is there', (await low.state()).shown, 'it is gone');
+    await low.until(({ seconds_left: left }) => left <= 1);
+    await dark.switchOff();
+    await low.expectNoWarning('darkened again, then refused');
+    await sleep(LAST_SCREEN_MS);
+    await dark.expectLit('darkened again, then refused');
+  });
+}
+
+// A person has to see that it was the battery.
+async function itsOwnPicture() {
+  await onWatch(async (dark, watch) => {
+    await dark.settings({ screen_timeout_s: LONG_TIMEOUT_S });
+    await watch.launch('Power');
+    await sleep(LAST_SCREEN_MS);
+    await watch.hold(200, 110);
+    await sleep(3000);
+    checks.check('the last screen of "Power off" is there', (await new LowWatch(watch).state()).shutdowns === 1 && !(await dark.isBlack('Power off')), 'it is not');
+    checks.check('the last screen has another picture than that of "Power off"',
+      lastScreen && !looksLike(await watch.picture('last screen of Power off'), lastScreen), 'the same one');
+  });
+}
+
+async function noMemoryForThePage() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    const psram = (bytes) => watch.call('POST', '/api/_dev/memory', { free: 100000, largest: 60000, psram: bytes });
+    await psram(20000);
+    await low.begin(LOW, 0, { countdown_ms: 2000, put_off_ms: 3000 });
+    await low.expectStays('no memory for the page: the watch stays on', LONGER_THAN_ALL_MS, ({ shown, shutdowns }) => !shown && shutdowns === 0);
+    await psram(4000000);
+    await low.expectWarning('with memory again, without a new start');
+    await low.expect('...and the watch switches off', ({ shutdowns }) => shutdowns === 1);
   });
 }
 
@@ -332,7 +379,8 @@ async function anAlarmGoesFirst() {
   });
 }
 
-const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, whoKeepsItOn, givesPowerOut, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, isLitAgainWhenTheDesktopDarkensIt, itsOwnPicture,
+  noMemoryForThePage, liesOverAMessage, waitsForAFile, waitsForARecording, whoKeepsItOn, givesPowerOut, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;
   console.log(name);

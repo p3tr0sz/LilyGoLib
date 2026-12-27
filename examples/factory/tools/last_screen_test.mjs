@@ -15,6 +15,8 @@ const EVERY_TIMER_HAS_RUN_MS = 3000;                    // the slowest of the sh
 
 const openPower = (watch) => watch.launch('Power');
 const openMenu = (watch) => watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
+// The battery is in an upper slot of the face, and the time in the middle.
+const lowerSlots = (picture) => picture.subarray(Math.floor(picture.length * 0.7));
 const holdAt = (x, y) => (watch) => watch.hold(x, y);
 
 const WAYS = [
@@ -74,6 +76,19 @@ await withFreshWatch(SIM, async (watch) => {
   await watch.swipe(40, 270, 470, 270);
   await sleep(OPENS_MS);
   checks.check('refused: Power can be left', (await watch.openApp()) === '', 'it is still open');
+});
+
+await withFreshWatch(SIM, async (watch) => {
+  const face = lowerSlots(await watch.picture('face before the menu'));
+  await watch.call('POST', '/api/_dev/battery', { mv: 4000, refuse_shutdown: true });
+  await openMenu(watch);
+  await sleep(OPENS_MS);
+  await holdAt(250, 121)(watch);
+  await sleep(EVERY_TIMER_HAS_RUN_MS);
+  checks.check('refused from the power menu: a message says so', (await watch.resources()).message_open, 'none is open');
+  await watch.tap(250, 340);
+  await sleep(OPENS_MS);
+  checks.check('refused from the power menu: then the face is there', looksLike(lowerSlots(await watch.picture('after the menu')), face), 'another screen');
 });
 
 await withFreshWatch(SIM, async (watch) => {

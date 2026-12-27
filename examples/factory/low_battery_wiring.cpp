@@ -6,6 +6,7 @@
 
 #include <LilyGoLog.h>
 
+#include "dark_display_wiring.h"
 #include "ring_wiring.h"
 #include "shell/low_battery_page.h"
 #include "ui_define.h"
@@ -31,6 +32,16 @@ void wake_display()
 #endif
 }
 
+/* The desktop can darken the display while the page is there. */
+void light_when_dark()
+{
+#if FACTORY_WATCH_UI
+    if (dark_display().is_dark()) wake_display();
+#else
+    if (hw_get_disp_backlight() == 0) hw_set_disp_backlight(app_settings.user.brightness_level);
+#endif
+}
+
 /* Never destroyed, like the ring page: LVGL is gone before the statics go. */
 LowBatteryPage &page()
 {
@@ -50,10 +61,11 @@ void switch_off()
     page().close();
     not_now();
     LILYGO_LOG_PRINTF("Low battery: switching off\n");
-    ui_switch_off(img_batter_low);
+    if (!ui_switch_off(img_batter_low)) ui_say_not_switched_off();
 }
 
-/* What nobody can see must not switch the watch off. */
+/* Without memory for the page nothing counts down: once more later. NES on the pager draws over the page, and there the countdown
+ * goes on unseen. */
 void warn(LowBatteryAdvice advice)
 {
     if (!page().open()) return not_now();
@@ -64,6 +76,7 @@ void warn(LowBatteryAdvice advice)
 
 void poll_cb(lv_timer_t *)
 {
+    if (page().is_open()) light_when_dark();        /* also right before the end: after a refusal it must not count as dark */
     const uint32_t now_ms = lv_tick_get();
     if (s_low_battery->wants_reading(now_ms)) s_low_battery->read(read_battery(), now_ms);
     const LowBatteryAdvice advice = s_low_battery->tick(now_ms, meanwhile());
