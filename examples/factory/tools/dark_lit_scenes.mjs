@@ -59,11 +59,11 @@ async function startIsRefused(dark, app) {
 }
 
 async function appsThatStayLit(dark) {
-  for (const app of ['QR Code', 'Music Eyes', 'Display Test']) {
+  for (const app of ['QR Code', 'Music Eyes', 'Display Test', 'Authenticator']) {
     await staysLit(dark, app, dark.backSwipe);
     await startIsRefused(dark, app);
   }
-  await staysLit(dark, 'QR Code', dark.closeFromOutside);   // the other two only end in their own back handler
+  await staysLit(dark, 'QR Code', dark.closeFromOutside);   // the others only end in their own back handler
 }
 
 // Back from a page that stays lit, and out of the app from there.
