@@ -48,24 +48,24 @@ export class DarkWatch {
     await sleep(PAGE_OPENS_MS);
   }
 
-  async #becomes(dark) {
+  async #becomes(what) {
     for (const end = Date.now() + CHANGES_WITHIN_MS; Date.now() < end; await sleep(LOOK_EVERY_MS)) {
-      if ((await this.display()).dark === dark) return true;
+      if (what(await this.display())) return true;
     }
     return false;
   }
 
   async expectDark(when) {
-    const isDark = await this.#becomes(true);
+    const isDark = await this.#becomes(({ dark }) => dark);
     const { backlight } = await this.display();
     this.check(`${when}: dark`, isDark && backlight === 0, `dark ${isDark}, backlight ${backlight}`);
   }
 
   // Without waiting longer than a person would: the shell looks every 200 ms.
   async expectLit(when, level = SAVED_LEVEL) {
-    const isLit = await this.#becomes(false);
+    const isLit = await this.#becomes(({ dark, backlight }) => !dark && backlight > 0);     // a watch that sleeps is neither
     const { backlight } = await this.display();
-    this.check(`${when}: lit`, isLit && backlight === level, `lit ${isLit}, backlight ${backlight}, not ${level}`);
+    this.check(`${when}: lit`, isLit && backlight === level, `backlight ${backlight}, not ${level}`);
   }
 
   // For what has to be seen or was asked for elsewhere: the fade takes more than a second on the watch.
