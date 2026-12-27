@@ -130,4 +130,19 @@ TEST(end_of_the_hold_may_destroy_the_message)
         EXPECT_TRUE(focused_by_keys() == app.button);
     }
 }
+
+/* The button that is held goes with its message. */
+TEST(message_may_be_replaced_while_a_key_holds_its_button)
+{
+    AppBelow app;
+    Question question;
+    question.tell();
+    app.screen.press(app.screen.encoder);
+    EXPECT_TRUE(lv_obj_has_state(focused_by_keys(), LV_STATE_PRESSED));
+    question.ask();
+    app.screen.lift(app.screen.encoder);
+    EXPECT_EQ(question.heard, "");
+    app.press_enter();
+    EXPECT_EQ(question.heard, " 2");
+}
 #endif /* LVGL_HOST_TEST */

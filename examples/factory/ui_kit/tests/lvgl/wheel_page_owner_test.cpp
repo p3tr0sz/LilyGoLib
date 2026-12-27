@@ -44,4 +44,19 @@ TEST(owner_of_a_wheel_page_may_go_while_the_page_slides_away)
     app.screen.run(1000);
     EXPECT_EQ(app.pages_over(), 0u);
 }
+
+/* The page has slid away and LVGL deletes it, first its bar and then the wheels. */
+TEST(owner_of_a_wheel_page_may_go_while_lvgl_deletes_the_page)
+{
+    AppPage app;
+    auto page = std::make_unique<WheelPage>([] {});
+    open_hours(*page, app);
+    lv_obj_add_event_cb(s_back_button, [](lv_event_t *event) {
+        static_cast<std::unique_ptr<WheelPage> *>(lv_event_get_user_data(event))->reset();
+    }, LV_EVENT_DELETE, &page);
+    go_back();
+    app.screen.run(1000);
+    EXPECT_TRUE(page == nullptr);
+    EXPECT_EQ(app.pages_over(), 0u);
+}
 #endif /* LVGL_HOST_TEST */
