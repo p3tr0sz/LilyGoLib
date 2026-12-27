@@ -68,6 +68,19 @@ bool ui_is_app_closing(lv_obj_t *page)
     return page != nullptr;
 }
 
+lv_event_code_t ui_app_closing_event()
+{
+    static const lv_event_code_t code = static_cast<lv_event_code_t>(lv_event_register_id());
+    return code;
+}
+
+lv_obj_t *ui_app_page_of(lv_obj_t *object)
+{
+    lv_obj_t *lowest = lv_obj_get_screen(object);
+    for (lv_obj_t *page = ui_page_of(object); page; page = page_below(page)) lowest = page;
+    return lowest;
+}
+
 bool ui_is_page_covered(lv_obj_t *page)
 {
     for (uint32_t i = 0; i < lv_obj_get_child_count(page); i++) {

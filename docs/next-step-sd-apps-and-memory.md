@@ -295,7 +295,7 @@ describes the part.
 
 | Missing | Until then |
 |---|---|
-| The rest of the new parts of `ui_kit/` (4): message box, wheels, the level page, an info row that can be tapped, the hint of a hold as a toast | An app that needs one of them is not rewritten before it exists |
+| The rest of the new parts of `ui_kit/` (4): message box, wheels, an info row that can be tapped, the hint of a hold as a toast | An app that needs one of them is not rewritten before it exists |
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |

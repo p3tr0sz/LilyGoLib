@@ -26,6 +26,7 @@ public:
     void play(Haptic kind) override { s_told.alerts += kind == Haptic::Alert; }
     void play_tap_effect_although_off() override {}
     uint8_t tap_effect() const override { return DEFAULT_TAP_EFFECT; }
+    void try_tap_effect(uint8_t) override {}
     bool choose_tap_effect(uint8_t) override { return true; }
     bool is_on() const override { return true; }
     bool switch_on() override { return true; }
