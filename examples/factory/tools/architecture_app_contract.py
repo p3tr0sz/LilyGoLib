@@ -1,7 +1,7 @@
 """What check_architecture.py asks of an app beyond its includes: the contract in docs/next-step-sd-apps-and-memory.md.
 
 An app is one object that is made when it opens and gone when it closes. So it keeps nothing in a static variable, has its
-time, its tasks and its timers from the parts made for that, and a test closes it.
+time and its timers from the parts made for that, and a test closes it. Its tasks: architecture_code_rules.py.
 
 Limits: these are patterns, not a compiler. An object's own method with the name of a clock counts as that clock where it
 is called with arguments and without its object: `time(3)`.
@@ -16,12 +16,11 @@ NAMESPACE = re.compile(r"\bnamespace\b\s*([\w:]*)\s*\{")
 # What may be outside the namespace of an app: what it only declares of others, and what it hands to the web server.
 OF_OTHERS = re.compile(r"^\s*#(?:.*\\\n)*.*$|\b(?:using|static_assert|extern|struct|class)\b[^{};]*;|"
                        r"\bLV_\w+_DECLARE\s*\([^)]*\)|\bconst\s+web_tool_t\s+\w+\s*=\s*\{[^{}]*\}|;", re.M)
-OWN_TASK = re.compile(r"\bstd::(?:thread|async|jthread)\b(?!\s*::)|\b(?:xTaskCreate\w*|pthread_create)\s*\(")
 OWN_TIMER = re.compile(r"\blv_timer_create\w*\s*\(")
 RESOURCE_LIST = re.compile(r"\bextern\b[^;({]*\bapp_resource_t\b")
 A_CLOCK = re.compile(r"\w+_clock::now\b|\bmilliseconds_since_start\b|"
-                     r"(?<![\w.>:])(?:std::|::)?(?:time\s*\(\s*[^\s)]|"       # the C function always has an argument
-                     r"(?:millis|micros|clock|lv_tick_get|xTaskGetTickCount|esp_timer_get_time|gettimeofday|clock_gettime)\s*\()")
+                     r"(?<![\w.>:])(?:std::|::)?(?:time\s*\(\s*[^\s,)][^,)]*\)|clock\s*\(\s*\)|"        # the C functions have one argument and none
+                     r"(?:millis|micros|lv_tick_get|xTaskGetTickCount|esp_timer_get_time|gettimeofday|clock_gettime)\s*\()")
 HANDED_IN = re.compile(r"\bClock\s+clock\b")        # clock() is that one then
 A_TYPE_BEFORE = re.compile(r"(?<!\w)(?!(?:return|else|do|case|and|or|not)\s)\w+\s+$")       # so a method is declared
 # condition_variable::wait_for(lock, ...): with two arguments, unlike that of a future or of a StopSign.
@@ -46,8 +45,6 @@ def check_app_file(name, code):
     """`name`: a file of an app, outside its tests."""
     for variable in changeable_statics(code):
         yield f"changeable-static {name} {variable}: it outlives the app, make it a member of an object of the app"
-    if OWN_TASK.search(code):
-        yield f"own-task {name} use BackgroundTask of services/background_task/"
     if OWN_TIMER.search(code):
         yield f"own-timer {name} use the timer of ui_kit/, which stops when its owner goes"
     if RESOURCE_LIST.search(code):

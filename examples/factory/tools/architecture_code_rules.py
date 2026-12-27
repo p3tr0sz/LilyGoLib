@@ -1,0 +1,88 @@
+"""What check_architecture.py asks of the code of every layer, not only of an app: no way around the include rules, no
+task of its own, no clock in logic, and tests that check something.
+
+Limits: these are patterns, not a compiler. A function that is declared by hand is seen where the compiler can take it for
+nothing else: at file level, or anywhere with `extern`. One that is declared by hand in a header is not seen.
+"""
+import re
+from pathlib import Path
+
+from architecture_app_contract import reads_a_clock
+from architecture_layers import layer_of
+from architecture_statics import file_level
+from cpp_text import A_TEST, with_empty_strings, without_disabled_lines, without_templates
+
+OWN_TASK = re.compile(r"\bstd::(?:thread|async|jthread)\b(?!\s*::)|\b(?:xTaskCreate\w*|pthread_create)\s*\(")
+TASKS_ARE_MADE_IN = "services/background_task/"
+NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
+
+DIRECTIVE = re.compile(r"^[ \t]*#(?:.*\\\n)*.*$", re.M)
+ATTRIBUTE = re.compile(r"\[\[.*?\]\]|__attribute__\s*\(\(.*?\)\)", re.S)
+EXTERN_C_BLOCK = re.compile(r'\bextern\s*""\s*\{')
+NO_PROTOTYPE = re.compile(r"\b(?:using|typedef|return|static|template|friend|operator|constexpr|constinit)\b")
+# [1] what is before the name, [2] the name, [3] the parameters, which may hold a pointer to a function
+FUNCTION = re.compile(r'\s*((?:extern\b\s*(?:"")?)?[\w:\s*&]*[\s*&:])(\w+)\s*\(((?:[^()]|\([^()]*\))*)\)\s*(?:noexcept\s*)?(?:->.*)?', re.S)
+EXTERN_FUNCTION = re.compile(r'\bextern\b\s*(?:"")?[\w:\s*&]*[\s*&](\w+)\s*\([^;{}]*\)\s*(?:noexcept\s*)?;')
+BUILT_IN_TYPE = r"(?:void|bool|char|short|int|long|float|double|unsigned|size_t|u?int\d+_t)"
+# `int`, `lv_obj_t *`, `Thing thing`, `const Thing &thing`. With a space on both sides, `a * b` is a multiplication.
+PARAMETER = re.compile(rf"\s*(?:\b{BUILT_IN_TYPE}\b.*|(?:\w+\s+)*[\w:]+(?:\s+[*&]+|[*&]+\s*|\s+)(?:const\s+)?\w*\s*|.*\(\s*\*.*)", re.S)
+A_CALCULATION = re.compile(r"\s[*&]+\s")
+
+INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
+SAYS_THAT_IT_CHECKS = re.compile(r"expect|assert|check|verif|fail|closes_properly", re.I)
+
+
+def is_test(name):
+    return bool({"tests", "tools"}.intersection(Path(name).parts))
+
+
+def declares_a_function(before, parameters):
+    """Whether `before name(parameters);` can only be a function, and not an object made with arguments."""
+    if re.search(r"\b(?:extern|void)\b", before) or not parameters.strip():
+        return True
+    return any(PARAMETER.fullmatch(one) and not A_CALCULATION.search(one)
+               for one in (parameter.split("=")[0] for parameter in parameters.split(",")))
+
+
+def functions_of_other_files(text):
+    """The functions a .cpp declares and does not define."""
+    code = DIRECTIVE.sub("", ATTRIBUTE.sub("", without_templates(with_empty_strings(text))))
+    declared, defined = set(EXTERN_FUNCTION.findall(code)), set()
+    for statement in file_level(EXTERN_C_BLOCK.sub("namespace {", code)):
+        head, brace, _ = statement.partition("{")
+        function = FUNCTION.match(head) if brace else FUNCTION.fullmatch(head)
+        if function and brace:
+            defined.add(function[2])
+        elif function and function[1].strip() and not NO_PROTOTYPE.search(head) and declares_a_function(function[1], function[3]):
+            declared.add(function[2])
+    return sorted(name for name in declared - defined if not name.startswith("__"))     # __real_x() is the linker's
+
+
+def check_declared_functions(name, text):
+    if name.endswith(".cpp") and not is_test(name):
+        for function in functions_of_other_files(text):
+            yield (f"declared-by-hand {name} {function}(): include the header that declares it; what this folder may not "
+                   "include is handed to it by whoever makes it")
+
+
+def check_tasks(name, code):
+    if not is_test(name) and not name.startswith(TASKS_ARE_MADE_IN) and OWN_TASK.search(code):
+        yield f"own-task {name}: use BackgroundTask of {TASKS_ARE_MADE_IN}"
+
+
+def check_clock(name, code):
+    """An app's own logic is asked by architecture_app_contract.py."""
+    layer = layer_of(name).kind
+    is_logic = layer == "services" and not NEEDS_THE_WATCH.intersection(Path(name).parts)
+    if (is_logic or layer == "core" and not name.startswith("core/time/")) and reads_a_clock(code):
+        yield f"reads-a-clock {name}: let it be handed a Clock of core/time/clock.h"
+
+
+def check_test_file(name, code):
+    if not A_TEST.search(code):
+        return
+    code = without_disabled_lines(code)
+    beside_the_names = A_TEST.sub("", INCLUDE_LINE.sub("", code))
+    if A_TEST.search(code) and not SAYS_THAT_IT_CHECKS.search(beside_the_names):
+        yield (f"checks-nothing {name}: a TEST() needs an EXPECT_…() of tools/host_test.h; a function that checks for it "
+               "says so in its name, as expect_text() does")

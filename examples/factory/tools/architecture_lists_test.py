@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Tests of architecture_known.py and architecture_root.py with whole runs of check_architecture.py, in a small repository:
+what old code may keep, how that gets less, and what the old root folder takes."""
+import contextlib
+import io
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import check_architecture as checker
+
+EXCEPTIONS = "tools/architecture_exceptions.txt"
+ROOT_FILES = "tools/architecture_root_files.txt"
+LONG = 500
+TASK = "own-task ui_nes.cpp"
+
+
+class WholeRun(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        for name, value in {"ROOT": self.root, "EXCEPTIONS": self.root / EXCEPTIONS, "ROOT_FILES": self.root / ROOT_FILES}.items():
+            patch = mock.patch.object(checker, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.write("ui_main.cpp", "\n" * LONG)
+        self.write("ui_nes.cpp", "void start() { std::thread(play).detach(); }\n")
+        self.write(ROOT_FILES, "# why\nui_main.cpp\nui_nes.cpp\n")
+        self.write(EXCEPTIONS, f"# sizes\nfile-too-long ui_main.cpp {LONG}\n\n# tasks\n{TASK}\n")
+        self.git("init", "-q", "-b", "trunk")
+        self.commit()
+
+    def write(self, name, text):
+        (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / name).write_text(text)
+
+    def git(self, *words):
+        subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", *words], cwd=self.root, check=True, capture_output=True)
+
+    def commit(self):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "a")
+
+    def check(self, *options):
+        """(whether it passed, what it said)"""
+        said = io.StringIO()
+        with mock.patch("sys.argv", ["check_architecture.py", *options]), contextlib.redirect_stdout(said):
+            failed = checker.main()
+        return not failed, said.getvalue()
+
+    def refused(self, *options):
+        passed, said = self.check(*options)
+        self.assertFalse(passed, said)
+        return said
+
+    def passes(self, *options):
+        passed, said = self.check(*options)
+        self.assertTrue(passed, said)
+        return said
+
+
+class LongFiles(WholeRun):
+    def test_one_stays_as_long_as_it_was(self):
+        self.assertNotIn("lines less", self.passes())
+
+    def test_one_that_grows_is_refused(self):
+        self.write("ui_main.cpp", "\n" * (LONG + 1))
+        self.assertIn(f"file-too-long ui_main.cpp: {LONG + 1} lines, may have {LONG}", self.refused())
+
+    def test_one_that_gets_shorter_passes_and_is_told(self):
+        for lines in (LONG - 30, 10):
+            self.write("ui_main.cpp", "\n" * lines)
+            self.assertIn(f"1 long files have {LONG - lines} lines less", self.passes())
+
+    def test_a_new_long_file_is_refused(self):
+        self.write("web/js/files.js", "\n" * 401)
+        self.assertIn("file-too-long web/js/files.js: 401 lines, may have 400", self.refused())
+        self.write("web/js/files.js", "\n" * 400)
+        self.passes()
+
+    def test_the_line_of_one_that_moved_away_is_dead(self):
+        (self.root / "ui_main.cpp").unlink()
+        said = self.refused()
+        self.assertIn(f"  file-too-long ui_main.cpp {LONG}\n", said)
+        self.assertIn(f"remove from {Path(ROOT_FILES).name}:\n  ui_main.cpp\n", said)
+
+    def test_a_line_without_a_size_is_not_understood(self):
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp over 400 lines\n{TASK}\n")
+        self.assertIn("may have 400", self.refused())
+
+
+class WritingExceptions(WholeRun):
+    def written(self):
+        self.check("--write-exceptions")
+        return (self.root / EXCEPTIONS).read_text()
+
+    def test_a_size_only_comes_down(self):
+        self.write("ui_main.cpp", "\n" * (LONG + 1))
+        self.assertIn(f"file-too-long ui_main.cpp {LONG}\n", self.written())
+        self.refused("--write-exceptions")
+        self.write("ui_main.cpp", "\n" * (LONG - 30))
+        self.assertIn(f"file-too-long ui_main.cpp {LONG - 30}\n", self.written())
+
+    def test_what_is_not_needed_goes_and_the_reasons_stay(self):
+        self.write("ui_main.cpp", "\n" * 400)
+        self.write("ui_nes.cpp", "")
+        self.assertEqual(self.written(), "# sizes\n\n# tasks\n")
+
+    def test_nothing_is_added(self):
+        self.write("ui_main.cpp", "\n" * LONG + "std::thread a(b);")
+        before = (self.root / EXCEPTIONS).read_text()
+        self.assertEqual(self.written(), before)
+        self.assertIn("own-task ui_main.cpp", self.refused())
+
+
+class Against(WholeRun):
+    def test_the_same_passes(self):
+        self.passes("--against", "trunk")
+
+    def test_a_branch_that_does_not_exist_fails(self):
+        for ref in ("trunc", "", "--all"):
+            with self.assertRaises(SystemExit) as end:
+                self.check(f"--against={ref}")
+            self.assertIn("no branch or commit", str(end.exception.code), ref)
+
+    def test_a_commit_without_the_list_fails(self):
+        self.git("rm", "-q", "--cached", EXCEPTIONS)
+        self.git("commit", "-q", "-m", "b")
+        with self.assertRaises(SystemExit) as end:
+            self.check("--against", "trunk")
+        self.assertIn("to compare with", str(end.exception.code))
+
+    def test_a_new_or_larger_entry_is_refused(self):
+        self.write("ui_main.cpp", "\n" * (LONG + 5) + "std::thread a(b);")
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG + 5}\n{TASK}\nown-task ui_main.cpp\n")
+        self.passes()
+        said = self.refused("--against", "trunk")
+        self.assertIn(f"file-too-long ui_main.cpp {LONG + 5}: was {LONG}", said)
+        self.assertIn("  own-task ui_main.cpp\n", said)
+
+    def test_a_smaller_one_passes(self):
+        self.write("ui_main.cpp", "\n" * (LONG - 5))
+        self.write(EXCEPTIONS, f"file-too-long ui_main.cpp {LONG - 5}\n{TASK}\n")
+        self.passes("--against", "trunk")
+
+    def test_a_root_file_is_added_with_a_reason(self):
+        self.write("ring_wiring.cpp", "")
+        self.write(ROOT_FILES, "ring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("say behind the name why it has to be there:\n  ring_wiring.cpp\n", self.refused("--against", "trunk"))
+        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.passes("--against", "trunk")
+
+
+class OldRootFolder(WholeRun):
+    LONG_FUNCTION = "void f()\n{\n" + "    a();\n" * 80 + "}\n"
+
+    def rules(self, name):
+        """The rules that the file at `name` breaks."""
+        return sorted(line.split()[0] for line in self.check()[1].splitlines() if f" {name}" in line and line.startswith("  "))
+
+    def test_a_new_file_follows_the_rules_of_new_code(self):
+        self.write("ui_utils.cpp", self.LONG_FUNCTION + "static int s_count;\n")
+        self.assertEqual(self.rules("ui_utils.cpp"), ["changeable-static", "function-too-long", "new-root-file", "vague-name"])
+        self.assertIn("apps/<id>/ui/", self.refused())
+
+    def test_a_header_and_a_file_in_a_new_folder_are_new_too(self):
+        for name in ("ui_new.h", "drivers/lamp.cpp"):
+            self.write(name, "")
+            self.assertEqual(self.rules(name), ["new-root-file"])
+
+    def test_one_with_a_reason_may_be_there_with_static_objects(self):
+        self.write("ring_wiring.cpp", "static Ring s_ring;\n")
+        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.passes()
+        self.write("ring_wiring.cpp", self.LONG_FUNCTION)
+        self.assertEqual(self.rules("ring_wiring.cpp"), ["function-too-long"])
+
+    def test_one_from_before_is_left_as_it_is(self):
+        self.write("ui_nes.cpp", self.LONG_FUNCTION + "static int s_count; std::thread a(b);\n")
+        self.passes()
+
+    def test_tools_and_new_folders_are_not_in_the_list(self):
+        self.write("tools/clock_host_test.cpp", self.LONG_FUNCTION)
+        self.write("ui_kit/card.cpp", "")
+        self.passes()
+
+
+if __name__ == "__main__":
+    unittest.main()

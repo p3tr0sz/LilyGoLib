@@ -20,12 +20,6 @@ class PartsMadeForIt(unittest.TestCase):
         self.assertEqual([finding.split()[:3] for finding in contract.check_app_file("apps/qr/ui/a.cpp", "static int count;")],
                          [["changeable-static", "apps/qr/ui/a.cpp", "count:"]])
 
-    def test_a_task_of_its_own(self):
-        for code in ("std::thread worker(work);", "xTaskCreate(a, b);", "xTaskCreatePinnedToCore(a, b);", "std::async(work);"):
-            self.assertIn("own-task", app_file("void f() { " + code + " }"), code)
-        for good in ("std::this_thread::yield();", "task_.start(work);", "std::thread::id caller;"):
-            self.assertEqual(app_file("void f() { " + good + " }"), [], good)
-
     def test_a_timer_of_its_own(self):
         self.assertEqual(app_file("void f() { timer_ = lv_timer_create(cb, 50, this); }"), ["own-timer"])
         self.assertEqual(app_file("void f() { lv_timer_delete(timer); }"), [])
@@ -38,12 +32,13 @@ class PartsMadeForIt(unittest.TestCase):
 
     def test_logic_reads_no_clock(self):
         clocks = ("time(nullptr)", "std::time(0)", "millis()", "lv_tick_get()", "std::chrono::steady_clock::now()", "esp_timer_get_time()",
-                  "milliseconds_since_start()", "clock()", "std::clock()", "xTaskGetTickCount()", "a > time(&now)", "else_ ? 0 : ::time(nullptr)")
+                  "milliseconds_since_start()", "clock()", "std::clock()", "xTaskGetTickCount()", "a > time(&now)", "else_ ? 0 : ::time(nullptr)",
+                  "time(static_cast<time_t *>(nullptr))")
         for clock in clocks:
             for folder in ("domain", "application"):
                 self.assertEqual(app_file(f"int f() {{ return {clock}; }}", f"apps/qr/{folder}/a.cpp"), ["reads-a-clock"], clock)
             self.assertEqual(app_file(f"int f() {{ return {clock}; }}"), [], clock)
-        for good in ("now_()", "plan.time(3)", "run_time(3)", "plan->time()", "wait_time()"):
+        for good in ("now_()", "plan.time(3)", "run_time(3)", "plan->time()", "wait_time()", "time(rtc, clock)", "clock(milliseconds)"):
             self.assertEqual(app_file(f"int f() {{ return {good}; }}", "apps/qr/domain/a.cpp"), [], good)
 
     def test_the_clock_that_is_handed_in_may_be_named_clock(self):

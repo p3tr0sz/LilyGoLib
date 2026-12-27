@@ -1,0 +1,79 @@
+"""What check_architecture.py lets old code keep: the entries of architecture_exceptions.txt.
+
+An entry is a finding up to its first ": ", so that the advice behind it can change. That of a file that is too long is
+"file-too-long <file> <lines>": the most it may have. How the sizes come down is told at the top of that file.
+"""
+import re
+import subprocess
+from pathlib import Path
+
+MAX_FILE_LINES = 400
+SIZE = re.compile(r"file-too-long (\S+) (\d+)$")
+
+
+def entry_of(finding):
+    return finding.split(": ")[0]
+
+
+class Known:
+    def __init__(self, text):
+        lines = [line for line in text.splitlines() if line and not line.startswith("#")]
+        self.sizes = {}
+        for size in filter(None, map(SIZE.match, lines)):
+            self.sizes[size[1]] = min(int(size[2]), self.sizes.get(size[1], int(size[2])))
+        self.entries = {line for line in lines if not SIZE.match(line)}       # all but the sizes
+
+    def __len__(self):
+        return len(self.entries) + len(self.sizes)
+
+    def limit(self, name):
+        return self.sizes.get(name, MAX_FILE_LINES)
+
+    def not_allowed(self, found):
+        return {finding for finding in found if entry_of(finding) not in self.entries}
+
+    def dead(self, root, found):
+        """The entries of findings that are gone and of long files that are gone. One that only got shorter is none."""
+        gone = {f"file-too-long {name} {lines}" for name, lines in self.sizes.items() if not (Path(root) / name).is_file()}
+        return self.entries - {entry_of(finding) for finding in found} | gone
+
+    def added_since(self, before):
+        """What `before`, the same list of another commit, did not have: entries, and lines for a long file."""
+        raised = {f"file-too-long {name} {lines}: was {before.sizes.get(name, 'not in the list')}"
+                  for name, lines in self.sizes.items() if lines > before.sizes.get(name, 0)}
+        return self.entries - before.entries | raised
+
+
+def lines_of(path):
+    return path.read_text(encoding="utf-8", errors="replace").count("\n") if path.is_file() else 0
+
+
+def shorter_files(root, known):
+    """{file: lines} of the long files that have fewer lines now than their entry says."""
+    lines = {name: lines_of(Path(root) / name) for name in known.sizes}
+    return {name: count for name, count in lines.items() if count < known.sizes[name]}
+
+
+def brought_down(text, root, found):
+    """The text of the list without the entries that are not needed any more and with the smaller sizes. It gets no new
+    entry and no larger size: that is a decision, so it is made by hand. Comments and order stay."""
+    known = Known(text)
+    dead, shorter = known.dead(root, found), shorter_files(root, known)
+    kept = []
+    for line in text.splitlines():
+        size = SIZE.match(line)
+        if size and size[1] in shorter:
+            line = f"file-too-long {size[1]} {shorter[size[1]]}" if shorter[size[1]] > MAX_FILE_LINES else None
+        if line is not None and line not in dead:
+            kept.append(line)
+    return "\n".join(kept) + "\n"
+
+
+def text_at(ref, path):
+    """The file at `path` as it is in the commit `ref`, or None when that commit does not have it. A ref that does not
+    exist ends the program: nothing would be compared."""
+    git = lambda *words: subprocess.run(["git", *words], cwd=path.parent, capture_output=True, text=True)
+    if git("rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}").returncode:
+        raise SystemExit(f"architecture: FAILED, there is no branch or commit {ref!r} to compare with")
+    shown = git("show", f"{ref}:./{path.name}")
+    return shown.stdout if shown.returncode == 0 else None

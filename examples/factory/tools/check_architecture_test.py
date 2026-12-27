@@ -6,6 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 import check_architecture as checker
+from architecture_known import Known
+from architecture_layers import NOT_PUBLIC_YET
 
 FILES = {
     "core/app/app_description.h": "",
@@ -45,7 +47,7 @@ class ArchitectureRules(unittest.TestCase):
     def refused(self, name, *headers):
         """The headers a file at `name` may not include."""
         text = "".join(f"#include {header}\n" for header in headers)
-        return [finding.split()[2] for finding in checker.check_includes(name, text)]
+        return [finding.split(": ")[0].split()[2] for finding in checker.check_includes(name, text)]
 
     def test_domain_is_plain_cpp(self):
         self.assertEqual(self.refused("apps/qr/domain/code.cpp", '"code.h"', "<string>"), [])
@@ -151,6 +153,29 @@ class ArchitectureRules(unittest.TestCase):
         for name in ("services/radio/radio.cpp", "services/radio/esp/driver.cpp", "services/scan/tests/scan_test.cpp"):
             self.assertEqual(self.refused(name, *headers), [], name)
 
+    def test_the_old_folder_has_only_the_doors_of_an_app(self):
+        inside = ('"apps/qr/ui/screen.h"', '"apps/qr/domain/code.h"', '"apps/scan/application/scanner.h"', '"apps/qr/qr_app.h"')
+        for header in ("apps/app_list.h", "apps/qr/qr_app.h"):
+            (checker.ROOT / header).write_text("")
+        self.assertEqual(self.refused("web_tools.cpp", '"apps/app_list.h"', '"apps/qr/web/routes.h"', *inside),
+                         [header.strip('"') for header in inside])
+
+    def test_the_old_folder_has_the_public_headers_of_services_and_four_more(self):
+        for header in NOT_PUBLIC_YET:
+            (checker.ROOT / header).parent.mkdir(parents=True, exist_ok=True)
+            (checker.ROOT / header).write_text("")
+            self.assertEqual(self.refused("web_core.cpp", f'"{header}"'), [])
+            self.assertTrue((Path(checker.__file__).parent.parent / header).is_file(), f"{header} is gone, so it is no exception")
+        self.assertEqual(self.refused("web_core.cpp", '"services/radio/radio.h"', '"services/radio/esp/driver.h"', '"core/time/clock.h"',
+                                      '"shell/app_host.h"', '"ui_kit/card.h"', '"hal_interface.h"', "<lvgl.h>"),
+                         ["services/radio/esp/driver.h"])
+        self.assertEqual(self.refused("tools/radio_host/radio_host_test.cpp", '"services/radio/esp/driver.h"'), [])
+
+    def test_a_refused_include_says_where_the_door_is(self):
+        said = lambda header: next(checker.check_includes("web_core.cpp", f'#include "{header}"\n'))
+        self.assertIn("services/radio/radio.h", said("services/radio/esp/driver.h"))
+        self.assertIn("web/ headers", said("apps/qr/ui/screen.h"))
+
     def test_our_headers_are_ours_in_angle_brackets_too(self):
         self.assertEqual(self.refused("apps/qr/application/a.cpp", "<core/time/clock.h>", "<services/radio/radio.h>"), [])
         self.assertEqual(self.refused("apps/qr/application/a.cpp", "<hal_interface.h>", "<services/radio/esp/driver.h>"),
@@ -235,7 +260,7 @@ class ArchitectureRules(unittest.TestCase):
     def test_old_files_are_not_excused_from_that(self):
         files = [("ui_gnss.cpp", "/* lv_obj_is_valid() */ bool gone = !lv_obj_is_valid(row);\n"), ("ui_radio.cpp", "// lv_obj_is_valid()\n")]
         with mock.patch.object(checker, "source_files", return_value=files):
-            self.assertEqual([finding.split()[1] for finding in checker.findings()], ["ui_gnss.cpp"])
+            self.assertEqual([finding.split()[1] for finding in checker.findings(Known(""), dict.fromkeys(["ui_gnss.cpp", "ui_radio.cpp"], ""))], ["ui_gnss.cpp"])
 
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)

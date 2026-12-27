@@ -1,7 +1,7 @@
 """Which layer a firmware file is in and what that layer may include.
 
-The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new
-folders are "legacy": they may include anything of ours, but a hardware library is a finding.
+The table of docs/next-step-sd-apps-and-memory.md ("Boundaries") as code. Files outside the new folders are "legacy":
+of ours they may include all but the inside of an app or a service, and a hardware library is a finding.
 Wider than the table in one place: infrastructure/ may include hw_radio_log.h too, as all of OLD_HARDWARE_LAYER.
 """
 from collections import namedtuple
@@ -27,6 +27,10 @@ OPERATING_SYSTEM_FOLDERS = ("sys/", "netinet/", "arpa/")
 OLD_HARDWARE_LAYER = {"hal_interface.h", "hw_config.h", "hw_radio_log.h"}
 WEB_SERVER_HEADERS = {"web_tools.h", "web_server.h"}
 LOG_MACROS = "LilyGoLog.h"
+# Inner headers of services that the old code may include, because what they declare is in no public header yet
+# ("Not built yet" in the plan).
+NOT_PUBLIC_YET = {"services/bluetooth/bluetooth_resource.h", "services/board/board_lock.h", "services/nfc/nfc_resource.h",
+                  "services/wifi/wifi_resource.h"}
 
 
 def layer_of(name):
@@ -42,7 +46,7 @@ def layer_of(name):
         return Layer(kind if kind in ALLOWED else "unknown", parts[1])
     if parts[0] == "apps":
         return Layer("app_list", None)
-    return Layer("legacy", None)
+    return Layer("tools" if parts[0] == "tools" else "legacy", None)
 
 
 def including_layer(root, name):
@@ -84,6 +88,25 @@ def is_service_interface(path):
     """services/<context>/<context>.h, the only header of a service others may include."""
     parts = PurePosixPath(path).parts
     return len(parts) == 3 and parts[0] == "services" and parts[2] == f"{parts[1]}.h"
+
+
+def allowed_in_old_code(layer, include):
+    if include.kind != "project":
+        return include.kind in {"standard", "system", "lvgl", "old_hardware", "log"}
+    folder, *inside = PurePosixPath(include.path).parts
+    if folder == "apps":
+        return inside == ["app_list.h"] or inside[1:2] == ["web"]
+    return folder != "services" or is_service_interface(include.path) or include.path in NOT_PUBLIC_YET
+
+
+def what_instead(include):
+    """What to do about an include that is not allowed, as far as that is the same for everybody."""
+    folder, *inside = PurePosixPath(include.path or ".").parts or ("",)
+    if folder == "services" and len(inside) > 1 and not is_service_interface(include.path):
+        return f": others include only services/{inside[0]}/{inside[0]}.h, so what is missing is added there"
+    if folder == "apps" and len(inside) > 1:
+        return ": the inside of an app is its own; the old code may include its web/ headers and apps/app_list.h"
+    return ""
 
 
 def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
@@ -129,5 +152,6 @@ ALLOWED = {
     "app_tests/lvgl": rule({"standard", "system"}, folders=("core/", "tools/", "ui_kit/"),
                            own=("domain/", "application/", "ui/", "tests/"), service_interfaces=True),
     "unknown": lambda layer, include: False,       # an app folder the plan does not name
-    "legacy": rule({"standard", "system", "lvgl", "old_hardware", "log"}, folders=("",)),
+    "legacy": allowed_in_old_code,
+    "tools": rule({"standard", "system", "lvgl", "old_hardware", "log"}, folders=("",)),
 }
