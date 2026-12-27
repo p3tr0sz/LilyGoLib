@@ -98,6 +98,16 @@ export class DarkWatch {
   async expectMessage(when, seconds) {
     let isOpen = false;
     for (const end = Date.now() + seconds * 1000; !isOpen && Date.now() < end; await sleep(LOOK_EVERY_MS)) {
+  // Nobody has touched the watch: what kept it lit has gone by itself, and there is the whole timeout to read what it says
+  // now. How long it was lit is counted from when the shell could have put it out.
+  async expectWholeTimeout(when, seconds) {
+    await this.#becomes(({ may_go_dark: isFree }) => isFree);
+    const start = Date.now();
+    await this.expectDark(when);
+    const litFor = (Date.now() - start) / 1000;
+    this.check(`${when}: after the whole timeout`, litFor > seconds - 1 && litFor < seconds + 2, `lit for ${litFor} s of ${seconds} s`);
+  }
+
       isOpen = (await this.watch.resources()).message_open;
     }
     this.check(`${when}: a message is open`, isOpen, `none within ${seconds} s`);

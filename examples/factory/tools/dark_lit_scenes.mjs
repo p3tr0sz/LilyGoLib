@@ -128,6 +128,27 @@ async function setUpFromThePhone(dark, watch) {
   await dark.expectDark('the setup did not start');
   await dark.expectApp('the setup did not start', 'WiFi');
 }
+async function timeoutAfterWhatKeptItLit(dark, watch) {
+  const LONG_S = 5, longerThanThat = () => sleep((LONG_S + 1) * 1000);
+  await dark.settings({ screen_timeout_s: LONG_S });
+  await dark.open('WiFi');
+  await dark.tap(...SET_UP_FROM_PHONE);
+  await longerThanThat();
+  await watch.call('POST', '/prov/connect', { ssid: 'Home', pass: 'correct horse' });
+  await dark.expectWholeTimeout('the watch has joined the network', LONG_S);
+  await watch.wake();
+  await dark.backSwipe();
+  await sleep(1000);
+  await dark.backSwipe();
+  await dark.expectApp('WiFi is left', '');
+
+  await dark.open('Settings');
+  await dark.tap(...WEB_DESKTOP_ROW);
+  await longerThanThat();
+  await watch.hearEvents();
+  await dark.expectWholeTimeout('a browser has connected', LONG_S);
+}
+
 
 async function questionOfTheNfcReader(dark, watch) {
   await dark.open('Stopwatch');
@@ -166,5 +187,5 @@ async function alarmInTheDark(onWatchThatHas) {
 }
 
 export const LIT_SCENES = { whatHasToBeSeen, appsThatStayLit, pagesThatStayLit, serverSwitchedOffAndOn,
-  setUpFromThePhone, questionOfTheNfcReader };
+  setUpFromThePhone, timeoutAfterWhatKeptItLit, questionOfTheNfcReader };
 export const LIT_SCENES_WITH_SETTINGS = { alarmInTheDark };

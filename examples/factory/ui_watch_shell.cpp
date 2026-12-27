@@ -456,10 +456,16 @@ void watch_shell_poll(void)
     const DisplaySigns signs = DarkScreen::signs();
     if (dark_display().light_when_wanted(signs)) return;
 
+    const bool is_dark = dark_display().is_dark();
+    if (!display_may_go_dark()) {
+        /* The timeout starts when nothing holds the display lit any more, or what ends by itself would be gone before it
+         * is read. Not in the dark, where activity lights the display. */
+        if (!is_dark) lv_display_trigger_activity(NULL);
+        return;
+    }
     /* Display timeout setting: 0 keeps the screen on. */
     uint32_t timeout = hw_get_disp_timeout_ms();
-    if (timeout == 0 || !display_may_go_dark() || signs.idle_ms < timeout) return;
-    const bool is_dark = dark_display().is_dark();
+    if (timeout == 0 || signs.idle_ms < timeout) return;
     if (must_stay_awake()) {
         if (!is_dark) dark_display().go_dark(signs, level_before_dark());
         return;

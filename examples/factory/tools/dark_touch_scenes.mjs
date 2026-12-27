@@ -79,6 +79,7 @@ async function switchedOffByTheDesktop(dark, watch) {
   await dark.switchOff();
   await dark.expectDark('switched off over an app that stays lit');
   await watch.tap(250, 200);
+  await dark.expectStaysDark('switched off over an app that stays lit');
   await dark.expectLit('a touch over an app that stays lit');
 }
 

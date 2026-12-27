@@ -1,5 +1,6 @@
 // For dark_app_test.mjs: a watch without a desktop, which sleeps on its face. Each wait is longer than a minute.
-import { DIM_CLOCK_LEVEL, DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
+import { DIM_CLOCK_LEVEL, DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, ONLY_BUTTON, SAVED_LEVEL, START_BUTTON,
+  TIMEOUT_S } from './dark_watch.mjs';
 import { looksLike, sleep } from './fresh_watch.mjs';
 
 const ON_ITS_OWN_AFTER_S = 65;
@@ -52,6 +53,20 @@ async function watchOnItsOwn(onWatchThatHas) {
   });
 }
 
+// What keeps the display lit keeps the watch awake too, and no longer than that.
+async function sleepAfterAMessage(onWatchThatHas) {
+  await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S }, async (dark, watch) => {
+    await watch.wake();
+    await dark.notify('Rain soon');
+    await alone();
+    await dark.expectLit('a message that nobody answers');
+    await dark.tap(...ONLY_BUTTON);
+    await alone();
+    const { dark: isDark, backlight } = await dark.display();
+    dark.check('one timeout after the answer: asleep', !isDark && backlight === 0, `dark ${isDark}, backlight ${backlight}`);
+  });
+}
+
 // A display that the timeout or the desktop has put out stays out: no clock comes up by itself later.
 async function desktopLeavesInTheDark(onWatchThatHas) {
   for (const [name, mode] of [['clock', CLOCK], ['dim clock', DIM_CLOCK]]) {
@@ -90,4 +105,4 @@ async function dimClockAtZero(onWatchThatHas) {
   });
 }
 
-export const ALONE_SCENES = { watchOnItsOwn, desktopLeavesInTheDark, levelWhileAsleep, dimClockAtZero };
+export const ALONE_SCENES = { watchOnItsOwn, sleepAfterAMessage, desktopLeavesInTheDark, levelWhileAsleep, dimClockAtZero };
