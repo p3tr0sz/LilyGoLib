@@ -666,7 +666,7 @@ web_hw_sim_radio_t web_hw_sim_radio(void);                                  /* /
 void web_hw_sim_send_ms(int ms);                                            /* a packet is on air for so long */
 void web_hw_sim_player_stop_ms(int ms);                                     /* music plays on for so long */
 void web_hw_sim_link_peer(const char *name);                                /* /api/_dev/link {peer} */
-void web_hw_sim_link_rx(const char *name, uint32_t size);                   /* /api/_dev/link {rx} */
+void web_hw_sim_link_rx(const char *name, uint32_t size, bool is_slow);     /* /api/_dev/link {rx}; slow: piece by piece */
 void web_hw_sim_hid_available(bool on);                                     /* /api/_dev/hid */
 void web_hw_sim_sniffer_inject(int count);                                  /* /api/_dev/sniffer */
 void web_hw_sim_airspace_alert(const char *type, const char *detail);       /* /api/_dev/airspace */

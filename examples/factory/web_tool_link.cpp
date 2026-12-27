@@ -8,6 +8,7 @@
  *            file arrives, `files.changed`.
  */
 #include "web_tools.h"
+#include "services/power/power_while_growing.h"
 
 #if FACTORY_WEB
 
@@ -115,12 +116,15 @@ static void send_route(web_req_t *r)
     }
 }
 
+static PowerWhileGrowing s_power_while_receiving;
+
 static void link_tick(uint32_t now)
 {
-    (void)now;
     web_hw_link_poll();
     web_hw_link_transfer_t t;
     bool active = web_hw_link_transfer(&t);
+    if (active && t.state && !strcmp(t.state, "receiving")) s_power_while_receiving.look(t.done, now);
+    else s_power_while_receiving.done();
 
     /* A received file just finished: let the file views know (once per file). */
     if (active && !t.tx && t.state && !strcmp(t.state, "done")) {
@@ -146,6 +150,7 @@ static void link_tick(uint32_t now)
 
 static void link_stop(void)
 {
+    s_power_while_receiving.done();
     web_hw_link_cancel();
     web_hw_link_set_enabled(false);
 }
@@ -157,7 +162,9 @@ static bool link_handle(web_req_t *r)
         std::string body, name;
         web_read_body(r, body, 512);
         if (web_json_has(body, "rx")) {                     /* the inner {name,size} is the mock's; the sim uses a default */
-            web_ui_call([&] { web_hw_sim_link_rx("incoming.bin", 4096); });
+            bool is_slow = false;
+            web_json_get_bool(body, "slow", &is_slow);
+            web_ui_call([&] { web_hw_sim_link_rx("incoming.bin", 4096, is_slow); });
         } else {
             name = "T-Watch-9F2A";
             web_json_get_str(body, "peer", name);
