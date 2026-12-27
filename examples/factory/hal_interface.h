@@ -1661,7 +1661,8 @@ const char *hw_get_expands_fw_version();
 bool hw_has_otg_function();
 
 /**
- * @brief The dimmest level of a display that is lit: where every brightness slider starts, and what 0 % means.
+ * @brief The dimmest level of a display that is lit: where the brightness sliders of the shade and the desktop start, and
+ *        what 0 % means. The one in Settings starts at a brighter level (ui_sys.cpp).
  *
  * @return On a board with the watch shell never 0, which is a display that is off.
  */

@@ -175,7 +175,7 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **After the display timeout an app is dark, not asleep** (boards with the watch's screens): the backlight is off, and the next touch or
   button lights it and presses nothing. The app hears `screen_off()` when it is dark, and `screen_on()` before it is lit.
 - **What has to be looked at stays lit:** its screen has a `ScreenStaysOn` (`services/display/display.h`) as a member, as QR Code does. It is
-  counted: the display may go dark when the last one is gone. The desktop can switch it off all the same.
+  counted: the timeout starts when the last one is gone. The desktop can switch it off all the same.
 - **With a dark screen an app goes on.** Measuring, recording, scanning and sending continue. What only refreshes a picture stops in `screen_off()`
   and is brought up to date in `screen_on()`. An app without such a timer does not implement `PowerListener`.
 

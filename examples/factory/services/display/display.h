@@ -20,7 +20,8 @@ constexpr uint8_t DIM_CLOCK_LEVEL = 1;
  *
  *     ScreenStaysOn while_the_code_is_scanned_;
  *
- * It is about the timeout only: the display still goes dark when somebody switches it off. UI thread only. */
+ * It is about the timeout only, which starts when the last of them is gone: the display still goes dark when somebody
+ * switches it off. UI thread only. */
 class ScreenStaysOn {
 public:
     ScreenStaysOn();

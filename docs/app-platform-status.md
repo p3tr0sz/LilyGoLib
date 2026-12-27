@@ -508,6 +508,10 @@ With a real card: none yet.
 ## Known problems found on the way
 
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
+- Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
+  is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).
+- Older than `unit/dark-apps`, read only: a fade of the display holds the lock of the board for up to 1.3 s, so the desktop's recorder may miss
+  about a second of sound.
 - After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.

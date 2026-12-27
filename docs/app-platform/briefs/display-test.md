@@ -6,7 +6,8 @@ Paths are relative to `examples/factory`. Read at commit 9d3868c. Nothing was bu
 - `ui_display_test.cpp`, 417 lines: the whole app (`ui_factory_enter`, `ui_factory_exit`, `ui_factory_main`).
 - Description: `shell/old_apps/hardware_test_apps.cpp:23-28` (shared with Vibration, I2C Scanner).
 - `hw_set_button_callback`: `hal_interface.cpp:5794-5805`; button events come from `src/LilyGoWatchUltra.cpp:76-92`.
-- `set_low_power_mode_flag`: used by `ui_watch_shell.cpp:436-445`. Shared with several apps, see section 6.
+- `set_low_power_mode_flag`: gone since `unit/dark-apps`. The app calls `keep_display_lit_while_shown()`
+  (`shell/lit_while_shown.h`) instead.
 - All boards. Watch and other boards differ by `FACTORY_WATCH_UI`.
 
 ## 2. What a person notices

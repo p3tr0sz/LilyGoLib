@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The display goes dark over an open app after its timeout. What lights it again presses nothing, the app is told and
-// goes on, and nothing that has to be seen stays in the dark. About 22 minutes, most of them waiting: a scene can
+// goes on, and nothing that has to be seen stays in the dark. About 25 minutes, most of them waiting: a scene can
 // be run alone.
 //
 //   node tools/dark_app_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>...]]
