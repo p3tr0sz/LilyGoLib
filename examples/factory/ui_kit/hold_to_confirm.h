@@ -15,5 +15,6 @@ struct HoldSurroundings {
 
 /* The control's own LV_EVENT_CLICKED handlers run only after a full hold; a tap shows the hint.
  * hint and surroundings must outlive the control. Without memory for the hold the control does nothing at all: it and
- * the parts it has by then take no touch and no key until its page is built again. */
+ * the parts it has by then take no touch and no key until its page is built again. A tap there goes to what lies behind, for
+ * example a row that can be tapped. */
 void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &surroundings);
