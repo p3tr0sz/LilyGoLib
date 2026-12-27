@@ -19,6 +19,7 @@ bool web_display_dev_handle(web_req_t *r)
     const bool is_read = tools_on_ui(r, [&] {
         state = std::string("{\"dark\":") + json(dark_display().is_dark()) +
                 ",\"backlight\":" + tools_int(hw_get_disp_backlight()) +
+                ",\"has_faded_in\":" + json(sim_has_dark_display_faded_in()) +
                 ",\"may_go_dark\":" + json(display_may_go_dark()) + "}";
     });
     if (is_read) web_resp_json(r, 200, state);

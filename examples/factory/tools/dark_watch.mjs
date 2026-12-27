@@ -17,7 +17,7 @@ export class DarkWatch {
     this.checks = checks;
   }
 
-  // {dark, backlight, may_go_dark}
+  // {dark, backlight, has_faded_in, may_go_dark}
   display = async () => (await this.watch.call('GET', '/api/_dev/display')).json();
   settings = (changes) => this.watch.call('PATCH', '/api/settings', changes);
   notify = (title) => this.watch.call('POST', '/api/notify', { title, vibrate: false });
@@ -53,6 +53,17 @@ export class DarkWatch {
     const isLit = await this.#becomes(false);
     const { backlight } = await this.display();
     this.checks.check(`${when}: lit`, isLit && backlight === level, `lit ${isLit}, backlight ${backlight}, not ${level}`);
+  }
+
+  // For what has to be seen or was asked for elsewhere: the fade takes more than a second on the watch.
+  async expectLitAtOnce(when, level = SAVED_LEVEL) {
+    await this.expectLit(when, level);
+    this.checks.check(`${when}: without a fade`, !(await this.display()).has_faded_in, 'it faded in');
+  }
+
+  async expectFadedIn(when, level = SAVED_LEVEL) {
+    await this.expectLit(when, level);
+    this.checks.check(`${when}: with a fade`, (await this.display()).has_faded_in, 'it was lit at once');
   }
 
   async #stays(dark, when) {

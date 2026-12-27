@@ -20,6 +20,7 @@ void set_level(uint8_t level) { hw_set_disp_backlight(level); }
 #else
 
 lv_obj_t *s_black_screen = nullptr;
+bool s_has_faded_in = false;
 
 void fade_out()
 {
@@ -31,12 +32,14 @@ void fade_in(uint8_t level)
 {
     sim_remove_black_screen_of_dark_display();
     hw_inc_brightness(level);
+    s_has_faded_in = true;
 }
 
 void set_level(uint8_t level)
 {
     sim_remove_black_screen_of_dark_display();
     hw_set_disp_backlight(level);
+    s_has_faded_in = false;
 }
 
 #endif
@@ -82,6 +85,11 @@ void sim_remove_black_screen_of_dark_display()
 {
     if (s_black_screen) lv_obj_delete(s_black_screen);
     s_black_screen = nullptr;
+}
+
+bool sim_has_dark_display_faded_in()
+{
+    return s_has_faded_in;
 }
 
 #endif

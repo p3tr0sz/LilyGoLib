@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // The display goes dark over an open app after its timeout. What lights it again presses nothing, the app is told and
-// goes on, and nothing that has to be seen stays in the dark. About four minutes.
+// goes on, and nothing that has to be seen stays in the dark. About ten minutes, half of them waiting: a scene can be
+// run alone.
 //
 //   node tools/dark_app_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>...]]
 // Not in run_checks.sh: needs a simulator.
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DarkWatch, LEVEL_OF, SAVED_LEVEL, TIMEOUT_S } from './dark_watch.mjs';
-import { Checks, makeCard, sleep, withFreshWatch, withWatchOn } from './fresh_watch.mjs';
+import { Checks, looksLike, makeCard, sleep, withFreshWatch, withWatchOn } from './fresh_watch.mjs';
 
 const [program, port, pictures = null, ...only] = process.argv.slice(2);
 const SIM = { program, port, pictures };
@@ -40,7 +41,7 @@ async function touchesOverAStopwatch(dark, watch) {
   ]) {
     await dark.expectDark(`before ${name}`);
     await touch();
-    await dark.expectLit(name);
+    await dark.expectFadedIn(name);
     await sleep(900);                                  // the finger is up again
     await dark.expectApp(name, 'Stopwatch');
     await dark.expectStopwatchRuns(name);
@@ -63,7 +64,7 @@ async function lightFromTheDesktop(dark, watch) {
   ]) {
     await dark.expectDark(`before ${name}`);
     await watch.call(method, path, body);
-    await dark.expectLit(name, level);
+    await dark.expectLitAtOnce(name, level);
     checks.check(`${name}: the picture is there`, !(await dark.isBlack(name)), 'the screen is black');
     await dark.expectStopwatchRuns(name);
   }
@@ -120,7 +121,7 @@ async function whatHasToBeSeen(dark, watch) {
   await dark.tap(...START_BUTTON);
   await dark.expectDark('before a message');
   await dark.notify('Rain soon');
-  await dark.expectLit('a message');
+  await dark.expectLitAtOnce('a message');
   checks.check('a message: it is on the screen', (await watch.resources()).message_open
     && !(await dark.isBlack('message')), 'the screen is black, or it is not open');
   await dark.expectStaysLit('until the message is answered');
@@ -135,7 +136,7 @@ async function whatHasToBeSeen(dark, watch) {
   await dark.expectDark('before the power menu');
   await watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
   await sleep(300);
-  await dark.expectLit('the power menu');
+  await dark.expectLitAtOnce('the power menu');
   await dark.expectStaysLit('while the power menu is open');
   await dark.backSwipe();
   await dark.expectDark('after the power menu');
@@ -212,44 +213,93 @@ async function questionOfTheNfcReader(dark, watch) {
   for (const [answer, button] of [['Close', NFC_CLOSE], ['Connect', NFC_CONNECT]]) {
     await dark.expectDark(`before a tag, ${answer}`);
     await watch.call('POST', '/api/_dev/nfc', { wifi: 'Home' });
-    await dark.expectLit(`a tag asks, ${answer}`);
+    await dark.expectLitAtOnce(`a tag asks, ${answer}`);
     await dark.expectStaysLit(`until the answer ${answer}`);
     await dark.tap(...button);
     await dark.expectDark(`after ${answer}`);
   }
 }
 
-// An alarm in the next minute, or the one after when that is too close.
-async function alarmInTheDark() {
+async function onWatchThatHas(changes, work) {
   const card = makeCard(), file = join(card, 'sim_flash/config/settings.json');
-  const due = new Date(Date.now() + 80_000);
-  const settings = JSON.parse(readFileSync(file, 'utf8'));
-  settings.alarms = [{ flags: 3, hour: due.getHours(), minute: due.getMinutes(), days: 0 }];
-  settings.screen_timeout_s = TIMEOUT_S;
-  writeFileSync(file, JSON.stringify(settings));
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...changes }));
   try {
     await withWatchOn(card, SIM, async (watch) => {
-      const dark = new DarkWatch(watch, checks);
       await sleep(1500);
-      await dark.open('Stopwatch');
-      await dark.expectDark('before the alarm');
-      while (Date.now() < due.setSeconds(0, 0) - 1000) await sleep(500);
-      checks.check('before the alarm: still dark', (await dark.display()).dark, 'it is lit');
-      await sleep(3000);
-      await dark.expectLit('the alarm rings');
-      checks.check('the alarm rings: its page is there', !(await dark.isBlack('alarm')), 'the screen is black');
-      await dark.expectStaysLit('while it rings');
-      await dark.expectApp('while it rings', 'Stopwatch');
+      await work(new DarkWatch(watch, checks), watch);
     });
   } finally {
     rmSync(card, { recursive: true, force: true });
   }
 }
 
+// An alarm in the next minute, or the one after when that is too close.
+async function alarmInTheDark() {
+  const due = new Date(Date.now() + 80_000);
+  const alarms = [{ flags: 3, hour: due.getHours(), minute: due.getMinutes(), days: 0 }];
+  await onWatchThatHas({ alarms, screen_timeout_s: TIMEOUT_S }, async (dark) => {
+    await dark.open('Stopwatch');
+    await dark.expectDark('before the alarm');
+    while (Date.now() < due.setSeconds(0, 0) - 1000) await sleep(500);
+    checks.check('before the alarm: still dark', (await dark.display()).dark, 'it is lit');
+    await sleep(3000);
+    await dark.expectLitAtOnce('the alarm rings');
+    checks.check('the alarm rings: its page is there', !(await dark.isBlack('alarm')), 'the screen is black');
+    await dark.expectStaysLit('while it rings');
+    await dark.expectApp('while it rings', 'Stopwatch');
+  });
+}
+
+// Without a request for a minute the watch is on its own: the face goes to sleep, or to the page of the lock screen, but
+// an app goes on. Whatever it shows then, the desktop can switch it off, and a touch brings it back as bright as it was.
+async function watchOnItsOwn() {
+  const ON_ITS_OWN_AFTER_S = 65, CLOCK = 1, DIM_CLOCK = 2, DIM = 1;
+  const alone = () => sleep((ON_ITS_OWN_AFTER_S + 3) * 1000);
+
+  await onWatchThatHas({ screen_timeout_s: TIMEOUT_S }, async (dark, watch) => {
+    await dark.expectDark('face, a desktop is there');
+    await alone();
+    checks.check('it sleeps: black', await dark.isBlack('asleep'), 'something is on the screen');
+    await watch.tap(...FACE_SLOT);
+    await sleep(700);
+    await dark.expectLit('a touch wakes it');
+    await dark.expectApp('a touch wakes it', '');
+    checks.check('a touch wakes it: the face is there', !(await dark.isBlack('woken')), 'the screen is black');
+
+    await dark.open('Stopwatch');
+    await dark.tap(...START_BUTTON);
+    await alone();
+    checks.check('an app: dark, not asleep', (await dark.display()).dark, 'it is asleep');
+    await watch.tap(...START_BUTTON);
+    await dark.expectFadedIn('a touch over the app');
+    await dark.expectStopwatchRuns('a touch over the app');
+  });
+  for (const [name, mode, level] of [['clock', CLOCK, SAVED_LEVEL], ['dim clock', DIM_CLOCK, DIM]]) {
+    await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: mode }, async (dark, watch) => {
+      await watch.wake();
+      const face = await watch.picture(`face before the ${name}`);
+      await alone();
+      await dark.expectLit(`the ${name}`, level);
+      checks.check(`the ${name}: is there`, !looksLike(await watch.picture(name), face), 'it is still the face');
+      await dark.switchOff();
+      await dark.expectDark(`the ${name}, switched off`);
+      await watch.tap(5, 200);
+      await dark.expectLit(`a touch after the ${name}`);
+      await dark.expectApp(`a touch after the ${name}`, '');
+    });
+  }
+  await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: DIM_CLOCK }, async (dark, watch) => {
+    await watch.wake();
+    await alone();
+    await watch.call('POST', '/api/display', { brightness: 50 });
+    await dark.expectLit('a level for the dim clock', LEVEL_OF(50));
+  });
+}
+
 const SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace, whatHasToBeSeen,
   appsThatStayLit, pagesThatStayLit, questionOfTheNfcReader };
 const RUNS = { ...Object.fromEntries(Object.entries(SCENES).map(([name, scene]) => [name, () => onFreshWatch(scene)])),
-  alarmInTheDark };
+  alarmInTheDark, watchOnItsOwn };
 for (const name of only.length ? only : Object.keys(RUNS)) {
   console.log(name);
   await (RUNS[name] ?? (() => Promise.reject(new Error('no such scene'))))()

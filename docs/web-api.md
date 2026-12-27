@@ -593,7 +593,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/refuse` | `{resource}`: the next time that resource is taken it is refused. `Firmware slot`: the next commit or roll-back of the firmware (the mock knows only this one) |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
 | `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans). `{wifi:"name"}`: a tag with that network, so the watch asks whether to connect (simulator only) |
-| `GET /api/_dev/display` | `{dark, backlight, may_go_dark}`: whether the shell has the display dark, the level of the backlight (0–255), and whether nothing asks it to stay lit (simulator only) |
+| `GET /api/_dev/display` | `{dark, backlight, has_faded_in, may_go_dark}`: whether the shell has the display dark, the level of the backlight (0–255), whether the last light over a dark app came with the fade or at once, and whether nothing asks it to stay lit (simulator only) |
 | `POST /api/_dev/close` | closes the open app from outside. An old app only ends in its own back handler: 409 `conflict` for it, and when none is open (simulator only) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
 | `POST /api/_dev/hid` | `{available}`: pretend the USB keyboard is or is not enumerated by a host |

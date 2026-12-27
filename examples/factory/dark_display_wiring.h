@@ -16,4 +16,7 @@ uint8_t dark_display_level_before();
 /* The simulator has no backlight: a black screen over everything instead. */
 lv_obj_t *sim_create_black_screen(const char *hint);
 void sim_remove_black_screen_of_dark_display();
+
+/* The last light came with the fade, which on the watch takes up to 1.3 s: not for what has to be seen at once. */
+bool sim_has_dark_display_faded_in();
 #endif
