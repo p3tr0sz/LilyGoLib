@@ -1436,6 +1436,7 @@ typedef struct {
     uint8_t hour;
     uint8_t minute;
     uint8_t days;           /* Bit n = struct tm wday n (0 = Sunday); 0 rings once */
+    int32_t counts_after;   /* Rings in later minutes only: local time, since 1970; 0 when not known */
 } watch_alarm_t;
 
 watch_alarm_t hw_get_watch_alarm(uint8_t index);

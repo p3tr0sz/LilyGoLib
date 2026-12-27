@@ -80,9 +80,10 @@ struct Snooze {
 class Alarms {
 public:
     static constexpr size_t SLOTS = 4;
-    /* One whose minute was missed, asleep or by a jump of the clock, still rings this much later, unless a person set
-     * the clock. When the clock goes back and a minute comes again, its alarm rings again, but not within two minutes of
-     * the first ring. */
+    /* One whose minute was missed, asleep, during a restart or by a jump of the clock, still rings this much later, unless
+     * a person set the clock. When the clock goes back and a minute comes again, its alarm rings again, but not within two
+     * minutes of the first ring. One that rings once and was missed by more leaves a notice (Ringing::missed()), stays on
+     * and rings the next day. */
     static constexpr int MOST_LATE_MIN = 10;
 
     virtual std::optional<Alarm> read(size_t slot) const = 0;       /* nothing: the slot is free, or was damaged */
@@ -109,6 +110,17 @@ struct Ring {
     uint32_t length_s;          /* Timer: what it was started with */
 };
 
+enum class RingsAgain : uint8_t { No, Today, Tomorrow };       /* No: it was switched off, changed or deleted since */
+
+/* One that rings once and did not, because the watch slept, was off, or its clock jumped by more than MOST_LATE_MIN. */
+struct MissedAlarm {
+    size_t slot;                /* its notice takes the place of an earlier one of this slot */
+    uint8_t hour, minute;
+    int days_ago;               /* 0: today. Seen from the moment it is asked, as rings_again */
+    uint8_t weekday;            /* of the day it was missed on; 0 is Sunday */
+    RingsAgain rings_again;
+};
+
 /* For the shell, which shows the ring page. One rings at a time. What becomes due meanwhile waits: first the timer, then
  * a snooze, then the alarms, the earliest first. Alarms of the same minute ring as one. */
 class Ringing {
@@ -125,6 +137,14 @@ public:
     /* The oldest one that nobody answered in time and no notice told of yet. Only the last few are kept. */
     virtual std::optional<Ring> unanswered() const = 0;
     virtual void unanswered_was_told() = 0;
+
+    /* The oldest one no notice told of yet; of several days the last one, and of alarms of the same minute one. It is
+     * there again after a restart until it was told. */
+    virtual std::optional<MissedAlarm> missed() const = 0;
+    virtual void missed_was_told() = 0;
+    /* The slot whose notice was told by a clock that was wrong: that minute is still to come, or the alarm rang. */
+    virtual std::optional<size_t> untrue_notice() const = 0;
+    virtual void untrue_notice_was_taken_back() = 0;
 
     /* For light sleep: until something can ring, 1 when it can already, 0 when nothing is to come. What rings now does
      * not count: a person who switches the display off meanwhile wants quiet. */

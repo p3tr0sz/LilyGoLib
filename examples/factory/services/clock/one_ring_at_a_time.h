@@ -1,6 +1,6 @@
 /**
  * @file  one_ring_at_a_time.h
- * @brief What rings now (clock.h). While something rings nothing else is asked, so what is due stays due and waits.
+ * @brief What rings now (clock.h). While something rings nothing else begins: what is due stays due and waits.
  */
 #pragma once
 
@@ -19,6 +19,11 @@ public:
 
     std::optional<Ring> unanswered() const override;
     void unanswered_was_told() override;
+
+    std::optional<MissedAlarm> missed() const override { return alarms_.missed(); }
+    void missed_was_told() override { alarms_.missed_was_told(); }
+    std::optional<size_t> untrue_notice() const override { return alarms_.untrue_notice(); }
+    void untrue_notice_was_taken_back() override { alarms_.untrue_notice_was_taken_back(); }
 
     uint32_t next_wake_ms() override;
 

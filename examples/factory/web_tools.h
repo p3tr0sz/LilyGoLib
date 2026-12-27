@@ -65,9 +65,11 @@ bool script_read_file(const std::string &name, std::string &src);      /* read o
  * (web_tool_system.cpp), for the automation rule engine's notify action. on_ui_thread must be true
  * when called from a UI-thread context (a tool's tick/second) so the buzz runs inline; false from a
  * server-thread handler, where it is marshalled through web_ui_run (calling web_ui_run from the UI
- * thread would deadlock). If it throws std::bad_alloc, nothing was shown or kept. */
+ * thread would deadlock). If it throws std::bad_alloc, nothing was shown or kept.
+ * It takes the place of a kept one with the same id; "" gets one of its own. */
 void web_notify_raise(const std::string &title, const std::string &body, const std::string &level,
-                      bool vibrate, bool on_ui_thread);
+                      bool vibrate, bool on_ui_thread, const char *id = "");
+void web_notify_take_back(const char *id);      /* out of the list; any thread */
 
 /* On-device Automation app surface (ui_automation.cpp): list rules, toggle enabled, delete.
  * UI thread; each change marks the engine's rule cache dirty. Authoring is the web app's job. */

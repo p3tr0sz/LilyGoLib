@@ -240,10 +240,11 @@ static bool parse_note(web_req_t *r, const std::string &body, Notification &n)
 }
 
 void web_notify_raise(const std::string &title, const std::string &body, const std::string &level,
-                      bool vibrate, bool on_ui_thread)
+                      bool vibrate, bool on_ui_thread, const char *id)
 {
     if (title.empty()) return;
     Notification n;
+    n.id = id;
     n.title = title.size() > 64 ? title.substr(0, 64) : title;
     n.body = body.size() > 512 ? body.substr(0, 512) : body;
     n.level = (level == "warn" || level == "alert") ? level : "info";
@@ -251,6 +252,8 @@ void web_notify_raise(const std::string &title, const std::string &body, const s
     n.vibrate = vibrate;
     s_notifications.raise(n, on_ui_thread ? show_note : show_note_on_ui_thread);
 }
+
+void web_notify_take_back(const char *id) { s_notifications.take_back(id); }
 
 static void post_notify(web_req_t *r)
 {

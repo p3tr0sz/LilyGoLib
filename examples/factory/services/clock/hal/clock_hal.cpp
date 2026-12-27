@@ -35,10 +35,17 @@ public:
         return Alarm{ saved.hour, saved.minute, saved.days, saved.enabled };
     }
 
-    bool save_alarm(size_t slot, const std::optional<Alarm> &alarm) override
+    std::optional<LocalMinute> counts_after(size_t slot) override
     {
-        watch_alarm_t next = { false, false, 0, 0, 0 };
-        if (alarm) next = { true, alarm->is_on, alarm->hour, alarm->minute, alarm->days };
+        const watch_alarm_t saved = hw_get_watch_alarm(static_cast<uint8_t>(slot));
+        if (!saved.used || !saved.counts_after) return std::nullopt;
+        return saved.counts_after;
+    }
+
+    bool save_alarm(size_t slot, const std::optional<Alarm> &alarm, std::optional<LocalMinute> counts_after) override
+    {
+        watch_alarm_t next = { false, false, 0, 0, 0, 0 };
+        if (alarm) next = { true, alarm->is_on, alarm->hour, alarm->minute, alarm->days, counts_after.value_or(0) };
         if (!is_behind_ && is_same(hw_get_watch_alarm(static_cast<uint8_t>(slot)), next)) return true;
         return write([&] { return hw_set_watch_alarm(static_cast<uint8_t>(slot), next); });
     }
@@ -55,7 +62,7 @@ private:
     static bool is_same(const watch_alarm_t &a, const watch_alarm_t &b)
     {
         return a.used == b.used && (!a.used || (a.enabled == b.enabled && a.hour == b.hour && a.minute == b.minute &&
-                                                a.days == b.days));
+                                                a.days == b.days && a.counts_after == b.counts_after));
     }
 
     /* Without memory for the text of the file nothing is written, and the old file stays. */

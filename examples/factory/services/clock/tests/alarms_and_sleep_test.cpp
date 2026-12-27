@@ -116,16 +116,6 @@ TEST(alarm_rings_when_somebody_asked_for_the_time_left_after_the_clock_was_set)
     EXPECT_TRUE(watch.rings_within(250));
 }
 
-TEST(alarm_does_not_ring_for_a_minute_before_the_start_of_the_watch)
-{
-    WatchWithAClock watch;
-    watch.alarms().write(0, once(7, 1));
-    watch.sleep(2 * A_MINUTE);
-    watch.restart();
-    EXPECT_FALSE(watch.rings_within(A_MINUTE));
-    EXPECT_TRUE(watch.alarms().read(0)->is_on);
-}
-
 TEST(alarm_goes_by_the_last_known_time_while_the_rtc_cannot_be_read)
 {
     WatchWithAClock watch;

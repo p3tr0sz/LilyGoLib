@@ -81,6 +81,8 @@ static bool touch_guide_dismissed = false;
 static bool keyboard_navigation_enabled = true;
 static uint8_t keyboard_layout = KEYBOARD_LAYOUT_QWERTY;
 static bool keyboard_layout_loaded = false;
+/* Of each alarm, watch_alarm_t::counts_after. Not in app_settings, whose size older firmware's settings in NVS have. */
+static int32_t watch_alarm_counts_after[WATCH_ALARM_COUNT];
 
 #ifndef ARDUINO
 /* Desktop builds use deterministic values so screenshots and UI reviews are repeatable. */
@@ -595,6 +597,7 @@ static void app_settings_to_json(const app_settings_storage_t &s, std::string &o
         json_num(out, "hour", b[1]);
         json_num(out, "minute", b[2]);
         json_num(out, "days", b[3]);
+        if (watch_alarm_counts_after[i]) json_num(out, "counts_after", watch_alarm_counts_after[i]);
         out += "}";
     }
     out += "],\n\"timer_recent\":[";
@@ -662,6 +665,8 @@ static void app_settings_from_json(const std::string &j, app_settings_storage_t 
             for (int k = 0; k < 4; k++) {
                 if (cfg_json_num(items[i], keys[k], &v)) s.watch_alarms[i][k] = (uint8_t)v;
             }
+            const bool fits = cfg_json_num(items[i], "counts_after", &v) && v > 0 && v < INT32_MAX;
+            watch_alarm_counts_after[i] = fits ? (int32_t)v : 0;
         }
     }
     if (cfg_json_raw(j, "timer_recent", raw)) {
@@ -2527,7 +2532,7 @@ void hw_set_watch_face_slot(uint8_t index, const watch_slot_setting_t &slot)
 
 watch_alarm_t hw_get_watch_alarm(uint8_t index)
 {
-    watch_alarm_t alarm = {false, false, 7, 0, 0};
+    watch_alarm_t alarm = {false, false, 7, 0, 0, 0};
     if (index >= WATCH_ALARM_COUNT) return alarm;
     const uint8_t *stored = app_settings.watch_alarms[index];
     /* Zeroed spare bytes read as an empty slot. */
@@ -2537,6 +2542,7 @@ watch_alarm_t hw_get_watch_alarm(uint8_t index)
     alarm.hour = stored[1];
     alarm.minute = stored[2];
     alarm.days = stored[3] & 0x7F;
+    alarm.counts_after = watch_alarm_counts_after[index];
     return alarm;
 }
 
@@ -2551,6 +2557,7 @@ bool hw_set_watch_alarm(uint8_t index, const watch_alarm_t &alarm)
         stored[3] = alarm.days & 0x7F;
     }
     memcpy(app_settings.watch_alarms[index], stored, sizeof(stored));
+    watch_alarm_counts_after[index] = alarm.used ? alarm.counts_after : 0;
     return save_app_settings();
 }
 

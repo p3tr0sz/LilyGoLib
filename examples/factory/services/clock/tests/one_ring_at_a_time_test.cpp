@@ -55,6 +55,39 @@ TEST(timer_that_ends_while_an_alarm_rings_waits_with_nothing_left)
     EXPECT_TRUE(timer_rings(watch));
 }
 
+TEST(alarm_that_comes_while_the_timer_rings_waits_also_when_the_clock_is_corrected_meanwhile)
+{
+    for (const int correction_s : { 0, -3, 3, 5 * 60 }) {
+        WatchWithAClock watch({ 2026, 12, 26, 7, 0, 30 });
+        watch.alarms().write(0, once(7, 1));
+        watch.countdown().start(20);
+        EXPECT_TRUE(watch.rings_within(21 * 1000));
+        watch.rings_within(0);
+        for (int look = 0; look < 80; look++) {
+            if (look == 60) watch.network_sets(local_time_at(watch.rtc.now() + correction_s));
+            fake_ms() += TICK;
+            EXPECT_TRUE(timer_rings(watch));
+        }
+        watch.ringing().stop();
+        EXPECT_EQ(watch.hour_and_minute(), 701);
+        watch.ringing().stop();
+        EXPECT_FALSE(watch.rings_within(20 * A_MINUTE));
+    }
+}
+
+TEST(rtc_is_read_once_a_minute_while_something_rings)
+{
+    WatchWithAClock watch;
+    watch.alarms().write(0, once(7, 1));
+    EXPECT_TRUE(watch.rings_within(A_MINUTE_OR_SO));
+    const int before = watch.rtc.readings;
+    for (int look = 0; look < 220; look++) {                /* 55 seconds */
+        fake_ms() += TICK;
+        EXPECT_TRUE(watch.ringing().tick().has_value());
+    }
+    EXPECT_TRUE(watch.rtc.readings - before <= 1);
+}
+
 TEST(ring_answered_twice_changes_nothing_more)
 {
     WatchWithAClock watch;

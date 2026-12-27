@@ -104,6 +104,19 @@ TEST(notification_with_a_known_id_replaces_the_earlier_one)
     EXPECT_EQ(s_shown.size(), 3u);
 }
 
+TEST(notification_that_was_taken_back_leaves_the_list_and_no_other_does)
+{
+    Bench b;
+    b.raise("Missed", "alarm-1");
+    b.raise("Other", "alarm-10");
+    b.notifications.take_back("alarm-1");
+    b.notifications.take_back("alarm-1");
+    b.notifications.take_back("");
+    EXPECT_EQ(b.notifications.list_json(), "[<alarm-10:Other>]");
+    b.raise("Missed again", "alarm-1");
+    EXPECT_EQ(b.notifications.list_json(), "[<alarm-1:Missed again>,<alarm-10:Other>]");
+}
+
 TEST(notifications_beyond_the_last_twenty_are_forgotten)
 {
     Bench b;

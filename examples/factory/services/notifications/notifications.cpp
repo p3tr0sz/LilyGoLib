@@ -39,6 +39,12 @@ std::string Notifications::raise(Notification notification, Show show)
     return id;
 }
 
+void Notifications::take_back(std::string_view id)
+{
+    const std::lock_guard<std::mutex> lock(mutex_);
+    kept_.remove_if([&](const Notification &kept) { return kept.id == id; });
+}
+
 std::string Notifications::list_json() const
 {
     const std::lock_guard<std::mutex> lock(mutex_);

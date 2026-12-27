@@ -1,0 +1,47 @@
+#if defined(LIFECYCLE_HOST_TEST)
+/**
+ * @file  saved_minute_test.cpp
+ * @brief Host tests for which minutes from settings.json can be true.
+ */
+#include "tools/host_test.h"
+
+#include "services/clock/saved_minute.h"
+
+namespace {
+
+LocalMinute minute(int year, int month, int day, int hour = 0, int minutes = 0)
+{
+    return minute_of(second_of({ year, month, day, hour, minutes, 0 }));
+}
+
+const LocalMinute NOW = minute(2026, 12, 26, 7, 0);
+
+}   // namespace
+
+TEST(time_is_known_from_2024_on)
+{
+    EXPECT_FALSE(is_known(INT32_MIN));
+    EXPECT_FALSE(is_known(-1));
+    EXPECT_FALSE(is_known(0));
+    EXPECT_FALSE(is_known(minute(2000, 1, 1)));
+    EXPECT_FALSE(is_known(minute(2023, 12, 31, 23, 59)));
+    EXPECT_TRUE(is_known(minute(2024, 1, 1)));
+    EXPECT_TRUE(is_known(minute(2099, 12, 31, 23, 59)));
+}
+
+TEST(saved_minute_counts_up_to_two_minutes_ahead)
+{
+    EXPECT_FALSE(still_counts(std::nullopt, NOW));
+    EXPECT_TRUE(still_counts(NOW, NOW));
+    EXPECT_TRUE(still_counts(NOW + 2, NOW));
+    EXPECT_FALSE(still_counts(NOW + 3, NOW));
+    EXPECT_TRUE(still_counts(minute(2024, 1, 1), NOW));
+}
+
+TEST(saved_minute_does_not_count_when_it_or_the_clock_is_nonsense)
+{
+    for (const LocalMinute saved : { INT32_MIN, -1, 0, minute(2000, 1, 1), INT32_MAX }) EXPECT_FALSE(still_counts(saved, NOW));
+    EXPECT_FALSE(still_counts(minute(2000, 1, 1), minute(2000, 1, 1, 7)));
+    EXPECT_FALSE(still_counts(minute(2024, 1, 1), minute(2024, 1, 1) - 1));
+}
+#endif /* LIFECYCLE_HOST_TEST */

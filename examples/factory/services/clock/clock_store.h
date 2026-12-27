@@ -6,11 +6,15 @@
 #pragma once
 
 #include "clock.h"
+#include "local_time.h"
 
 class AlarmStore {
 public:
     virtual std::optional<Alarm> alarm(size_t slot) = 0;
-    virtual bool save_alarm(size_t slot, const std::optional<Alarm> &alarm) = 0;    /* nothing: frees the slot */
+    /* It rings in later minutes only. Nothing: not known, as in a file of older firmware. May be nonsense. */
+    virtual std::optional<LocalMinute> counts_after(size_t slot) = 0;
+    /* Both in one writing. No alarm: frees the slot. */
+    virtual bool save_alarm(size_t slot, const std::optional<Alarm> &alarm, std::optional<LocalMinute> counts_after) = 0;
 
 protected:
     ~AlarmStore() = default;

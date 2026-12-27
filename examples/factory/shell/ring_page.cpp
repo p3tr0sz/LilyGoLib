@@ -25,6 +25,34 @@ RingText digits_of(const Ring &ring)
     return digits;
 }
 
+RingText notice_id_of(size_t slot)
+{
+    RingText id;
+    snprintf(id.text, sizeof(id.text), "alarm-%u", unsigned(slot));
+    return id;
+}
+
+struct MissedText {
+    char text[80];
+};
+
+/* "07:00 did not ring. It rings tomorrow at 07:00.", also "... did not ring on Saturday." */
+MissedText missed_text_of(const MissedAlarm &missed)
+{
+    static constexpr const char *DAYS[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+    char time[8], again[32] = "";
+    snprintf(time, sizeof(time), "%02u:%02u", missed.hour % 24u, missed.minute % 60u);
+    if (missed.rings_again != RingsAgain::No) {
+        snprintf(again, sizeof(again), " It rings %s at %s.",
+                 missed.rings_again == RingsAgain::Today ? "today" : "tomorrow", time);
+    }
+    const bool is_older = missed.days_ago > 1;
+    const char *day = is_older ? DAYS[missed.weekday % 7] : missed.days_ago == 1 ? "yesterday" : "";
+    MissedText text;
+    snprintf(text.text, sizeof(text.text), "%s did not ring%s%s.%s", time, is_older ? " on " : *day ? " " : "", day, again);
+    return text;
+}
+
 lv_obj_t *add_label(lv_obj_t *parent, const char *text, const lv_font_t *font, lv_color_t color)
 {
     lv_obj_t *label = lv_label_create(parent);
@@ -62,6 +90,8 @@ void RingPage::poll()
     if (!ring) {
         close();
         tell_unanswered();
+        take_untrue_notice_back();
+        tell_missed();
     }
 }
 
@@ -137,8 +167,24 @@ void RingPage::tell_unanswered()
     if (!ring) return;
     char text[48];
     snprintf(text, sizeof(text), "%s rang for a minute.", digits_of(*ring).text);
-    if (parts_.notify(ring->kind == RingKind::Alarm ? "Missed alarm" : "Missed timer", text)) {
+    if (parts_.notify("", ring->kind == RingKind::Alarm ? "Missed alarm" : "Missed timer", text)) {
         parts_.ringing.unanswered_was_told();
+    }
+}
+
+void RingPage::take_untrue_notice_back()
+{
+    const std::optional<size_t> slot = parts_.ringing.untrue_notice();
+    if (!slot) return;
+    parts_.take_notice_back(notice_id_of(*slot).text);
+    parts_.ringing.untrue_notice_was_taken_back();
+}
+
+void RingPage::tell_missed()
+{
+    const std::optional<MissedAlarm> missed = parts_.ringing.missed();
+    if (missed && parts_.notify(notice_id_of(missed->slot).text, "Missed alarm", missed_text_of(*missed).text)) {
+        parts_.ringing.missed_was_told();
     }
 }
 

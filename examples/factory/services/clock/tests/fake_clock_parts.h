@@ -80,11 +80,25 @@ private:
 class FakeClockStore final : public AlarmStore, public RecentLengthStore {
 public:
     std::optional<Alarm> alarm(size_t slot) override { return alarms[slot]; }
-    bool save_alarm(size_t slot, const std::optional<Alarm> &alarm) override
+    std::optional<LocalMinute> counts_after(size_t slot) override { return minutes[slot]; }
+    bool save_alarm(size_t slot, const std::optional<Alarm> &alarm, std::optional<LocalMinute> counts_after) override
     {
+        const bool is_saved = is_writable && refuses_next == 0;
+        if (refuses_next > 0) refuses_next--;
+        if (is_saved) file_.reset();
+        else if (!file_) file_ = File{ alarms, minutes };
         alarms[slot] = alarm;
+        minutes[slot] = counts_after;
         writes++;
-        return is_writable;
+        return is_saved;
+    }
+    /* What could not be written is lost then. */
+    void restart()
+    {
+        if (!file_) return;
+        alarms = file_->alarms;
+        minutes = file_->minutes;
+        file_.reset();
     }
     uint32_t recent_length_s(size_t index) override { return lengths[index]; }
     bool add_recent_length(uint32_t seconds) override
@@ -93,10 +107,22 @@ public:
         return is_writable;
     }
 
-    std::array<std::optional<Alarm>, Alarms::SLOTS> alarms;
+    typedef std::array<std::optional<Alarm>, Alarms::SLOTS> SavedAlarmList;
+    typedef std::array<std::optional<LocalMinute>, Alarms::SLOTS> SavedMinutes;
+
+    SavedAlarmList alarms;
+    SavedMinutes minutes;           /* counts_after() */
     std::array<uint32_t, Countdown::MOST_RECENT> lengths{};
     bool is_writable = true;
+    int refuses_next = 0;           /* so many writings */
     int writes = 0;
+
+private:
+    struct File {
+        SavedAlarmList alarms;
+        SavedMinutes minutes;
+    };
+    std::optional<File> file_;      /* only while it holds something else than the memory */
 };
 
 /* 26 December 2026 is a Saturday. */
@@ -121,8 +147,15 @@ struct WatchWithAClock {
 
     void restart()
     {
+        stop();
+        start();
+    }
+    void stop() { clock.reset(); }
+    void start()
+    {
+        store.restart();
         clock.emplace(read_fake_ms, rtc, store);
-        ringing().tick();
+        ringing().tick();                   /* one reading of a clock not known yet does not count */
     }
 
     /* Awake: the shell asks every 250 ms. Ends early when something rings; true then. */
@@ -135,8 +168,14 @@ struct WatchWithAClock {
         return false;
     }
 
-    /* Asleep: nobody asks. */
+    /* Asleep, or off after stop(): nobody asks. */
     void sleep(uint32_t milliseconds) { fake_ms() += milliseconds; }
+    void restart_after(uint32_t milliseconds)
+    {
+        stop();
+        sleep(milliseconds);
+        start();
+    }
     bool rings() { return ringing().tick().has_value(); }
 
     int hour_and_minute()       /* 730 for 07:30, -1: no alarm rings */
