@@ -1,6 +1,7 @@
 # Next step: a small core, apps as packages, and memory we can track
 
-Status: **not started.** Written 2026-12-25 from reading `dev` at 4c3183e; nothing here was run on a watch.
+Status: **steps 1 and 2 are done, step 3 is under way** (5 of 64 apps); see [`app-platform-status.md`](app-platform-status.md). Written 2026-12-25 from
+reading `dev` at 4c3183e; numbers without a source are from that day.
 Implement on a branch from `dev`: `master` does not contain the watch firmware. Firmware paths are relative
 to `examples/factory/`. The target state is explained as a page in [`target-state.html`](target-state.html).
 Separate plan, same period: [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
@@ -289,7 +290,7 @@ These are requirements, not advice. A change that breaks one is not merged.
 
 ### Not built yet
 
-State of 2026-12-26. The rules here and in "The app contract" name some parts that do not exist. What is not in this table
+State of 2026-12-27. The rules here and in "The app contract" name some parts that do not exist. What is not in this table
 exists, and its rule holds now. Most of the parts come before the small apps of step 3; the unit that builds one removes its
 row. The number is that of the change in [`contract-review.md`](app-platform/briefs/contract-review.md), section 5, which
 describes the part.
@@ -301,6 +302,9 @@ describes the part.
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | Button events, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
+| The code of `ui_kit/` for cards, colours, fonts, pages and signal rows | Only the headers are there. The code is in `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp` and `ui_navigation.cpp` in the root; the LVGL tests use stand-ins (`ui_kit/tests/lvgl/plain_widgets.cpp`), so only simulator runs show a change of the real ones. To be moved before milestone 5 |
+| Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp`, `ui_navigation.cpp` and `ui_tools.cpp` |
+| A folder for what connects the parts at the start | `ring_wiring.cpp`, `dark_display_wiring.cpp`, `memory_wiring.cpp` and `WatchStage` in `ui_main.cpp` are in the root, without unit tests |
 
 **Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
 `ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a
@@ -311,7 +315,9 @@ that `left` throws away: the page still slides out then, and is drawn.
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
-- BLE Scanner: its list with `extern` is as the table says.
+- BLE Scanner: its list with `extern` is as the table says. It builds its rows without `ui_try_build()` and goes on drawing in the dark;
+  `unit/ble-scanner-rules` corrects both. Vibration, Sensor and Stopwatch are the better examples.
+- QR Code's editor on the S3 and the pager keeps the old accent colour when the theme changes while it is open.
 - BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
 - `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and its owner is a static
   object in `ui_monitor.cpp`.
