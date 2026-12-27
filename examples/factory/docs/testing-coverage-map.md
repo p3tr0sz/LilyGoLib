@@ -245,7 +245,8 @@ full runs. See the `web-testing-gotchas` memory.
   <port>` (about eight minutes, as it waits for alarms; names of scenes after the folder for the pictures run only those) sets the battery with `POST /api/_dev/battery`, with short times, on the
   simulator of the watch. **Only the watch:** what the power chip really reads and that it goes off, a file that really comes from another
   watch, and the pager that ends giving power out. **Not tested:** the page on the other boards beyond its size, and the firmware upload and
-  the desktop's own update as reasons to wait (an upload, a copy, a received file and a recording are).
+  the desktop's own update as reasons to wait (an upload, a copy, a received file and a recording are), and that a recording keeps the power on
+  until its file has its name: no test sees the moment between.
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.

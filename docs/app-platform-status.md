@@ -552,6 +552,12 @@ With a real card: none yet.
   `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
+- `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then
+  refuses. Switching it on again at once would do nothing, as the chip refuses both while USB is in (`enableBoost()` of the driver). "OTG Output" in
+  Settings switches it on again.
+- "Still on" and "Ship mode unavailable" do not appear when a message is open already: `ui_msg_pop_up()` (`ui_msg.cpp`) shows one at a time and drops the next.
+- Older than `unit/low-battery`, read only: a watch that vanishes while it sends a file leaves the transfer at "receiving", and no next file is taken until
+  someone cancels it on the desktop (`link_handle_packet()` in `web_tools_hw2.cpp`).
 - Older than `unit/low-battery`, read only: the T-Deck has no power chip that says whether USB is in; the firmware takes more than 4200 mV
   for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery
   warning can come there.

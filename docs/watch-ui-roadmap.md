@@ -407,7 +407,7 @@ Asked for: swipe down on the face for the controls reached most often, the way a
   also when the microphone delivers nothing). The page then says "Switching off when the file is saved". A sender that is silent for 10 s
   is not waited for. After the wait the battery is read once more.
 - **The last screen** lies over everything, also over an open message. If the power chip refuses to switch off (the pager's does with USB in),
-  the watch says so and goes on as before. The pager stops giving power out at its USB port before it switches off.
+  the watch says so and goes on as before. A display that the desktop darkens while the page is there is lit again. The pager stops giving power out at its USB port before it switches off.
 - **A sleeping watch is not checked.** Nothing wakes it for this. Readings are counted, not timed, so short looks add up; if nobody looks, the
   power chip has the last word and cuts the power at its own limit, without a warning. The firmware does not set that limit.
 - **Not seen in NES on the pager:** the game draws over the whole display and has the keys, so no message is seen there. The watch still
