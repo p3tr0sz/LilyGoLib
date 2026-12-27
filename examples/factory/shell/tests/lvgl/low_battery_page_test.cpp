@@ -7,7 +7,7 @@
 
 #include "services/display/display.h"
 #include "shell/low_battery_page.h"
-#include "ui_kit/tests/lvgl/message_over_app.h"
+#include "ui_kit/tests/lvgl/held_control.h"
 #include "ui_kit/try_build.h"
 
 namespace {
@@ -121,14 +121,15 @@ TEST(low_battery_page_is_put_off_by_a_tap_on_the_button_only)
     EXPECT_EQ(s_put_off, 1);
 }
 
-TEST(low_battery_page_covers_the_whole_display_at_once)
+/* On a board without keys nothing else makes LVGL work out where it is. */
+TEST(low_battery_page_has_its_button_in_place_at_once)
 {
     WarnedWatch watch;
+    for (ScriptedInput ScriptedScreen::*key : KEYS) lv_indev_set_group((watch.screen.*key).device, nullptr);
     watch.page.open();
-    for (lv_point_t corner : { lv_point_t{ 0, 0 }, lv_point_t{ 409, 501 } }) {
-        lv_obj_t *const found = lv_indev_search_obj(lv_layer_top(), &corner);
-        EXPECT_TRUE(found != nullptr);
-    }
+    const lv_area_t button = place_of(watch.not_now());     /* does not make LVGL work it out either */
+    EXPECT_TRUE(button.x1 == 24 && button.y2 > 470);
+    for (ScriptedInput ScriptedScreen::*key : KEYS) lv_indev_set_group((watch.screen.*key).device, watch.screen.group);
 }
 
 TEST(low_battery_page_that_opens_under_a_finger_is_not_answered_by_it)
@@ -175,6 +176,19 @@ TEST(low_battery_page_is_not_answered_by_a_key_that_is_down_when_it_opens)
     watch.screen.run(100);
     EXPECT_TRUE(watch.page.is_open());
     EXPECT_EQ(s_put_off, 0);
+}
+
+/* As push-to-talk: it would go on for as long as the page is there. */
+TEST(low_battery_page_ends_what_a_key_holds_below)
+{
+    for (ScriptedInput ScriptedScreen::*key : KEYS) {
+        WarnedWatch watch;
+        Resets ended(watch.button);
+        watch.screen.press(watch.screen.*key);
+        watch.page.open();
+        EXPECT_EQ(ended.times, 1);
+        watch.screen.lift(watch.screen.*key);
+    }
 }
 
 TEST(low_battery_page_comes_back_over_a_message_and_leaves_it_there)

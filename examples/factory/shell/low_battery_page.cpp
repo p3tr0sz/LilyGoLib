@@ -47,6 +47,7 @@ bool LowBatteryPage::open()
     take_keys();
     parts_.wake_display();                  /* first: a display that is off mutes the vibration */
     parts_.haptics.play(Haptic::Alert);
+    KeyHolder::end_held_press();
     return true;
 }
 
@@ -119,7 +120,6 @@ void LowBatteryPage::take_keys()
     lv_group_add_obj(keys_->group(), button_);
     lv_group_focus_obj(button_);
     lv_obj_add_state(button_, LV_STATE_FOCUS_KEY);
-    KeyHolder::end_held_press();
 }
 
 void LowBatteryPage::show_seconds(uint32_t seconds)
@@ -139,6 +139,7 @@ void LowBatteryPage::stay_on_top()
     if (lv_obj_get_child(lv_layer_top(), -1) == page_) return;
     lv_obj_move_foreground(page_);
     take_keys();
+    KeyHolder::end_held_press();
 }
 
 void LowBatteryPage::not_now_cb(lv_event_t *event)
