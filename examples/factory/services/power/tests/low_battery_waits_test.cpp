@@ -9,7 +9,7 @@
 
 TEST(low_battery_does_not_begin_to_warn_while_something_rings)
 {
-    Watch watch;
+    WatchOnBattery watch;
     watch.meanwhile = Meanwhile::Ring;
     watch.battery = LOW;
     EXPECT_EQ(watch.run(2 * A_MINUTE), Advice::Nothing);
@@ -22,7 +22,7 @@ TEST(low_battery_countdown_waits_while_something_rings_or_is_written)
 {
     for (const auto [meanwhile, advice] : { std::pair{ Meanwhile::Ring, Advice::Warn },
                                             std::pair{ Meanwhile::Writing, Advice::WarnAndWait } }) {
-        Watch watch;
+        WatchOnBattery watch;
         watch.warn();
         watch.run(10 * A_SECOND);
         watch.meanwhile = meanwhile;
@@ -37,7 +37,7 @@ TEST(low_battery_countdown_waits_while_something_rings_or_is_written)
 TEST(low_battery_does_not_switch_off_when_something_begins_at_the_last_moment)
 {
     for (const Meanwhile meanwhile : { Meanwhile::Ring, Meanwhile::Writing }) {
-        Watch watch;
+        WatchOnBattery watch;
         watch.warn_and_count_down();
         watch.meanwhile = meanwhile;
         watch.run(A_MINUTE);
@@ -55,7 +55,7 @@ TEST(low_battery_reads_again_when_what_it_waited_for_has_ended)
 {
     for (const Meanwhile meanwhile : { Meanwhile::Ring, Meanwhile::Writing }) {
         for (uint32_t held_ms = 5 * A_SECOND; held_ms <= 11 * A_SECOND; held_ms += POLL_MS) {
-            Watch watch;
+            WatchOnBattery watch;
             watch.warn_and_count_down();
             watch.meanwhile = meanwhile;
             watch.run(held_ms);
@@ -64,7 +64,7 @@ TEST(low_battery_reads_again_when_what_it_waited_for_has_ended)
             EXPECT_EQ(watch.run(A_MINUTE), Advice::Nothing);
             EXPECT_EQ(watch.switched_off, 0);
 
-            Watch still_low;
+            WatchOnBattery still_low;
             still_low.warn_and_count_down();
             still_low.meanwhile = meanwhile;
             still_low.run(held_ms);
@@ -76,7 +76,7 @@ TEST(low_battery_reads_again_when_what_it_waited_for_has_ended)
 
 TEST(low_battery_reads_no_more_often_while_it_waits)
 {
-    Watch watch;
+    WatchOnBattery watch;
     watch.warn_and_count_down();
     watch.meanwhile = Meanwhile::Writing;
     watch.run(POLL_MS);
@@ -87,7 +87,7 @@ TEST(low_battery_reads_no_more_often_while_it_waits)
 
 TEST(low_battery_shows_the_warning_while_something_is_written)
 {
-    Watch watch;
+    WatchOnBattery watch;
     watch.meanwhile = Meanwhile::Writing;
     watch.battery = LOW;
     EXPECT_TRUE(watch.ms_until(Advice::WarnAndWait) > 0);
@@ -98,14 +98,14 @@ TEST(low_battery_shows_the_warning_while_something_is_written)
 TEST(low_battery_can_be_put_off_and_taken_back_while_the_countdown_waits)
 {
     for (const Meanwhile meanwhile : { Meanwhile::Ring, Meanwhile::Writing }) {
-        Watch watch;
+        WatchOnBattery watch;
         watch.warn();
         watch.meanwhile = meanwhile;
         watch.run(A_SECOND);
         watch.low.put_off(watch.now_ms);
         EXPECT_EQ(watch.run(A_MINUTE), Advice::Nothing);
 
-        Watch charging;
+        WatchOnBattery charging;
         charging.warn();
         charging.meanwhile = meanwhile;
         charging.battery = { 3200, true };

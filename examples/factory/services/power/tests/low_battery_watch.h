@@ -16,8 +16,8 @@ inline constexpr BatteryReading LOW = { 3299, false }, BETWEEN = { 3350, false }
 typedef LowBatteryAdvice Advice;
 
 /* The shell's timer, on a watch whose battery and time the test moves. */
-struct Watch {
-    explicit Watch(uint32_t start_ms = 100000) : now_ms(start_ms) {}
+struct WatchOnBattery {
+    explicit WatchOnBattery(uint32_t start_ms = 100000) : now_ms(start_ms) {}
 
     Advice poll()
     {
