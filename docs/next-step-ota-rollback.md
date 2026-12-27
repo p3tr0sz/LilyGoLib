@@ -13,7 +13,8 @@ The watch has two firmware slots (`app0`, `app1`), but a bad update does not rol
 - Arduino's `initArduino()` confirms the image before `setup()` runs. An image that then crashes in
   `setup()` or the UI is already accepted, and keeps restarting until it is reflashed by USB.
 - Manual rollback (`POST /api/ota/rollback`) needs the bad image to run well enough to serve it.
-- `can_rollback` accepts only a slot in state `VALID` (`web_tools_hw2.cpp:715` and `:761`). A
+- `can_rollback` accepts only a slot in state `VALID` (`spare_has_worked()` in
+  `services/firmware_update/esp/firmware_slots_esp.cpp`). A
   USB-flashed image probably stays `UNDEFINED`, so rollback may be refused after the first web
   update. To be confirmed on the watch.
 
@@ -47,7 +48,7 @@ that returns to the previous firmware.
    **Do not use `esp_register_shutdown_handler()`.** `hw_crash_restart()` also ends in `esp_restart()`,
    so a UI freeze or a failed LVGL check would confirm the very image that just failed.
 
-5. **Protect the way back.** While the image is pending, `web_hw_ota_begin()` must refuse a new upload:
+5. **Protect the way back.** While the image is pending, `FirmwareUpdate::begin()` must refuse a new upload:
    it would overwrite the only good firmware. Answer 409 with a readable reason.
 
 6. **Fix manual rollback.** Also accept a slot in state `UNDEFINED`. `esp_ota_set_boot_partition()`

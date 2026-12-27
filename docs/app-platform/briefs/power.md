@@ -45,7 +45,8 @@ Simulator: after the last screen nothing happens. The main screen is destroyed, 
 - No buffers, files, tasks or radios.
 
 ## 4. Web and others that do the same
-- `POST /api/system/reboot` (`web_core.cpp:1210`, `web_transport_esp.cpp:471`), restarts in `web_tools_hw2.cpp:753, 764`.
+- `POST /api/system/reboot` (`web_core.cpp:1210`, `web_transport_esp.cpp:471`), the restart after an update
+  (`restart()` in `services/firmware_update/esp/firmware_slots_esp.cpp`).
 - Power menu: long press of the power key (`hal_interface.cpp:2419`), F2 in the simulator. Rows "Power Off", "Restart",
   "Sleep" in another order and look; "Hold to confirm, swipe right to cancel". **Its Sleep shows no last screen** (`ui_main.cpp:369-373`).
 - Low battery: below 3300 mV without USB, "Battery Low!", 3 s, off (`ui_main.cpp:1602-1626`). Third copy of the screen.

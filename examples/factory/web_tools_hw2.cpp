@@ -1,14 +1,14 @@
 /**
  * @file      web_tools_hw2.cpp
- * @brief     Hardware for the P5 tools (web_tools.h, web_hw_* for link, HID, net, OTA): the
+ * @brief     Hardware for the P5 tools (web_tools.h, web_hw_* for link, HID, net): the
  *            watch's hardware on the watch, fakes in the simulator, continuing web_tools_hw.cpp.
  *
  *            Link keeps all SD I/O on the UI thread (web_hw_link_poll): the ESP-NOW receive
  *            callback only copies packets into a small queue, so file writes never run inside the
  *            Wi-Fi task or under its lock. The transfer is a simple stop-and-wait with a CRC.
  *
- *            Untested on a watch until its build links (no second watch, no USB host, no real
- *            flash here); the simulator fakes drive the tests.
+ *            Untested on a watch until its build links (no second watch, no USB host
+ *            here); the simulator fakes drive the tests.
  */
 #include "web_tools.h"
 
@@ -29,8 +29,6 @@
 #include <WiFi.h>
 #include <esp_now.h>
 #include <esp_wifi.h>
-#include <Update.h>
-#include <esp_ota_ops.h>
 #include "usb/USB_Service.h"
 #endif
 
@@ -689,137 +687,6 @@ int web_hw_net_tcp(const char *host, int port, int *ms)
     (void)host;
     *ms = 24;
     return (port == 80 || port == 443 || port == 22) ? 1 : 0;
-}
-
-#endif
-
-/* ================================================================ OTA firmware update =========== */
-
-static const char *s_ota_state = "idle";
-static const char *s_ota_error = NULL;
-static uint32_t s_ota_done = 0, s_ota_total = 0;
-
-#ifdef ARDUINO
-
-void web_hw_ota_status(web_hw_ota_t *out)
-{
-    const esp_partition_t *run = esp_ota_get_running_partition();
-    const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
-    out->slot = run ? run->label : "?";
-    out->other_slot = next ? next->label : "?";
-    out->state = s_ota_state;
-    out->error = s_ota_error;
-    out->done = s_ota_done;
-    out->total = s_ota_total;
-    esp_ota_img_states_t st;
-    out->can_rollback = next && esp_ota_get_state_partition(next, &st) == ESP_OK && st == ESP_OTA_IMG_VALID;
-}
-
-bool web_hw_ota_begin(long long total)
-{
-    if (!Update.begin(total > 0 ? (size_t)total : UPDATE_SIZE_UNKNOWN)) return false;
-    s_ota_state = "writing";
-    s_ota_error = NULL;
-    s_ota_done = 0;
-    s_ota_total = (uint32_t)total;
-    return true;
-}
-
-bool web_hw_ota_write(const uint8_t *data, size_t len)
-{
-    if (Update.write((uint8_t *)data, len) != len) {
-        s_ota_state = "error";
-        s_ota_error = "write failed";
-        return false;
-    }
-    s_ota_done += len;
-    return true;
-}
-
-int web_hw_ota_end(void)
-{
-    if (!Update.end(true)) {
-        s_ota_state = "error";
-        s_ota_error = Update.errorString();
-        return -1;
-    }
-    s_ota_state = "ready";
-    return 0;
-}
-
-bool web_hw_ota_commit(void)
-{
-    delay(1000);
-    esp_restart();
-    return true;
-}
-
-bool web_hw_ota_rollback(void)
-{
-    const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
-    esp_ota_img_states_t st;
-    if (!next || esp_ota_get_state_partition(next, &st) != ESP_OK || st != ESP_OTA_IMG_VALID) return false;
-    if (esp_ota_set_boot_partition(next) != ESP_OK) return false;
-    delay(1000);
-    esp_restart();
-    return true;
-}
-
-#else   /* simulator: validate size and progress, never reboot */
-
-#define SIM_OTA_MAX (4 * 1024 * 1024)
-
-void web_hw_ota_status(web_hw_ota_t *out)
-{
-    out->slot = "app0";
-    out->other_slot = "app1";
-    out->state = s_ota_state;
-    out->error = s_ota_error;
-    out->done = s_ota_done;
-    out->total = s_ota_total;
-    out->can_rollback = true;
-}
-
-bool web_hw_ota_begin(long long total)
-{
-    if (total <= 0 || total > SIM_OTA_MAX) return false;
-    s_ota_state = "writing";
-    s_ota_error = NULL;
-    s_ota_done = 0;
-    s_ota_total = (uint32_t)total;
-    return true;
-}
-
-bool web_hw_ota_write(const uint8_t *data, size_t len)
-{
-    (void)data;
-    s_ota_done += len;
-    return true;
-}
-
-int web_hw_ota_end(void)
-{
-    if (s_ota_done < 5) {               /* too small to be an image */
-        s_ota_state = "error";
-        s_ota_error = "bad_image";
-        return -1;
-    }
-    s_ota_state = "ready";
-    return 0;
-}
-
-bool web_hw_ota_commit(void)
-{
-    web_plat_log("[web] OTA commit (simulator: no reboot)");
-    s_ota_state = "idle";
-    s_ota_done = s_ota_total = 0;
-    return true;
-}
-
-bool web_hw_ota_rollback(void)
-{
-    web_plat_log("[web] OTA rollback (simulator: no reboot)");
-    return true;
 }
 
 #endif

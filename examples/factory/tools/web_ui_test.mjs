@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { fetchWithin, NoAnswer } from './fetch_within.mjs';
 import { ChromeIsGone, HeadlessChrome } from './headless_chrome.mjs';
 import { addressFrom } from './watch_address.mjs';
-import { testBluetoothScanEnds } from './web_ui_test_ble_scan.mjs';
+import { testChannelScanEnds, testScanEnds } from './web_ui_test_scans.mjs';
 import { testPauses } from './web_ui_test_pauses.mjs';
 import { testMemoryPanel } from './web_ui_test_memory.mjs';
 
@@ -635,13 +635,16 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
   if (has('wifi.scan') || has('ble.scan')) {
     console.log('scanners');
     await go('#app=scanners');
-    if (has('wifi.scan')) check('Wi-Fi networks are listed', await waitFor('document.querySelectorAll(".wifi-list .scan-row").length >= 3', 6000));
+    if (has('wifi.scan')) {
+      check('Wi-Fi networks are listed', await waitFor('document.querySelectorAll(".wifi-list .scan-row").length >= 3', 6000));
+      await testScanEnds({ call, check, click, js, waitFor, shot }, 'wifi');
+    }
     if (has('ble.scan')) {
       if (has('wifi.scan')) await click('.scanners [data-tab=ble]');       // no tabs with Bluetooth alone
       check('Bluetooth devices are listed', await waitFor('document.querySelectorAll(".ble-list .scan-row").length >= 3', 6000));
       const rssi = await js(`return [...document.querySelectorAll('.ble-list .scan-row .sig')].map((s) => parseInt(s.textContent.match(/-\\d+/)[0]));`);
       check('strongest first', rssi.every((v, i) => !i || v <= rssi[i - 1]), rssi);
-      await testBluetoothScanEnds({ call, check, click, js, waitFor, shot });
+      await testScanEnds({ call, check, click, js, waitFor, shot }, 'ble');
     }
     await shot('16-scanners');
   }
@@ -695,6 +698,7 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('the channel chart draws', await waitFor('document.querySelectorAll(".wifitools .chanbar").length === 13', 4000));
     check('a best channel is marked', await waitFor('document.querySelector(".wifitools .chanbar.best")'));
     await shot('20-wifitools');
+    await testChannelScanEnds({ call, check, go, js, waitFor, shot });
   }
 
   if (has('ota')) {
@@ -709,7 +713,16 @@ with zipfile.ZipFile(src) as a, zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED) 
     check('upload accepts a valid image', up.status === 200, up.status);
     check('state becomes ready (via event)', await waitFor('$t(".ota .btn", "Reboot into new firmware")?.disabled === false', 4000));
     await shot('21-ota');
-    await call('POST', '/api/ota/commit', {});                         // reset mock to idle; no reboot
+    check('says that the watch keeps its firmware until the restart', await waitFor('/keeps the firmware it runs/.test(document.querySelector(".ota")?.textContent)'));
+    check('no roll-back to a slot that holds the upload', await waitFor('$t(".ota .btn", "Roll back")?.disabled === true'));
+    if ((await call('POST', '/api/_dev/refuse', { resource: 'Firmware slot' })).ok) {
+      await call('POST', '/api/ota/commit', {});
+      check('a commit the flash refuses is shown, and can be tried again',
+        await waitFor('/could not be chosen/.test(document.querySelector(".ota")?.textContent) && $t(".ota .btn", "Reboot into new firmware")?.disabled === false', 4000));
+      await shot('21-ota-refused');
+    }
+    await call('POST', '/api/ota/commit', {});                         // no reboot here: the slots change places
+    check('after the commit the other slot runs', await waitFor('[...document.querySelectorAll(".ota .srow .mono")][0]?.textContent === "app1"', 4000));
   }
 
   // ---- P9 security apps ----

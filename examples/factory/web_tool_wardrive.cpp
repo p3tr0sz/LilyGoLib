@@ -8,6 +8,7 @@
  *            cadence (the watch decides, the browser shows); the watch keeps the catalogue.
  */
 #include "web_tools.h"
+#include "services/wifi/background_wifi_scan.h"
 
 #if FACTORY_WEB
 
@@ -139,8 +140,8 @@ static void wardrive_task(void *arg)
 {
     (void)arg;
 
-    std::vector<web_hw_wifi_t> nets;
-    if (!web_hw_wifi_scan(nets)) {              /* an app has paused it, for example: nothing was looked at */
+    std::vector<WifiNetwork> nets;
+    if (background_wifi_scan(shared_wifi_scan(), nets) != WifiScanEnd::Complete) {      /* nothing was looked at */
         web_plat_log("[web] wardrive scan ended early");
         return finish_scan();
     }
@@ -154,7 +155,7 @@ static void wardrive_task(void *arg)
     {
         std::lock_guard<std::mutex> lk(s_mx);
         if (s_running) {
-            for (const web_hw_wifi_t &w : nets) {
+            for (const WifiNetwork &w : nets) {
                 wd_obs *o = NULL;
                 for (wd_obs &e : s_obs) {
                     if (e.bssid == w.bssid) { o = &e; break; }

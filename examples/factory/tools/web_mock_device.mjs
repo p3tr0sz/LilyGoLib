@@ -17,7 +17,8 @@
 //               POST /api/_dev/app {name}            act as if that app were open on the watch ("" for none)
 //               POST /api/_dev/memory {free, largest | psram, psram_largest? | fail:{size, caps} | settle_ms}  see docs/web-api.md
 //               POST /api/_dev/pauses {services, open_ms}      an app pauses the desktop or Wi-Fi: see docs/web-api.md
-//               POST /api/_dev/ble-scan {outcome, empty?}      how the desktop's next Bluetooth scan ends: see docs/web-api.md
+//               POST /api/_dev/wifi-scan, /api/_dev/ble-scan {outcome, empty?}  how the desktop's next scan ends: see docs/web-api.md
+//               POST /api/_dev/refuse {resource: "Firmware slot"}  the next commit or roll-back of the firmware fails
 //               POST /api/_dev/lora {text|data_b64, rssi?, snr?}  a LoRa packet arrives (when listen is on)
 //               POST /api/_dev/nfc {uid?, type?, text?}           a tag is held to the reader (while it scans)
 //               POST /api/_dev/link {peer?|rx:{name,size}}        a watch appears in range, or sends this watch a file
@@ -38,9 +39,10 @@ import { promises as fsp, existsSync, mkdirSync, statfsSync, createReadStream } 
 import { join, normalize, extname, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { createMockBleScan } from './web_mock_ble_scan.mjs';
 import { createMockMemory } from './web_mock_memory.mjs';
+import { createMockOta } from './web_mock_ota.mjs';
 import { createMockPauses } from './web_mock_pauses.mjs';
+import { createMockBleScan, createMockWifiScan } from './web_mock_scan.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
@@ -1552,7 +1554,7 @@ const BLE = [['Mi Smart Band 8', 'c8:47:8c:01:02:03', -55, true, '5701a1b2', ['f
   ['T-Watch S3', 'dc:54:75:aa:bb:01', -62, true, '', ['1812', '180f']], ['JBL Flip 6', '30:c0:1b:22:33:44', -69, true, '', ['fe2c']],
   ['Thermo', 'a4:c1:38:55:66:77', -88, false, '', ['181a']]];
 
-const wifiScan = { state: { scanning: false, ts: null, networks: [] } };
+const wifiScan = createMockWifiScan(WIFI, publish);
 
 // ---- Wardrive: catalogue Wi-Fi APs with the current GNSS fix, export WiGLE-1.6 CSV.
 // Mirrors web_tool_wardrive.cpp so both planes agree (dedupe by BSSID, peak-signal location). ----
@@ -1678,22 +1680,8 @@ function hidRun(text, scriptName) {
 let net = { connected: true, ssid: 'Home Network', ip: '192.168.1.50', gateway: '192.168.1.1',
   netmask: '255.255.255.0', dns: '192.168.1.1', rssi: -48, channel: 6, mac: MAC };
 function fakeIp(host) { let h = 0; for (const c of String(host)) h = (h * 31 + c.charCodeAt(0)) & 0xffff; return `93.184.${(h >> 8) & 255}.${(h & 255) || 1}`; }
-function netChannels() {
-  const aps = WIFI.filter((w) => w[3] <= 14).map(([ssid, bssid, rssi, channel]) => ({ ssid, bssid, channel, rssi }));
-  const channels = [];
-  for (let ch = 1; ch <= 13; ch++) {
-    let count = 0, score = 0;
-    for (const a of aps) { const d = Math.abs(a.channel - ch); if (d <= 4) { if (d === 0) count += 1; score += Math.max(0, 5 - d); } }
-    channels.push({ channel: ch, count, score });
-  }
-  const best = channels.reduce((b, c) => (c.score < b.score ? c : b), channels[0]).channel;
-  return { best, channels, aps };
-}
 
-// ---- OTA ----
-const OTA_MAX = 4 * 1024 * 1024;
-let ota = { slot: 'app0', other_slot: 'app1', state: 'idle', progress: { done: 0, total: 0 }, error: null, can_rollback: true };
-const otaState = () => ({ slot: ota.slot, other_slot: ota.other_slot, state: ota.state, progress: ota.progress, error: ota.error, can_rollback: ota.can_rollback });
+const ota = createMockOta(publish, (text) => log(text));
 
 async function toolsRoute(req, res, url, path) {
   const m = req.method;
@@ -1934,7 +1922,7 @@ async function toolsRoute(req, res, url, path) {
   }
   if (path === '/api/audio/stop' && m === 'POST') { audioStop(); return ok(res); }
 
-  if (path === '/api/wifi/scan' && m === 'GET') return json(res, 200, wifiScan.state);
+  if (path === '/api/wifi/scan' && m === 'GET') return json(res, 200, wifiScan.result());
 
   // ---- Wardrive ----
   if (path === '/api/wardrive' && m === 'GET') return json(res, 200, wardriveStatus(true));
@@ -1965,15 +1953,7 @@ async function toolsRoute(req, res, url, path) {
     return json(res, 200, { ok: true, path: api, rows, skipped });
   }
   if (path === '/api/wifi/scan' && m === 'POST') {
-    if (!wifiScan.state.scanning) {
-      wifiScan.state.scanning = true;
-      log('[wifi] scan');
-      setTimeout(() => {
-        const networks = WIFI.map(([ssid, bssid, rssi, channel, auth]) => ({ ssid, bssid, rssi: rssi + Math.round(Math.random() * 4 - 2), channel, auth }));
-        wifiScan.state = { scanning: false, ts: nowEpoch(), networks: networks.sort((x, y) => y.rssi - x.rssi) };
-        publish('wifi.scan', wifiScan.state);
-      }, 1000);
-    }
+    if (wifiScan.start()) log('[wifi] scan');
     return json(res, 202, { ok: true });
   }
   if (path === '/api/ble/scan' && m === 'GET') return json(res, 200, bleScan.result());
@@ -2068,29 +2048,16 @@ async function toolsRoute(req, res, url, path) {
     const open = [22, 80, 443].includes(b.port);
     return json(res, 200, { ok: open, ms: 18 + Math.floor(Math.random() * 40) });
   }
-  if (path === '/api/net/channels' && m === 'GET') { if (busy(res, 'net')) return; return json(res, 200, netChannels()); }
+  if (path === '/api/net/channels' && m === 'GET') { if (busy(res, 'net')) return; return json(res, 200, wifiScan.channels()); }
 
   // ---- OTA ----
-  if (path === '/api/ota' && m === 'GET') return json(res, 200, otaState());
-  if (path === '/api/ota/upload' && m === 'POST') {
-    const data = await readBody(req);
-    if (data.length < 8) { ota.state = 'error'; ota.error = 'bad_image'; publish('ota', otaState()); return fail(res, 400, 'bad_image', 'not a firmware image'); }
-    if (data.length > OTA_MAX) { ota.state = 'error'; ota.error = 'too large'; publish('ota', otaState()); return fail(res, 413, 'too_large', 'image is larger than the slot'); }
-    ota.error = null; ota.state = 'writing'; ota.progress = { done: 0, total: data.length }; publish('ota', otaState());
-    ota.progress = { done: data.length, total: data.length }; ota.state = 'ready'; publish('ota', otaState());
-    log(`[ota] wrote ${data.length} B to ${ota.other_slot}`);
-    return ok(res, { size: data.length });
-  }
-  if (path === '/api/ota/commit' && m === 'POST') {
-    if (ota.state !== 'ready') return fail(res, 409, 'conflict', 'nothing uploaded');
-    log('[ota] commit: the watch would reboot into the new slot now');
-    ota.state = 'idle'; ota.progress = { done: 0, total: 0 }; publish('ota', otaState());
-    return ok(res);
-  }
-  if (path === '/api/ota/rollback' && m === 'POST') {
-    if (!ota.can_rollback) return fail(res, 409, 'conflict', 'nothing to roll back to');
-    log('[ota] rollback: the watch would reboot into the other slot now');
-    return ok(res);
+  if (path === '/api/ota' && m === 'GET') return json(res, 200, ota.status());
+  const otaStep = m !== 'POST' ? null : path === '/api/ota/upload' ? async () => ota.upload(await readBody(req))
+    : path === '/api/ota/commit' ? ota.commit : path === '/api/ota/rollback' ? ota.rollBack : null;
+  if (otaStep) {
+    const refusal = await otaStep();
+    if (refusal) return fail(res, refusal.status, refusal.code, refusal.text);
+    return ok(res, path === '/api/ota/upload' ? { size: ota.status().progress.total } : {});
   }
 
   // P9 dev hooks
@@ -2632,8 +2599,14 @@ const server = createServer(async (req, res) => {
       watchAppOpened();
       return ok(res);
     }
-    if (DEV && path === '/api/_dev/ble-scan' && req.method === 'POST') {
-      return bleScan.endNextWith(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'outcome: complete, stopped, failed; empty: true or false');
+    if (DEV && (path === '/api/_dev/ble-scan' || path === '/api/_dev/wifi-scan') && req.method === 'POST') {
+      const scan = path === '/api/_dev/ble-scan' ? bleScan : wifiScan;
+      return scan.endNextWith(await readJSON(req)) ? ok(res) : fail(res, 400, 'bad_request', 'outcome: complete, stopped, failed; empty: true or false');
+    }
+    if (DEV && path === '/api/_dev/refuse' && req.method === 'POST') {
+      if ((await readJSON(req))?.resource !== 'Firmware slot') return fail(res, 400, 'bad_request', 'resource: "Firmware slot"');
+      ota.refuseNext();
+      return ok(res);
     }
     if (DEV && path === '/api/_dev/lora' && req.method === 'POST') {
       const b = await readJSON(req);
