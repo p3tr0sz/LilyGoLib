@@ -1,6 +1,7 @@
 # Inventory: Vibration (`vibration`)
 
-Read on 2026-12-26, `feat/app-platform` 9d3868c, before `services/haptics/` was built: the lines in `hal_interface.*` have moved since. Paths are below `examples/factory/`. `V` = `ui_vibration.cpp` (110 lines).
+Read on 2026-12-26, `feat/app-platform` 9d3868c, before `services/haptics/` was built: the lines in `hal_interface.*` have moved since. **Built on 2026-12-27 in `apps/vibration/`:** sections 1 to 3 and the faults in
+section 7 are about the app before that. Paths are below `examples/factory/`. `V` = `ui_vibration.cpp` (110 lines).
 
 ## 1. Files
 
@@ -50,7 +51,7 @@ In the simulator nothing vibrates, and the value is not saved by this app but wi
 
 ## 5. Description under the contract
 
-`"vibration", "Vibration", "Test the vibration-motor patterns.", AppCategory::Tools, &img_tools`, `TitledPage`, `is_available = board_has_vibration_motor`, or never
+`"vibration", "Vibration", "Choose how a tap feels.", AppCategory::Tools, &img_tools`, `TitledPage`, `is_available = board_has_vibration_motor`, or never
 with `EXCLUDE_DRV2605`. No resources, no buffers, needed memory 0. `create()` hands the screen the service by reference and the text of the note.
 
 One look, decided by the user on 2026-12-26: every board gets the watch's screen, if it works in `emulator_twatchs3` and
@@ -76,7 +77,8 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
 - What this app uses of `services/haptics/haptics.h`, through a `Haptics &` that `create()` gets from `haptics()`:
   - `tap_effect()`, and `choose_tap_effect(effect)`: false when it could not be saved; the effect is used all the same, and choosing it again tries again
   - `FIRST_TAP_EFFECT` and `LAST_TAP_EFFECT`, 1 and 117, for the level row
-  - `play(Haptic::Tap)` for a tap on minus or plus, `play_tap_effect_although_off()` for "Play"; both are silent while the display is off
+  - `try_tap_effect(effect)` for each step while the level moves, and `choose_tap_effect()` once at the end; the level page itself plays the tap
+  - `play_tap_effect_although_off()` for "Play", silent while the display is off
 - `Haptics` is an interface: the screen's test derives its own from it, which counts what is played and refuses to save.
 - For the test on the simulator: it prints `[haptics] effect 10` on its output for each vibration, and `choose_tap_effect()` writes `settings.json` there too.
   Writing fails when `config/settings.json.tmp` in its flash folder is a folder.
@@ -85,7 +87,7 @@ The smallest form of the contract ("A small app is small" in [the plan](../../ne
   (`ui_sys.cpp:1074`), so there it is only "Taps use this effect." `create()` picks the text, once, with `FACTORY_WATCH_UI` of
   `services/board/board.h`, as the pilots pick their screen there. The screen shows the text it gets and does not know the board.
 - `ui_kit/` has everything: `ui_create_card_slider()` and `ui_create_card_button()` (`cards.h`) become the level row and the action pill
-  on the watch by themselves; `UI_COLOR_TEXT_SECONDARY` is in `theme.h`, `ui_caption_font()` in `fonts.h`.
+  on the watch by themselves (built with `LevelRow`; "Play" is `ui_create_card_button()`, as the encoder of the pager reaches no pill); `UI_COLOR_TEXT_SECONDARY` is in `theme.h`, `ui_caption_font()` in `fonts.h`.
 
 ## 7. Tests and faults
 
