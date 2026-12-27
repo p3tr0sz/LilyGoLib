@@ -132,4 +132,20 @@ TEST(message_that_somebody_else_deletes_is_closed)
     EXPECT_TRUE(focused_by_keys() == app.button);
     EXPECT_TRUE(question.tell());
 }
+
+/* What the answer has captured is there until it returns. */
+TEST(answer_may_go_on_after_it_destroyed_its_message)
+{
+    AppBelow app;
+    std::string after;
+    std::unique_ptr<MessageBox> box;
+    const std::string captured(60, 'c');
+    box = std::make_unique<MessageBox>([&after, &box, captured](size_t) {
+        box.reset();
+        after = captured;
+    });
+    box->open("title", "text", { "OK" });
+    app.press_enter();
+    EXPECT_EQ(after, captured);
+}
 #endif /* LVGL_HOST_TEST */

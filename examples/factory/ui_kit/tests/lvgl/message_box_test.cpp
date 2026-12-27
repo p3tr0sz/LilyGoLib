@@ -123,4 +123,24 @@ TEST(message_without_a_listener_just_goes)
     EXPECT_FALSE(box.is_open());
     EXPECT_EQ(messages_open(), 0u);
 }
+
+TEST(message_with_a_long_text_scrolls_it_with_the_finger)
+{
+    AppBelow app;
+    std::string text;
+    for (int i = 0; i < 60; i++) text += "a line of the text\n";
+    MessageBox box;
+    box.open("Long", text.c_str(), { "Yes", "No" });
+    app.screen.run(100);
+    lv_area_t before, after;
+    lv_obj_t *const label = find_text(lv_layer_top(), text.c_str());
+    lv_obj_get_coords(label, &before);
+    app.screen.press(app.screen.finger, 200, 200);
+    app.screen.slide(app.screen.finger, 0, -150, 200);
+    app.screen.lift(app.screen.finger);
+    app.screen.run(500);
+    lv_obj_get_coords(label, &after);
+    EXPECT_TRUE(after.y1 < before.y1 - 50);
+    EXPECT_TRUE(box.is_open());
+}
 #endif /* LVGL_HOST_TEST */

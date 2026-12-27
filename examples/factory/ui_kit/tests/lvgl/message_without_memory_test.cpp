@@ -7,6 +7,7 @@
 #include "core/memory/tests/allocation_control.h"
 #include "message_over_app.h"
 #include "tools/host_test.h"
+#include "ui_kit/click_soon.h"
 
 static bool is_person_told() { return find_text(lv_layer_top(), "Not enough memory") != nullptr; }
 
@@ -113,5 +114,24 @@ TEST(messages_leave_nothing_behind)
         EXPECT_EQ(after.timers, before.timers);
         EXPECT_TRUE(after.blocks <= before.blocks);
     }
+}
+
+/* LVGL is not asked for what it does not have: the person taps again later. */
+TEST(late_click_asks_whether_there_is_memory_for_its_timer)
+{
+    AppBelow app;
+    Question question;
+    question.tell();
+    {
+        LvglShortage shortage;
+        shortage.allow(900);
+        ui_click_soon(button_with("OK"));
+        EXPECT_EQ(shortage.refused(), 0);
+    }
+    app.screen.run(100);
+    EXPECT_TRUE(question.box.is_open());
+    ui_click_soon(button_with("OK"));
+    app.screen.run(100);
+    EXPECT_EQ(question.heard, " 0");
 }
 #endif /* LVGL_HOST_TEST */

@@ -73,4 +73,15 @@ TEST(wheel_is_narrower_and_lower_on_a_small_screen)
     EXPECT_TRUE(lv_obj_get_height(small) < lv_obj_get_height(large));
     lv_display_set_resolution(nullptr, width, height);
 }
+
+/* With fingers only: a touched wheel gets no focus, whose frame would stay on it. */
+TEST(wheel_is_in_no_group_where_there_are_no_keys)
+{
+    AppPage app;
+    ScriptedInput *const keys[] = { &app.screen.encoder, &app.screen.keyboard };
+    for (ScriptedInput *input : keys) lv_indev_set_group(input->device, nullptr);
+    EXPECT_TRUE(lv_obj_get_group(ui_create_wheel(app.content, Wheel::of_numbers(0, 24, 7, 130))) == nullptr);
+    for (ScriptedInput *input : keys) lv_indev_set_group(input->device, app.screen.group);
+    EXPECT_TRUE(lv_obj_get_group(ui_create_wheel(app.content, Wheel::of_numbers(0, 24, 7, 130))) == app.screen.group);
+}
 #endif /* LVGL_HOST_TEST */
