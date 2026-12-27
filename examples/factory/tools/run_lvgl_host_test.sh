@@ -15,7 +15,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT/tools/test_folder.sh"
 . "$ROOT/tools/lvgl_program.sh"
 
-SOURCES=( "$ROOT"/ui_kit/*.cpp "$ROOT"/ui_kit/tests/lvgl/*.cpp "$ROOT/shell/app_host.cpp" "$ROOT"/shell/tests/lvgl/*.cpp )
+SOURCES=( "$ROOT"/ui_kit/*.cpp "$ROOT"/ui_kit/tests/lvgl/*.cpp "$ROOT"/shell/{app_host,ring_page}.cpp
+         "$ROOT"/shell/tests/lvgl/*.cpp )
 for TESTS in "$ROOT"/apps/*/tests/lvgl; do
     if [ -d "$TESTS" ]; then add_app "${TESTS%/tests/lvgl}"; fi
 done

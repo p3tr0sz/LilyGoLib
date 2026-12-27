@@ -1,7 +1,8 @@
 # Inventory: Stopwatch (`stopwatch`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: this app
-shares one file and one engine with Timer and Alarm. `WC` = `ui_watch_clock.cpp` (1,279 lines, all three apps).
+shares its service with Timer and Alarm. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3 (1,279 lines, all three apps). Now the page is
+`ui_watch_stopwatch.cpp`, on `services/clock/`; what the three share on the screen is in `ui_watch_clock_parts.*`.
 
 ## 1. Files
 
@@ -71,16 +72,16 @@ Nothing in `web_tool_*.cpp`. From `hal_interface.cpp` only `hw_haptic()` (:4880)
 
 | Part | Content |
 |---|---|
-| Service (see `group-clock.md`) | The running stopwatch: started at, banked time, laps. It must outlive the app, and an app may not have static state |
+| Service, built | `clock_service().stopwatch` of `services/clock/clock.h`: start, pause, reset, `lap()`, elapsed time and laps. Laps are times since the start, the first is index 0 |
 | `domain/` | `lap_times`: split of a lap; `stopwatch_words`: "MM:SS", hundredths, lap text; which left button shows and whether it is enabled |
-| `application/` | `StopwatchSession`: toggle, lap or reset, and what the page shows now, from the service's public header. Gives a "full" result instead of a toast |
+| `application/` | `StopwatchSession`: toggle, lap or reset, and what the page shows now, from the service's public header. `lap()` of the service gives the "full" result |
 | `infrastructure/` | None, if stopwatch and vibration are services |
 | `ui/` | One screen; digits and round buttons from `ui_kit` |
 | `web/` | None |
 
 `kept_until_restart` (in `unit/ble-scanner`) is no home for the state: it holds 64 bytes and the laps alone take 120.
 
-Missing: a home for the running stopwatch; vibration as a service; `ui_kit`: digit cells, round button, tinted icon,
+Missing: `ui_kit`: digit cells, round button, tinted icon,
 toast, the secondary text colour (the last comes with `unit/ble-scanner`), 100 px font. Full list in `group-clock.md`.
 
 ## 7. Tests and faults
@@ -88,14 +89,14 @@ toast, the secondary text colour (the last comes with `unit/ble-scanner`), 100 p
 Corner cases:
 - Zero; toggle twice in the same millisecond; pause and resume adding up; reset while stopped and while running (the button cannot, the class must say what happens)
 - Lap at 0 ms; two laps at the same time (split 00:00.00); lap 30, lap 31; lap after pause and resume; reset clears laps
-- Tick wraps at 2^32 ms (49.7 days) during a run; banked + run past 2^32
+- The wrap of the ticks, 30 laps and pausing are tested in the service. For the app: a time of more than 2^32 ms
 - 59.99 s to 1:00.00; 59:59.99 to 1:00:00.00; 9:59:59 to 10:00:00; 99:59:59 to 100:00:00
 - Closed and opened while running, paused, with laps; two openings in a row; opened when the engine never ran
 - 30 rows built with little memory: the page must fail in `build()` or keep the laps, not half of them
 
 Faults of today:
 1. At 100 hours the digits start again at 00:00:00, because the tens of hours are cut to one digit and hidden (WC:139, :145). Laps show it right.
-2. After about 49.7 days of running the time wraps to zero (32 bit milliseconds, WC:248-251).
+2. Gone with the service: after about 49.7 days of running the time wrapped to zero.
 3. The 50 ms timer runs when nothing changes and when the display is off. Only power, nobody sees it.
 
 Doubts, not to be changed in the rewrite: questions 5 and 6 in `group-clock.md`.

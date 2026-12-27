@@ -1,0 +1,41 @@
+/**
+ * @file  one_ring_at_a_time.h
+ * @brief What rings now (clock.h). While something rings nothing else is asked, so what is due stays due and waits.
+ */
+#pragma once
+
+#include "running_countdown.h"
+#include "saved_alarms.h"
+#include "snooze_countdown.h"
+
+class OneRingAtATime final : public Ringing {
+public:
+    OneRingAtATime(LongClock &clock, RunningCountdown &countdown, SnoozeCountdown &snooze, SavedAlarms &alarms)
+        : clock_(clock), countdown_(countdown), snooze_(snooze), alarms_(alarms) {}
+
+    std::optional<Ring> tick() override;
+    void stop() override { ring_.reset(); }
+    bool snooze() override;
+
+    std::optional<Ring> unanswered() const override;
+    void unanswered_was_told() override;
+
+    uint32_t next_wake_ms() override;
+
+private:
+    void begin_what_is_due();
+    void begin(const RungAlarm &alarm);
+    void remember_unanswered();
+
+    LongClock &clock_;
+    RunningCountdown &countdown_;
+    SnoozeCountdown &snooze_;
+    SavedAlarms &alarms_;
+
+    std::optional<Ring> ring_;
+    size_t slot_ = 0;                       /* of the alarm that rings */
+    uint64_t rings_until_ms_ = 0;
+
+    std::array<Ring, 4> unanswered_{};      /* oldest first */
+    size_t unanswered_count_ = 0;
+};

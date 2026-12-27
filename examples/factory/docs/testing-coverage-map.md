@@ -96,6 +96,19 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** it prints `[haptics] effect <n>` on its output for each vibration. Saving fails when `config/settings.json.tmp` in its flash folder is a folder.
 - **Only the watch:** how the effects feel, and that an alarm vibrates after it woke the watch.
 
+### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
+  (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,
+  a clock set forward and back by a person and by the network, put right by a few seconds after a ring, an RTC that gives a
+  wrong time once, two in one minute, timer, snooze and alarm in the same tick, a ring
+  nobody answers, the wrap of the milliseconds, how often the RTC is read, an RTC and a store that refuse, damaged saved alarms,
+  and when the watch must wake up.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** the ring page over an app that opens and closes below it, Stop and Snooze,
+  the next page after the first, the notice.
+- **Simulator:** `tools/run_still_sim.sh`, then `POST /api/time` onto the minute of an alarm rings it. A clock that Settings sets counts as a
+  person, `/api/time` does not. A timer counts real time there.
+- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is; the ring over a dark display.
+
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never
   hands out zeroed memory (`core/app/tests/fake_heap.h`; it fails a test that gives a block back twice or never): all buffers or none, both

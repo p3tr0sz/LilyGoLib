@@ -1,7 +1,8 @@
 # Inventory: Timer (`timer`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: engine and ring page
-are described there. `WC` = `ui_watch_clock.cpp`.
+are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Now the page is `ui_watch_timer.cpp`, on `services/clock/`;
+what it shares with the other two on the screen is in `ui_watch_clock_parts.*`.
 
 ## 1. Files
 
@@ -61,15 +62,16 @@ Stopwatch, no resources, no buffers, needed memory 0.
 
 | Part | Content |
 |---|---|
-| Service | The running countdown and its end, wake-up time, ringing |
-| `domain/` | `timer_words` (time left, text of a round button), `presets`, `recent_lengths` (order, no doubles, limit) |
-| `application/` | `TimerSession`: start preset, recent or custom, pause, cancel, time left as text and share; interface `RecentLengthsStore`, whose default on failure is an empty list |
-| `infrastructure/` | `RecentLengthsStore` on `hw_get/add_watch_timer_recent()`; the merge logic at `hal_interface.cpp:2606` moves to `domain/` |
+| Service, built | `clock_service().countdown` of `services/clock/clock.h`: the countdown, its state, time left and length, and the recent lengths. The end, the wake-up and the ringing are not the app's |
+| `domain/` | `timer_words` (time left, text of a round button), `presets` |
+| `application/` | `TimerSession`: start preset, recent or custom, pause, cancel, time left as text and share; does not remember a length that is a preset. `remember_length()` is false when it was not saved |
+| `infrastructure/` | None: the service keeps the recent lengths, order and limit included |
 | `ui/` | `timer_screen` (switches views), `idle_view`, `running_view`, `custom_page` |
 | `web/` | None |
 
-- The screen must also react when the countdown ends while it is open. Polling the service every 200 ms, as today, is enough; today the engine
-  calls the page (WC:493). Without that call the page changes up to 200 ms later, under the ring page, so nobody sees it.
+- The screen must also react when the countdown ends while it is open. Polling the service every 200 ms is enough, and what the old page does now.
+  The page changes up to 200 ms after the ring page opened, below it, so nobody sees it. While something else rings first, a timer that ended
+  stays `Running` with nothing left.
 - The sub-page's wheels live in today's static pointers, cleared by `LV_EVENT_DELETE`, which the contract forbids.
   "Start" can read the wheels through its own event data; otherwise see "a sub-page that tells its owner it is gone" in `group-clock.md`.
 - Missing in `ui_kit`: wheels and wheel page, action pill, icon pill, toast, round button, digits. All in `group-clock.md`.
@@ -86,8 +88,7 @@ Corner cases:
 - Closed and opened at each state; closed with the custom page open; opened while the ring page shows
 
 Faults of today:
-1. If an alarm is due in the same 250 ms, its ring page replaces the timer's; "Timer done" is never seen (WC:491-517, :425).
-2. Two leftover comments stand above the wrong function (WC:715, :737).
+1. Gone with the service: an alarm due in the same 250 ms replaced the timer's ring page. Now the timer rings first, then the alarm.
 
 ## 8. Screenshots
 

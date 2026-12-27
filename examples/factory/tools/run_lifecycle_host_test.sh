@@ -29,7 +29,10 @@ echo "  ok   headers_of_core_and_services_fit_together"
 
 # The apps themselves need LVGL, so the entries of those not rewritten yet are empty here. A rewritten app is here with
 # its description, and has its empty screens in tests/no_screens.cpp.
-BLOCKS+=( "$ROOT"/shell/*.cpp "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+BLOCKS+=( "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" )
+for SOURCE in "$ROOT"/shell/*.cpp; do       # the ring page draws with LVGL itself: run_lvgl_host_test.sh has it
+    if [ "$SOURCE" != "$ROOT/shell/ring_page.cpp" ]; then BLOCKS+=( "$SOURCE" ); fi
+done
 for SOURCE in "$ROOT"/apps/*/domain/*.cpp; do
     if [ -f "$SOURCE" ]; then BLOCKS+=( "$SOURCE" ); fi
 done

@@ -264,8 +264,9 @@ An app exists only while it is open. What runs, counts, rings or is asked for by
 - A service whose work goes on after closing holds the radio or other part **itself**, and gives it back when the work has
   ended. Until then an app that wants the part is refused with the usual notice. The app of this service does not list
   the part among its own resources.
-- What must appear over every app, such as a ringing alarm, is a page of the shell that asks the service.
+- What must appear over every app, such as a ringing alarm, is a page of the shell that asks the service (`shell/ring_page.*`).
 - The shell asks `services/clock` when the watch has to wake up next.
+- Who sets the time of day calls `time_of_day_was_set()`, and when a person did it by hand `person_set_the_time_of_day()` (`services/clock/clock.h`).
 
 | What is kept | Where |
 |---|---|
@@ -291,7 +292,6 @@ describes the part.
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
-| `services/clock/` and the ring page of the shell (1) | Stopwatch, Timer and Alarm stay old apps |
 | Button events, `services/display/`, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
 
