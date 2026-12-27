@@ -1,5 +1,7 @@
 #include "ui_last_screen.h"
 
+#include "ui_define.h"       /* gives lv_font_montserrat_18 the size for the display of the board */
+
 lv_obj_t *ui_show_last_screen(const char *text, const lv_image_dsc_t &picture)
 {
     lv_obj_t *const before = lv_screen_active();
