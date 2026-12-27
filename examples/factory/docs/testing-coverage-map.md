@@ -109,8 +109,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
   100 hours and beyond 49 days; 30 laps, one too many, and one without memory for its row; that nothing is refreshed while the
   stopwatch stands or the app was told that the display is off, and that the time is right as soon as it is told that it is
-  on (the shell tells it neither yet: it does not switch the display off over an open app); opened over a stopwatch that
-  runs, and closed from every state.
+  on; opened over a stopwatch that runs, and closed from every state.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
@@ -124,6 +123,16 @@ full runs. See the `web-testing-gotchas` memory.
   positions and closes the app 20 times.
 - **Only the watch:** the values themselves, the first seconds after a start, a chip that refuses.
 
+### The display that goes dark over an app (`shell/dark_*`, `shell/lit_while_shown.*`, `services/display/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who keeps the display lit, in any order; the order of what happens when it goes dark
+  and when it is lit: the app is told and drawn before the backlight comes; a touch, a message, a level chosen in the dark, two at once.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** no touch, hold, drag, key or turn of the encoder reaches what is below in the
+  dark, nor when the finger was down before; the ring page and a message above the cover; without memory; a widget that keeps the display lit.
+- **Simulator (`tools/dark_app_test.mjs <simulator binary> <port>`, about five minutes):** a stopwatch that runs in the dark; the desktop's
+  switch and brightness; a tap on the dark face; message, power menu, alarm; an app closed in the dark; each app and page that stays lit, left
+  by the back swipe, closed from outside, or refused; the question of a Wi-Fi tag. `GET /api/_dev/display` says what the backlight does.
+- **Only the watch:** the fade of up to 1.3 s, in which the UI thread stands still; the two buttons; light sleep after a dark face; PN532.
+
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
   (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,
@@ -135,7 +144,7 @@ full runs. See the `web-testing-gotchas` memory.
   the next page after the first, the notice.
 - **Simulator:** `tools/run_still_sim.sh`, then `POST /api/time` onto the minute of an alarm rings it. A clock that Settings sets counts as a
   person, `/api/time` does not. A timer counts real time there.
-- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is; the ring over a dark display.
+- **Only the watch:** waking from light sleep for an alarm, and how exact a long sleep is.
 
 ### Declared memory of an app (`core/app/app_buffers.*`, `closing_reserve.*`, `open_app_memory.*`, `memory_declaration.*`, `services/memory/{esp,sim}/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a heap that runs out where the test says so and never

@@ -506,23 +506,11 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
-- No app ever goes dark: `menu_hidden()` (`ui_main.cpp:610`) pauses the timer that calls `watch_shell_poll()` while an app is open, so the
-  display timeout does not count there, although `watch-ui-roadmap.md` ("Screen off inside apps") says it does. So since 1abdbfa
-  (2026-11-05). Seen in the simulator on 2026-12-27, read for the watch. A unit of its own, if the user wants apps to go dark; it also has to
-  1. tell the app and draw before the backlight fades in (`app_screen_on()` does it after; the fade blocks for up to about 1.3 s),
-  2. tell a dark app when the desktop lights the display (`web_core.cpp:686`, `web_screen.cpp:324-331`), and keep the level just chosen,
-  3. look at the face that is dark while a desktop is connected: a tap shorter than the poll of 200 ms could open an app that stays dark until
-     it closes (read only),
-  4. look at each app that must stay lit. A draft and a test are in
-     `~/Development/app-platform-build/review-tests/dark-app/`; the draft was never tried on an app that really went dark.
-- `POST /api/display {"on":false}` turns the display off without telling the shell (`web_screen.cpp:319`), so a touch does not light it
-  again: on the face the shell saves the level 0 and lights it to that, in an app nothing lights it. Light comes back with `{"on":true}`, a
-  new brightness or a restart. Read in the code on 2026-12-27, not tried on the watch; older than `unit/stopwatch`.
 - After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
-  and acts. NFC does not allow low power again after its Wi-Fi question is closed (read only). The first opening of the wheels of
+  and acts. The first opening of the wheels of
   the timer or an alarm can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
   before as well.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line

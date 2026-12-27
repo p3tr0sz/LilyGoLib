@@ -172,6 +172,10 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
 - The instance exists only while the app is open, so no state stays behind in static variables.
+- **After the display timeout an app is dark, not asleep** (boards with the watch's screens): the backlight is off, and the next touch or
+  button lights it and presses nothing. The app hears `screen_off()` when it is dark, and `screen_on()` before it is lit.
+- **What has to be looked at stays lit:** its screen has a `ScreenStaysOn` (`services/display/display.h`) as a member, as QR Code does. It is
+  counted: the display may go dark when the last one is gone. The desktop can switch it off all the same.
 - **With a dark screen an app goes on.** Measuring, recording, scanning and sending continue. What only refreshes a picture stops in `screen_off()`
   and is brought up to date in `screen_on()`. An app without such a timer does not implement `PowerListener`.
 
@@ -186,9 +190,6 @@ class ButtonHandler { public: virtual bool handle_button(AppButton button, Butto
 
 The shell takes button events from the hardware's thread and passes them on on the UI thread. An event from before the app
 was open is not passed on. A long press of Power always opens the power menu; the app does not hear of it.
-
-An app that needs the screen lit holds a `ScreenStaysOn` object (`services/display/`). It is counted: the screen may go dark when the last
-one is gone.
 
 An app that ends or restarts the watch asks the shell. The shell closes the app first, then shows the last screen, then acts.
 
@@ -298,7 +299,7 @@ describes the part.
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
-| Button events, `services/display/`, ending the watch through the shell (9) | Display Test and Power wait for their part |
+| Button events, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
 
 **Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or

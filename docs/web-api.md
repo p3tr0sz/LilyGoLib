@@ -51,7 +51,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 |---|---|---|
 | `GET /api/screen?format=rle565\|rgb565` | paired | the screen as it is now (screen and top layer, from an LVGL snapshot). Headers `X-Width`, `X-Height`, `ETag` (a hash of the frame); `If-None-Match` with the same frame → `304`. `rle565` (default): runs of `[count u16 LE][colour u16 LE]` row by row, count 1–65535 (a watch face is about 20–45 KB instead of 400 KB). `rgb565`: raw little-endian pixels. No PNG: the browser makes images itself |
 | `POST /api/input` | paired | `{type:"tap", x, y}`, `{type:"long", x, y}` (held 0.9 s), `{type:"swipe", x, y, x2, y2}` (about 0.2 s), or `{type:"button", name:"wake"\|"power_menu"}` → `{ok}`. Coordinates in screen pixels; outside the screen → `400`. Played through a second LVGL pointer device, so the watch UI treats it like a finger |
-| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the backlight off (the watch stays awake); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it |
+| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the display off at once, also over an app that stays lit (the watch stays awake; the next touch or button lights it in the same place and presses nothing); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it, and lights a dark display at that level, as `brightness` in `PATCH /api/settings` does |
 
 ## Desktop install (P3)
 
@@ -592,7 +592,9 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 | `POST /api/_dev/ble-scan` | `{outcome, empty?}`: how the desktop's next Bluetooth scan ends, `complete`, `failed` or `stopped`; `empty:true` lets a complete one hear nothing (mock only) |
 | `POST /api/_dev/refuse` | `{resource}`: the next time that resource is taken it is refused. `Firmware slot`: the next commit or roll-back of the firmware (the mock knows only this one) |
 | `POST /api/_dev/lora` | `{text}` or `{data_b64}`, `rssi?`, `snr?`: a packet arrives (when `listen` is on) |
-| `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans) |
+| `POST /api/_dev/nfc` | `{uid?, type?, text?}`: a tag is held to the reader (while it scans). `{wifi:"name"}`: a tag with that network, so the watch asks whether to connect (simulator only) |
+| `GET /api/_dev/display` | `{dark, backlight, may_go_dark}`: whether the shell has the display dark, the level of the backlight (0–255), and whether nothing asks it to stay lit (simulator only) |
+| `POST /api/_dev/close` | closes the open app from outside. An old app only ends in its own back handler: 409 `conflict` for it, and when none is open (simulator only) |
 | `POST /api/_dev/link` | `{peer?}`: a fake watch appears in range (default one), or `{rx:{name,size}}`: a file is sent to this watch |
 | `POST /api/_dev/hid` | `{available}`: pretend the USB keyboard is or is not enumerated by a host |
 | `POST /api/_dev/fido2` | `{available, reset?}`: enable the fake transport or clear fake credentials |
