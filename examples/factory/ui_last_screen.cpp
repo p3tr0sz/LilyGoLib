@@ -29,3 +29,24 @@ void ui_leave_last_screen(lv_obj_t *screen_before)
     lv_screen_load(screen_before);
     lv_obj_delete(last);
 }
+
+static const char *switching_off_text(hw_power_off_mode_t mode)
+{
+    switch (mode) {
+    case HW_POWER_OFF_SHIP_MODE:
+        return "Entering ship mode...";
+    case HW_POWER_OFF_DEEP_SLEEP:
+        return "Entering deep sleep...";
+    case HW_POWER_OFF_SHUTDOWN:
+    default:
+        return "Powering off...";
+    }
+}
+
+void ui_switch_off(const lv_image_dsc_t &picture)
+{
+    const hw_power_off_mode_t mode = hw_get_power_off_mode();
+    ui_show_last_screen(switching_off_text(mode), picture);
+    lv_delay_ms(mode == HW_POWER_OFF_SHUTDOWN ? 1000 : 600);
+    hw_shutdown();
+}

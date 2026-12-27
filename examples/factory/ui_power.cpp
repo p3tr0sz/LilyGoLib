@@ -58,19 +58,6 @@ static const char *sleep_action_detail(hw_power_off_mode_t mode)
     return mode == HW_POWER_OFF_SHUTDOWN ? "Deep sleep until Power button" : "Deep sleep until BOOT";
 }
 
-static const char *power_mode_transition(hw_power_off_mode_t mode)
-{
-    switch (mode) {
-    case HW_POWER_OFF_SHIP_MODE:
-        return "Entering ship mode...";
-    case HW_POWER_OFF_DEEP_SLEEP:
-        return "Entering deep sleep...";
-    case HW_POWER_OFF_SHUTDOWN:
-    default:
-        return "Powering off...";
-    }
-}
-
 static lv_color_t power_mode_color(hw_power_off_mode_t mode)
 {
     switch (mode) {
@@ -137,16 +124,13 @@ static void shutdown_event_cb(lv_event_t *e)
     LV_UNUSED(e);
     hw_feedback();
 
-    const hw_power_off_mode_t mode = hw_get_power_off_mode();
     if (!hw_can_shutdown()) {
         ui_msg_pop_up("Ship mode unavailable", "Disconnect USB-C, then try again.");
         refresh_power_status();
         return;
     }
 
-    ui_show_last_screen(power_mode_transition(mode));
-    lv_delay_ms(mode == HW_POWER_OFF_SHUTDOWN ? 1000 : 600);
-    hw_shutdown();
+    ui_switch_off();
 }
 
 static void sleep_event_cb(lv_event_t *e)
