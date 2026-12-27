@@ -9,7 +9,6 @@
 #include <LilyGoLog.h>
 #include "psram_static.h"
 #include "ui_define.h"
-#include "services/wifi/wifi_resource.h"   /* wifi_switch_turn_on */
 
 #if defined(ARDUINO) && !defined(EXCLUDE_NFC)
 
@@ -17,7 +16,6 @@
 #include <time.h>
 #include "capture_store.h"
 
-static lv_obj_t *msgbox = NULL;
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *state_value = NULL;
 static lv_obj_t *uid_value = NULL;
@@ -512,39 +510,6 @@ static void update_result_view(LilyGoNfcEvent event, const LilyGoNfcReaderResult
     /* That was a complete read: turn the field off until the next "Read". */
     lv_async_call_cancel(nfc_read_done_async, NULL);
     lv_async_call(nfc_read_done_async, NULL);
-}
-
-static void goto_connect_wifi_event_cb(lv_event_t *e)
-{
-    lv_obj_t *btn = lv_event_get_target_obj(e);
-    lv_obj_t *label = lv_obj_get_child(btn, 0);
-    const char *text = lv_label_get_text(label);
-    LILYGO_LOG_PRINTF("Button %s clicked\n", text);
-
-    if (strcmp(text, "Close") == 0) {
-        if (msgbox) { destroy_msgbox(msgbox); msgbox = NULL; }
-    } else {
-        wifi_conn_params_t *params = (wifi_conn_params_t *)lv_event_get_user_data(e);
-        if (params) {
-            wifi_switch_turn_on();      /* joining the tag's network is turning Wi-Fi on */
-            hw_set_wifi_connect(*params);
-        }
-        if (msgbox) { destroy_msgbox(msgbox); msgbox = NULL; }
-        ui_show_wifi_process_bar();
-    }
-}
-
-void ui_nfc_pop_up(wifi_conn_params_t &params)
-{
-    set_low_power_mode_flag(false);
-    if (msgbox) return;
-
-    static const char *btns[] = {"Connect", "Close", ""};
-    char msg_txt[128];
-    snprintf(msg_txt, sizeof(msg_txt), "Connect to \"%s\"?", params.ssid);
-    msgbox = create_msgbox(lv_scr_act(), "NFC WiFi", msg_txt, btns,
-                           goto_connect_wifi_event_cb, &params);
-    if (!msgbox) set_low_power_mode_flag(true);
 }
 
 #if defined(ARDUINO) && defined(USING_ST25R3916)
