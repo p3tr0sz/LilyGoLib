@@ -1427,6 +1427,10 @@ lv_obj_t *setupClock()
         lv_event_code_t code = lv_event_get_code(e);
         lv_indev_t *indev = lv_indev_get_act();
         if (!indev) return;
+        if (lv_obj_has_flag(clock_page, LV_OBJ_FLAG_HIDDEN)) {
+            swipe_tracking = false;     /* an alarm, a message or the low battery closed it under the finger */
+            return;
+        }
         lv_point_t p;
         lv_indev_get_point(indev, &p);
 

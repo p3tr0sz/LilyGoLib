@@ -2,13 +2,13 @@
 // An almost empty battery, with a short countdown: the page over everything, what makes it go again, "Not now", what must wait
 // (a file being written, a recording, an alarm), and that the watch switches off at the end but never by a reading that cannot be right.
 //
-//   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures>]
+//   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>]]
 // Not in run_checks.sh: needs a simulator.
 import { request } from 'node:http';
 import { Checks, looksLike, sleep } from './fresh_watch.mjs';
-import { onFreshWatch, onWatchThatHas } from './dark_watch.mjs';
+import { FACE_SLOT, FACE_SLOT_APP, onFreshWatch, onWatchThatHas } from './dark_watch.mjs';
 
-const [program, port, pictures = null] = process.argv.slice(2);
+const [program, port, pictures = null, only = null] = process.argv.slice(2);
 const SIM = { program, port, pictures };
 const checks = new Checks();
 const onWatch = onFreshWatch(SIM, checks), onWatchWith = onWatchThatHas(SIM, checks);
@@ -18,6 +18,7 @@ const TIMES = { read_every_ms: 200, countdown_ms: 6000, put_off_ms: 5000 };
 const LONGER_THAN_ALL_MS = 9000;
 const WITHIN_MS = 12000;                                // on a busy computer; it goes on as soon as it has changed
 const ALERT = '[haptics] effect 15\n';
+const STOP_BUTTON = [250, 340];                        // of the ring page
 const LAST_SCREEN_MS = 1500;
 const LONG_TIMEOUT_S = 60;                              // the last screen stays lit here, where the power never goes
 
@@ -202,6 +203,48 @@ async function waitsForARecording() {
   });
 }
 
+// The dim clock is there after a minute without a request. A finger rests on it when a page comes over it, and is lifted while
+// that is there: what is below must be the face then.
+const DIM_CLOCK = 2, DIM_AFTER_S = 65, REST_MS = 6000;
+async function fingerOnTheDimClock(name, settings, comes) {
+  await onWatchWith({ screen_timeout_s: DIM_AFTER_S, watch_lock_mode: DIM_CLOCK, ...settings }, async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await watch.wake();
+    const face = lowerSlots(await watch.picture(`${name} face`));
+    await sleep((DIM_AFTER_S + 3) * 1000);
+    checks.check(`${name}: the dim clock is there`, !looksLike(lowerSlots(await watch.picture(`${name} dim clock`)), face), 'it is the face');
+    await comes(low, () => watch.call('POST', '/api/_dev/swipe', { x: 250, y: 200, via_x: 250, via_y: 195, x2: 250, y2: 180, rest_ms: REST_MS }));
+    await sleep(1000);
+    checks.check(`${name}: then the face is there`, looksLike(lowerSlots(await watch.picture(`${name} after`)), face), 'it is not');
+    await dark.tap(...FACE_SLOT);
+    await dark.expectApp(`${name}: a slot of the face opens its app`, FACE_SLOT_APP);
+  });
+}
+
+const underAFinger = () => fingerOnTheDimClock('low battery under a finger', {}, async (low, rest) => {
+  await rest();
+  await sleep(500);
+  await low.begin(LOW, 0, { countdown_ms: 60000 });
+  await low.expectWarning('a finger on the dim clock');
+  await sleep(REST_MS);
+  await low.battery(GOOD);
+  await low.expectNoWarning('the finger is lifted, the battery is good');
+});
+
+// The ring page comes over the dim clock in the same way.
+async function alarmUnderAFinger() {
+  const due = new Date(Date.now() + 140_000);
+  const alarms = [{ flags: 3, hour: due.getHours(), minute: due.getMinutes(), days: 0 }];
+  await fingerOnTheDimClock('alarm under a finger', { alarms }, async (low, rest) => {
+    while (Date.now() < due.setSeconds(0, 0) - 2000) await sleep(200);
+    await rest();
+    await sleep(REST_MS + 1000);
+    checks.check('the alarm rings', low.alerts() > 0, 'it does not');
+    await low.watch.picture('alarm over the dim clock');
+    await low.watch.tap(...STOP_BUTTON);
+  });
+}
+
 // An alarm in the next minute, or the one after when that is too close.
 async function anAlarmGoesFirst() {
   const due = new Date(Date.now() + 80_000);
@@ -219,8 +262,9 @@ async function anAlarmGoesFirst() {
   });
 }
 
-const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, anAlarmGoesFirst };
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
 for (const [name, scene] of Object.entries(SCENES)) {
+  if (only && only !== name) continue;
   console.log(name);
   await scene();
 }

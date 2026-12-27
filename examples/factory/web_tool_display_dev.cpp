@@ -11,7 +11,7 @@
 #include "dark_display_wiring.h"
 #include "services/display/display.h"
 
-void web_screen_bent_swipe(lv_point_t from, lv_point_t via, lv_point_t to);     /* web_screen.cpp */
+void web_screen_bent_swipe(lv_point_t from, lv_point_t via, uint16_t rest_ms, lv_point_t to);     /* web_screen.cpp */
 
 static const char *json(bool value) { return value ? "true" : "false"; }
 
@@ -39,7 +39,11 @@ static void swipe(web_req_t *r)
         }
         points[i] = { (int32_t)x, (int32_t)y };
     }
-    web_screen_bent_swipe(points[0], points[1], points[2]);
+    double rest_ms = 100;
+    if (web_json_has(body, "rest_ms") && (!web_json_get_num(body, "rest_ms", &rest_ms) || rest_ms < 0 || rest_ms > 60000)) {
+        return web_resp_error(r, 400, "bad_request", "rest_ms: 0-60000");
+    }
+    web_screen_bent_swipe(points[0], points[1], (uint16_t)rest_ms, points[2]);
     web_resp_ok(r);
 }
 
