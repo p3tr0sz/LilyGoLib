@@ -158,41 +158,52 @@ async function staysLit(dark, app, leave) {
   await dark.watch.wake();
 }
 
-async function appsThatStayLit(dark, watch) {
-  for (const app of ['QR Code', 'Music Eyes', 'Display Test']) await staysLit(dark, app, dark.backSwipe);
-  await staysLit(dark, 'QR Code', dark.closeFromOutside);
-
-  await watch.call('POST', '/api/_dev/memory', { psram: 50_000 });
-  await watch.launch('QR Code');
+async function startIsRefused(dark, app) {
+  await dark.watch.call('POST', '/api/_dev/memory', { psram: 50_000 });
+  await dark.watch.launch(app);
   await sleep(1000);
-  await dark.expectApp('no memory for QR Code', '');
-  await watch.call('POST', '/api/_dev/memory', { psram: 4_000_000 });
-  if ((await watch.resources()).message_open) await dark.tap(...ONLY_BUTTON);
-  await dark.expectDark('QR Code was refused');
-  await watch.wake();
+  await dark.expectApp(`no memory for ${app}`, '');
+  await dark.watch.call('POST', '/api/_dev/memory', { psram: 4_000_000 });
+  await dark.tap(...ONLY_BUTTON);                      // of the message that says so
+  await dark.expectDark(`${app} was refused`);
+  await dark.watch.wake();
+}
+
+async function appsThatStayLit(dark) {
+  for (const app of ['QR Code', 'Music Eyes', 'Display Test']) {
+    await staysLit(dark, app, dark.backSwipe);
+    await startIsRefused(dark, app);
+  }
+  await staysLit(dark, 'QR Code', dark.closeFromOutside);   // the other two only end in their own back handler
+}
+
+// Back from a page that stays lit, and out of the app from there.
+async function pageStaysLit(dark, app, row) {
+  await dark.open(app);
+  await dark.tap(...row);
+  await dark.expectStaysLit(`a page of ${app}`);
+  await dark.backSwipe();
+  await dark.expectDark(`back from the page of ${app}`);
+  await dark.expectApp(`back from the page of ${app}`, app);
+  await dark.watch.wake();
+  await dark.tap(...row);
+  await dark.backSwipe();
+  await sleep(1000);
+  await dark.backSwipe();
+  await sleep(1000);
+  await dark.expectApp(`out of ${app}`, '');
+  await dark.expectDark(`out of ${app}`);
+  await dark.watch.wake();
 }
 
 async function pagesThatStayLit(dark, watch) {
-  await dark.open('WiFi');
-  await dark.tap(...SET_UP_FROM_PHONE);
-  await dark.expectStaysLit('WiFi, set up from phone');
-  await dark.backSwipe();
-  await dark.expectDark('back from it');
-  await dark.expectApp('back from it', 'WiFi');
-  await watch.wake();
-  await dark.backSwipe();
-  await sleep(1000);
+  await pageStaysLit(dark, 'WiFi', SET_UP_FROM_PHONE);
+  await pageStaysLit(dark, 'Settings', WEB_DESKTOP_ROW);
 
   await dark.open('Settings');
   await dark.tap(...WEB_DESKTOP_ROW);
-  await dark.expectStaysLit('Settings, Web desktop');
-  await dark.backSwipe();
-  await dark.expectDark('back from it');
-  await dark.expectApp('back from it', 'Settings');
-  await watch.wake();
-  await dark.tap(...WEB_DESKTOP_ROW);
-  await dark.expectStaysLit('Web desktop opened again');
-  await watch.hearEvents();                            // now a browser is there
+  await dark.expectStaysLit('no browser yet');
+  await watch.hearEvents();                            // now one is there
   await dark.expectDark('a browser has connected');
 }
 
