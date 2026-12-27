@@ -41,7 +41,8 @@ line numbers with `WC` are those of commit 0cacce3.
 - `alarms` (`Alarms`): 4 slots, read, write, remove, `rings_in_s(slot)`; the running snooze and its cancelling. The rule "when does it ring next" is once, in `alarm_rule.*`.
 - `ringing` (`Ringing`): for the shell only.
 - `write()`, `remove()` and `remember_length()` say when nothing was saved. The old pages do not tell the person yet; the new ones can.
-- The RTC is read once a minute, only while an alarm is on, and after sleep or when somebody set the clock. So an alarm rings up to about a second after its minute began.
+- The RTC is read once a minute, only while an alarm is on, and after sleep or when somebody set the clock. So an alarm rings up to about a second after its minute began. A time that does not fit the time gone by counts only when a second reading agrees, 250 ms later: the driver does not say when a reading failed.
+- The clock set back: a minute that comes again rings again, except within two minutes (of the clock that never goes back) after the ring began, as after a small correction by the network.
 - Interfaces for the milliseconds, the RTC and the store; `hal/clock_hal.cpp` has them on `milliseconds_since_start()` (`core/time/clock.h`), `hw_get_date_time()` and settings.json, whose form did not change.
 - Tests: `services/clock/tests/`, on a watch whose time the test moves (`fake_clock_parts.h`). An app's own tests write a fake of the interface it uses.
 

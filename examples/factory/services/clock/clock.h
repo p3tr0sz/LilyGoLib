@@ -81,7 +81,8 @@ class Alarms {
 public:
     static constexpr size_t SLOTS = 4;
     /* One whose minute was missed, asleep or by a jump of the clock, still rings this much later, unless a person set
-     * the clock. */
+     * the clock. When the clock goes back and a minute comes again, its alarm rings again, but not within two minutes of
+     * the first ring. */
     static constexpr int MOST_LATE_MIN = 10;
 
     virtual std::optional<Alarm> read(size_t slot) const = 0;       /* nothing: the slot is free, or was damaged */

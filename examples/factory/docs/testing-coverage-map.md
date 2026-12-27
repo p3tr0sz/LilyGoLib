@@ -98,7 +98,8 @@ full runs. See the `web-testing-gotchas` memory.
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
   (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,
-  a clock set forward and back by a person and by the network, two in one minute, timer, snooze and alarm in the same tick, a ring
+  a clock set forward and back by a person and by the network, put right by a few seconds after a ring, an RTC that gives a
+  wrong time once, two in one minute, timer, snooze and alarm in the same tick, a ring
   nobody answers, the wrap of the milliseconds, how often the RTC is read, an RTC and a store that refuse, damaged saved alarms,
   and when the watch must wake up.
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** the ring page over an app that opens and closes below it, Stop and Snooze,
