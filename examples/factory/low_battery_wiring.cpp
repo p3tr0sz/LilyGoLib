@@ -38,7 +38,10 @@ void light_when_dark()
 #if FACTORY_WATCH_UI
     if (dark_display().is_dark()) wake_display();
 #else
-    if (hw_get_disp_backlight() == 0) hw_set_disp_backlight(app_settings.user.brightness_level);
+    if (hw_get_disp_backlight() > 0) return;
+    user_setting_params_t settings;
+    hw_get_user_setting(settings);
+    hw_set_disp_backlight(settings.brightness_level);
 #endif
 }
 
