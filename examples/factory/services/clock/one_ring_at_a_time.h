@@ -20,6 +20,11 @@ public:
     std::optional<Ring> unanswered() const override;
     void unanswered_was_told() override;
 
+    std::optional<MissedAlarm> missed() const override { return alarms_.missed(); }
+    void missed_was_told() override { alarms_.missed_was_told(); }
+    std::optional<size_t> untrue_notice() const override { return alarms_.untrue_notice(); }
+    void untrue_notice_was_taken_back() override { alarms_.untrue_notice_was_taken_back(); }
+
     uint32_t next_wake_ms() override;
 
 private:
