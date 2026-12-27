@@ -4064,6 +4064,16 @@ uint32_t hw_sim_shutdowns(void)
 }
 #endif
 
+#ifdef ARDUINO
+/* While the pager gives power out at its USB port, its chip takes that for a charger and does not switch off. */
+static void stop_giving_power_out()
+{
+    if (!instance.isOTGEnabled()) return;
+    instance.disableOTG();
+    for (int i = 0; i < 20 && instance.isAdapterConnected(); i++) delay(50);        /* until the port is empty */
+}
+#endif
+
 bool hw_shutdown()
 {
 #ifdef ARDUINO
@@ -4071,6 +4081,7 @@ bool hw_shutdown()
         hw_sleep();
         return false;
     }
+    stop_giving_power_out();
     instance.decrementBrightness(0, 5, false);
     if (instance.shutdown()) delay(2000);           /* the chip may need a moment */
 #else
@@ -4123,7 +4134,7 @@ bool hw_can_shutdown()
 {
 #ifdef ARDUINO
     if (hw_get_power_off_mode() == HW_POWER_OFF_SHIP_MODE) {
-        return !instance.isAdapterConnected();
+        return !instance.isAdapterConnected() || instance.isOTGEnabled();
     }
 #endif
     return true;
