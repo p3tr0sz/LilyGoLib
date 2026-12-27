@@ -1586,6 +1586,7 @@ void leave_clock_page(void)
     }
 #endif
 
+    lv_anim_delete(clock_page, NULL);            /* a swipe that has not come to its end */
     lv_obj_add_flag(clock_page, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_y(clock_page, 0);
     lv_obj_remove_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
