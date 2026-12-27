@@ -287,9 +287,18 @@ static bool apply_mic_input_source(uint8_t source)
 #endif
 #endif
 
+/* The dimmest level a display that is lit has, whoever asks for less. On a watch whose display goes dark while it is used,
+ * level 0 means off: a touch lights it then and presses nothing, which it could not know of a picture nobody can see.
+ * How dim 10 of 255 may be is still to be seen on the watch. */
+#if FACTORY_WATCH_UI
+static constexpr uint16_t DIMMEST_LEVEL = LV_MAX(10, DEVICE_MIN_BRIGHTNESS_LEVEL);
+#else
+static constexpr uint16_t DIMMEST_LEVEL = DEVICE_MIN_BRIGHTNESS_LEVEL;
+#endif
+
 static device_limits_t device_limits = {
     .max_brightness_level = DEVICE_MAX_BRIGHTNESS_LEVEL,
-    .min_brightness_level = DEVICE_MIN_BRIGHTNESS_LEVEL,
+    .min_brightness_level = DIMMEST_LEVEL,
 #if FACTORY_HAS_POWER_MANAGE
     .max_charge_current_ma = DEVICE_MAX_CHARGE_CURRENT,
     .min_charge_current_ma = DEVICE_MIN_CHARGE_CURRENT,
@@ -365,6 +374,7 @@ static void normalize_app_settings(app_settings_storage_t &settings)
     settings.magic = APP_SETTINGS_MAGIC;
     settings.version = APP_SETTINGS_VERSION;
     settings.size = (uint16_t)sizeof(settings);
+    settings.user.brightness_level = LV_MAX(settings.user.brightness_level, DIMMEST_LEVEL);    /* 0 was allowed once */
     settings.nav_auto_hide_enabled = settings.nav_auto_hide_enabled ? 1 : 0;
     settings.rotary_step_divider = clamp_rotary_step_divider(settings.rotary_step_divider);
     settings.audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);

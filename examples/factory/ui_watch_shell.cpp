@@ -260,15 +260,9 @@ static void lock_show(void)
  * Keep the dim clock on when idle instead of turning the screen off. A true
  * always-on display would drop into light sleep and wake a timer each minute to
  * redraw (watch-ui-roadmap.md "Always-on display"); this first version holds the
- * clock on at the minimum backlight, so it costs more battery than that — enough
+ * clock on at the dimmest level, so it costs more battery than that — enough
  * to prove the UX, to be optimised when checked on hardware. The clock page keeps
  * its own 1 s timer (lock_clock_show) and handles tap/swipe to wake. */
-static uint8_t aod_level(void)
-{
-    uint8_t lo = hw_get_disp_min_brightness();
-    return lo ? lo : 1;
-}
-
 /* Returns the level from before. */
 static uint8_t aod_end(void)
 {
@@ -292,7 +286,7 @@ static void aod_show(void)
     lock_show();                    /* shows the clock page; view = WATCH_VIEW_LOCK */
     aod_active = true;
     aod_saved_brightness = hw_get_disp_backlight();
-    hw_dec_brightness(aod_level());
+    hw_dec_brightness(hw_get_disp_min_brightness());
 #ifndef ARDUINO
     /* No backlight on the desktop, so dim the clock with a translucent overlay.
      * It isn't clickable, so a tap still reaches the clock page and wakes. */

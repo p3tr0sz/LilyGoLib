@@ -26,7 +26,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 | `GET /api/caps` | public | → `{api:1, board:"twatch-ultra", fw:"<version>", caps:[...]}` |
 | `GET /api/device` | public | → see below. Without pairing only `board`, `fw`, `battery`, `theme`, `sd.present` |
 | `POST /api/time` | paired | `{epoch, offset_min?, tz?}` → `{ok}`. `epoch` is UTC seconds; `offset_min` the UTC offset the watch shows (it has no DST rules, so the desktop sends the current one); `tz` an IANA name kept for display. The desktop sends the browser's clock when the watch's is not synced |
-| `GET /api/settings` | paired | → `{brightness, screen_timeout_s, web_idle_off_s}`. `brightness` 0–100 (mapped to the display's levels, so a value may come back ±1), `screen_timeout_s` 0–255, `web_idle_off_s` 0–86400 |
+| `GET /api/settings` | paired | → `{brightness, screen_timeout_s, web_idle_off_s}`. `brightness` 0–100 (mapped to the display's levels, so a value may come back ±1; 0 is the dimmest level that can be read, never off), `screen_timeout_s` 0–255, `web_idle_off_s` 0–86400 |
 | `PATCH /api/settings` | paired | any subset of those fields → the full settings. Out of range: `400`. Publishes `settings.changed` |
 | `POST /api/system/reboot` | paired | → `{ok}` |
 
@@ -51,7 +51,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 |---|---|---|
 | `GET /api/screen?format=rle565\|rgb565` | paired | the screen as it is now (screen and top layer, from an LVGL snapshot). Headers `X-Width`, `X-Height`, `ETag` (a hash of the frame); `If-None-Match` with the same frame → `304`. `rle565` (default): runs of `[count u16 LE][colour u16 LE]` row by row, count 1–65535 (a watch face is about 20–45 KB instead of 400 KB). `rgb565`: raw little-endian pixels. No PNG: the browser makes images itself |
 | `POST /api/input` | paired | `{type:"tap", x, y}`, `{type:"long", x, y}` (held 0.9 s), `{type:"swipe", x, y, x2, y2}` (about 0.2 s), or `{type:"button", name:"wake"\|"power_menu"}` → `{ok}`. Coordinates in screen pixels; outside the screen → `400`. Played through a second LVGL pointer device, so the watch UI treats it like a finger |
-| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the display off at once, also over an app that stays lit (the watch stays awake; the next touch or button lights it in the same place and presses nothing); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it, and lights a dark display at that level, as `brightness` in `PATCH /api/settings` does |
+| `POST /api/display` | paired | `{on?, brightness?}` → `{ok}`. `on:false` turns the display off at once, also over an app that stays lit (the watch stays awake; the next touch or button lights it in the same place and presses nothing); `on:true` wakes the screen; `brightness` 0–100 changes it live without saving it, and lights a dark display at that level, as `brightness` in `PATCH /api/settings` does. 0 is the dimmest level that can be read; only `on:false` turns the display off |
 
 ## Desktop install (P3)
 

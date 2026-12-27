@@ -1,11 +1,11 @@
 // For dark_app_test.mjs: a watch without a desktop, which sleeps on its face. Each wait is longer than a minute.
-import { FACE_SLOT, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
+import { DIMMEST_LEVEL, FACE_SLOT, LEVEL_OF, SAVED_LEVEL, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
 import { looksLike, sleep } from './fresh_watch.mjs';
 
 // Without a request for a minute the watch is on its own: the face goes to sleep, or to the page of the lock screen, but
 // an app goes on. Whatever it shows then, the desktop can switch it off, and a touch brings it back as bright as it was.
 async function watchOnItsOwn(onWatchThatHas) {
-  const ON_ITS_OWN_AFTER_S = 65, CLOCK = 1, DIM_CLOCK = 2, DIM = 1;
+  const ON_ITS_OWN_AFTER_S = 65, CLOCK = 1, DIM_CLOCK = 2;
   const alone = () => sleep((ON_ITS_OWN_AFTER_S + 3) * 1000);
 
   await onWatchThatHas({ screen_timeout_s: TIMEOUT_S }, async (dark, watch) => {
@@ -26,7 +26,7 @@ async function watchOnItsOwn(onWatchThatHas) {
     await dark.expectFadedIn('a touch over the app');
     await dark.expectStopwatchRuns('a touch over the app');
   });
-  for (const [name, mode, level] of [['clock', CLOCK, SAVED_LEVEL], ['dim clock', DIM_CLOCK, DIM]]) {
+  for (const [name, mode, level] of [['clock', CLOCK, SAVED_LEVEL], ['dim clock', DIM_CLOCK, DIMMEST_LEVEL]]) {
     await onWatchThatHas({ screen_timeout_s: ON_ITS_OWN_AFTER_S, watch_lock_mode: mode }, async (dark, watch) => {
       await watch.wake();
       const face = await watch.picture(`face before the ${name}`);

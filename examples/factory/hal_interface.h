@@ -1651,11 +1651,9 @@ const char *hw_get_expands_fw_version();
 bool hw_has_otg_function();
 
 /**
- * @brief Get the minimum display brightness level.
+ * @brief The dimmest level of a display that is lit: where every brightness slider starts, and what 0 % means.
  *
- * This function retrieves the minimum display brightness level.
- *
- * @return The minimum display brightness level.
+ * @return On a board with the watch shell never 0, which is a display that is off.
  */
 uint8_t hw_get_disp_min_brightness();
 

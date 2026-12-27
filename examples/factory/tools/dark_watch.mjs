@@ -9,7 +9,8 @@ const LOOK_EVERY_MS = 100;
 const CHANGES_WITHIN_MS = 8000;                        // on a busy computer; it goes on as soon as it has changed
 const LONGER_THAN_THE_TIMEOUT_MS = TIMEOUT_S * 1000 + 1500;
 const DIM_GREEN = 32;                                  // of 63: the hint on the black screen is darker, digits are not
-export const LEVEL_OF = (percent) => Math.floor(255 * percent / 100);
+export const DIMMEST_LEVEL = 10;                       // hal_interface.cpp
+export const LEVEL_OF = (percent) => DIMMEST_LEVEL + Math.floor((255 - DIMMEST_LEVEL) * percent / 100);
 export const SAVED_LEVEL = 153;                        // make_test_card.sh
 const PAGE_OPENS_MS = 1200;
 const STARTS_MS = 1500;
