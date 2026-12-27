@@ -1,6 +1,6 @@
 /**
- * @file  this_watch.h
- * @brief What the scanner needs of the watch besides Bluetooth: a place for its options.
+ * @file  options_file.h
+ * @brief The file with the options of the scanner on the watch.
  */
 #pragma once
 

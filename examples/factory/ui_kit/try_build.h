@@ -38,5 +38,8 @@ constexpr size_t UI_ROOM_FOR_PART = 32 * 1024;      /* a card with a few rows */
  * out half way. */
 bool ui_try_build(lv_obj_t *parent, const UiBuild &build, size_t room = UI_ROOM_FOR_PART);
 
+/* The same, but the person is not told: for a caller who does that itself. */
+bool ui_build_or_undo(lv_obj_t *parent, const UiBuild &build, size_t room = UI_ROOM_FOR_PART);
+
 /* For whoever catches a refused allocation in a callback. Never throws, and needs next to no memory itself. */
 void ui_say_no_memory();

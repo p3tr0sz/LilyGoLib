@@ -26,6 +26,8 @@ public:
         run(50);
     }
 
+    lv_obj_t *box() { return lv_obj_get_child(lv_obj_get_parent(text("Nearby")), 2); }      /* with the rows */
+    bool lists(const char *name) { return find_text(box(), name) != nullptr; }
     lv_obj_t *row_of(const char *name) { return lv_obj_get_parent(lv_obj_get_parent(text(name))); }
 
     /* As the back swipe does, until the page has slid away. */

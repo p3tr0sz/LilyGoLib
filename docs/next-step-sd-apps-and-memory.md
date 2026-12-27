@@ -308,15 +308,15 @@ describes the part.
 
 **Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
 `ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a
-toast. A page that takes more than 64 KB of LVGL's memory, or a part that takes more than 32 KB, names its own room, as
+toast. What is built again and again, such as a list that a timer redraws, goes through `ui_kit/repeated_build.h`: it says so once, not at every
+redraw. The old rows go only when the new ones are there. A page that takes more than 64 KB of LVGL's memory, or a part that takes more than 32 KB, names its own room, as
 `apps/monitor/ui/memory_page.cpp` does. Any other callback that uses C++ memory (`std::string`, `std::make_unique()`) catches
 `std::bad_alloc` itself and calls `ui_say_no_memory()`. What is on a sub-page may point into the screen, but not into something
 that `left` throws away: the page still slides out then, and is drawn.
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
-- BLE Scanner: its list with `extern` is as the table says. It builds its rows without `ui_try_build()` and goes on drawing in the dark;
-  `unit/ble-scanner-rules` corrects both. Vibration, Sensor and Stopwatch are the better examples.
+- BLE Scanner: its list with `extern` is as the table says.
 - QR Code's editor on the S3 and the pager keeps the old accent colour when the theme changes while it is open.
 - BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
 - `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and its owner is a static

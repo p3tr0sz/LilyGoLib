@@ -110,7 +110,8 @@ comes back; its timer went with 4fc0c6e. And a review of the whole architecture 
 
 **The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
 the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
-Decided by the user: all five corrections. In this order: `unit/stricter-checks` (merged; it notices 18 of the 24 now), `unit/ble-scanner-rules` (in review), these documents, the
+Decided by the user: all five corrections. In this order: `unit/stricter-checks` (merged; it notices 18 of the 24 now), `unit/ble-scanner-rules` (merged: nothing is drawn in the dark, and
+the rows stay when there is no memory for new ones; still to try on the watch: a filled list goes dark and is lit again by a touch), these documents, the
 real cards and colours into `ui_kit/`, a folder for the wiring. The last two come before milestone 5. Brief: `briefs/corrections-20261227.md`.
 
 **`dev` has all of this** since 2026-12-27, merged at the user's word and pushed with `feat/app-platform` (b0db562, both repositories). Work goes on in `feat/app-platform`.
@@ -597,6 +598,7 @@ With a real card: none yet.
   [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
 - Older than `unit/web-faults`: no roll-back after the first update from the desktop that follows a flash over USB. `boot_app0.bin`, which USB
   writes, gives the slot the state "undefined", and `can_rollback` wants "valid". Same plan, its change 6.
+- An app that the desktop opens while the display is dark is not told that it is dark, so it draws until the light comes. Every app; only read in the code.
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
   end is left out for lack of memory (`web/apps/scanners/app.js:100`). Names only in Cyrillic, Greek or Chinese letters, or

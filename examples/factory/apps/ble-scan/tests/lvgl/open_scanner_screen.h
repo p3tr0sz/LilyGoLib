@@ -23,7 +23,7 @@ struct Scene {
 
 class OpenScannerScreen : public AppOnPage {
 public:
-    typedef std::unique_ptr<AppScreen> (*Create)(const ScannerParts &parts);
+    typedef AppInstance (*Create)(const ScannerParts &parts);
 
     OpenScannerScreen(Create create, Letters letters, const Scene &scene) : create_(create), letters_(letters)
     {
@@ -34,7 +34,28 @@ public:
     }
     ~OpenScannerScreen() { close(); }       /* it uses the members below */
 
-    void open_again() { open(create_({ bluetooth, store, lv_tick_get, memory.get(), letters_ })); }
+    void open_again()
+    {
+        AppInstance app = create_({ bluetooth, store, lv_tick_get, memory.get(), letters_ });
+        power_ = app.power;
+        open(std::move(app.screen));
+    }
+
+    /* As the shell tells the app; one that does not listen hears nothing. */
+    void screen_off() { if (power_) power_->screen_off(); }
+    void screen_on() { if (power_) power_->screen_on(); }
+
+    /* How many places of the display were to be drawn again in this time. */
+    int drawn_within(uint32_t ms)
+    {
+        int count = 0;
+        const lv_event_cb_t count_one = [](lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); };
+        lv_display_t *display = lv_display_get_default();
+        lv_display_add_event_cb(display, count_one, LV_EVENT_INVALIDATE_AREA, &count);
+        run(ms);
+        lv_display_remove_event_cb_with_user_data(display, count_one, &count);
+        return count;
+    }
 
     /* Four seconds, then the end, and the tick that sees it. */
     void finish_scan()
@@ -47,6 +68,11 @@ public:
     void click(lv_obj_t *widget) { lv_obj_send_event(widget, LV_EVENT_CLICKED, nullptr); }
     lv_obj_t *text(const char *text) { return find_text(whole_page(), text); }
     bool shows(const char *text) { return this->text(text) != nullptr; }
+
+    void hear_lamps(int count)
+    {
+        for (int i = 0; i < count; i++) bluetooth.hear(static_cast<uint8_t>(100 + i), "Lamp " + std::to_string(i), -70);
+    }
 
     /* The control of the row with this title. */
     lv_obj_t *control(const char *title) { return lv_obj_get_child(lv_obj_get_parent(text(title)), -1); }
@@ -71,6 +97,7 @@ public:
 private:
     Create create_;
     Letters letters_;
+    PowerListener *power_ = nullptr;
 };
 
 /* For closes_properly(): afterwards nothing scans, and what is still heard reaches nobody. */
@@ -103,7 +130,7 @@ inline bool gives_up_without_a_scan(OpenScannerScreen::Create create)
     FakeBluetooth bluetooth;
     FakeStore store;
     bool has_thrown = false;
-    std::unique_ptr<AppScreen> app = create({ bluetooth, store, lv_tick_get, memory.get(), Letters::Ascii });
+    std::unique_ptr<AppScreen> app = create({ bluetooth, store, lv_tick_get, memory.get(), Letters::Ascii }).screen;
     try {
         LvglShortage nothing_left;
         app->build(page);
