@@ -12,5 +12,7 @@ BatteryReading read_battery()
     hw_get_power_monitor_snapshot(power);
     const bool is_known = power.battery_mv.valid && power.battery_mv.value > 0 && power.battery_mv.value < UINT16_MAX &&
                           power.vbus_present_valid && !(power.battery_present_valid && !power.battery_present);
-    return { is_known ? static_cast<uint16_t>(power.battery_mv.value) : uint16_t(0), power.vbus_present };
+    /* The pager can give power out at its USB port; the voltage there is its own then. */
+    const bool has_usb = power.vbus_present && !power.otg_enabled;
+    return { is_known ? static_cast<uint16_t>(power.battery_mv.value) : uint16_t(0), has_usb };
 }
