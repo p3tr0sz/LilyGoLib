@@ -67,7 +67,6 @@ void RingPage::poll()
 
 void RingPage::open(const Ring &ring)
 {
-    parts_.wake_display();
     page_ = lv_obj_create(lv_layer_top());
     lv_obj_remove_style_all(page_);
     lv_obj_set_size(page_, LV_PCT(100), LV_PCT(100));
@@ -85,6 +84,7 @@ void RingPage::open(const Ring &ring)
     add_buttons(ring);
     lv_obj_update_layout(page_);            /* it covers what is below from now on, not from the next frame */
     alert_timer_ = lv_timer_create(alert_cb, VIBRATE_EVERY_MS, this);
+    parts_.wake_display();                  /* now that there is something to see, and before the alert, which needs it */
     alert();
 }
 
