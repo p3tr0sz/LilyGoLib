@@ -89,15 +89,15 @@ export class DarkWatch {
   expectStaysLit = (when) => this.#stays(false, `${when}: stays lit`);
   expectStaysDark = (when) => this.#stays(true, `${when}: stays dark`);
 
+  // An app that is being closed has its time to go.
   async expectApp(when, app) {
-    const open = await this.watch.openApp();
+    let open = await this.watch.openApp();
+    for (const end = Date.now() + CHANGES_WITHIN_MS; open !== app && Date.now() < end; await sleep(LOOK_EVERY_MS)) {
+      open = await this.watch.openApp();
+    }
     this.check(`${when}: ${app || 'no app'} is open`, open === app, `"${open}" is`);
   }
 
-  // Within so many seconds: some come long after what they tell about.
-  async expectMessage(when, seconds) {
-    let isOpen = false;
-    for (const end = Date.now() + seconds * 1000; !isOpen && Date.now() < end; await sleep(LOOK_EVERY_MS)) {
   // Nobody has touched the watch: what kept it lit has gone by itself, and there is the whole timeout to read what it says
   // now. How long it was lit is counted from when the shell could have put it out.
   async expectWholeTimeout(when, seconds) {
@@ -108,6 +108,10 @@ export class DarkWatch {
     this.check(`${when}: after the whole timeout`, litFor > seconds - 1 && litFor < seconds + 2, `lit for ${litFor} s of ${seconds} s`);
   }
 
+  // Within so many seconds: some come long after what they tell about.
+  async expectMessage(when, seconds) {
+    let isOpen = false;
+    for (const end = Date.now() + seconds * 1000; !isOpen && Date.now() < end; await sleep(LOOK_EVERY_MS)) {
       isOpen = (await this.watch.resources()).message_open;
     }
     this.check(`${when}: a message is open`, isOpen, `none within ${seconds} s`);

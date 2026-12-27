@@ -42,7 +42,6 @@ async function staysLit(dark, app, leave) {
   await dark.open(app);
   await dark.expectStaysLit(app);
   await leave();
-  await sleep(1000);
   await dark.expectApp(`${app} is left`, '');
   await dark.expectDark(`${app} is left`);
   await dark.watch.wake();
@@ -128,6 +127,7 @@ async function setUpFromThePhone(dark, watch) {
   await dark.expectDark('the setup did not start');
   await dark.expectApp('the setup did not start', 'WiFi');
 }
+
 async function timeoutAfterWhatKeptItLit(dark, watch) {
   const LONG_S = 5, longerThanThat = () => sleep((LONG_S + 1) * 1000);
   await dark.settings({ screen_timeout_s: LONG_S });
@@ -148,7 +148,6 @@ async function timeoutAfterWhatKeptItLit(dark, watch) {
   await watch.hearEvents();
   await dark.expectWholeTimeout('a browser has connected', LONG_S);
 }
-
 
 async function questionOfTheNfcReader(dark, watch) {
   await dark.open('Stopwatch');

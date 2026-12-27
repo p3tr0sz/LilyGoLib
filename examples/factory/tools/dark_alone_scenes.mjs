@@ -50,6 +50,9 @@ async function watchOnItsOwn(onWatchThatHas) {
     await alone();
     await watch.call('POST', '/api/display', { brightness: 50 });
     await dark.expectLit('a level for the dim clock', LEVEL_OF(50));
+    await sleep(700);
+    await dark.tap(...FACE_SLOT);
+    await dark.expectApp('a level for the dim clock ends it: the next tap opens an app', FACE_SLOT_APP);
   });
 }
 

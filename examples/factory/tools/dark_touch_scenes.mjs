@@ -79,8 +79,8 @@ async function switchedOffByTheDesktop(dark, watch) {
   await dark.open('Music Eyes');
   await dark.switchOff();
   await dark.expectDark('switched off over an app that stays lit');
-  await watch.tap(250, 200);
   await dark.expectStaysDark('switched off over an app that stays lit');
+  await watch.tap(250, 200);
   await dark.expectLit('a touch over an app that stays lit');
 }
 
@@ -95,6 +95,21 @@ async function darkFace(dark, watch) {
   }
   await dark.tap(...FACE_SLOT);
   await dark.expectApp('the next tap', FACE_SLOT_APP);
+}
+
+// The same drags as they are meant, over the place of an app: they open the list or the shade, or nothing.
+async function dragFromAnAppOnTheFace(dark, watch) {
+  await dark.settings({ screen_timeout_s: 0 });
+  const [x, y] = FACE_SLOT;
+  for (const [name, dy] of [['a long drag up', -240], ['a short drag up', -40], ['a short drag down', 40]]) {
+    await watch.swipe(x, y, x, y + dy);
+    await sleep(1500);
+    await dark.expectApp(`${name} from an app of the face`, '');
+    if (Math.abs(dy) > 100) await dark.backSwipe();
+    await sleep(1000);
+  }
+  await dark.tap(x, y);
+  await dark.expectApp('a tap on it', FACE_SLOT_APP);
 }
 
 // The simulator never sleeps for good, so it does what a watch does that could not.
@@ -176,4 +191,4 @@ async function buttonOverDisplayTest(dark, watch) {
 }
 
 export const TOUCH_SCENES = { touchesOverAStopwatch, lightFromTheDesktop, switchedOffByTheDesktop, darkFace,
-  switchedOffDuringADrag, buttonOverDisplayTest, deepSleepThatFails };
+  switchedOffDuringADrag, dragFromAnAppOnTheFace, buttonOverDisplayTest, deepSleepThatFails };
