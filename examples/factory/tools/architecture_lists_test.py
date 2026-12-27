@@ -188,5 +188,17 @@ class OldRootFolder(WholeRun):
         self.passes()
 
 
+class NewFolders(WholeRun):
+    def test_the_rules_of_code_are_asked_there(self):
+        self.write("ui_kit/card.cpp", "void menu_show();\n")
+        self.write("services/radio/hal/radio.cpp", "std::thread a(b);\n")
+        self.write("services/radio/last_call.h", "inline int age() { return millis(); }\n")
+        self.write("core/app/tests/order_test.cpp", "TEST(nothing) {}\n")
+        said = self.refused()
+        for finding in ("declared-by-hand ui_kit/card.cpp menu_show()", "own-task services/radio/hal/radio.cpp",
+                        "reads-a-clock services/radio/last_call.h", "checks-nothing core/app/tests/order_test.cpp"):
+            self.assertIn(f"  {finding}: ", said)
+
+
 if __name__ == "__main__":
     unittest.main()
