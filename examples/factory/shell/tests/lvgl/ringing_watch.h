@@ -9,6 +9,7 @@
 #include "services/clock/tests/fake_clock_parts.h"
 #include "shell/ring_page.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ struct Told {
     int alerts = 0;
     bool can_notify = true;
     std::vector<std::string> toasts, notices;
+    std::map<std::string, std::string> list;            /* what stands in the list of notifications, by id */
 };
 
 inline Told s_told;
@@ -47,10 +49,12 @@ inline lv_obj_t *create_pill(lv_obj_t *box, const char *, const char *text, lv_e
     return row;
 }
 
-inline bool notify(const char *title, const char *text)
+inline bool notify(const char *id, const char *title, const char *text)
 {
-    if (s_told.can_notify) s_told.notices.push_back(std::string(title) + ": " + text);
-    return s_told.can_notify;
+    if (!s_told.can_notify) return false;
+    s_told.notices.push_back(std::string(title) + ": " + text);
+    s_told.list[*id ? id : "n" + std::to_string(s_told.notices.size())] = s_told.notices.back();
+    return true;
 }
 
 /* All labels below `parent`, one after the other. */
@@ -123,5 +127,5 @@ struct RingingWatch : WatchWithAClock {
     LvglStage stage;
     CountingHaptics haptics;
     RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; }, [](const char *text) { s_told.toasts.push_back(text); },
-                     notify, create_pill, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, 24 } };
+                     notify, [](const char *id) { s_told.list.erase(id); }, create_pill, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, 24 } };
 };

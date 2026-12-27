@@ -27,22 +27,33 @@ constexpr uint32_t POLL_MS = 250;
 
 /* In the list, for the desktop too, and on the display once the watch is looked at. An open message keeps the display
  * lit until somebody closes it; nobody is there now, so that is taken back. */
-bool notify(const char *title, const char *text)
+bool notify(const char *id, const char *title, const char *text)
 {
     if (ui_msg_is_open()) return false;         /* a second message would not be shown */
     const bool may_go_dark = get_enter_low_power_flag();
     bool is_told = true;
 #if FACTORY_WEB
     try {
-        web_notify_raise(title, text, "warn", false, true);
+        web_notify_raise(title, text, "warn", false, true, id);
     } catch (const std::bad_alloc &) {
         is_told = false;
     }
 #else
+    LV_UNUSED(id);
     ui_msg_pop_up(title, text);
 #endif
     set_low_power_mode_flag(may_go_dark);
     return is_told;
+}
+
+/* An open message stays: it cannot be told from another one. */
+void take_notice_back(const char *id)
+{
+#if FACTORY_WEB
+    web_notify_take_back(id);
+#else
+    LV_UNUSED(id);
+#endif
 }
 
 /* Never destroyed: when the simulator quits, LVGL takes its objects and timers away before the statics go, and a page that
@@ -50,7 +61,7 @@ bool notify(const char *title, const char *text)
 RingPage &ring_page()
 {
     static RingPage &page = *new RingPage({ clock_service().ringing, haptics(), watch_shell_wake, ui_toast, notify,
-                                            ui_create_card_action, &lv_font_montserrat_32, &font_alibaba_24,
+                                            take_notice_back, ui_create_card_action, &lv_font_montserrat_32, &font_alibaba_24,
                                             &font_alibaba_100, UI_SCREEN_MARGIN });
     return page;
 }

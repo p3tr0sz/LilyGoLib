@@ -17,8 +17,10 @@ struct RingPageParts {
     Haptics &haptics;
     void (*wake_display)();
     void (*toast)(const char *text);
-    /* Of a ring nobody answered. false: not now, ask again. */
-    bool (*notify)(const char *title, const char *text);
+    /* Of a ring nobody answered, or of an alarm that did not ring. It takes the place of the one with the same id, if that
+     * is not "". false: not now, ask again. */
+    bool (*notify)(const char *id, const char *title, const char *text);
+    void (*take_notice_back)(const char *id);
 
     lv_obj_t *(*create_pill)(lv_obj_t *box, const char *icon, const char *text, lv_event_cb_t cb);   /* as cards.h: the
                                                                                              button is the last child */
@@ -33,7 +35,7 @@ public:
     RingPage(const RingPage &) = delete;
     RingPage &operator=(const RingPage &) = delete;
 
-    void poll();            /* every 250 ms: opens and closes the page, and tells of rings nobody answered */
+    void poll();            /* every 250 ms: opens and closes the page, and tells of rings nobody answered and alarms missed */
 
 private:
     static constexpr uint32_t VIBRATE_EVERY_MS = 1200;
@@ -45,6 +47,8 @@ private:
     void add_buttons(const Ring &ring);
     void alert();
     void tell_unanswered();
+    void take_untrue_notice_back();
+    void tell_missed();
 
     static void alert_cb(lv_timer_t *timer);
     static void stop_cb(lv_event_t *event);
