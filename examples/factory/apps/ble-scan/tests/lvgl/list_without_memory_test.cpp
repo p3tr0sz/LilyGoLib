@@ -174,6 +174,24 @@ TEST(ble_board_row_that_stayed_without_memory_keeps_the_focus_and_selects_its_ow
     EXPECT_TRUE(board.is_seen("Only 24 of 32 named devices listed."));
 }
 
+/* The list was cleared: only the note is left to draw, and it takes more than there is. */
+TEST(ble_board_list_asks_for_the_room_of_its_note_too)
+{
+    OpenBoard board;
+    hear_one(board);
+    board.click(board.control("Clear"));
+    board.run(1000);
+    {
+        LvglShortage shortage;
+        shortage.allow(3 * 1024);
+        board.run(3000);
+        EXPECT_EQ(shortage.refused(), 0);
+        EXPECT_TRUE(board.lists("Fan"));
+    }
+    board.run(3600);
+    EXPECT_FALSE(board.lists("Fan"));
+}
+
 TEST(ble_lists_without_memory_close_properly)
 {
     EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) {
