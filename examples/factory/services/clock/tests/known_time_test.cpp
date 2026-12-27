@@ -39,7 +39,7 @@ struct Time {
 TEST(clock_reads_the_rtc_once_a_minute)
 {
     Time time({ 2026, 12, 26, 7, 0, 10 });
-    EXPECT_EQ(time.readings_in(250), 1);
+    EXPECT_EQ(time.readings_in(500), 2);                /* the first answer needs one that agrees */
     EXPECT_EQ(time.readings_in(49 * 1000), 0);
     EXPECT_EQ(time.readings_in(1000), 1);
     EXPECT_EQ(time.readings_in(AN_HOUR), 60);
@@ -79,6 +79,42 @@ TEST(clock_goes_on_from_the_last_answer_of_an_rtc_that_cannot_be_read)
     EXPECT_EQ(time.readings_in(10 * 1000), 10);
 }
 
+TEST(clock_believes_a_time_that_does_not_fit_when_a_second_reading_agrees)
+{
+    Time time;
+    time.readings_in(1000);
+    time.rtc.gives_once = LocalTime{ 2026, 12, 26, 11, 0, 0 };
+    time.known->look_again_soon();
+    EXPECT_FALSE(time.known->read_if_minute_may_have_changed().has_value());
+    EXPECT_EQ(time.known->read_if_minute_may_have_changed(), time.rtc.now());
+    EXPECT_EQ(time.readings_in(1000), 0);
+
+    time.rtc.set({ 2026, 12, 26, 11, 0, 0 });
+    time.known->look_again_soon();
+    EXPECT_FALSE(time.known->read_if_minute_may_have_changed().has_value());
+    fake_ms() += 250;
+    EXPECT_EQ(time.known->read_if_minute_may_have_changed(), second_of({ 2026, 12, 26, 11, 0, 0 }));
+    EXPECT_EQ(time.known->read(), time.rtc.now());
+}
+
+TEST(clock_goes_on_from_the_last_answer_of_an_rtc_that_gives_another_time_at_every_reading)
+{
+    Time time;
+    time.readings_in(1000);
+    const LocalSecond start = time.rtc.now();
+    time.known->look_again_soon();
+    std::optional<LocalSecond> known;
+    int looks = 0;
+    for (; !known && looks < 10; looks++) {
+        time.rtc.gives_once = LocalTime{ 2030 + looks, 5, 5, 5, 5, 5 };
+        fake_ms() += 250;
+        known = time.known->read_if_minute_may_have_changed();
+    }
+    EXPECT_EQ(looks, 4);
+    EXPECT_TRUE(known >= start && known <= start + 1);  /* whole seconds: up to one behind */
+    EXPECT_EQ(time.readings_in(1000), 1);
+}
+
 TEST(clock_does_not_know_the_time_before_the_first_answer)
 {
     Time time;
@@ -86,7 +122,7 @@ TEST(clock_does_not_know_the_time_before_the_first_answer)
     EXPECT_FALSE(time.known->read().has_value());
     EXPECT_FALSE(time.known->read_if_minute_may_have_changed().has_value());
     time.rtc.is_readable = true;
-    EXPECT_EQ(time.readings_in(1000), 1);
+    EXPECT_EQ(time.readings_in(1250), 2);
     EXPECT_EQ(time.known->read(), time.rtc.now());
 }
 

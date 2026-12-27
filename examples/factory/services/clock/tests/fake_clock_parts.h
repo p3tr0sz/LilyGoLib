@@ -7,6 +7,8 @@
 
 #include "services/clock/whole_clock.h"
 
+#include <utility>
+
 inline uint32_t &fake_ms()
 {
     static uint32_t ms = 0;
@@ -42,6 +44,7 @@ public:
     std::optional<LocalTime> read() override
     {
         readings++;
+        if (gives_once) return std::exchange(gives_once, std::nullopt);
         if (gives_instead) return *gives_instead;
         if (!is_readable) return std::nullopt;
         return local_time_at(now());
@@ -56,6 +59,7 @@ public:
 
     bool is_readable = true;
     std::optional<LocalTime> gives_instead;
+    std::optional<LocalTime> gives_once;        /* the next reading only */
     int readings = 0;
 
 private:

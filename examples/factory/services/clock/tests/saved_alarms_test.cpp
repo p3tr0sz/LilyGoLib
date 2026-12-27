@@ -116,8 +116,8 @@ TEST(alarm_rings_after_the_network_set_the_clock_over_it)
 {
     WatchWithAClock watch;
     watch.alarms().write(0, on_days(SATURDAYS, 7, 30));
-    watch.network_sets({ 2026, 12, 26, 7, 40, 59 });
-    EXPECT_TRUE(watch.rings_within(250));
+    watch.network_sets({ 2026, 12, 26, 7, 40, 58 });
+    EXPECT_TRUE(watch.rings_within(500));               /* the second look: one reading alone does not count */
     watch.ringing().stop();
     watch.alarms().write(1, once(8, 0));
     watch.network_sets({ 2026, 12, 26, 8, 11, 0 });
@@ -158,6 +158,7 @@ TEST(alarm_rings_again_when_its_minute_comes_again)
     EXPECT_FALSE(watch.rings_within(A_MINUTE - 250));
     EXPECT_TRUE(watch.rings_within(1000));
     watch.ringing().stop();
+    watch.rings_within(5 * A_MINUTE);
     watch.person_sets(SATURDAY_7_00);
     EXPECT_TRUE(watch.rings_within(A_MINUTE_OR_SO));
 }
@@ -180,7 +181,7 @@ TEST(alarm_in_the_hour_that_summer_time_skips_rings_only_within_ten_minutes)
     watch.alarms().write(1, once(2, 55));
     watch.rings_within(A_MINUTE - 250);
     watch.network_sets({ 2027, 3, 28, 3, 0, 0 });
-    EXPECT_TRUE(watch.rings_within(250));
+    EXPECT_TRUE(watch.rings_within(500));
     EXPECT_EQ(watch.hour_and_minute(), 255);
     watch.ringing().stop();
     EXPECT_FALSE(watch.rings_within(A_MINUTE));
