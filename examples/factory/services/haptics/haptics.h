@@ -4,7 +4,7 @@
  *
  * Any task may play, mute and ask. Playing waits for the board lock, which the UI thread has for each round of its loop:
  * so not from an interrupt or a timer callback, and not while holding a lock that the UI thread may want.
- * Choosing the effect and the switch write settings.json: UI thread only.
+ * Choosing the effect and the switch write settings.json: UI thread only, as trying one.
  */
 #pragma once
 
@@ -43,6 +43,10 @@ public:
     /* The effect is used at once, the default for one out of range. false: it could not be saved, so it is lost with the
      * next restart; choosing it again tries again. An effect that is saved already is not written a second time. */
     virtual bool choose_tap_effect(uint8_t effect) = 0;
+
+    /* The effect is used at once, but not saved: for each step while the person still moves through them. Choosing the
+     * last one saves it. */
+    virtual void try_tap_effect(uint8_t effect) = 0;
 
     /* Settings > Vibration, which only the watch UI has: other boards are always on. Results as above. */
     virtual bool is_on() const = 0;

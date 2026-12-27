@@ -15,6 +15,7 @@
 #include "word_list.h"
 #include "ui_kit/feedback.h"
 #include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/level_row.h"
 #include "ui_kit/page_slide.h"
 #include "ui_kit/pills.h"
 #include "ui_kit/widget_life.h"
@@ -25,8 +26,6 @@
 #define LIST_ROW_H              88
 #define LIST_ICON_DISC          52
 #define PICKER_OPTION_MAX_LEN   64
-#define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
-#define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
 
 /* Pill-shaped row like the app list's. */
 static lv_obj_t *list_row_create(lv_obj_t *parent)
@@ -1034,194 +1033,52 @@ void ui_wheel_number_options(char *out, size_t out_size, int count, int first)
     }
 }
 
-/* ── Level rows ──
- * The row holds a hidden lv_slider as its last child: it keeps the value and
- * sends LV_EVENT_VALUE_CHANGED to the app, as an inline slider did. */
+/* ── Level rows ── (ui_kit/level_row.h)
+ * For the apps that are not rewritten yet: the row holds a hidden lv_slider as its last child, which keeps the value and
+ * sends LV_EVENT_VALUE_CHANGED to the app, as an inline slider does. */
 
-typedef struct {
-    lv_obj_t *model;        /* Hidden slider in the row */
-    lv_obj_t *row_value;    /* Value label in the row */
-    lv_obj_t *bar;          /* Slider on the level page */
-    lv_obj_t *page_value;   /* Big value label on the level page */
-    bool repeated;          /* −/+ repeated while held, so skip the release click */
-} level_page_t;
+struct SliderBehindRow {        /* goes with its slider */
+    lv_obj_t *slider = nullptr;
+    LevelRow row{ { [this](int32_t value) { set(value); }, nullptr } };
 
-static void level_format(lv_obj_t *slider, char *buf, size_t len)
-{
-    int32_t value = lv_slider_get_value(slider);
-    int32_t min = lv_slider_get_min_value(slider);
-    int32_t max = lv_slider_get_max_value(slider);
-    /* 0–100 and 0–255 are levels, shown as a share of full; other ranges are counts or IDs. */
-    if (min >= 0 && (max == 100 || max == 255)) {
-        lv_snprintf(buf, len, "%d%%", (int)((value * 100 + max / 2) / max));
-    } else {
-        lv_snprintf(buf, len, "%d", (int)value);
+    void set(int32_t value)
+    {
+        lv_obj_t *const changed = slider;
+        lv_slider_set_value(changed, value, LV_ANIM_OFF);
+        lv_obj_send_event(changed, LV_EVENT_VALUE_CHANGED, NULL);
+        if (ui_exists(changed)) row.show(lv_slider_get_value(changed));     /* the app may keep another one */
     }
+};
+
+static void level_row_tapped_cb(lv_event_t *e)
+{
+    SliderBehindRow *behind = (SliderBehindRow *)lv_event_get_user_data(e);
+    if (lv_obj_has_state(behind->slider, LV_STATE_DISABLED)) return lv_event_stop_processing(e);
+    behind->row.show(lv_slider_get_value(behind->slider));
 }
 
-static void level_row_refresh(lv_obj_t *model, lv_obj_t *row_value)
+static void level_slider_deleted_cb(lv_event_t *e)
 {
-    char text[16];
-    level_format(model, text, sizeof(text));
-    lv_label_set_text(row_value, text);
-}
-
-/* Sets the app's value, then shows what the app kept (its callback may snap it). */
-static void level_page_set(level_page_t *state, int32_t value)
-{
-    if (!ui_exists(state->model)) return;
-    int32_t min = lv_slider_get_min_value(state->model);
-    int32_t max = lv_slider_get_max_value(state->model);
-    value = LV_CLAMP(min, value, max);
-    if (value != lv_slider_get_value(state->model)) {
-        lv_slider_set_value(state->model, value, LV_ANIM_OFF);
-        lv_obj_send_event(state->model, LV_EVENT_VALUE_CHANGED, NULL);
-        if (!ui_exists(state->model)) return;
-    }
-    level_row_refresh(state->model, state->row_value);
-    level_row_refresh(state->model, state->page_value);
-    lv_slider_set_value(state->bar, lv_slider_get_value(state->model), LV_ANIM_OFF);
-}
-
-static int32_t level_step(lv_obj_t *model)
-{
-    int32_t range = lv_slider_get_max_value(model) - lv_slider_get_min_value(model);
-    return LV_MAX(1, (range + LEVEL_STEPS / 2) / LEVEL_STEPS);
-}
-
-static void level_step_cb(lv_event_t *e)
-{
-    lv_obj_t *btn = lv_event_get_current_target_obj(e);
-    level_page_t *state = (level_page_t *)lv_event_get_user_data(e);
-    lv_event_code_t code = lv_event_get_code(e);
-    if (code == LV_EVENT_PRESSED) {
-        state->repeated = false;
-        return;
-    }
-    if (code == LV_EVENT_LONG_PRESSED_REPEAT) {
-        state->repeated = true;
-    } else if (state->repeated) {
-        return;     /* The click that ends a held press */
-    }
-    if (!ui_exists(state->model)) return;
-    int32_t dir = (int32_t)(intptr_t)lv_obj_get_user_data(btn);
-    level_page_set(state, lv_slider_get_value(state->model) + dir * level_step(state->model));
-    if (code == LV_EVENT_CLICKED) hw_feedback();
-}
-
-static void level_bar_cb(lv_event_t *e)
-{
-    level_page_t *state = (level_page_t *)lv_event_get_user_data(e);
-    level_page_set(state, lv_slider_get_value(lv_event_get_current_target_obj(e)));
-}
-
-static void level_page_delete_cb(lv_event_t *e)
-{
-    lv_free(lv_event_get_user_data(e));
-}
-
-static lv_obj_t *level_step_button(lv_obj_t *parent, const char *symbol, int32_t dir,
-                                   level_page_t *state)
-{
-    lv_obj_t *btn = lv_obj_create(parent);
-    lv_obj_add_style(btn, &ui_styles.card, 0);
-    lv_obj_set_size(btn, LEVEL_STEP_BTN, LEVEL_STEP_BTN);
-    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_pad_all(btn, 0, 0);
-    lv_obj_set_style_bg_color(btn, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
-    lv_obj_remove_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_user_data(btn, (void *)(intptr_t)dir);
-    lv_obj_add_event_cb(btn, level_step_cb, LV_EVENT_PRESSED, state);
-    lv_obj_add_event_cb(btn, level_step_cb, LV_EVENT_CLICKED, state);
-    lv_obj_add_event_cb(btn, level_step_cb, LV_EVENT_LONG_PRESSED_REPEAT, state);
-
-    lv_obj_t *icon = lv_label_create(btn);
-    lv_label_set_text(icon, symbol);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_32, 0);
-    lv_obj_add_style(icon, &ui_styles.accent_text, 0);
-    lv_obj_center(icon);
-    return btn;
-}
-
-static void level_open_cb(lv_event_t *e)
-{
-    lv_obj_t *row = lv_event_get_current_target_obj(e);
-    lv_obj_t *title = (lv_obj_t *)lv_event_get_user_data(e);
-    lv_obj_t *model = lv_obj_get_child(row, -1);
-    if (!model || lv_obj_has_state(model, LV_STATE_DISABLED)) return;
-
-    level_page_t *state = (level_page_t *)lv_malloc_zeroed(sizeof(level_page_t));
-    if (!state) return;
-    state->model = model;
-    state->row_value = lv_obj_get_child(row, -3);   /* value, chevron, model */
-
-    lv_obj_t *content = ui_push_page(row, title ? lv_label_get_text(title) : "");
-    lv_obj_add_event_cb(content, level_page_delete_cb, LV_EVENT_DELETE, state);
-    /* Everything fits, so the page doesn't scroll and a drag only moves the bar. */
-    lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-
-    lv_obj_t *steps = lv_obj_create(content);
-    lv_obj_remove_style_all(steps);
-    lv_obj_set_size(steps, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(steps, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(steps, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(steps, LV_OBJ_FLAG_SCROLLABLE);
-
-    level_step_button(steps, LV_SYMBOL_MINUS, -1, state);
-    state->page_value = lv_label_create(steps);
-    lv_obj_set_style_text_font(state->page_value, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(state->page_value, UI_COLOR_TEXT_PRIMARY, 0);
-    level_step_button(steps, LV_SYMBOL_PLUS, 1, state);
-
-    state->bar = lv_slider_create(content);
-    lv_obj_set_size(state->bar, LV_PCT(88), 28);
-    lv_obj_set_style_pad_all(state->bar, 10, LV_PART_KNOB);
-    lv_obj_set_ext_click_area(state->bar, 24);
-    lv_slider_set_range(state->bar, lv_slider_get_min_value(model), lv_slider_get_max_value(model));
-    lv_slider_set_value(state->bar, lv_slider_get_value(model), LV_ANIM_OFF);
-    lv_obj_add_event_cb(state->bar, level_bar_cb, LV_EVENT_VALUE_CHANGED, state);
-
-    level_row_refresh(model, state->page_value);
+    delete (SliderBehindRow *)lv_event_get_user_data(e);
 }
 
 lv_obj_t *ui_create_card_level(lv_obj_t *card, const char *icon, const char *title,
                                 int32_t min, int32_t max, int32_t val, lv_event_cb_t cb)
 {
-    lv_obj_t *row = ui_create_card_item(card, icon, title, NULL);
-    lv_obj_t *title_label = title ? lv_obj_get_child(row, icon ? 1 : 0) : NULL;
-    const lv_font_t *font = title_label ? lv_obj_get_style_text_font(title_label, LV_PART_MAIN)
-                            : lv_obj_get_style_text_font(row, LV_PART_MAIN);
+    SliderBehindRow *behind = new SliderBehindRow;
+    lv_obj_t *row = behind->row.build(card, icon, title, { min, max }, val);
+    lv_obj_add_event_cb(row, level_row_tapped_cb,
+                        (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), behind);
 
-    /* "60%  >", in the picker's colours */
-    lv_obj_t *value = lv_label_create(row);
-    lv_obj_set_flex_grow(value, 1);
-    lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_style_text_font(value, font, 0);
-    lv_obj_set_style_text_color(value, UI_COLOR_TEXT_SECONDARY, 0);
-
-    lv_obj_t *chevron = lv_label_create(row);
-    lv_label_set_text(chevron, LV_SYMBOL_RIGHT);
-    lv_obj_set_style_text_font(chevron, font, 0);
-    lv_obj_set_style_text_color(chevron, UI_COLOR_TEXT_SECONDARY, 0);
-
-    lv_obj_t *model = lv_slider_create(row);
-    lv_group_remove_obj(model);
-    lv_obj_add_flag(model, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(model, LV_OBJ_FLAG_CLICKABLE);
-    lv_slider_set_range(model, min, max);
-    lv_slider_set_value(model, val, LV_ANIM_OFF);
-    if (cb) {
-        lv_obj_add_event_cb(model, cb, LV_EVENT_VALUE_CHANGED, NULL);
-    }
-    level_row_refresh(model, value);
-
-    lv_obj_set_style_bg_color(row, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_radius(row, 12, 0);
-    lv_obj_add_event_cb(row, level_open_cb, LV_EVENT_CLICKED, title_label);
+    lv_obj_t *slider = lv_slider_create(row);
+    behind->slider = slider;
+    lv_group_remove_obj(slider);
+    lv_obj_add_flag(slider, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(slider, LV_OBJ_FLAG_CLICKABLE);
+    lv_slider_set_range(slider, min, max);
+    lv_slider_set_value(slider, val, LV_ANIM_OFF);
+    if (cb) lv_obj_add_event_cb(slider, cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(slider, level_slider_deleted_cb, LV_EVENT_DELETE, behind);
     return row;
 }
 
