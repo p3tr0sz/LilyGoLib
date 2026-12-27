@@ -155,12 +155,15 @@ static void hold_event_cb(lv_event_t *e)
     }
 }
 
-/* Without the hold a plain tap would do what can't be undone, so nothing may reach the control. A handler that stops the
- * click would itself need memory. */
+/* Without the hold a plain tap would do what can't be undone, so nothing may reach the control, also not through a part
+ * of it that passes its events on. A handler that stops the click would itself need memory. */
 static void hold_refuse(lv_obj_t *obj)
 {
-    lv_obj_remove_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-    lv_group_remove_obj(obj);
+    lv_obj_tree_walk(obj, [](lv_obj_t *part, void *) {
+        lv_obj_remove_flag(part, LV_OBJ_FLAG_CLICKABLE);
+        lv_group_remove_obj(part);
+        return LV_OBJ_TREE_WALK_NEXT;
+    }, nullptr);
 }
 
 void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &surroundings)
