@@ -99,7 +99,9 @@ full runs. See the `web-testing-gotchas` memory.
 ### Stopwatch, the app (`apps/stopwatch/`)
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
   100 hours and beyond 49 days; 30 laps, one too many, and one without memory for its row; that nothing is refreshed while the
-  stopwatch stands or the display is off; opened over a stopwatch that runs, and closed from every state.
+  stopwatch stands or the app was told that the display is off, and that the time is right as soon as it is told that it is
+  on (the shell tells it neither yet: it does not switch the display off over an open app); opened over a stopwatch that
+  runs, and closed from every state.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
