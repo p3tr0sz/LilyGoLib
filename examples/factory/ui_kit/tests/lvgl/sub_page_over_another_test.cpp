@@ -136,6 +136,28 @@ TEST(sub_page_opened_again_before_it_heard_it_hears_it_first)
     EXPECT_EQ(app.pages_over(), 1u);
 }
 
+/* The one in between still waits. It hears it before the lower one does, and before the new page is there. */
+TEST(sub_page_opened_again_lets_all_that_were_over_its_last_page_hear_it_first)
+{
+    AppPage app;
+    std::string heard, before_the_new_page;
+    TickingPage a("a", heard), b("b", heard);
+    TickingPage c("c", heard, [&] {
+        a.open(app.button);
+        before_the_new_page = heard;
+    });
+    a.open(app.button);
+    b.open(a.page.content());
+    c.open(b.page.content());
+    app.screen.run(SLIDE_MS);
+    a.page.close();
+    EXPECT_EQ(before_the_new_page, "cba");
+    EXPECT_EQ(heard, "cba");
+    app.screen.run(SLIDE_MS);
+    EXPECT_TRUE(a.page.content() != nullptr);
+    EXPECT_EQ(app.pages_over(), 1u);
+}
+
 /* As an old app does, or one that deletes its page itself. */
 TEST(sub_page_over_a_page_somebody_deletes_hears_it_before_its_widgets_go)
 {
