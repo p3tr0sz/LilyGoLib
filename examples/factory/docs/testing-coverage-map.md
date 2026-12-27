@@ -236,6 +236,9 @@ full runs. See the `web-testing-gotchas` memory.
   several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
   `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps". Both refuse a port that
   is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
+  `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
+  power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the
+  simulator (libgmalloc). A deep sleep that fails leads back to Power. **Not tested:** the low-battery screen, which nothing calls.
 - **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
