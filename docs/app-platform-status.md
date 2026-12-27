@@ -4,7 +4,7 @@ The plan is [`next-step-sd-apps-and-memory.md`](next-step-sd-apps-and-memory.md)
 so another session can take over. Scope of the current work: steps 1 to 3.
 
 Branches: `feat/app-platform` in LilyGoLib and in LilyGoLib-PlatformIO. Both are needed: the second one sets C++17.
-`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last with milestone 2, without a pull request; every further push needs a question.
+`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last at b0db562, without a pull request; `dev` was pushed with it; every further push needs a question.
 
 ## Milestones
 
@@ -20,7 +20,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M1 | Step 1: preparation, memory tracking, Monitor screens | Done: merged, soak run finished on 2026-12-26 |
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
-| M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked. Not run on the watch yet, see "Open checks" |
+| M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
 | M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power | Open. The user has to start it |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
@@ -31,8 +31,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 2. Make sure no other session coordinates. Then look at what is open: `git worktree list`, `git branch --list 'unit/*'`, and "Now" below.
 3. Nothing is outside this branch: every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
    The old copies of `unit/*` on GitHub are deleted.
-4. **After milestone 4**: read "Now", then ask the user the questions there. First comes the run on the watch ("Open checks", the entries of M4),
-   because three services and three apps have not been on it. Then waves 2 and 3 of section 7 of
+4. **After milestone 4**: read "Now", then ask the user the questions there. What is left on the watch is the list under "Now". Then waves 2 and 3 of section 7 of
    [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md): Timer, Alarm and SD Card, then Display Test, Help
    and Power. What the contract names but does not exist yet is in the plan under "Not built yet"; a unit that builds a part
    removes its row.
@@ -85,7 +84,38 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 
 ## Now
 
-**Milestone 4 is finished (2026-12-27), except for the run on the watch.** Its units, each reviewed by an agent that did not write it:
+**After milestone 4 (2026-12-27): three more units, reviewed and merged.**
+
+- `unit/missed-alarms` (0adbb83): an alarm whose minute passes during a restart rings up to 10 minutes late; a "Once" alarm that was missed leaves
+  a notice. `settings.json` has with each alarm the minute after which it counts. Two reviews; the second ran 150,000 random lives
+  with 1.1 million rings on a right clock: none silent, double or unexpected. The limits are under "Known problems".
+- `unit/dark-apps` (fc31c80): an open app goes dark after the display timeout, what lights it presses nothing, and what has to be seen stays lit
+  (`ScreenStaysOn` in `services/display/`). The dimmest level is 10 of 255 now, 0 only for "off", so the desktop shows another
+  percentage for the same light (level 153: 58 %, was 60 %). Three reviews.
+- `unit/lit-apps` (3549fc2): Authenticator and Compass stay lit (the user, 2026-12-27; no board built here has a magnetometer, so
+  Compass is in no firmware). And a use after free, older than all three: "Powering off..." and "Restarting..." cleaned the screen while the
+  timers of the shell went on with what was on it. The last screen is a new one now (`ui_last_screen.*`). It was found because `hold_rows`
+  crashed once in the checks. The backtrace of that crash is lost, so that this was its cause is likely, not proven.
+
+**On the watch (2026-12-27, build 84320d6): the user went through the steps by hand, "all good"**: a dark app and a touch, also during the fade; buttons
+in the dark; Authenticator stays lit; the dimmest level can be read; an alarm over a dark app; an alarm whose minute passed while the watch was
+off; "Play" in Vibration vibrates; the ball in Sensor follows. What is left, such as USB Disk with a computer, a Wi-Fi tag and "Set up from
+phone", is in `review-tests/dark-apps-2/watch_steps.txt`.
+
+**All checks on 3549fc2** (`main/checks/final-20261227/`) passed. Of the pictures only `monitor-3.png` and `sensor-0.png` differ, as decided. `presence-8.png`
+was missing once; three repeats had it.
+
+**In work:** `unit/low-battery` (brief in `~/Development/app-platform-build/briefs/low-battery.md`), decided by the user on 2026-12-27: the warning below 3.3 V
+comes back; its timer went with 4fc0c6e. And a review of the whole architecture against the rules of the plan.
+
+**The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
+the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
+Decided by the user: all five corrections. In this order: `unit/stricter-checks` (merged; it notices 18 of the 24 now), `unit/ble-scanner-rules` (in review), these documents, the
+real cards and colours into `ui_kit/`, a folder for the wiring. The last two come before milestone 5. Brief: `briefs/corrections-20261227.md`.
+
+**`dev` has all of this** since 2026-12-27, merged at the user's word and pushed with `feat/app-platform` (b0db562, both repositories). Work goes on in `feat/app-platform`.
+
+**Milestone 4 is finished (2026-12-27).** Its units, each reviewed by an agent that did not write it:
 
 - `unit/haptics` (9ad0269): `services/haptics` with one public header; every vibration of the firmware goes through it.
 - `unit/core-parts` (a3f0505), B1: background tasks with one limit for a whole closing, `core/time` (clock, elapsed time, timed wait), typed
@@ -137,7 +167,9 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 - Not tried: what needs hands (does it vibrate, does the ball follow the watch), light sleep, alarms.
 - `http://watch.local` takes 5 s to look up on this Mac, because it asks for an IPv6 address first. A check with a shorter limit
   says "asleep" when the watch is awake: use `curl -4` or the address.
-- **The watch runs from `app1` now.** Before the next flash over USB write `boot_app0.bin` to 0xe000.
+- The watch runs from `app0` again, flashed over USB at 16:33 with fdae7d3 (normal build, the code of 3549fc2). End each flash over USB with
+  `--before default_reset --after hard_reset chip_id`: without it the chip stayed in its bootloader. `fw` in `/api/caps` is
+  the start of the MD5 of the whole `firmware.bin`.
 
 Decided by the user on 2026-12-27, all as recommended:
 
@@ -280,8 +312,8 @@ Decided by the user on 2026-12-27, all as recommended:
 
 Next, in this order:
 
-1. The run of M4 on the watch, as soon as somebody wakes it, see "Start here", 4.
-2. `unit/dark-apps` and `unit/missed-alarms`, started on 2026-12-27. Then the next wave.
+1. What is left to try on the watch, see "Now".
+2. The next wave: M5, when the user starts it.
 3. A reserve for exceptions, 1 KB of internal RAM: `-Wl,--defsym=__cxx_eh_arena_size_get=exception_pool_size` in the
    build settings with a function that returns 1024 (`--wrap` links but does nothing), and `abi::__cxa_get_globals()`
    once at the start of the UI task and the web server tasks. Only linked so far; try it on the watch with memory used up.
@@ -291,7 +323,7 @@ Next, in this order:
 ## Rules for the work
 
 - Read the plan first: "Must-have: structure and code rules" and "The app contract" are requirements.
-- Nothing is committed to `dev`. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
+- Nothing is committed to `dev` directly; it gets `feat/app-platform` when the user says so. Merge `dev` into `feat/app-platform` between groups, when both are green. Leave the
   main checkouts and the worktrees and branches of other sessions alone.
 - Ask the user before pushing. Only the coordinator flashes or resets the watch. No pull request.
 - Commit messages are one line, without a trailer.
@@ -335,7 +367,7 @@ Next, in this order:
 | Step | Unit | State |
 |---|---|---|
 | 1 | C++17 on the watch and in the simulator | Done. Starts on the watch and opens apps, 2026-12-25 |
-| 1 | Structure check, `tools/check_architecture.py` | Done; 332 exceptions, 20 of them with the rules added on 2026-12-26 |
+| 1 | Structure check, `tools/check_architecture.py` | Done; 375 exceptions, 20 of them with the rules added on 2026-12-26 and 44 with those of 2026-12-27 (old code that the check did not see before) |
 | 1 | "Before" screenshots | Done, see below |
 | 1 | Memory tracking | Done, 2026-12-25. Real shortage, FAT and light sleep are only testable on the watch |
 | 1 | Web log out of internal RAM | Done, 2026-12-25. The saving in internal RAM is only measurable on the watch |
@@ -386,6 +418,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Shared UI parts, 49d12da | 4,548,073 | 114,912 | 3,142,077 | 96,764 |
 | Stopwatch and Sensor, eb7755a | 4,552,657 | 114,792 | 3,145,013 | 96,724 |
 | Milestone 4, e15cea2 | 4,561,889 | 114,808 | 3,256,469 | 96,724 |
+| Dark apps, missed alarms, last screens, 3549fc2 | 4,573,645 | 115,056 | 3,262,997 | 96,916 |
 
 ## Contract changes
 
@@ -520,7 +553,18 @@ With a real card: none yet.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
 - Older than `unit/low-battery`, read only: the T-Deck has no power chip that says whether USB is in; the firmware takes more than 4200 mV
-  for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery warning can come there.
+  for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery
+  warning can come there.
+- **Alarms, limits that were accepted** (`services/clock/alarm_slot.h` has the reasons). With a clock that is wrong at the start or for a while,
+  an alarm can ring or be told a second time, and a "Once" alarm once more the next day. One that rang late rings again when the clock is set
+  back an hour soon after, as at the end of summer time. One stays silent only if a wrong saved minute and a jump of the clock, or a long
+  inexact sleep, come together (1 of 5,000 random lives with all troubles at once), or if the watch restarts within 250 ms after
+  Network Time put a clock right that was ahead. With a full flash one from before a restart is told, not rung.
+- "Sync now" in Settings (`hw_sync_time_from_ntp()`) writes the clock before Network Time has answered, wrong by the time zone. Older; only
+  when it is pressed before the first answer.
+- Switched off by the desktop while a message is open, the watch is dark but does not sleep until it is touched (`watch_shell_poll()`). Older than
+  `unit/dark-apps`. Let a dark display without an app go on to sleep, but look at USB Disk first.
+- In "Arrange apps" the back swipe takes the finger while a row is dragged. The order is kept.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).
@@ -564,7 +608,7 @@ With a real card: none yet.
   until the page closes; after that they are reached like the others. LVGL puts every new widget into the default group. No app
   of today does this on the pager. Plan for the first one that needs it, about 6 lines: `ui_try_build()` makes the group in
   which the page of its parent waits the default one while it builds; it is the group of that page's back button. Then the
-  rows wait with the rest. For that the app has to build them with `ui_try_build()`, which no app calls yet.
+  rows wait with the rest. For that the app has to build them with `ui_try_build()`, as Stopwatch does on the Ultra.
 - The API test, run twice against one mock, fails two checks the second time (Terminal log, alarm of Faro). A fresh mock passes.
 - A network stream request that is dropped from the play queue leaks its two strings, a few dozen bytes each time (`hal_interface.cpp`,
   `drop_queued` of `worker_state`). Older than `unit/exclusive-mode`.
@@ -634,13 +678,10 @@ With a real card: none yet.
   it, not checked which of them give a wrong answer. Read in the code only. For a small unit of its own.
 - `tools/web_api_test.mjs` does not say that its simulator needs a fresh card from `tools/make_test_card.sh`; started
   without one it fails in places that have nothing to do with the change under test.
-- Test tools, older than `unit/test-tools`, for a small unit of its own: `check_architecture.py --against` with a ref that does not
-  exist checks nothing and passes, so a misspelled branch in `run_checks.sh <ref>` goes unnoticed; and a test in a folder that no
+- Test tools, older than `unit/test-tools`, for a small unit of its own: a test in a folder that no
   script searches (`services/memory/tests/deep/`) or with another kind of name is silently not run.
-- Structure check, older than `unit/test-tools`, for a small unit of its own: `classify_include()` in `architecture_layers.py` looks up
-  only includes in quotes. In angle brackets `<apps/...>`, `<ui_kit/...>` and LVGL's headers other than `lvgl.h` count as a hardware
-  library, so they pass where those are allowed: in `services/` and in `infrastructure/` of an app. A `.cc` file in `core/` is not
-  looked at, and an `#include` of a macro is not seen.
+- Structure check: a `.cc` file in `core/` is not looked at, and an `#include` of a macro is not seen. (Includes in angle brackets are
+  looked up since then.)
 - Older than `unit/owners`: the volume in `web_tool_audio.cpp` is written without the lock and read by the server's task (harmless on
   the watch, `std::atomic<int>` solves it); stopping a recording before its first sample answers 500. Simulator only: its server
   detaches request threads, so a recording started while the server stops goes on.
@@ -648,9 +689,6 @@ With a real card: none yet.
 - Web server, older than `unit/lock-break`, read in the code: a sleeping browser can hold the server for 20 to 30 s,
   because lwIP reports a partly sent event as sent; `web_transport_ws_close()` can lose its
   message when the queue is full, and the old tab keeps one of 4 connections; `handle_pair` answers while it holds `s_lock`.
-- A wait with a time limit follows the time of day on the watch (`condition_variable::wait_for()`, GCC 8.4): a clock that is set back
-  makes it longer. Left in `ui_job_queue.cpp`, `recallable_part.cpp`, `web_tool_recorder.cpp` and the sample app. A unit of its own after
-  `unit/lock-break` and `unit/owners`.
 - BLE Scanner: `start()` waits on the UI thread with the board lock held, up to about 13 s when the Bluetooth chip is stuck (the old
   app up to about 10 s); milliseconds otherwise. Read in the code. NimBLE's `NimBLEScan::stop()` can race its own task.
 - `web_boot_probe.mjs` starts Chrome with a copy of its own of what `headless_chrome.mjs` does, without its time limits: a browser

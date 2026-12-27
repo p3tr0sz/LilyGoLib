@@ -8,7 +8,7 @@
  *            file arrives, `files.changed`.
  */
 #include "web_tools.h"
-#include "services/power/power_while_growing.h"
+#include "services/power/power.h"
 
 #if FACTORY_WEB
 

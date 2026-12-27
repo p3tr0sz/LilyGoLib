@@ -5,7 +5,7 @@
  */
 #include "tools/host_test.h"
 
-#include "services/power/power_while_growing.h"
+#include "services/power/power.h"
 
 TEST(power_stays_on_while_a_file_grows_and_not_after_it)
 {

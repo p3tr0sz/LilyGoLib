@@ -1,4 +1,4 @@
-#include "power_while_growing.h"
+#include "power.h"
 
 void PowerWhileGrowing::look(uint32_t size, uint32_t now_ms)
 {

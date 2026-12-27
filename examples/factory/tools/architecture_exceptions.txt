@@ -1,83 +1,96 @@
-# Structure findings that existed when the rules were introduced (check_architecture.py).
-# This list may only get shorter: remove a line when its finding is gone, never add one.
-# Twenty-one came with new rules: app-timers, resource lists, closing in a test, and the public headers of services.
-file-too-long ble_hid_helper.cpp over 400 lines
-file-too-long fido2_core.cpp over 400 lines
-file-too-long hal_interface.cpp over 400 lines
-file-too-long hal_interface.h over 400 lines
-file-too-long hw_cc1101.cpp over 400 lines
-file-too-long hw_lr1121.cpp over 400 lines
-file-too-long hw_si4735.cpp over 400 lines
-file-too-long hw_sx1262.cpp over 400 lines
-file-too-long hw_sx1280.cpp over 400 lines
-file-too-long tools/fido2_host_test.cpp over 400 lines
-file-too-long tools/web_api_test.mjs over 400 lines
-file-too-long tools/web_mock_device.mjs over 400 lines
-file-too-long tools/web_ui_test.mjs over 400 lines
-file-too-long ui_app_list.cpp over 400 lines
-file-too-long ui_bad_usb.cpp over 400 lines
-file-too-long ui_cc1101_tool.cpp over 400 lines
-file-too-long ui_clock_tools.cpp over 400 lines
-file-too-long ui_compass.cpp over 400 lines
-file-too-long ui_display_test.cpp over 400 lines
-file-too-long ui_gnss.cpp over 400 lines
-file-too-long ui_i2s_test.cpp over 400 lines
-file-too-long ui_ina219.cpp over 400 lines
-file-too-long ui_ir_player.cpp over 400 lines
-file-too-long ui_ir_universal.cpp over 400 lines
-file-too-long ui_keyboard.cpp over 400 lines
-file-too-long ui_lora_hub.cpp over 400 lines
-file-too-long ui_lorawan.cpp over 400 lines
-file-too-long ui_main.cpp over 400 lines
-file-too-long ui_max30102.cpp over 400 lines
-file-too-long ui_microphone.cpp over 400 lines
-file-too-long ui_monitor.cpp over 400 lines
-file-too-long ui_music_eyes.cpp over 400 lines
-file-too-long ui_music_player.cpp over 400 lines
-file-too-long ui_navigation.cpp over 400 lines
-file-too-long ui_nes.cpp over 400 lines
-file-too-long ui_nfc.cpp over 400 lines
-file-too-long ui_nfc_emulation.cpp over 400 lines
-file-too-long ui_nrf24.cpp over 400 lines
-file-too-long ui_nucleo_tools.cpp over 400 lines
-file-too-long ui_paw_mouse.cpp over 400 lines
-file-too-long ui_radio.cpp over 400 lines
-file-too-long ui_recorder.cpp over 400 lines
-file-too-long ui_sd_manager.cpp over 400 lines
-file-too-long ui_sdcard.cpp over 400 lines
-file-too-long ui_sensor_logger.cpp over 400 lines
-file-too-long ui_sys.cpp over 400 lines
-file-too-long ui_theme.cpp over 400 lines
-file-too-long ui_thermal.cpp over 400 lines
-file-too-long ui_tools.cpp over 400 lines
-file-too-long ui_track_logger.cpp over 400 lines
-file-too-long ui_walkie.cpp over 400 lines
-file-too-long ui_watch_face.cpp over 400 lines
-file-too-long ui_watch_pages.cpp over 400 lines
-file-too-long ui_watch_shell.cpp over 400 lines
-file-too-long ui_wifi_analyzer.cpp over 400 lines
-file-too-long ui_wifi_tools.cpp over 400 lines
-file-too-long ui_wireless.cpp over 400 lines
-file-too-long ui_ws2812.cpp over 400 lines
-file-too-long ui_xiaomi_lightbar.cpp over 400 lines
-file-too-long web/js/shell.js over 400 lines
-file-too-long web_core.cpp over 400 lines
-file-too-long web_desktop.cpp over 400 lines
-file-too-long web_fs.cpp over 400 lines
-file-too-long web_provision.cpp over 400 lines
-file-too-long web_tool_automation.cpp over 400 lines
-file-too-long web_tool_beaconspam.cpp over 400 lines
-file-too-long web_tool_deauthflood.cpp over 400 lines
-file-too-long web_tool_evilportal.cpp over 400 lines
-file-too-long web_tool_fido2.cpp over 400 lines
-file-too-long web_tool_presence.cpp over 400 lines
-file-too-long web_tool_script.cpp over 400 lines
-file-too-long web_tool_sniffer.cpp over 400 lines
-file-too-long web_tools.h over 400 lines
-file-too-long web_tools_hw.cpp over 400 lines
-file-too-long web_tools_hw2.cpp over 400 lines
-file-too-long web_transport_esp.cpp over 400 lines
-file-too-long web_transport_posix.cpp over 400 lines
+# Structure findings that existed when their rule was introduced (check_architecture.py), one in a line: a finding up to its ": ".
+# This list may only get shorter: remove a line when its finding is gone. Only a new rule brings new ones.
+#
+# file-too-long holds a size: the most lines the file may have. A file that grows beyond it is refused, and the size is never
+# raised: what is new goes into a file of its own. A file that got shorter passes, and the check says by how much. The size comes
+# down later, all of them at once: after a merge the coordinator runs `tools/check_architecture.py --write-exceptions` and
+# commits this file alone. That lowers sizes and takes out lines that are not needed; it adds and raises nothing. A unit leaves
+# the sizes alone, so two units do not meet here; it takes out the line of a file that it deletes or moves.
+#
+# Known gap: the old root folder may include four inner headers of services without a line here, as what they declare is in no
+# public header yet: services/bluetooth/bluetooth_resource.h, services/board/board_lock.h, services/nfc/nfc_resource.h and
+# services/wifi/wifi_resource.h (NOT_PUBLIC_YET in architecture_layers.py).
+
+# Old files that are too long, with their size.
+file-too-long ble_hid_helper.cpp 505
+file-too-long fido2_core.cpp 1195
+file-too-long hal_interface.cpp 5941
+file-too-long hal_interface.h 2583
+file-too-long hw_cc1101.cpp 463
+file-too-long hw_lr1121.cpp 528
+file-too-long hw_si4735.cpp 617
+file-too-long hw_sx1262.cpp 481
+file-too-long hw_sx1280.cpp 416
+file-too-long tools/fido2_host_test.cpp 531
+file-too-long tools/web_api_test.mjs 1709
+file-too-long tools/web_mock_device.mjs 2743
+file-too-long tools/web_ui_test.mjs 978
+file-too-long ui_app_list.cpp 702
+file-too-long ui_bad_usb.cpp 588
+file-too-long ui_cc1101_tool.cpp 736
+file-too-long ui_clock_tools.cpp 540
+file-too-long ui_compass.cpp 726
+file-too-long ui_display_test.cpp 419
+file-too-long ui_gnss.cpp 1164
+file-too-long ui_i2s_test.cpp 608
+file-too-long ui_ina219.cpp 677
+file-too-long ui_ir_player.cpp 415
+file-too-long ui_ir_universal.cpp 556
+file-too-long ui_keyboard.cpp 745
+file-too-long ui_lora_hub.cpp 2822
+file-too-long ui_lorawan.cpp 1659
+file-too-long ui_main.cpp 1961
+file-too-long ui_max30102.cpp 523
+file-too-long ui_microphone.cpp 466
+file-too-long ui_monitor.cpp 532
+file-too-long ui_music_eyes.cpp 764
+file-too-long ui_music_player.cpp 750
+file-too-long ui_navigation.cpp 540
+file-too-long ui_nes.cpp 1336
+file-too-long ui_nfc.cpp 697
+file-too-long ui_nfc_emulation.cpp 1104
+file-too-long ui_nrf24.cpp 820
+file-too-long ui_nucleo_tools.cpp 975
+file-too-long ui_paw_mouse.cpp 644
+file-too-long ui_radio.cpp 594
+file-too-long ui_recorder.cpp 795
+file-too-long ui_sd_manager.cpp 1044
+file-too-long ui_sdcard.cpp 569
+file-too-long ui_sensor_logger.cpp 403
+file-too-long ui_sys.cpp 1238
+file-too-long ui_theme.cpp 451
+file-too-long ui_thermal.cpp 788
+file-too-long ui_tools.cpp 1860
+file-too-long ui_track_logger.cpp 579
+file-too-long ui_walkie.cpp 1491
+file-too-long ui_watch_face.cpp 460
+file-too-long ui_watch_pages.cpp 1093
+file-too-long ui_watch_shell.cpp 547
+file-too-long ui_wifi_analyzer.cpp 949
+file-too-long ui_wifi_tools.cpp 455
+file-too-long ui_wireless.cpp 1348
+file-too-long ui_ws2812.cpp 2432
+file-too-long ui_xiaomi_lightbar.cpp 416
+file-too-long web/js/shell.js 595
+file-too-long web_core.cpp 1447
+file-too-long web_desktop.cpp 755
+file-too-long web_fs.cpp 638
+file-too-long web_provision.cpp 511
+file-too-long web_tool_automation.cpp 581
+file-too-long web_tool_beaconspam.cpp 657
+file-too-long web_tool_deauthflood.cpp 776
+file-too-long web_tool_evilportal.cpp 1750
+file-too-long web_tool_fido2.cpp 402
+file-too-long web_tool_presence.cpp 1633
+file-too-long web_tool_script.cpp 846
+file-too-long web_tool_sniffer.cpp 749
+file-too-long web_tools.h 678
+file-too-long web_tools_hw.cpp 782
+file-too-long web_tools_hw2.cpp 697
+file-too-long web_transport_esp.cpp 768
+file-too-long web_transport_posix.cpp 843
+
+# Old code that includes hardware libraries, and inner headers of services that other services use.
 forbidden-include ble_hid_helper.cpp Arduino.h
 forbidden-include ble_hid_helper.cpp NimBLEAdvertisementData.h
 forbidden-include ble_hid_helper.cpp NimBLEAdvertising.h
@@ -331,4 +344,61 @@ forbidden-include web_transport_esp.cpp esp_heap_caps.h
 forbidden-include web_transport_esp.cpp esp_http_server.h
 forbidden-include web_transport_esp.cpp esp_random.h
 forbidden-include web_transport_esp.cpp rom/miniz.h
+
+# Its header names the resource of Bluetooth, but no public one does yet.
 resource-list apps/ble-scan/ble_scan_app.cpp include the header that declares it
+
+# 2026-12-27, the old root folder: the inside of an app, which goes when the old screen or test hook does, and inner headers of
+# services, which go when the public one has what is used. The four that most files need are in NOT_PUBLIC_YET of architecture_layers.py.
+forbidden-include ble_hid_helper.cpp services/bluetooth/esp/ble_guard.h
+forbidden-include hal_interface.cpp services/audio/esp/audio_worker.h
+forbidden-include hal_interface.cpp services/motion/rotation.h
+forbidden-include hal_interface.cpp services/wifi/wifi_station.h
+forbidden-include low_battery_wiring.h services/power/low_battery.h
+forbidden-include pause_messages.cpp services/web_desktop/pause_messages.h
+forbidden-include sim_lvgl_memory.cpp services/memory/sim/sim_ram.h
+forbidden-include sim_lvgl_memory.cpp services/memory/sim_psram_blocks.h
+forbidden-include ui_monitor.cpp apps/monitor/ui/memory_page.h
+forbidden-include ui_paw_mouse.cpp services/bluetooth/esp/ble_guard.h
+forbidden-include web_internal.h services/web_desktop/web_log.h
+forbidden-include web_link_gate.cpp services/web_desktop/web_link_gate.h
+forbidden-include web_link_gate.cpp services/wifi/wifi_runner.h
+forbidden-include web_provision.h services/wifi/wifi_other_users.h
+forbidden-include web_tool_deauthflood.cpp services/wifi/background_wifi_scan.h
+forbidden-include web_tool_lifecycle_dev.cpp services/web_desktop/web_link_gate.h
+forbidden-include web_tool_net.cpp services/wifi/background_wifi_scan.h
+forbidden-include web_tool_net.cpp services/wifi/kept_wifi_scan.h
+forbidden-include web_tool_pauses_dev.cpp apps/sample/sample_app.h
+forbidden-include web_tool_sample_app_dev.cpp apps/sample/sample_app.h
+forbidden-include web_tool_scan.cpp services/wifi/background_wifi_scan.h
+forbidden-include web_tool_scan.cpp services/wifi/kept_wifi_scan.h
+forbidden-include web_tool_soak_dev.cpp apps/monitor/application/memory_report.h
+forbidden-include web_tool_wardrive.cpp services/wifi/background_wifi_scan.h
+forbidden-include web_tool_wifi_scan_dev.cpp services/wifi/sim/next_wifi_scan.h
+forbidden-include web_tools.h services/wifi/wifi_other_users.h
+forbidden-include web_tools_hw.cpp services/bluetooth_scan/scan_and_wait.h
+forbidden-include web_transport_esp.cpp services/web_desktop/esp/loopback_revival.h
+forbidden-include web_transport_esp.cpp services/wifi/wifi_station.h
+
+# 2026-12-27, tasks outside of apps: old ones, made before BackgroundTask, which go when their app or part is rewritten. The task
+# of the audio player runs a function that hal_interface.cpp hands to it.
+own-task factory.ino
+own-task fido2_device.cpp
+own-task screen_web_server.cpp
+own-task services/audio/esp/audio_worker_esp.cpp
+own-task ui_bad_usb.cpp
+own-task ui_i2s_test.cpp
+own-task ui_lorawan.cpp
+own-task ui_max30102.cpp
+own-task ui_nes.cpp
+own-task ui_paw_mouse.cpp
+own-task ui_recorder.cpp
+own-task ui_walkie.cpp
+own-task web_transport_esp.cpp
+own-task web_transport_posix.cpp
+
+# 2026-12-27, declared by hand: the probe of an app that is still old and has no header.
+declared-by-hand shell/old_apps/sensor_apps.cpp ui_max30102_probe()
+
+# 2026-12-27, a clock in the logic of a service: the time limit of nested stops is kept for each thread, and nobody hands it a clock.
+reads-a-clock services/background_task/shared_stop_limit.cpp

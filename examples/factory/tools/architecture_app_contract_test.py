@@ -20,12 +20,6 @@ class PartsMadeForIt(unittest.TestCase):
         self.assertEqual([finding.split()[:3] for finding in contract.check_app_file("apps/qr/ui/a.cpp", "static int count;")],
                          [["changeable-static", "apps/qr/ui/a.cpp", "count:"]])
 
-    def test_a_task_of_its_own(self):
-        for code in ("std::thread worker(work);", "xTaskCreate(a, b);", "xTaskCreatePinnedToCore(a, b);", "std::async(work);"):
-            self.assertIn("own-task", app_file("void f() { " + code + " }"), code)
-        for good in ("std::this_thread::yield();", "task_.start(work);", "std::thread::id caller;"):
-            self.assertEqual(app_file("void f() { " + good + " }"), [], good)
-
     def test_a_timer_of_its_own(self):
         self.assertEqual(app_file("void f() { timer_ = lv_timer_create(cb, 50, this); }"), ["own-timer"])
         self.assertEqual(app_file("void f() { lv_timer_delete(timer); }"), [])
@@ -38,17 +32,19 @@ class PartsMadeForIt(unittest.TestCase):
 
     def test_logic_reads_no_clock(self):
         clocks = ("time(nullptr)", "std::time(0)", "millis()", "lv_tick_get()", "std::chrono::steady_clock::now()", "esp_timer_get_time()",
-                  "milliseconds_since_start()", "clock()", "std::clock()", "xTaskGetTickCount()", "a > time(&now)", "else_ ? 0 : ::time(nullptr)")
+                  "milliseconds_since_start()", "clock()", "std::clock()", "xTaskGetTickCount()", "a > time(&now)", "else_ ? 0 : ::time(nullptr)",
+                  "time(static_cast<time_t *>(nullptr))")
         for clock in clocks:
             for folder in ("domain", "application"):
                 self.assertEqual(app_file(f"int f() {{ return {clock}; }}", f"apps/qr/{folder}/a.cpp"), ["reads-a-clock"], clock)
             self.assertEqual(app_file(f"int f() {{ return {clock}; }}"), [], clock)
-        for good in ("now_()", "plan.time(3)", "run_time(3)", "plan->time()", "wait_time()"):
+        for good in ("now_()", "plan.time(3)", "run_time(3)", "plan->time()", "wait_time()", "time(rtc, clock)", "clock(milliseconds)"):
             self.assertEqual(app_file(f"int f() {{ return {good}; }}", "apps/qr/domain/a.cpp"), [], good)
 
     def test_the_clock_that_is_handed_in_may_be_named_clock(self):
         code = "bool is_over(uint32_t end, Clock clock) { return clock() - end < LIMIT; }"
-        self.assertEqual(app_file(code, "apps/qr/domain/a.cpp"), [])
+        for handed_in in ("Clock clock", "const Clock &clock", "Clock& clock"):
+            self.assertEqual(app_file(code.replace("Clock clock", handed_in), "apps/qr/domain/a.cpp"), [], handed_in)
         self.assertEqual(app_file(code + " int f() { return millis(); }", "apps/qr/domain/a.cpp"), ["reads-a-clock"])
 
     def test_a_method_named_as_a_clock_is_none(self):
@@ -78,7 +74,7 @@ class WholeApp(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.write("qr_code_app.cpp", 'constexpr AppDescription app = { "qr-code", "QR Code" };')
+        self.write("qr_code_app.cpp", '// Shows a text as a code.\nconstexpr AppDescription app = { "qr-code", "QR Code" };')
 
     def write(self, name, text, app="qr-code"):
         path = self.root / "apps" / app / name
@@ -120,12 +116,21 @@ class WholeApp(unittest.TestCase):
 
     def test_the_folder_is_named_as_the_id(self):
         self.assertEqual(self.folder(), [])
-        self.write("qr_code_app.cpp", 'constexpr AppDescription app = { "qr", "QR Code" };')
+        self.write("qr_code_app.cpp", '// Shows a text as a code.\nconstexpr AppDescription app = { "qr", "QR Code" };')
         self.assertEqual(self.folder(), ["app-id"])
         self.write("application/app_id.h", '/* not "qr-code" yet */ constexpr char APP_ID[] = "qr";')
         self.assertEqual(self.folder(), ["app-id"])
         self.write("application/app_id.h", 'constexpr char APP_ID[] = "qr-code";')
         self.assertEqual(self.folder(), [])
+
+    def test_the_description_opens_with_what_the_app_is_for(self):
+        code = '#include "a.h"\nconstexpr AppDescription app = { "qr-code" };  // a code\n'
+        for opening in ("/**\n * @brief Shows a text as a code.\n */\n", "\n// Shows a text.\n", "//\n// Shows a text.\n"):
+            self.write("qr_code_app.cpp", opening + code)
+            self.assertEqual(self.folder(), [], opening)
+        for opening in ("", "/* */\n", "//\n", "#pragma once\n// Shows a text.\n"):
+            self.write("qr_code_app.cpp", opening + code)
+            self.assertEqual(self.folder(), ["no-opening-comment"], opening)
 
     def test_an_app_with_a_screen_is_closed_in_a_test(self):
         self.write("ui/screen.cpp", "")
