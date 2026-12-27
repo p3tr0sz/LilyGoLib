@@ -19,13 +19,13 @@ TEST(power_stays_on_while_a_file_grows_and_not_after_it)
     EXPECT_TRUE(power_may_go_off());
 }
 
-TEST(power_may_go_off_when_the_sender_has_gone_and_stays_on_when_it_is_back)
+TEST(power_may_go_off_ten_seconds_after_the_last_piece_and_stays_on_when_the_sender_is_back)
 {
     PowerWhileGrowing file;
     file.look(100, 1000);
-    file.look(100, 1000 + PowerWhileGrowing::GIVEN_UP_AFTER_MS - 1);
+    file.look(100, 10999);
     EXPECT_FALSE(power_may_go_off());
-    file.look(100, 1000 + PowerWhileGrowing::GIVEN_UP_AFTER_MS);
+    file.look(100, 11000);
     EXPECT_TRUE(power_may_go_off());
     file.look(100, 500 * 1000);
     EXPECT_TRUE(power_may_go_off());

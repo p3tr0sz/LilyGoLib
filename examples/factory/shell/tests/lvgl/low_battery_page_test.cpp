@@ -334,6 +334,7 @@ TEST(low_battery_page_never_lets_lvgl_run_out_whatever_is_left)
     }
     EXPECT_TRUE(was_opened);
     EXPECT_TRUE(watch.is_the_encoder_here());
+    watch.screen.run(5000);                     /* until "Not enough memory" is gone: the next test has the same top layer */
 }
 
 TEST(low_battery_page_leaves_no_memory_behind_after_twenty_warnings)
