@@ -20,6 +20,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <new>
 #include <optional>
 #endif
 
@@ -33,8 +34,7 @@ public:
     bool switch_on(StepListener &listener) override
     {
         listener_ = &listener;
-        bool is_on = instance.sensor.configure(BoschSensorID::STEP_COUNTER, 1.0f, 0);      /* at most one event a second */
-        is_on = instance.sensor.onResultEvent(BoschSensorID::STEP_COUNTER, count_changed, this) && is_on;
+        const bool is_on = listen() && instance.sensor.configure(BoschSensorID::STEP_COUNTER, 1.0f, 0);    /* 1 event/s at most */
         if (!is_on) {
             switch_off();
             lifecycle_log("steps: the sensor refused to count");
@@ -64,6 +64,16 @@ public:
     }
 
 private:
+    /* The driver keeps its callbacks in a list. Without memory for one more it throws, which must not reach LVGL. */
+    bool listen()
+    {
+        try {
+            return instance.sensor.onResultEvent(BoschSensorID::STEP_COUNTER, count_changed, this);
+        } catch (const std::bad_alloc &) {
+            return false;
+        }
+    }
+
     /* The log keeps 200 lines, and the watch may sleep hundreds of times a day. */
     void log_if_worth_it(uint32_t took_ms) const
     {

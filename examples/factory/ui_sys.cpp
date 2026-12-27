@@ -1098,12 +1098,7 @@ static void watch_haptics_build(lv_obj_t *content)
 {
     lv_obj_t *card = ui_create_card(content, NULL);
     ui_create_card_switch(card, LV_SYMBOL_BELL, "Vibration", hw_get_watch_haptics(), haptics_switch_cb);
-    lv_obj_t *note = lv_label_create(content);
-    lv_label_set_text(note, "Alarms and timers always vibrate");
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(note, LV_PCT(100));
-    lv_obj_set_style_text_font(note, UI_FONT_CAPTION, 0);
-    lv_obj_set_style_text_color(note, UI_COLOR_TEXT_SECONDARY, 0);
+    ui_create_note(content, "Alarms and timers always vibrate");
 }
 
 static const sys_section_t sys_sections[] = {

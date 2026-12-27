@@ -8,7 +8,7 @@
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
-#include "services/steps/sim/simulated_walk.h"
+#include "services/steps/steps.h"
 #include "web_internal.h"
 
 #define MOST 10000

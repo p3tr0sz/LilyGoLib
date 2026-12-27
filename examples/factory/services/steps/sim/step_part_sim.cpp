@@ -1,11 +1,11 @@
 /**
  * @file  step_part_sim.cpp
- * @brief A sensor that counts what simulated_walk.h says.
+ * @brief A sensor that counts the steps of walk_in_simulator().
  */
 #ifndef ARDUINO
 
 #include "../step_part.h"
-#include "simulated_walk.h"
+#include "../steps.h"
 
 namespace {
 

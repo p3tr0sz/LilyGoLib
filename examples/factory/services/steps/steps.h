@@ -46,3 +46,8 @@ StepCounter &step_counter();
 
 /* Only for hw_init(), when it has read the settings. Until then nothing is counted. */
 void start_step_counter(bool is_on);
+
+#ifndef ARDUINO
+/* For POST /api/_dev/parts: nobody carries the simulator around. As on the watch, a counter that is off does not see it. */
+void walk_in_simulator(uint32_t steps);
+#endif
