@@ -30,6 +30,13 @@ TEST(link_row_shows_its_title_and_the_value_with_an_arrow)
     EXPECT_EQ(time.text(), "  " LV_SYMBOL_RIGHT);
 }
 
+TEST(link_row_without_a_value_yet_shows_two_dashes)
+{
+    AppPage app;
+    lv_obj_t *const row = ui_create_link_row(app.content, nullptr, "Time", nullptr, [](lv_event_t *) {}, nullptr);
+    EXPECT_STREQ(lv_label_get_text(lv_obj_get_child(row, -1)), "--  " LV_SYMBOL_RIGHT);
+}
+
 TEST(link_row_opens_with_a_tap_anywhere_on_it)
 {
     TimeRow time;

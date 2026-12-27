@@ -21,5 +21,5 @@ lv_obj_t *ui_create_link_row(lv_obj_t *card, const char *icon, const char *title
 /* In one label: the row keeps the place of the value for it, however long the title is. */
 void ui_set_link_value(lv_obj_t *row, const char *value)
 {
-    lv_label_set_text_fmt(value_of(row), "%s  " LV_SYMBOL_RIGHT, value);
+    lv_label_set_text_fmt(value_of(row), "%s  " LV_SYMBOL_RIGHT, value ? value : "--");
 }
