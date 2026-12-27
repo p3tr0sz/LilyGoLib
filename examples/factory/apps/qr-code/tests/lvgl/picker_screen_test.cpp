@@ -7,6 +7,7 @@
 #include "open_screen.h"
 
 #include "apps/qr-code/ui/code_card.h"
+#include "services/display/display.h"
 #include "tools/host_test.h"
 
 using namespace qr_code;
@@ -57,6 +58,22 @@ TEST(qr_picker_closes_properly)
 {
     EXPECT_TRUE(closes_properly<OpenPicker>([](OpenPicker &) {}));
     EXPECT_TRUE(closes_properly<OpenPicker>([](OpenPicker &picker) { picker.pick(WIFI); }));
+}
+
+TEST(qr_picker_keeps_the_display_lit_until_it_is_closed)
+{
+    {
+        const OpenPicker picker;
+        EXPECT_FALSE(display_may_go_dark());
+    }
+    EXPECT_TRUE(display_may_go_dark());
+}
+
+TEST(qr_picker_gives_the_display_back_when_it_was_never_built)
+{
+    const FakeWatch watch;
+    create_picker_screen(watch).reset();
+    EXPECT_TRUE(display_may_go_dark());
 }
 
 TEST(qr_code_card_says_when_a_text_is_too_long)
