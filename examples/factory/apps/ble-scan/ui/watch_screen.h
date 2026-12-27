@@ -18,6 +18,7 @@ public:
     explicit WatchScreen(const ScannerParts &parts) : scanner_(parts) {}
 
     void build(lv_obj_t *root) override;
+    PowerListener &power() { return controls_; }
 
 private:
     static void options_cb(lv_event_t *event);
@@ -25,7 +26,8 @@ private:
     void build_list(lv_obj_t *root);
     void open_options(lv_obj_t *from);
     void device_picked(const DeviceId &id, lv_obj_t *row) override;
-    void refresh() override;
+    void show_texts() override;
+    void draw_list() override;
     void show_details();
 
     Scanner scanner_;

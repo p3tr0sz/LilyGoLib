@@ -1,6 +1,7 @@
 #include "scanner_controls.h"
 
 #include "ui_kit/cards.h"
+#include "ui_kit/pressed.h"
 
 namespace ble_scan {
 
@@ -18,25 +19,46 @@ void ScannerControls::add_clear_button(lv_obj_t *parent, const char *text)
 
 OwnedTimer ScannerControls::start_timer() { return ui_start_timer(tick_cb, Scanner::TICK_MS, this); }
 
+void ScannerControls::refresh()
+{
+    if (is_dark_) return;
+    view_.show_texts();
+    if (scanner_.is_list_due() && !ui_is_something_pressed()) draw_list();
+}
+
+/* Also when the list is not due, and under the finger that lit the display: that one can press no row. */
+void ScannerControls::screen_on()
+{
+    is_dark_ = false;
+    view_.show_texts();
+    draw_list();
+}
+
+void ScannerControls::draw_list()
+{
+    view_.draw_list();
+    scanner_.list_drawn();
+}
+
 void ScannerControls::tick_cb(lv_timer_t *timer)
 {
     ScannerControls &self = *static_cast<ScannerControls *>(lv_timer_get_user_data(timer));
     self.scanner_.tick();
-    self.view_.refresh();
+    self.refresh();
 }
 
 void ScannerControls::scan_now_cb(lv_event_t *event)
 {
     ScannerControls &self = *static_cast<ScannerControls *>(lv_event_get_user_data(event));
     self.scanner_.scan_now();
-    self.view_.refresh();
+    self.refresh();
 }
 
 void ScannerControls::clear_cb(lv_event_t *event)
 {
     ScannerControls &self = *static_cast<ScannerControls *>(lv_event_get_user_data(event));
     self.scanner_.clear();
-    self.view_.refresh();
+    self.refresh();
 }
 
 void ScannerControls::add_options(lv_obj_t *card, const OptionTitles &titles)
@@ -76,7 +98,7 @@ void ScannerControls::interval_picked_cb(lv_event_t *event)
 void ScannerControls::change(const ScanOptions &options)
 {
     scanner_.change_options(options);
-    view_.refresh();
+    refresh();
 }
 
 }   // namespace ble_scan
