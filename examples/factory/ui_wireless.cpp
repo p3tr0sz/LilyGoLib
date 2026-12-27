@@ -7,11 +7,13 @@
  * 
  */
 #include "ui_define.h"
+#include "services/display/display.h"
 #include "services/wifi/wifi_resource.h"   /* the saved Wi-Fi switch */
 #include "ui_kit/widget_life.h"
 #include "web_provision.h"
 
 #include <algorithm>
+#include <optional>
 
 #define WIFI_SCAN_POLL_MS   200
 #define WIFI_STATUS_MS      1000
@@ -1102,6 +1104,7 @@ static lv_obj_t *prov_hint_label = NULL;
 static lv_obj_t *prov_loading_box = NULL;
 static lv_timer_t *prov_timer = NULL;
 static lv_timer_t *prov_boot_timer = NULL;
+static std::optional<ScreenStaysOn> prov_until_connected;       /* a code to scan and a password to type elsewhere */
 
 static void prov_page_delete_cb(lv_event_t *e)
 {
@@ -1112,6 +1115,7 @@ static void prov_page_delete_cb(lv_event_t *e)
     prov_status_label = NULL;
     prov_hint_label = NULL;
     prov_loading_box = NULL;
+    prov_until_connected.reset();
     web_provision_stop();
 }
 
@@ -1133,12 +1137,14 @@ static void prov_timer_cb(lv_timer_t *t)
         lv_obj_set_style_text_color(prov_status_label, UI_COLOR_ACCENT, 0);
         if (prov_hint_label) lv_label_set_text(prov_hint_label, "Done — you can leave this page.");
         update_connection_labels();
+        prov_until_connected.reset();
         break;
     case WEB_PROV_FAILED:
         lv_label_set_text(prov_status_label, "Could not connect. Try again on the phone.");
         lv_obj_set_style_text_color(prov_status_label, lv_color_hex(0xFF6B35), 0);
         break;
-    default:
+    default:                    /* the watch's own network is gone: nothing to scan */
+        prov_until_connected.reset();
         break;
     }
 }
@@ -1188,6 +1194,7 @@ static void prov_build_content(lv_obj_t *content)
 
 static void prov_fail(void)
 {
+    prov_until_connected.reset();
     if (prov_boot_timer) { lv_timer_delete(prov_boot_timer); prov_boot_timer = NULL; }
     if (prov_loading_box) { lv_obj_delete(prov_loading_box); prov_loading_box = NULL; }
     lv_obj_t *err = lv_label_create(prov_page);
@@ -1218,6 +1225,7 @@ static void open_provision_page(void)
     lv_obj_t *content = ui_push_page(page_container, "Set up from phone");
     prov_page = content;
     lv_obj_add_event_cb(content, prov_page_delete_cb, LV_EVENT_DELETE, NULL);
+    prov_until_connected.emplace();
 
     prov_loading_box = lv_obj_create(content);
     lv_obj_remove_style_all(prov_loading_box);
