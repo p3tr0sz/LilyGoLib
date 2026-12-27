@@ -42,6 +42,6 @@ private:
     lv_obj_t *no_apps_ = nullptr;
     lv_obj_t *about_apps_ = nullptr;
     RowList apps_;
-    SubPage page_{ [this] { refresh_.reset(); } };
-    OwnedTimer refresh_;                /* last, so it goes before what it reads */
+    OwnedTimer refresh_;
+    SubPage page_{ [this] { refresh_.reset(); } };      /* last, so it goes before what its widgets and `left` use */
 };

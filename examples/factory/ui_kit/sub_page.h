@@ -26,6 +26,9 @@
  * of its pages any more, not even of one below that is just going with the page of this `left`. The owners of other pages
  * that go still hear it.
  *
+ * Declare a SubPage after everything that its widgets and its `left` use, best as the last member. It goes first then, and
+ * while it goes the focus still moves: a field on its page may hear LV_EVENT_DEFOCUSED, one below LV_EVENT_FOCUSED.
+ *
  * Of two SubPages in one object, declare the one that opens over the other after it:
  *     SubPage list_{ [this] { ... } };
  *     SubPage item_{ [this] { ... } };        // opens over list_, so it is destroyed first
