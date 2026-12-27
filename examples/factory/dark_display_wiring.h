@@ -9,9 +9,6 @@
 /* The watch's one. Made with the first call, which needs LVGL. */
 DarkDisplay &dark_display();
 
-/* What the display comes back to when it goes dark now. */
-uint8_t dark_display_level_before();
-
 #ifndef ARDUINO
 /* The simulator has no backlight: a black screen over everything instead. */
 lv_obj_t *sim_create_black_screen(const char *hint);

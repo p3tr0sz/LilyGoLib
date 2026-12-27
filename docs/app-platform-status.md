@@ -127,7 +127,8 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
 
 Decided by the user on 2026-12-27, all as recommended:
 
-- **Dark apps:** an open app goes dark after the display timeout. `unit/dark-apps`, see the first entry of "Known problems".
+- **Dark apps:** an open app goes dark after the display timeout. `unit/dark-apps`; what an app sees of it is in
+  `next-step-sd-apps-and-memory.md`, "After the display timeout an app is dark, not asleep".
 - **An alarm whose minute passes during a restart** rings up to 10 minutes late, as one missed in sleep does. `unit/missed-alarms`.
 - **A "Once" alarm missed by more than 10 minutes** leaves a notice. It stays on and rings the next day, as before. `unit/missed-alarms`.
 - **Sensor on the T-Watch S3** keeps its old screen for now, because the S3 measures no rotation.
@@ -506,6 +507,7 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.

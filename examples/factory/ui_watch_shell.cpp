@@ -404,7 +404,7 @@ void watch_shell_wake(void)
 /* What to come back to: never the dim clock, which has a touch of its own. */
 static uint8_t level_before_dark(void)
 {
-    const uint8_t level = aod_active ? aod_end() : dark_display_level_before();
+    const uint8_t level = aod_active ? aod_end() : hw_get_disp_backlight();
     if (view == WATCH_VIEW_LOCK) lock_page_to_face();
     return level;
 }

@@ -54,14 +54,6 @@ DarkDisplay &dark_display()
     return display;
 }
 
-uint8_t dark_display_level_before()
-{
-    if (const uint8_t level = hw_get_disp_backlight()) return level;
-    user_setting_params_t saved;
-    hw_get_user_setting(saved);
-    return saved.brightness_level;
-}
-
 #ifndef ARDUINO
 
 lv_obj_t *sim_create_black_screen(const char *hint)
