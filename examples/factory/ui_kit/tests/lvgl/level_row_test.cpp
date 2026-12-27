@@ -103,6 +103,24 @@ TEST(level_row_built_again_is_the_one_that_works)
     EXPECT_EQ(app.pages_over(), 1u);
 }
 
+/* The scale of its page may be another one than that of the row now. */
+TEST(level_row_built_again_closes_its_page)
+{
+    AppPage app;
+    RowOwner owner;
+    tap_row(app, owner.level.build(app.content, nullptr, "Effect", EFFECTS, 10));
+    LevelWidgets(app).drag(60);
+    owner.heard.clear();
+    lv_obj_t *const row = owner.level.build(app.content, nullptr, "Volume", { 0, 100 }, 50);
+    EXPECT_EQ(times_let_go(owner.heard), 1);
+    EXPECT_EQ(text_of(row), "50%");
+    app.screen.lift(app.screen.finger);
+    app.screen.run(SLIDE_MS);
+    EXPECT_EQ(app.pages_over(), 0u);
+    tap_row(app, row);
+    EXPECT_EQ(LevelWidgets(app).text(), "50%");
+}
+
 /* The page of the app is deleted after the app: the row outlives its owner for a moment. */
 TEST(level_row_may_outlive_its_owner)
 {
