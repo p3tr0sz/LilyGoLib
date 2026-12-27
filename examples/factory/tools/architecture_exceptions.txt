@@ -1,8 +1,6 @@
 # Structure findings that existed when the rules were introduced (check_architecture.py).
 # This list may only get shorter: remove a line when its finding is gone, never add one.
-# One was added: Monitor is an old app without an instance, so its memory page ends with its widgets. Until Monitor is rewritten.
 # Twenty-one came with new rules: app-timers, resource lists, closing in a test, and the public headers of services.
-called-after-the-end apps/monitor/ui/memory_page.cpp LV_EVENT_DELETE: the page is deleted after the app is destroyed, so this would use a destroyed app; register for the single events the app needs, and clean up in the destructor
 file-too-long ble_hid_helper.cpp over 400 lines
 file-too-long fido2_core.cpp over 400 lines
 file-too-long hal_interface.cpp over 400 lines
@@ -335,8 +333,4 @@ forbidden-include web_transport_esp.cpp esp_heap_caps.h
 forbidden-include web_transport_esp.cpp esp_http_server.h
 forbidden-include web_transport_esp.cpp esp_random.h
 forbidden-include web_transport_esp.cpp rom/miniz.h
-never-closed-in-a-test apps/sample needs closes_properly() of ui_kit/tests/lvgl/app_on_page.h in tests/lvgl/
-own-timer apps/ble-scan/ui/scanner_controls.cpp use the timer of ui_kit/, which stops when its owner goes
-own-timer apps/monitor/ui/memory_page.cpp use the timer of ui_kit/, which stops when its owner goes
-own-timer apps/sample/ui/sample_screen.cpp use the timer of ui_kit/, which stops when its owner goes
 resource-list apps/ble-scan/ble_scan_app.cpp include the header that declares it

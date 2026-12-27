@@ -25,8 +25,14 @@ extern const uint32_t ui_secondary_text;
 #define UI_COLOR_ACCENT_FOCUS_BORDER lv_color_black()
 #define UI_COLOR_ACCENT_FOCUS_OUTLINE lv_color_white()
 #define UI_COLOR_WARNING      lv_color_hex(0xFF6B35)
+#define UI_COLOR_ERROR        lv_color_hex(0xFF4444)    /* words that say what went wrong */
+#define UI_COLOR_DANGER       lv_color_hex(0xE5484D)    /* a control that deletes or cancels */
 #define UI_COLOR_TEXT_PRIMARY  lv_color_white()
 #define UI_COLOR_TEXT_SECONDARY lv_color_hex(ui_secondary_text)
 #define UI_COLOR_DIVIDER      lv_color_hex(0x333333)
 #define UI_COLOR_TRACK        lv_color_hex(ui_active_track)
 #define UI_COLOR_KNOB         lv_color_white()
+
+/* A card, and a button filled with the accent. What has one follows a change of theme on its own. */
+lv_style_t *ui_card_style();
+lv_style_t *ui_accent_button_style();

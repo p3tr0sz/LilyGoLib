@@ -77,4 +77,25 @@ TEST(widget_is_being_deleted_with_what_is_around_it)
     EXPECT_EQ(s_checked, 1);
     lv_obj_delete(lv_obj_get_parent(s_beside_it));
 }
+
+TEST(widget_with_nothing_on_it_being_deleted_goes_at_once)
+{
+    lv_obj_t *widget = make_widget(), *around = lv_obj_get_parent(widget);
+    ui_delete_when_possible(around);
+    EXPECT_FALSE(ui_exists(around));
+}
+
+/* lv_obj_delete() would not come back from there. */
+TEST(widget_around_one_being_deleted_is_hidden_at_once_and_goes_soon)
+{
+    static lv_obj_t *s_around;
+    lv_obj_t *widget = make_widget();
+    s_around = lv_obj_get_parent(widget);
+    lv_obj_add_event_cb(widget, [](lv_event_t *) { ui_delete_when_possible(s_around); }, LV_EVENT_DELETE, nullptr);
+    lv_obj_delete(widget);
+    EXPECT_FALSE(ui_exists(widget));
+    EXPECT_TRUE(ui_exists(s_around) && lv_obj_has_flag(s_around, LV_OBJ_FLAG_HIDDEN));
+    ScriptedScreen::get().run(50);
+    EXPECT_FALSE(ui_exists(s_around));
+}
 #endif /* LVGL_HOST_TEST */

@@ -4,12 +4,10 @@
 #include "ui_kit/cards.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/made.h"
+#include "ui_kit/screen_size.h"
 #include "ui_kit/theme.h"
 
 namespace qr_code {
-
-static constexpr int32_t SMALL_SCREEN = 240;
-static constexpr uint32_t ERROR_COLOR = 0xFF4444;
 
 std::unique_ptr<AppScreen> create_editor_screen(const WatchInfo &watch)
 {
@@ -37,9 +35,7 @@ static void scroll_to_focused_cb(lv_event_t *event)
 /* The encoder can stop at the code, which scrolls it into view. */
 void EditorScreen::build_code_card(lv_obj_t *root)
 {
-    const bool is_small = lv_display_get_horizontal_resolution(nullptr) <= SMALL_SCREEN
-                          || lv_display_get_vertical_resolution(nullptr) <= SMALL_SCREEN;
-    card_.build(root, is_small ? 128 : 156);
+    card_.build(root, ui_is_small_screen() ? 128 : 156);
 
     lv_obj_t *code = card_.code();
     lv_obj_add_flag(code, LV_OBJ_FLAG_CLICKABLE);
@@ -126,11 +122,11 @@ void EditorScreen::show_field()
 {
     const char *text = lv_textarea_get_text(field_);
     if (!text[0]) {
-        card_.set_status("Content is empty.", lv_color_hex(ERROR_COLOR));
+        card_.set_status("Content is empty.", UI_COLOR_ERROR);
     } else if (card_.show_code(text)) {
         card_.set_status("QR updated.", UI_COLOR_ACCENT);
     } else {
-        card_.set_status("QR data is too long.", lv_color_hex(ERROR_COLOR));
+        card_.set_status("QR data is too long.", UI_COLOR_ERROR);
     }
 }
 

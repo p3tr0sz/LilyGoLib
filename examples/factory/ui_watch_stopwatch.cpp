@@ -7,6 +7,8 @@
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
+#include "ui_kit/digit_cells.h"
+#include "ui_kit/round_button.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -23,8 +25,8 @@ static LapStopwatch &stopwatch(void) { return clock_service().stopwatch; }
 /* ── Pages: NULL while not open ── */
 
 static struct {
-    digits_t time;          /* "00:00" */
-    lv_obj_t *hundredths[2];
+    TimeCells time;         /* "00:00" */
+    HundredthCells hundredths;
     lv_obj_t *left_btn;     /* Lap or Reset */
     lv_obj_t *left_icon;    /* Lap flag or reset arrow */
     lv_obj_t *main_icon;    /* Play or pause */
@@ -44,20 +46,14 @@ static void format_stopwatch(char *out, size_t size, uint64_t ms)
 
 static void sw_ui_update(void)
 {
-    if (!sw_ui.time.box) return;
+    if (!sw_ui.laps) return;
     const uint64_t ms = stopwatch().elapsed_ms();
     const bool running = stopwatch().is_running();
-    digits_set(&sw_ui.time, (uint32_t)(ms / 1000));
-    uint32_t cs = (uint32_t)(ms / 10 % 100);
-    char tens[2] = {(char)('0' + cs / 10), 0};
-    char ones[2] = {(char)('0' + cs % 10), 0};
-    lv_label_set_text(sw_ui.hundredths[0], tens);
-    lv_label_set_text(sw_ui.hundredths[1], ones);
+    sw_ui.time.show((uint32_t)(ms / 1000));
+    sw_ui.hundredths.show((uint32_t)(ms % 1000));
     lv_label_set_text(sw_ui.main_icon, running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
     lv_image_set_src(sw_ui.left_icon, running || ms == 0 ? &img_watch_lap : &img_watch_reset);
-    /* Nothing to lap or reset at zero; the icon dims with its button. */
-    lv_obj_set_state(sw_ui.left_btn, LV_STATE_DISABLED, !(running || ms));
-    lv_obj_set_state(sw_ui.left_icon, LV_STATE_DISABLED, !(running || ms));
+    ui_round_button_set_idle(sw_ui.left_btn, !(running || ms));     /* nothing to lap or reset at zero */
 
     const size_t lap_count = stopwatch().lap_count();
     if (sw_ui.laps_shown != lap_count) {
@@ -107,7 +103,7 @@ static void sw_page_delete_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     if (sw_ui.refresh) lv_timer_delete(sw_ui.refresh);
-    memset(&sw_ui, 0, sizeof(sw_ui));
+    sw_ui = {};
 }
 
 static void stopwatch_build(lv_obj_t *content)
@@ -119,26 +115,16 @@ static void stopwatch_build(lv_obj_t *content)
     lv_obj_t *digits = plain_box(content, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(digits, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
     lv_obj_set_style_pad_top(digits, 12, 0);
-    digits_create(&sw_ui.time, digits, &font_alibaba_100, UI_COLOR_TEXT_PRIMARY);
-    lv_obj_t *small = lv_obj_create(digits);
-    lv_obj_remove_style_all(small);
-    lv_obj_set_size(small, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(small, LV_FLEX_FLOW_ROW);
+    sw_ui.time.build(digits, {&font_alibaba_100, UI_COLOR_TEXT_PRIMARY});
+    lv_obj_t *small = sw_ui.hundredths.build(digits, {&lv_font_montserrat_32, UI_COLOR_TEXT_SECONDARY});
     lv_obj_set_style_pad_bottom(small, 6, 0);
-    lv_obj_remove_flag(small, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_font_t *small_font = &lv_font_montserrat_32;
-    int32_t small_w = widest_digit(small_font);
-    digit_cell(small, small_font, UI_COLOR_TEXT_SECONDARY, 0, ".");
-    sw_ui.hundredths[0] = digit_cell(small, small_font, UI_COLOR_TEXT_SECONDARY, small_w, "0");
-    sw_ui.hundredths[1] = digit_cell(small, small_font, UI_COLOR_TEXT_SECONDARY, small_w, "0");
 
     lv_obj_t *buttons = plain_box(content, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(buttons, 48, 0);
-    sw_ui.left_btn = round_button(buttons, ROUND_BTN, "", &lv_font_montserrat_24, false, sw_left_cb);
-    sw_ui.left_icon = icon_image(sw_ui.left_btn, &img_watch_lap, UI_COLOR_TEXT_PRIMARY);
-    lv_obj_t *main_btn = round_button(buttons, ROUND_BTN, LV_SYMBOL_PLAY, &lv_font_montserrat_32,
-                                      true, sw_main_cb);
-    sw_ui.main_icon = lv_obj_get_child(main_btn, 0);
+    sw_ui.left_btn = ui_create_round_button(buttons, ROUND_BTN, RoundButton::Quiet, sw_left_cb, NULL);
+    sw_ui.left_icon = ui_add_button_icon(sw_ui.left_btn, &img_watch_lap);
+    lv_obj_t *main_btn = ui_create_round_button(buttons, ROUND_BTN, RoundButton::Main, sw_main_cb, NULL);
+    sw_ui.main_icon = ui_add_button_text(main_btn, LV_SYMBOL_PLAY, &lv_font_montserrat_32);
 
     sw_ui.laps = ui_create_card(content, NULL);
     sw_ui.laps_shown = SIZE_MAX;    /* Build on the first update */

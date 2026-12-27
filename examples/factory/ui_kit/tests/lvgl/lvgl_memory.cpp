@@ -3,6 +3,7 @@
  * after free. */
 #include "ui_kit/tests/lvgl/lvgl_memory.h"
 
+#include "core/memory/memory_room.h"
 #include "ui_kit/hold_to_confirm.h"     /* brings LVGL, which tests may not include themselves */
 
 #include <algorithm>
@@ -74,6 +75,13 @@ static void *shrink(void *block, size_t size)
     const bool is_new = let_go(block);
     void *const shrunk = realloc(block, size);
     return is_new ? hold(shrunk, size) : shrunk;
+}
+
+/* The question before the work. Not a refused request: LVGL did not ask. */
+void *memory_trial_block(HeapToAsk, size_t bytes)
+{
+    const bool has_room = !s_new.is_on || s_new.held + bytes <= s_new.allowed;
+    return has_room ? malloc(bytes) : nullptr;
 }
 
 extern "C" {

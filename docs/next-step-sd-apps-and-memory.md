@@ -236,7 +236,14 @@ close does nothing until an app is opened again.
    - It closes properly from every state: just opened, half started, busy, on a sub-page, after an error.
    - Its own tasks may ask to close through the UI job queue, but never wait for it: closing waits for them.
    - Its sub-pages are `SubPage` objects (`ui_kit/sub_page.h`), members of its screen. It never keeps the content of
-     a page it opened with `ui_push_page()`.
+     a page it opened with `ui_push_page()`. They come after everything that their widgets and `left` use, best as the last
+     members: they go first then, and the focus still moves while they go. Of two in one object, the one that opens over
+     the other is declared after it: `SubPage list_; SubPage item_;` when `item_` opens over `list_`. The compiler does not
+     see the wrong order; the simulator writes "SubPage: destroyed after the one it lay over" to the log.
+   - The function `left` of a `SubPage` stops what the owner started for the page. It is called once for each page, also when
+     the page could not be built to the end, so it does not rely on every widget being there. Not when the app closes.
+   - A callback for `LV_EVENT_DEFOCUSED` opens no page, because `open()` and `close()` move the focus themselves. It may
+     close one, or delete its widget. To open one it uses `lv_async_call()`.
    - A callback that builds widgets does it inside `SubPage::open()`, or `ui_try_build(parent, build)` for a part of a page. Both catch a refused
      allocation, remove what the build had added, and say "Not enough memory" to the person.
 6. **Old apps** close at once through `menu_show()`, as before, because their callbacks go on using their page. The
@@ -288,35 +295,26 @@ describes the part.
 
 | Missing | Until then |
 |---|---|
-| `SubPage`, `ui_try_build()`, owners of timers and objects, labels and the other new parts of `ui_kit/` (4) | Sub-pages as in BLE Scanner: `ui_push_page()`, with values the labels follow (`ui/detail_rows.*`). Only the Ultra has that function: an app with sub-pages for all boards is not rewritten before `SubPage` exists. Callbacks: see below the table. A `std::unique_ptr` with a deleter of its own, as in its `ui/scanner_controls.h` |
+| The rest of the new parts of `ui_kit/` (4): message box, wheels, the level page, an info row that can be tapped, the hint of a hold as a toast | An app that needs one of them is not rewritten before it exists |
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | Button events, `services/display/`, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
 
-**Callbacks until `ui_try_build()` exists.** LVGL knows no exceptions, so a callback that uses C++ memory (`std::string`,
-`std::make_unique()`) or `ui_made()` catches `std::bad_alloc` itself. What `ui_push_page()` returns goes through `ui_made()`, and
-a page that was only half built is removed with `ui_pop_page()`: `slide_in()` and `open_memory_page()` in
-`apps/monitor/ui/memory_page.cpp`. Only this catching and removing is the pattern there, not how the page ends (see below).
-
-This does not cover the memory of LVGL: when it gets none for a widget, the watch restarts before `ui_push_page()`
-returns. So before a large page the app asks for room with `memory_has_room_for()` (`core/memory/memory_room.h`), as
-`apps/monitor/application/memory_page_data.cpp` does. `ui/` may not include that header: until `SubPage` exists, an app
-without `application/` that has a large page gets one for this question, and its screen then uses services through it.
+**Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
+`ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a
+toast. A page that takes more than 64 KB of LVGL's memory, or a part that takes more than 32 KB, names its own room, as
+`apps/monitor/ui/memory_page.cpp` does. Any other callback that uses C++ memory (`std::string`, `std::make_unique()`) catches
+`std::bad_alloc` itself and calls `ui_say_no_memory()`. What is on a sub-page may point into the screen, but not into something
+that `left` throws away: the page still slides out then, and is drawn.
 
 **What in the rewritten apps is no example,** because it does not follow a rule yet:
 
-- BLE Scanner: its list with `extern` and its sub-pages are as the table says, and the sub-pages are opened without
-  `ui_made()`.
-- BLE Scanner: its timer is not the last member of its screens. `controls_`, which has it, stands before `details_` in
-  `ui/watch_screen.h` and `ui/board_screen.h`.
+- BLE Scanner: its list with `extern` is as the table says.
 - BLE Scanner and QR Code have two looks each. A new app has one ("A small app is small").
-- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and `slide_in()` in
-  `ui/memory_page.cpp` ends its page with `LV_EVENT_DELETE`, which rule 5 of the closing specification forbids. It passes
-  only because `tools/architecture_exceptions.txt` names it.
-- The sample app: no test in `tests/lvgl/` closes it, only one in the simulator. It keeps its timer in a `std::unique_ptr` with a
-  deleter of its own, as the table says.
+- `apps/monitor/` is only the memory page of an app that is still old. It has no common namespace, and its owner is a static
+  object in `ui_monitor.cpp`.
 
 ### Folders
 
@@ -366,8 +364,7 @@ list link the description without LVGL and hardware. Everything else needs a rea
 | `web/` | it has routes |
 
 The test in `tests/lvgl/` gets the shared widgets from `ui_kit/tests/lvgl/plain_widgets.cpp`. When a function has no
-stand-in there, the test does not link; `ui_create_grid()`, `ui_grid_cell_size()`, `ui_card_row_set_hidden()` and the colour
-`UI_COLOR_ACCENT_DIM` have none today. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
+stand-in there, the test does not link. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.
 
 One screen means the same one on every board: the watch's, if it works in the simulators of the T-Watch S3 and the pager. An
 app gets a second look only when its brief names it.

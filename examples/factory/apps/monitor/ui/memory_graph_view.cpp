@@ -5,9 +5,9 @@
 #include "memory_graph_view.h"
 
 #include "apps/monitor/application/memory_words.h"
-#include "shared_widgets.h"
-#include "ui_kit/fonts.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
+#include "ui_kit/theme.h"
 
 static constexpr int32_t kColumnWidth = 3;
 static constexpr int32_t kPlotWidth = (int32_t)MemoryGraph::kColumns * kColumnWidth;
@@ -26,14 +26,7 @@ lv_obj_t *plain_box(lv_obj_t *parent, int32_t width, int32_t height)
     return box;
 }
 
-lv_obj_t *axis_label(lv_obj_t *parent, const char *text)
-{
-    lv_obj_t *label = ui_made(lv_label_create(parent));
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_font(label, ui_caption_font(), 0);
-    lv_obj_set_style_text_color(label, look::quiet_text(), 0);
-    return label;
-}
+lv_obj_t *axis_label(lv_obj_t *parent, const char *text) { return ui_made(ui_create_caption(parent, text)); }
 
 /* Draws into the plot, whose lower edge is 0 KB. */
 class Pen {
@@ -87,9 +80,9 @@ template <typename Draw> void each_stretch(const MemoryGraph &graph, const Pen &
 void draw_area(const MemoryGraph &graph, Pen &pen)
 {
     each_stretch(graph, pen, &GraphColumn::largest_kb, [&](size_t from, size_t to, int32_t y) {
-        pen.ink(look::accent(), LV_OPA_50);
+        pen.ink(UI_COLOR_ACCENT, LV_OPA_50);
         pen.box(from, to, y, pen.bottom());
-        pen.ink(look::accent(), LV_OPA_COVER);
+        pen.ink(UI_COLOR_ACCENT, LV_OPA_COVER);
         pen.box(from, to, y, LV_MIN(y + kLineWidth - 1, pen.bottom()));
     });
 }
@@ -99,7 +92,7 @@ void draw_line(const MemoryGraph &graph, Pen &pen)
 {
     size_t last_to = 0;
     int32_t last_y = 0;
-    pen.ink(look::text(), LV_OPA_COVER);
+    pen.ink(UI_COLOR_TEXT_PRIMARY, LV_OPA_COVER);
     each_stretch(graph, pen, &GraphColumn::free_kb, [&](size_t from, size_t to, int32_t y) {
         pen.box(from, to, y - kLineWidth + 1, y);
         if (from > 0 && last_to == from) pen.box(from, from + 1, LV_MIN(y, last_y) - kLineWidth + 1, LV_MAX(y, last_y));
@@ -112,7 +105,7 @@ void draw_bluetooth_need(const MemoryGraph &graph, Pen &pen)
 {
     static constexpr size_t kDash = 4;
     const int32_t y = pen.y(kBluetoothKb);
-    pen.ink(look::text(), LV_OPA_60);
+    pen.ink(UI_COLOR_TEXT_PRIMARY, LV_OPA_60);
     for (size_t at = 0; at < graph.columns.size(); at += 2 * kDash) pen.box(at, at + kDash, y, y);
 }
 
@@ -120,6 +113,7 @@ void draw_bluetooth_need(const MemoryGraph &graph, Pen &pen)
 
 void MemoryGraphView::build(lv_obj_t *parent)
 {
+    graph_ = MemoryGraph();             /* the new widgets show nothing yet */
     lv_obj_t *box = plain_box(parent, LV_PCT(100), kPlotHeight);
     plot_ = plain_box(box, kPlotWidth, kPlotHeight);
     lv_obj_add_event_cb(plot_, draw_cb, LV_EVENT_DRAW_MAIN, this);
@@ -153,7 +147,7 @@ void MemoryGraphView::draw(lv_layer_t *layer, const lv_area_t &area) const
 {
     if (graph_.top_kb == 0) return;                 /* nothing to show yet */
     Pen pen(layer, area, graph_.top_kb);
-    pen.ink(look::line(), LV_OPA_COVER);
+    pen.ink(UI_COLOR_DIVIDER, LV_OPA_COVER);
     pen.box(0, graph_.columns.size(), pen.bottom(), pen.bottom());
     draw_area(graph_, pen);
     draw_bluetooth_need(graph_, pen);

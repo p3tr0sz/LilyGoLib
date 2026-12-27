@@ -2,7 +2,9 @@
 
 #include "apps/ble-scan/domain/device_text.h"
 #include "look.h"
+#include "ui_kit/labels.h"
 #include "ui_kit/made.h"
+#include "ui_kit/screen_size.h"
 #include "ui_kit/theme.h"
 
 #include <algorithm>
@@ -11,10 +13,10 @@ namespace ble_scan {
 
 void DeviceTable::build(lv_obj_t *card)
 {
-    more_ = ui_made(create_note(card, ""));
+    more_ = ui_made(ui_create_note(card, ""));
     lv_obj_add_flag(more_, LV_OBJ_FLAG_HIDDEN);
     box_ = ui_made(lv_obj_create(card));
-    lv_obj_set_size(box_, LV_PCT(100), is_small_screen() ? 162 : 218);
+    lv_obj_set_size(box_, LV_PCT(100), ui_is_small_screen() ? 162 : 218);
     lv_obj_set_style_bg_opa(box_, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(box_, 0, 0);
     lv_obj_set_style_pad_all(box_, 0, 0);
@@ -53,10 +55,10 @@ void DeviceTable::draw(const Scanner &scanner)
 void DeviceTable::create_rows(const Scanner &scanner)
 {
     const ShownDevices &shown = scanner.shown();
-    if (!shown.count) create_note(box_, scanner.empty_list_text());
+    if (!shown.count) ui_create_note(box_, scanner.empty_list_text());
     MoreText more;
     write_more(shown, rows_.size(), more);
-    show_text(more_, more);
+    ui_label_set_text_if_changed(more_, more);
     lv_obj_set_flag(more_, LV_OBJ_FLAG_HIDDEN, !more[0]);
     const uint32_t now = scanner.now_ms();
     for (size_t i = 0; i < std::min(shown.count, rows_.size()); i++) {
@@ -103,7 +105,7 @@ static lv_obj_t *create_column(lv_obj_t *row, int32_t width, int32_t gap)
 
 static void add_line(lv_obj_t *column, const char *text, lv_color_t color)
 {
-    lv_obj_t *label = create_caption(column, text);
+    lv_obj_t *label = ui_create_caption(column, text);
     if (!label) return;
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
@@ -116,7 +118,7 @@ static void add_signal(lv_obj_t *row, const char *text, int8_t rssi)
     lv_obj_t *column = create_column(row, 58, 4);
     if (!column) return;
     lv_obj_set_flex_align(column, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *label = create_caption(column, text);
+    lv_obj_t *label = ui_create_caption(column, text);
     if (label) lv_obj_set_style_text_color(label, color, 0);
 
     lv_obj_t *bar = lv_bar_create(column);

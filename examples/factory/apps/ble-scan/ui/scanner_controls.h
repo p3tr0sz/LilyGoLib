@@ -6,9 +6,9 @@
 #pragma once
 
 #include "apps/ble-scan/application/scanner.h"
+#include "ui_kit/owned.h"
 
 #include <lvgl.h>
-#include <memory>
 
 namespace ble_scan {
 
@@ -38,14 +38,10 @@ public:
     void add_clear_button(lv_obj_t *parent, const char *text);
     void add_options(lv_obj_t *card, const OptionTitles &titles);
 
-    /* The scanner goes on by itself from now on, as long as this object lives. */
-    void start_timer();
+    /* The scanner goes on by itself as long as the timer lives. The screen keeps it as its last member. */
+    [[nodiscard]] OwnedTimer start_timer();
 
 private:
-    struct TimerDeleter {
-        void operator()(lv_timer_t *timer) const { lv_timer_delete(timer); }
-    };
-
     static void tick_cb(lv_timer_t *timer);
     static void scan_now_cb(lv_event_t *event);
     static void clear_cb(lv_event_t *event);
@@ -56,7 +52,6 @@ private:
 
     Scanner &scanner_;
     ScannerView &view_;
-    std::unique_ptr<lv_timer_t, TimerDeleter> timer_;
 };
 
 }   // namespace ble_scan

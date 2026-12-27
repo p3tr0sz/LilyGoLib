@@ -7,6 +7,8 @@
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
+#include "ui_kit/digit_cells.h"
+#include "ui_kit/round_button.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -25,7 +27,7 @@ static struct {
     lv_obj_t *presets;      /* Idle view */
     lv_obj_t *running;      /* Countdown view */
     lv_obj_t *arc;
-    digits_t left;
+    TimeCells left;
     lv_obj_t *main_icon;
     lv_obj_t *recents;      /* Last custom lengths, in the idle view */
     int32_t preset_size;    /* Preset circle size: three fit the content width */
@@ -110,8 +112,9 @@ static void tmr_recents_build(void)
         }
         char text[32];
         format_duration_round(text, sizeof(text), seconds);
-        lv_obj_t *btn = round_button(tmr_ui.recents, tmr_ui.preset_size, text, &lv_font_montserrat_24, false, NULL);
-        lv_obj_add_event_cb(btn, tmr_recent_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)seconds);
+        lv_obj_t *btn = ui_create_round_button(tmr_ui.recents, tmr_ui.preset_size, RoundButton::Quiet,
+                                               tmr_recent_cb, (void *)(uintptr_t)seconds);
+        ui_add_button_text(btn, text, &lv_font_montserrat_24);
     }
     lv_obj_set_flag(tmr_ui.recents, LV_OBJ_FLAG_HIDDEN, !any);
 }
@@ -135,7 +138,7 @@ static void tmr_ui_show(void)
     lv_obj_remove_flag(tmr_ui.running, LV_OBJ_FLAG_HIDDEN);
 
     uint32_t left = countdown().left_ms();
-    digits_set(&tmr_ui.left, (left + 999) / 1000);
+    tmr_ui.left.show((left + 999) / 1000);
     lv_arc_set_value(tmr_ui.arc, (int32_t)(left / countdown().length_s()));     /* of 1000 */
     lv_label_set_text(tmr_ui.main_icon, countdown().state() == CountdownState::Running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
@@ -212,7 +215,7 @@ static void tmr_page_delete_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     if (tmr_ui.refresh) lv_timer_delete(tmr_ui.refresh);
-    memset(&tmr_ui, 0, sizeof(tmr_ui));
+    tmr_ui = {};
 }
 
 static void timer_build(lv_obj_t *content)
@@ -227,8 +230,9 @@ static void timer_build(lv_obj_t *content)
     for (uint16_t minutes : timer_presets_min) {
         char text[16];
         lv_snprintf(text, sizeof(text), "%u\nmin", (unsigned)minutes);
-        lv_obj_t *btn = round_button(grid, tmr_ui.preset_size, text, &lv_font_montserrat_24, false, NULL);
-        lv_obj_add_event_cb(btn, tmr_preset_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)minutes);
+        lv_obj_t *btn = ui_create_round_button(grid, tmr_ui.preset_size, RoundButton::Quiet,
+                                               tmr_preset_cb, (void *)(uintptr_t)minutes);
+        ui_add_button_text(btn, text, &lv_font_montserrat_24);
     }
     tmr_ui.recents = round_grid(tmr_ui.presets);
     lv_obj_set_style_pad_top(tmr_ui.recents, 16, 0);
@@ -256,15 +260,14 @@ static void timer_build(lv_obj_t *content)
     lv_obj_set_style_arc_width(tmr_ui.arc, 12, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(tmr_ui.arc, UI_COLOR_CARD_BG, 0);
     lv_obj_set_style_arc_color(tmr_ui.arc, UI_COLOR_ACCENT, LV_PART_INDICATOR);
-    digits_create(&tmr_ui.left, tmr_ui.arc, &lv_font_montserrat_48, UI_COLOR_TEXT_PRIMARY);
-    lv_obj_center(tmr_ui.left.box);
+    lv_obj_center(tmr_ui.left.build(tmr_ui.arc, {&lv_font_montserrat_48, UI_COLOR_TEXT_PRIMARY}));
 
     lv_obj_t *buttons = plain_box(tmr_ui.running, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(buttons, 48, 0);
-    round_button(buttons, ROUND_BTN - 8, LV_SYMBOL_CLOSE, &lv_font_montserrat_32, false, tmr_cancel_cb);
-    lv_obj_t *main_btn = round_button(buttons, ROUND_BTN - 8, LV_SYMBOL_PAUSE, &lv_font_montserrat_32,
-                                      true, tmr_pause_cb);
-    tmr_ui.main_icon = lv_obj_get_child(main_btn, 0);
+    lv_obj_t *cancel_btn = ui_create_round_button(buttons, ROUND_BTN - 8, RoundButton::Quiet, tmr_cancel_cb, NULL);
+    ui_add_button_text(cancel_btn, LV_SYMBOL_CLOSE, &lv_font_montserrat_32);
+    lv_obj_t *main_btn = ui_create_round_button(buttons, ROUND_BTN - 8, RoundButton::Main, tmr_pause_cb, NULL);
+    tmr_ui.main_icon = ui_add_button_text(main_btn, LV_SYMBOL_PAUSE, &lv_font_montserrat_32);
 
     tmr_ui_show();
     tmr_ui.refresh = lv_timer_create(tmr_refresh_cb, TIMER_REFRESH_MS, NULL);

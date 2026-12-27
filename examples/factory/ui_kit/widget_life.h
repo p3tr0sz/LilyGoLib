@@ -15,3 +15,7 @@ bool ui_exists(const lv_obj_t *widget);
 /* It or something around it is being deleted right now. LVGL calls back in between: it gives the focus to another
  * widget, which may be the next to go. */
 bool ui_is_being_deleted(lv_obj_t *widget);
+
+/* lv_obj_delete() never comes back when something on the widget is being deleted right now, and calls back from there.
+ * Then this hides it, and deletes it when LVGL works on its timers next. */
+void ui_delete_when_possible(lv_obj_t *widget);

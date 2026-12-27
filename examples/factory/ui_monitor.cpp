@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "apps/monitor/ui/memory_page.h"
 #include <math.h>
+#include <memory>
 
 typedef enum {
     ROW_STATE,
@@ -53,6 +54,9 @@ static lv_obj_t *overview_percent_label = NULL;
 static lv_obj_t *overview_state_label = NULL;
 static lv_obj_t *overview_source_label = NULL;
 static lv_obj_t *overview_bar = NULL;
+#if FACTORY_WATCH_UI
+static std::unique_ptr<MemoryPage> memory_page;     /* while the app is open */
+#endif
 
 static void monitor_reset_labels()
 {
@@ -333,6 +337,9 @@ static void back_event_handler(lv_event_t *e)
     if (timer) {
         lv_timer_del(timer); timer = NULL;
     }
+#if FACTORY_WATCH_UI
+    memory_page.reset();
+#endif
     if (page_container) {
         ui_destroy_app_page(page_container);
         page_container = NULL;
@@ -492,8 +499,9 @@ void ui_monitor_enter(lv_obj_t *parent)
     }
 
 #if FACTORY_WATCH_UI
+    memory_page = std::make_unique<MemoryPage>();
     ui_create_menu_row(page_container, LV_SYMBOL_DRIVE, "Memory", [](lv_event_t *e) {
-        open_memory_page(lv_event_get_current_target_obj(e));
+        memory_page->open(lv_event_get_current_target_obj(e));
     }, NULL);
 #endif
 

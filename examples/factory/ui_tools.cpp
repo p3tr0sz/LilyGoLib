@@ -9,6 +9,8 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
+#include "ui_kit/page_slide.h"
+#include "ui_kit/screen_size.h"
 #include "ui_kit/widget_life.h"
 
 LV_FONT_DECLARE(font_alibaba_12);
@@ -33,11 +35,15 @@ typedef struct {
 
 #if defined(ARDUINO_T_LORA_PAGER)
 typedef struct {
+    lv_obj_t *root;
     lv_obj_t *back_button;
     lv_obj_t *top_layer;
     lv_indev_t *keyboard;
     bool back_pending;
 } ui_keyboard_navigation_t;
+
+/* A page may lie over another one; the keys are for the upper one, and for the lower one again after that. */
+static int ui_pages_with_keyboard = 0;
 
 static lv_key_t ui_app_page_keyboard_remap_cb(lv_indev_t *indev, lv_key_t key)
 {
@@ -66,7 +72,7 @@ static void ui_app_page_keyboard_event_cb(lv_event_t *e)
             !state->back_button || !ui_exists(state->back_button)) {
         return;
     }
-    if (lv_event_get_key(e) != LV_KEY_ESC) {
+    if (lv_event_get_key(e) != LV_KEY_ESC || ui_is_page_covered(state->root)) {
         return;
     }
 
@@ -105,7 +111,7 @@ static void ui_app_page_keyboard_delete_cb(lv_event_t *e)
         lv_async_call_cancel(ui_app_page_keyboard_back_async_cb, state);
         state->back_pending = false;
     }
-    if (state->keyboard) {
+    if (--ui_pages_with_keyboard == 0) {
         lv_indev_set_key_remap_cb(state->keyboard, NULL);
     }
     if (state->top_layer && ui_exists(state->top_layer)) {
@@ -126,6 +132,8 @@ static void ui_app_page_enable_keyboard_navigation(lv_obj_t *root, lv_obj_t *bac
         (ui_keyboard_navigation_t *)lv_malloc(sizeof(ui_keyboard_navigation_t));
     if (!state) return;
 
+    ui_pages_with_keyboard++;
+    state->root = root;
     state->back_button = back_button;
     state->top_layer = lv_layer_top();
     state->keyboard = keyboard;
@@ -1054,12 +1062,7 @@ void enable_keyboard()
 
 bool is_screen_small()
 {
-    lv_coord_t w = lv_disp_get_hor_res(NULL);
-    lv_coord_t h = lv_disp_get_ver_res(NULL);
-    if (w <= 240 || h <= 240) {
-        return true;
-    }
-    return false;
+    return ui_is_small_screen();
 }
 
 /* ============================================================
@@ -1341,30 +1344,6 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title)
     }
 
     return card;
-}
-
-lv_obj_t *ui_create_grid(lv_obj_t *parent, int32_t gap)
-{
-    lv_obj_t *grid = lv_obj_create(parent);
-    lv_obj_remove_style_all(grid);
-    lv_obj_set_size(grid, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(grid, gap, 0);
-    lv_obj_set_style_pad_row(grid, gap, 0);
-    lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
-    return grid;
-}
-
-int32_t ui_grid_cell_size(lv_obj_t *grid, uint8_t cols, int32_t max_cell)
-{
-    if (cols == 0) cols = 1;
-    /* The grid's width comes from its parents' layout: settle it first. */
-    lv_obj_update_layout(grid);
-    const int32_t gap = lv_obj_get_style_pad_column(grid, LV_PART_MAIN);
-    int32_t cell = (lv_obj_get_content_width(grid) - (cols - 1) * gap) / cols;
-    if (max_cell > 0 && cell > max_cell) cell = max_cell;
-    return cell > 1 ? cell : 1;
 }
 
 /* Active theme colors — default to Mint preset */
@@ -1738,37 +1717,6 @@ lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *titl
     lv_obj_set_style_radius(div, 0, 0);
 
     return row;
-}
-
-void ui_card_row_set_hidden(lv_obj_t *row, bool hidden)
-{
-    if (!row) return;
-    if (hidden) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_remove_flag(row, LV_OBJ_FLAG_HIDDEN);
-
-    /* A divider shows only between two visible rows. Dividers this function
-     * hides carry USER_1; others that are hidden (under pills) stay hidden. */
-    lv_obj_t *card = lv_obj_get_parent(row);
-    uint32_t count = lv_obj_get_child_count(card);
-    for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *div = lv_obj_get_child(card, i);
-        if (!lv_obj_has_flag(div, LV_OBJ_FLAG_USER_2)) continue;
-        bool ours = lv_obj_has_flag(div, LV_OBJ_FLAG_USER_1);
-        if (lv_obj_has_flag(div, LV_OBJ_FLAG_HIDDEN) && !ours) continue;
-        lv_obj_t *prev = i > 0 ? lv_obj_get_child(card, i - 1) : NULL;
-        bool show = prev && !lv_obj_has_flag(prev, LV_OBJ_FLAG_HIDDEN);
-        bool row_after = false;
-        for (uint32_t k = i + 1; k < count && show; k++) {
-            lv_obj_t *next = lv_obj_get_child(card, k);
-            if (!lv_obj_has_flag(next, LV_OBJ_FLAG_USER_2) && !lv_obj_has_flag(next, LV_OBJ_FLAG_HIDDEN)) {
-                row_after = true;
-                break;
-            }
-        }
-        show = show && row_after;
-        if (show) lv_obj_remove_flag(div, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_1));
-        else lv_obj_add_flag(div, (lv_obj_flag_t)(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_1));
-    }
 }
 
 lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title,

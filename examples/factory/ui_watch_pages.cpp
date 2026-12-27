@@ -3,10 +3,9 @@
  * @license   MIT
  * @date      2026-11-03
  *
- * Nested pages for watch apps. ui_push_page() slides a sub-page in from the
- * right over the current page; swiping right slides it away again. Pickers
- * use a pushed list with a check mark instead of a dropdown popup, which is
- * cramped on a watch. Other boards keep the dropdown.
+ * What a tap on a watch row opens. Pickers use a pushed page (ui_kit/page_slide.h)
+ * with a list and a check mark instead of a dropdown popup, which is cramped on a
+ * watch. Other boards keep the dropdown.
  *
  * One-gesture controls: level rows open a full-screen −/+ page instead of an
  * inline slider, and ui_require_hold() turns a tap into press-and-hold for
@@ -14,91 +13,20 @@
  */
 #include "ui_define.h"
 #include "word_list.h"
+#include "ui_kit/feedback.h"
 #include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/page_slide.h"
+#include "ui_kit/pills.h"
 #include "ui_kit/widget_life.h"
 
 #if FACTORY_WATCH_UI
 
-#define PAGE_PUSH_MS            200
-#define PAGE_POP_MS             180
 #define PICKER_POP_DELAY_MS     200     /* Long enough to see the check mark move */
 #define LIST_ROW_H              88
 #define LIST_ICON_DISC          52
 #define PICKER_OPTION_MAX_LEN   64
 #define LEVEL_STEP_BTN          96      /* Diameter of the − and + buttons */
 #define LEVEL_STEPS             20      /* −/+ presses from one end to the other */
-#define TOAST_MS                1400
-#define ACTION_PILL_H           82
-
-static void page_set_x(void *obj, int32_t x)
-{
-    lv_obj_set_x((lv_obj_t *)obj, x);
-}
-
-static void page_slide(lv_obj_t *root, int32_t from, int32_t to, uint32_t duration,
-                       uint32_t delay, lv_anim_completed_cb_t completed_cb)
-{
-    lv_anim_delete(root, page_set_x);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, root);
-    lv_anim_set_values(&a, from, to);
-    lv_anim_set_duration(&a, duration);
-    lv_anim_set_delay(&a, delay);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, page_set_x);
-    if (completed_cb) {
-        lv_anim_set_completed_cb(&a, completed_cb);
-    }
-    lv_anim_start(&a);
-}
-
-static void page_pop_root(lv_obj_t *root, uint32_t delay)
-{
-    if (!root) return;
-    /* ui_create_app_page(): nav is child 0 and the back button is its child 0. */
-    lv_obj_t *nav = lv_obj_get_child(root, 0);
-    lv_obj_t *back = nav ? lv_obj_get_child(nav, 0) : NULL;
-    /* A disabled back button marks a page that is already closing; swipe-back ignores it too. */
-    if (!back || lv_obj_has_state(back, LV_STATE_DISABLED)) return;
-    lv_obj_add_state(back, LV_STATE_DISABLED);
-
-    /* Swallow taps while the page waits and slides away. */
-    lv_obj_t *blocker = lv_obj_create(root);
-    lv_obj_remove_style_all(blocker);
-    lv_obj_set_size(blocker, LV_PCT(100), LV_PCT(100));
-
-    /* From its style x: the back swipe has just slid the page out, and the
-     * laid-out x is still a frame behind, where the page would hop back to. */
-    page_slide(root, lv_obj_get_style_x(root, LV_PART_MAIN), lv_display_get_horizontal_resolution(NULL),
-               PAGE_POP_MS, delay, lv_obj_delete_anim_completed_cb);
-}
-
-static void page_back_cb(lv_event_t *e)
-{
-    lv_obj_t *back = lv_event_get_target_obj(e);
-    page_pop_root(lv_obj_get_parent(lv_obj_get_parent(back)), 0);
-}
-
-lv_obj_t *ui_push_page(lv_obj_t *from, const char *title)
-{
-    lv_obj_t *parent = ui_swipe_back_root(from);
-    if (!parent) parent = lv_obj_get_screen(from);
-
-    lv_obj_t *content = ui_create_app_page(parent, title, page_back_cb);
-    lv_obj_t *root = (lv_obj_t *)lv_obj_get_user_data(content);
-    int32_t width = lv_display_get_horizontal_resolution(NULL);
-    lv_obj_set_x(root, width);
-    page_slide(root, width, 0, PAGE_PUSH_MS, 0, NULL);
-    /* No buzz: the slide shows it, and taps buzz sparingly (8.2). */
-    return content;
-}
-
-void ui_pop_page(lv_obj_t *content)
-{
-    if (!content) return;
-    page_pop_root((lv_obj_t *)lv_obj_get_user_data(content), 0);
-}
 
 /* Pill-shaped row like the app list's. */
 static lv_obj_t *list_row_create(lv_obj_t *parent)
@@ -183,7 +111,7 @@ static void picker_option_click_cb(lv_event_t *e)
         lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, NULL);
     }
     hw_feedback();
-    page_pop_root((lv_obj_t *)lv_obj_get_user_data(list), PICKER_POP_DELAY_MS);
+    ui_slide_page_out((lv_obj_t *)lv_obj_get_user_data(list), PICKER_POP_DELAY_MS);
 }
 
 static void picker_open_cb(lv_event_t *e)
@@ -310,50 +238,18 @@ lv_obj_t *ui_create_card_picker(lv_obj_t *card, const char *icon, const char *ti
     return ui_create_card_item(card, icon, title, dd);
 }
 
-/* ── Action pills ──
- * One verb on a full-width pill; the row's last child is the button and the
- * button's first child its label, as with ui_create_card_button(). */
+/* ── Action pills ── (ui_kit/pills.h) */
 
 lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *label,
                                 lv_event_cb_t cb)
 {
     LV_UNUSED(icon);    /* The verb says it; an icon would only crowd the pill. */
-    ui_styles_init();
-    lv_obj_t *btn = lv_button_create(lv_obj_create(card));  /* temp parent, re-parented */
-    lv_obj_add_style(btn, &ui_styles.accent_btn, 0);
-    lv_obj_set_size(btn, LV_PCT(100), ACTION_PILL_H);
-    lv_obj_set_flex_grow(btn, 1);
-    lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(btn, 0, 0);
-    lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_pad_hor(btn, 24, 0);
-    /* Dark text reads on every accent, including Mono's white. */
-    lv_obj_set_style_text_color(btn, lv_color_black(), 0);
-    lv_obj_set_style_text_color(btn, lv_color_black(), LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(btn, UI_COLOR_ACCENT_DIM, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_color(btn, UI_COLOR_CARD_FOCUS, LV_STATE_DISABLED);
-    lv_obj_set_style_text_color(btn, UI_COLOR_TEXT_SECONDARY, LV_STATE_DISABLED);
+    return lv_obj_get_parent(ui_create_action_pill(card, label ? label : "", cb, NULL));
+}
 
-    lv_obj_t *text = lv_label_create(btn);
-    lv_label_set_text(text, label ? label : "");
-    lv_obj_set_style_text_font(text, UI_FONT_BODY, 0);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_max_width(text, LV_PCT(100), 0);
-    lv_obj_center(text);
-
-    if (cb) {
-        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
-    }
-    lv_obj_t *row = ui_create_card_item(card, NULL, NULL, btn);
-    /* Touch only: a focused pill would keep the theme's focus ring after a tap. */
-    lv_group_remove_obj(btn);
-    /* Pills sit between other rows; the divider under them is noise. */
-    lv_obj_t *divider = lv_obj_get_child(card, -1);
-    if (divider) {
-        lv_obj_add_flag(divider, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(divider, LV_OBJ_FLAG_USER_3);   /* Stays hidden when a row follows */
-    }
-    return row;
+lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb)
+{
+    return lv_obj_get_parent(ui_create_icon_pill(card, symbol, cb, NULL));
 }
 
 /* ── Text fields ──
@@ -1138,14 +1034,6 @@ void ui_wheel_number_options(char *out, size_t out_size, int count, int first)
     }
 }
 
-lv_obj_t *ui_create_card_icon_action(lv_obj_t *card, const char *symbol, lv_event_cb_t cb)
-{
-    lv_obj_t *row = ui_create_card_action(card, symbol, symbol, cb);
-    lv_obj_t *label = lv_obj_get_child(lv_obj_get_child(row, -1), 0);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_32, 0);
-    return row;
-}
-
 /* ── Level rows ──
  * The row holds a hidden lv_slider as its last child: it keeps the value and
  * sends LV_EVENT_VALUE_CHANGED to the app, as an inline slider did. */
@@ -1337,40 +1225,6 @@ lv_obj_t *ui_create_card_level(lv_obj_t *card, const char *icon, const char *tit
     return row;
 }
 
-/* ── Toast ── */
-
-static lv_obj_t *toast_obj = NULL;
-
-static void toast_delete_cb(lv_event_t *e)
-{
-    if (lv_event_get_target_obj(e) == toast_obj) toast_obj = NULL;
-}
-
-void ui_toast(const char *text)
-{
-    if (toast_obj) lv_obj_delete(toast_obj);
-
-    toast_obj = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(toast_obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(toast_obj, UI_COLOR_CARD_FOCUS, 0);
-    lv_obj_set_style_bg_opa(toast_obj, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(toast_obj, 0, 0);
-    lv_obj_set_style_radius(toast_obj, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_pad_hor(toast_obj, 28, 0);
-    lv_obj_set_style_pad_ver(toast_obj, 14, 0);
-    lv_obj_remove_flag(toast_obj, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_remove_flag(toast_obj, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_align(toast_obj, LV_ALIGN_BOTTOM_MID, 0, -24);
-    lv_obj_add_event_cb(toast_obj, toast_delete_cb, LV_EVENT_DELETE, NULL);
-
-    lv_obj_t *label = lv_label_create(toast_obj);
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_22, 0);
-    lv_obj_set_style_text_color(label, UI_COLOR_TEXT_PRIMARY, 0);
-
-    lv_obj_delete_delayed(toast_obj, TOAST_MS);
-}
-
 /* ── Hold to confirm ── */
 
 void ui_require_hold(lv_obj_t *obj)
@@ -1381,7 +1235,7 @@ void ui_require_hold(lv_obj_t *obj)
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint)
 {
     static const HoldSurroundings surroundings = {
-        []() { hw_haptic(HW_HAPTIC_SUCCESS); },
+        []() { ui_feedback(Feedback::Success); },
         ui_toast,
         ui_swipe_back_is_moving,
     };

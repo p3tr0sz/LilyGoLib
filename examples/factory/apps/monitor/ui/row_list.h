@@ -17,8 +17,8 @@ struct RowText {
 
 class RowList {
 public:
-    /* Rows are added at the end of `card`, which must be the last thing in it. */
-    void start(lv_obj_t *card) { card_ = card; }
+    /* A new list. Its rows are added at the end of `card`; nothing may follow them there. */
+    void start(lv_obj_t *card);
     /* The row at `i`, made now if there was none. */
     void show(size_t i, const RowText &text);
 

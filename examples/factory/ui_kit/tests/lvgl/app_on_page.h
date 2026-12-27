@@ -45,9 +45,12 @@ public:
     void open(std::unique_ptr<AppScreen> app)
     {
         lv_group_set_default(group());
-        page_ = lv_obj_create(lv_screen_active());
+        whole_page_ = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(whole_page_, LV_PCT(100), LV_PCT(100));
+        page_ = lv_obj_create(whole_page_);
         lv_obj_set_size(page_, LV_PCT(100), LV_PCT(100));
         lv_obj_set_flex_flow(page_, LV_FLEX_FLOW_COLUMN);       /* as the real page: no card covers another */
+        lv_obj_set_user_data(page_, whole_page_);
         app_ = std::move(app);
         app_->build(page_);
         run(50);
@@ -58,17 +61,18 @@ public:
         if (!app_) return;
         ui_release_app_page(page_);
         app_.reset();
-        lv_obj_delete(page_);
+        lv_obj_delete(whole_page_);
         run(500);
     }
 
     void run(uint32_t ms) { ScriptedScreen::get().run(ms); }
     lv_group_t *group() { return ScriptedScreen::get().group; }
-    lv_obj_t *page() { return page_; }
+    lv_obj_t *page() { return page_; }                  /* what build() got */
+    lv_obj_t *whole_page() { return whole_page_; }      /* with the sub-pages, which lie over it */
     lv_obj_t *part(const lv_obj_class_t *kind) { return find_widget(page_, kind); }
 
 private:
-    lv_obj_t *page_ = nullptr;
+    lv_obj_t *whole_page_ = nullptr, *page_ = nullptr;
     std::unique_ptr<AppScreen> app_;
 };
 

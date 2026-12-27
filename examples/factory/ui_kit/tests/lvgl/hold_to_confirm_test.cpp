@@ -5,6 +5,7 @@
  */
 #include "tools/host_test.h"
 
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
 #include <initializer_list>
@@ -24,7 +25,9 @@ static const HoldSurroundings SURROUNDINGS = {
 /* A page with one control, deleted with everything on it at the end of the test. */
 class Page {
 public:
-    Page() : screen(ScriptedScreen::get())
+    enum Kind { WITH_HOLD, WITHOUT_HOLD };
+
+    explicit Page(Kind kind = WITH_HOLD) : screen(ScriptedScreen::get())
     {
         actions = confirmations = hints = 0;
         page_moves = false;
@@ -39,7 +42,7 @@ public:
         lv_obj_remove_flag(control, LV_OBJ_FLAG_SCROLLABLE);
         lv_group_add_obj(screen.group, control);
         on_action([](lv_event_t *) { actions++; });
-        hold_to_confirm(control, "Hold", SURROUNDINGS);
+        if (kind == WITH_HOLD) hold_to_confirm(control, "Hold", SURROUNDINGS);
         lv_obj_add_event_cb(root, [](lv_event_t *e) {
             *static_cast<lv_obj_t **>(lv_event_get_user_data(e)) = nullptr;
         }, LV_EVENT_DELETE, &root);
@@ -309,5 +312,50 @@ static void check_button(ScriptedInput ScriptedScreen::*which)
 
 TEST(control_can_be_held_with_the_button_of_an_encoder) { check_button(&ScriptedScreen::encoder); }
 TEST(control_can_be_held_with_a_key) { check_button(&ScriptedScreen::keyboard); }
+
+/* Every way to press a control for long enough. */
+static void press_in_every_way(ScriptedScreen &screen)
+{
+    screen.press(screen.finger, MIDDLE_X, MIDDLE_Y);
+    screen.run(1500);
+    screen.lift(screen.finger);
+    for (ScriptedInput *button : { &screen.encoder, &screen.keyboard }) {
+        screen.press(*button);
+        screen.run(1500);
+        screen.lift(*button);
+    }
+}
+
+/* It would act on a plain tap: power off, delete. */
+TEST(control_without_memory_for_the_hold_does_nothing_at_all)
+{
+    Page page(Page::WITHOUT_HOLD);
+    lv_group_focus_obj(page.control);
+    {
+        LvglShortage shortage;
+        hold_to_confirm(page.control, "Hold", SURROUNDINGS);
+    }
+    page.screen.run(50);
+    press_in_every_way(page.screen);
+    EXPECT_EQ(0, actions);
+    EXPECT_EQ(0, confirmations);
+    EXPECT_EQ(0, hints);
+}
+
+TEST(control_can_be_held_without_memory_for_the_picture_of_it)
+{
+    Page page;
+    LvglShortage shortage;
+    shortage.allow(4 * 1024 - 1);                           /* enough to draw, just too little for the fill */
+    page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
+    page.screen.run(700);
+    EXPECT_FALSE(page.fill_is_shown());
+    EXPECT_EQ(0, actions);
+    page.screen.run(200);
+    EXPECT_EQ(1, actions);
+    page.screen.lift(page.screen.finger);
+    EXPECT_EQ(1, actions);
+    EXPECT_EQ(0, shortage.refused());
+}
 
 #endif /* LVGL_HOST_TEST */

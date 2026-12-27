@@ -17,15 +17,16 @@ lv_obj_t *ui_create_bare_page(lv_obj_t *parent, lv_event_cb_t back_cb);
 void ui_destroy_app_page(lv_obj_t *content);
 
 /* Ends focus, editing and every touch, for a page whose app is about to be destroyed: the widgets are told
- * now, while the app is there to hear it, and not when the page is deleted. There is no default group
- * after this, until the launcher sets its own. */
+ * now, while the app is there to hear it, and not when the page is deleted. No SubPage of the app says any more that
+ * it was left. There is no default group after this, until the launcher sets its own. */
 void ui_release_app_page(lv_obj_t *content);
 
 /* Every other way back this board has clicks `back_btn` too: the swipe, or the back key. With touch the button
  * itself is hidden. For what makes a page; an app gets a page that has it. */
 void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn);
 
-/* Watch only: slides a sub-page, laid out like an app's page, over the page that holds `from`, and
- * returns its content. Swiping right pops it. */
+/* For the apps that are not rewritten yet; the others have SubPage (sub_page.h), which also asks for memory and says when
+ * the page was left. Slides a page, laid out like an app's, over the page that holds `from`, and returns its content.
+ * Every way back pops it. */
 lv_obj_t *ui_push_page(lv_obj_t *from, const char *title);
 void ui_pop_page(lv_obj_t *content);

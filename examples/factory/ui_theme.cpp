@@ -15,9 +15,28 @@
 #include "ui_watch_shell.h"
 #include "shell/app_host.h"
 
+LV_FONT_DECLARE(font_alibaba_100);
+
 ui_styles_t ui_styles;
 
 const lv_font_t *ui_caption_font() { return UI_FONT_CAPTION; }
+const lv_font_t *ui_body_font() { return UI_FONT_BODY; }
+const lv_font_t *ui_button_font() { return &lv_font_montserrat_24; }
+const lv_font_t *ui_symbol_font() { return &lv_font_montserrat_32; }
+const lv_font_t *ui_number_font() { return &lv_font_montserrat_48; }
+const lv_font_t *ui_clock_font() { return &font_alibaba_100; }
+
+lv_style_t *ui_card_style()
+{
+    ui_styles_init();
+    return &ui_styles.card;
+}
+
+lv_style_t *ui_accent_button_style()
+{
+    ui_styles_init();
+    return &ui_styles.accent_btn;
+}
 
 /* Static per-object-type styles (shared, updated on theme change) */
 static lv_style_t s_btn;
