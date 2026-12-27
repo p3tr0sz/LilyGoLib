@@ -43,7 +43,6 @@ lv_obj_t *LevelRow::build(lv_obj_t *card, const char *icon, const char *title, c
 {
     std::string page_title = title ? title : "";
     lv_obj_t *const row = ui_made(ui_create_card_item(card, icon, title, nullptr));
-    page_.close();
     let_go_of_row();
     title_ = std::move(page_title);
     scale_ = scale;
@@ -56,20 +55,20 @@ lv_obj_t *LevelRow::build(lv_obj_t *card, const char *icon, const char *title, c
     lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_RIGHT, 0);
     add_label(row, LV_SYMBOL_RIGHT, font);
     text_ = text;
-    write(scale.nearest(value));
+    write(value);
     ui_make_row_tappable(row, open_cb, this);
     return row;
 }
 
 void LevelRow::write(int32_t value)
 {
-    value_ = value;
-    if (text_) lv_label_set_text(text_, scale_.text(value).text);
+    value_ = scale_.nearest(value);
+    if (text_) lv_label_set_text(text_, scale_.text(value_).text);
 }
 
 void LevelRow::show(int32_t value)
 {
-    write(scale_.nearest(value));
+    write(value);
     page_.show(value);
 }
 
