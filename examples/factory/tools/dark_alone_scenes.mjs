@@ -65,8 +65,7 @@ async function sleepAfterAMessage(onWatchThatHas) {
     await dark.expectLit('a message that nobody answers');
     await dark.tap(...ONLY_BUTTON);
     await alone();
-    const { dark: isDark, backlight } = await dark.display();
-    dark.check('one timeout after the answer: asleep', !isDark && backlight === 0, `dark ${isDark}, backlight ${backlight}`);
+    dark.check('one timeout after the answer: asleep', await dark.isBlack('asleep after a message'), 'something is on the screen');
   });
 }
 
