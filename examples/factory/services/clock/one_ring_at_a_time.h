@@ -1,6 +1,6 @@
 /**
  * @file  one_ring_at_a_time.h
- * @brief What rings now (clock.h). While something rings nothing else is asked, so what is due stays due and waits.
+ * @brief What rings now (clock.h). While something rings nothing else begins: what is due stays due and waits.
  */
 #pragma once
 

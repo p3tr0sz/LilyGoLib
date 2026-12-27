@@ -128,8 +128,7 @@ TEST(alarm_of_older_firmware_does_not_ring_for_the_past_but_counts_from_the_firs
 
 TEST(alarm_with_a_damaged_minute_in_the_file_does_not_ring_for_the_past)
 {
-    for (const LocalMinute damaged : { INT32_MIN, -1, 1, minute_at(26, 7, 0) - 400 * MINUTES_A_DAY, minute_at(26, 7, 8),
-                                       minute_at(31, 0, 0), INT32_MAX }) {
+    for (const LocalMinute damaged : { INT32_MIN, -1, 1, minute_at(26, 7, 8), minute_at(31, 0, 0), INT32_MAX }) {
         WatchWithSaved watch(damaged);
         EXPECT_FALSE(watch.rings_within(A_MINUTE));
         EXPECT_FALSE(watch.ringing().missed().has_value());

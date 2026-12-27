@@ -21,7 +21,6 @@ bool AlarmSlot::is_on() const
 bool AlarmSlot::write(const Alarm &alarm, const std::optional<ClockLook> &now)
 {
     counts_after_ = now ? std::make_optional(now->minute()) : std::nullopt;
-    if (now && last_ring_ && now->minute() < last_ring_->minute) last_ring_.reset();
     settled_until_.reset();
     const bool has_minute = alarm.is_on && now && is_known(now->minute());
     return store_.save_alarm(slot_, alarm, has_minute ? counts_after_ : std::nullopt);
@@ -32,7 +31,7 @@ void AlarmSlot::save_if_it_matters()
     const std::optional<Alarm> alarm = read();
     const std::optional<LocalMinute> saved = store_.counts_after(slot_);
     if (!alarm || !alarm->is_on || !counts_after_ || !is_known(*counts_after_)) return;
-    if (saved && is_known(*saved) && next_ring(*alarm, *saved) == next_ring(*alarm, *counts_after_)) return;
+    if (still_counts(saved, *counts_after_) && next_ring(*alarm, *saved) == next_ring(*alarm, *counts_after_)) return;
     store_.save_alarm(slot_, alarm, counts_after_);
 }
 
@@ -41,27 +40,22 @@ void AlarmSlot::first_look(LocalMinute now)
     if (!counts_after_) counts_after_ = now;
 }
 
-/* With a minute that is still a little ahead all is settled until now. */
-std::optional<LocalMinute> AlarmSlot::settled_by(LocalMinute now) const
-{
-    if (still_counts(settled_until_, now)) return settled_until_;
-    return may_count_later(settled_until_, now) ? std::make_optional(now) : std::nullopt;
-}
-
 /* At the first look, or when Network Time set a clock that ran from 2000 on. Without a minute in the file the first look
  * only remembers the minute, and a clock that was set rings up to ten minutes late, but tells nothing of what is older. */
 void AlarmSlot::clock_became_known(LocalMinute now)
 {
     const LocalMinute without_the_file = counts_after_ ? now - Alarms::MOST_LATE_MIN - 1 : now;
     settled_until_ = store_.counts_after(slot_);
-    counts_after_ = settled_by(now).value_or(without_the_file);
-    if (!may_count_later(settled_until_, now)) save_if_it_matters();
+    counts_after_ = still_counts(settled_until_, now) ? *settled_until_ : without_the_file;
+    save_if_it_matters();
 }
 
-/* It was behind: what it jumped over may be settled. */
-void AlarmSlot::clock_jumped_forward(LocalMinute now)
+/* It was behind, since the start or only for a while: what it jumped over may be settled. */
+void AlarmSlot::clock_jumped_forward(const ClockLook &now)
 {
-    const std::optional<LocalMinute> settled = settled_by(now);
+    std::optional<LocalMinute> settled;
+    if (still_counts(settled_until_, now.minute())) settled = settled_until_;
+    if (last_ring_ && is_same_ring(now)) settled = std::max(settled, std::make_optional(last_ring_->minute));
     if (settled <= counts_after_) return;
     counts_after_ = settled;
     save_if_it_matters();

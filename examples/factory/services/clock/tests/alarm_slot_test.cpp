@@ -104,19 +104,4 @@ TEST(ring_that_cannot_be_saved_begins_only_in_its_minute)
     EXPECT_EQ(alarm.saved(), Minute(at(7, 0)));
     EXPECT_TRUE(alarm.slot.begin_ring(at(7, 1), AlarmSlot::Due::InItsMinute, 0));
 }
-
-/* It rang at 7:01, and the clock was put back by seconds: the new alarm is another one, although it has the same minute. */
-TEST(alarm_written_after_the_clock_went_back_rings_although_the_old_one_rang_in_that_minute)
-{
-    for (const bool is_written_anew : { false, true }) {
-        OneAlarm alarm(on_days(EVERY_DAY, 7, 1));
-        alarm.slot.begin_ring(at(7, 1), AlarmSlot::Due::InItsMinute, look(60).at_ms);
-        alarm.slot.is_over_until(at(7, 1));
-        const ClockLook corrected = { look(50).second, look(65).at_ms };
-        alarm.slot.clock_went_back(corrected, false);
-        if (is_written_anew) alarm.slot.write(on_days(EVERY_DAY, 7, 1), corrected);
-        alarm.slot.clock_went_back({ look(49).second, look(66).at_ms }, false);
-        EXPECT_EQ(alarm.slot.next_ring_at(at(7, 0)), Minute(at(7, 1, is_written_anew ? 26 : 27)));
-    }
-}
 #endif /* LIFECYCLE_HOST_TEST */

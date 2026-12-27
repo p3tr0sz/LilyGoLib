@@ -10,6 +10,8 @@ std::optional<Ring> OneRingAtATime::tick()
     } else if (now_ms >= rings_until_ms_) {
         remember_unanswered();
         ring_.reset();
+    } else {
+        alarms_.follow_the_clock();
     }
     return ring_;
 }

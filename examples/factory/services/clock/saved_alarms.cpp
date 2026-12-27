@@ -53,7 +53,7 @@ void SavedAlarms::remember_look(LocalSecond second)
     } else if (went_back) {
         clock_went_back(look);
     } else if (jumped_forward) {
-        for (AlarmSlot &slot : slots_) slot.clock_jumped_forward(now);
+        for (AlarmSlot &slot : slots_) slot.clock_jumped_forward(look);
     }
     for (AlarmSlot &slot : slots_) slot.first_look(now);
 }
@@ -130,18 +130,24 @@ std::optional<RungAlarm> SavedAlarms::ring(LocalMinute at, LocalMinute now)
     return rings;
 }
 
+void SavedAlarms::follow_the_clock()
+{
+    if (!needs_the_time()) return;
+    const std::optional<LocalSecond> second = time_.read_if_minute_may_have_changed();
+    if (!second) return;
+    remember_look(*second);
+    may_be_due_ = true;
+}
+
 std::optional<RungAlarm> SavedAlarms::take_due()
 {
-    if (!needs_the_time()) return std::nullopt;
-    const std::optional<LocalSecond> second = time_.read_if_minute_may_have_changed();
-    if (!second) return std::nullopt;
-    const LocalMinute now = minute_of(*second);
-    remember_look(*second);
+    follow_the_clock();
+    if (!may_be_due_) return std::nullopt;
+    const LocalMinute now = last_look_->minute();
     find_missed(now);
     const std::optional<LocalMinute> at = earliest_ring(now);
-    if (!at || *at > now) return std::nullopt;
-    time_.look_again_soon();                /* a later one may be due as well */
-    return ring(*at, now);
+    may_be_due_ = at && *at <= now;         /* after this one a later one may be, too */
+    return may_be_due_ ? ring(*at, now) : std::nullopt;
 }
 
 std::optional<uint32_t> SavedAlarms::rings_in_s(size_t slot)

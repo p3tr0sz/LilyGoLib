@@ -40,27 +40,15 @@ public:
         own.rang_late.reset();
     }
 
-    void start(LocalMinute now)
-    {
-        start_ = last_ = now;
-        for (Slot &slot : slots_) {
-            slot.before = slot.saved;
-            slot.over_until = slot.saved > now + SMALL ? now : slot.saved;
-            if (slot.saved > now + MINUTES_A_DAY) save(slot, now);
-            slot.missed.reset();
-            slot.told.reset();
-            slot.rang_since_the_start = false;
-        }
-        look(now);
-    }
+    void start(LocalMinute now) { start(now, now); }
 
     void network_after_lost_power(LocalMinute now)
     {
         for (Slot &slot : slots_) {
-            slot.rang_since_the_start = false;
+            slot.last_ring.reset();
             comes_on_again_if_too_early(slot, now);
         }
-        start(now);
+        start(now, now - Alarms::MOST_LATE_MIN - 1);
     }
 
     void network_sets(LocalMinute now)
@@ -71,10 +59,7 @@ public:
         }
         if (now < last_) goes_back(now);
         for (Slot &slot : slots_) {
-            if (is_forward && slot.before && *slot.before > slot.over_until && *slot.before <= now + MINUTES_A_DAY) {
-                slot.over_until = *slot.before <= now + SMALL ? *slot.before : now;
-                save(slot, slot.over_until);
-            }
+            if (is_forward) jumps_forward(slot, now);
         }
         look(now);
     }
@@ -135,9 +120,15 @@ public:
     }
 
     Log log;
+    int64_t real_s = 0, ring_began_at_s = 0;        /* whatever the clock says; to be set before each call */
 
 private:
     static constexpr LocalMinute SMALL = 2;         /* a correction */
+
+    struct LastRing {
+        LocalMinute minute;
+        int64_t began_at_s;
+    };
 
     struct Slot {
         Alarm alarm{ 0, 0, 0, false };
@@ -146,15 +137,30 @@ private:
         std::optional<LocalMinute> before;          /* the same, if the clock was wrong since the start */
         std::optional<LocalMinute> missed, told;
         std::optional<LocalMinute> rang_late;       /* "Once", for a minute before the start: too early if it comes again */
-        bool rang_since_the_start = false;          /* else only the file knows of a ring */
+        std::optional<LastRing> last_ring;          /* since the start; else only the file knows of one */
 
         /* By that much the minute of a ring may be ahead and is not repeated. */
-        LocalMinute small_correction() const { return rang_since_the_start ? 0 : SMALL; }
+        LocalMinute small_correction() const { return last_ring ? 0 : SMALL; }
     };
 
-    /* Only if it rings at another time with it. */
+    void start(LocalMinute now, LocalMinute without_the_file)
+    {
+        start_ = last_ = now;
+        for (Slot &slot : slots_) {
+            slot.before = slot.saved;
+            slot.over_until = slot.saved > now + SMALL ? without_the_file : slot.saved;
+            save(slot, slot.over_until);
+            slot.missed.reset();
+            slot.told.reset();
+            slot.last_ring.reset();
+        }
+        look(now);
+    }
+
+    /* Only if it rings at another time with it, or the saved one is ahead. */
     static void save(Slot &slot, LocalMinute counts_after)
     {
+        if (slot.saved > counts_after + SMALL) slot.saved = counts_after;
         for (LocalMinute at = std::min(slot.saved, counts_after) + 1; at <= std::max(slot.saved, counts_after); at++) {
             if (!is_at(slot.alarm, at)) continue;
             slot.saved = counts_after;
@@ -180,7 +186,7 @@ private:
                 slot.rang_late = *rung <= start_ ? rung : std::nullopt;
             }
             slot.before = rung;
-            slot.rang_since_the_start = true;
+            slot.last_ring = LastRing{ *rung, ring_began_at_s };
             slot.over_until = now;
             slot.saved = *rung;
         } else if (missed) {
@@ -204,6 +210,22 @@ private:
             if (!slot.missed) save(slot, slot.over_until);
         }
         start_ = std::min(start_, now);
+    }
+
+    /* The clock shows what it would show if it had been right at the last ring. */
+    bool is_same_ring(const Slot &slot, LocalMinute now) const
+    {
+        return slot.last_ring && slot.last_ring->minute + (real_s - slot.last_ring->began_at_s) / 60 < now + SMALL;
+    }
+
+    void jumps_forward(Slot &slot, LocalMinute now)
+    {
+        LocalMinute over_until = slot.over_until;
+        if (slot.before && *slot.before <= now + SMALL) over_until = std::max(over_until, *slot.before);
+        if (is_same_ring(slot, now)) over_until = std::max(over_until, slot.last_ring->minute);
+        if (over_until == slot.over_until) return;
+        slot.over_until = over_until;
+        save(slot, over_until);
     }
 
     void comes_on_again_if_too_early(Slot &slot, LocalMinute now)

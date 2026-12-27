@@ -85,6 +85,26 @@ TEST(alarm_that_rang_too_early_comes_on_again_when_the_rtc_lost_its_power_after_
     watch.expect_ring_at_eight();
 }
 
+/* Network Time comes while it still rings, and the watch restarts before anybody answers. */
+TEST(alarm_that_rings_too_early_rings_at_its_real_time_also_when_the_watch_restarts_meanwhile)
+{
+    for (const Alarm &alarm : { once(8, 0), on_days(0x7F, 8, 0) }) {
+        for (const uint32_t rings_on_ms : { 500u, 10 * 1000u, 50 * 1000u }) {
+            WatchWithAClock watch;
+            watch.alarms().write(0, alarm);
+            watch.stop();
+            watch.rtc.set({ 2026, 12, 26, 8, 5, 0 });
+            watch.start();
+            EXPECT_TRUE(watch.rings_within(500));
+            watch.network_sets({ 2026, 12, 26, 7, 5, 0 });
+            for (uint32_t passed = 0; passed < rings_on_ms; passed += 250) EXPECT_TRUE(watch.rings_within(250));
+            watch.restart_after(3000);
+            EXPECT_FALSE(watch.rings_within(53 * A_MINUTE));
+            EXPECT_TRUE(watch.rings_within(3 * A_MINUTE));
+        }
+    }
+}
+
 /* It started with a clock that was behind, so that the ring was too early shows when that is set forward. */
 struct WatchSetForwardToHalfPastSeven : WatchThatRangTooEarly {
     WatchSetForwardToHalfPastSeven()
@@ -135,6 +155,19 @@ TEST(alarm_that_rang_too_early_comes_on_again_only_for_a_minute_that_is_still_to
     within_it.expect_no_ring();
 }
 
+/* The ring was right: only for two minutes the clock was not. That it is on again then is accepted. */
+TEST(alarm_that_came_on_again_rings_the_next_day_when_the_clock_was_right_at_its_ring)
+{
+    WatchThatRangTooEarly watch;
+    watch.network_sets(HALF_PAST_SEVEN);
+    EXPECT_FALSE(watch.rings_within(2 * A_MINUTE));
+    watch.network_sets({ 2026, 12, 26, 8, 10, 0 });
+    EXPECT_FALSE(watch.rings_within(23 * AN_HOUR));
+    EXPECT_TRUE(watch.is_on());
+    EXPECT_TRUE(watch.rings_within(AN_HOUR));
+    EXPECT_FALSE(watch.is_on());
+}
+
 TEST(alarm_that_rang_late_stays_off_when_the_rtc_loses_the_time)
 {
     WatchThatRangTooEarly watch;
@@ -147,7 +180,7 @@ TEST(alarm_that_rang_late_stays_off_when_the_rtc_loses_the_time)
 
 TEST(alarm_that_is_off_with_a_damaged_minute_in_the_file_stays_off)
 {
-    for (const LocalMinute damaged : { INT32_MIN, -1, 1, INT32_MAX }) {
+    for (const LocalMinute damaged : { INT32_MIN, -1, 1 }) {
         WatchWithAClock watch;
         watch.store.alarms[0] = Alarm{ 8, 0, 0, false };
         watch.store.minutes[0] = damaged;

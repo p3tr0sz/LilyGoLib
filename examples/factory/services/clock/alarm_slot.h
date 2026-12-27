@@ -4,12 +4,17 @@
  *        also after a restart or when the clock was set. What is due and told of all of them: saved_alarms.h.
  *
  * settings.json has that minute with each alarm that is on. It is written with the alarm and before it rings, and
- * otherwise only when the alarm would ring at another time with it. While the clock is not set (is_known()) it stays as it
- * is, and so does one up to a day ahead of the first look: the clock may be behind.
+ * otherwise only when the alarm would ring at another time with it, or when it is ahead of the clock and so counts as
+ * missing. While the clock is not set (is_known()) it stays as it is.
+ *
+ * Which of the two is wrong then nobody knows, and a silent alarm is worse than a second one. So if it is the clock, which
+ * was behind at the start, an alarm may ring or be told a second time once Network Time sets it right. One stays silent
+ * only if the clock then jumps over it to that minute, or a long sleep was so inexact that it looks like a jump.
  *
  * An alarm that is off has a minute there only if it rings once and rang late, for a minute from before the start. If that
  * clock was ahead, the minute is still to come when Network Time sets it, also after more restarts, and the alarm comes on
- * again. Not at a first look: a clock that is behind then would repeat a ring that was right.
+ * again. Not at a first look: a clock that is behind then would repeat a ring that was right. If the clock was right at the
+ * ring and wrong only for a while after it, the alarm stays on and rings once more the next day.
  */
 #pragma once
 
@@ -39,7 +44,7 @@ public:
     void first_look(LocalMinute now);               /* at a time that is not known, too */
     void clock_became_known(LocalMinute now);
     void clock_went_back(const ClockLook &now, bool was_wrong_since_the_start);
-    void clock_jumped_forward(LocalMinute now);
+    void clock_jumped_forward(const ClockLook &now);
     void person_set_the_clock(const ClockLook &now);
     void save_if_it_matters();
 
@@ -64,7 +69,6 @@ private:
     };
 
     std::optional<LocalMinute> late_ring() const;
-    std::optional<LocalMinute> settled_by(LocalMinute now) const;
     bool is_same_ring(const ClockLook &now) const;
     LocalMinute after_repeated_ring(LocalMinute counts_after, const ClockLook &now) const;
 

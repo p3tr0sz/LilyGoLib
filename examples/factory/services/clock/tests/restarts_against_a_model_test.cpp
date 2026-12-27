@@ -60,6 +60,8 @@ struct Life {
     void settle()
     {
         for (int i = 0; i < 24; i++) tick();
+        model.real_s = fake_ms() / 1000;
+        model.ring_began_at_s = rang_at_ms / 1000;
     }
 
     /* So that no minute ends in what comes next. */

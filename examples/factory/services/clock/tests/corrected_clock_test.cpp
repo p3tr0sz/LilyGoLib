@@ -144,18 +144,47 @@ TEST(watch_that_sleeps_right_after_the_clock_was_set_back_wakes_for_the_alarm)
     EXPECT_EQ(watch.hour_and_minute(), 730);
 }
 
-/* It rang by a clock that was ahead, and that minute is still to come. */
-TEST(alarm_whose_minute_comes_again_rings_late_when_the_clock_then_jumps_over_it)
+/* 13 minutes after the ring it is 7:33: it was not that of 7:30, but one of a clock that was ahead. */
+TEST(alarm_that_rang_by_a_clock_that_was_ahead_rings_late_when_the_clock_jumps_over_its_real_minute)
 {
     WatchWithAClock watch({ 2026, 12, 26, 7, 29, 50 });
-    watch.alarms().write(0, on_days(0x7F, 7, 30));
+    watch.alarms().write(0, on_days(WEEKEND, 7, 30));
     EXPECT_TRUE(watch.rings_within(A_MINUTE));
     watch.ringing().stop();
     watch.rings_within(3 * A_MINUTE);
     watch.network_sets(SATURDAY_7_00);
-    EXPECT_FALSE(watch.rings_within(500));
+    EXPECT_FALSE(watch.rings_within(10 * A_MINUTE));
     watch.network_sets({ 2026, 12, 26, 7, 33, 0 });
     EXPECT_TRUE(watch.rings_within(500));
+}
+
+/* As when the wrong time zone was picked. */
+TEST(alarm_that_rang_does_not_ring_again_when_the_clock_is_set_back_and_right_again)
+{
+    for (const bool is_by_a_person : { false, true }) {
+        for (const bool restarts : { false, true }) {
+            WatchThatRang watch;
+            watch.rings_within(3 * A_MINUTE);
+            const LocalTime an_hour_ago = local_time_at(watch.rtc.now() - 3600);
+            if (is_by_a_person) watch.person_sets(an_hour_ago);
+            else watch.network_sets(an_hour_ago);
+            EXPECT_FALSE(watch.rings_within(2 * A_MINUTE));
+            watch.network_sets(local_time_at(watch.rtc.now() + 3600));
+            EXPECT_FALSE(watch.rings_within(500));
+            if (restarts) watch.restart();
+            EXPECT_FALSE(watch.rings_within(5 * A_MINUTE));
+        }
+    }
+}
+
+TEST(alarm_does_not_ring_twice_within_two_minutes_when_the_clock_is_wrong_for_seconds)
+{
+    WatchThatRang watch;
+    watch.rings_within(20 * 1000);
+    watch.network_sets_back_by(3600);
+    EXPECT_FALSE(watch.rings_within(20 * 1000));
+    watch.network_sets(local_time_at(watch.rtc.now() + 3600));
+    EXPECT_FALSE(watch.rings_within(A_MINUTE));
 }
 
 TEST(alarm_a_person_puts_back_by_seconds_after_its_ring_does_not_repeat_it)

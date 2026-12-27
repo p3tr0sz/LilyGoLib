@@ -12,9 +12,6 @@
  * that says that the clock was not set yet. */
 bool is_known(LocalMinute minute);
 
-/* `saved` before the start of the watch, seen from the first known time after it. Not when it lies in the future, except
- * for a small correction of the clock, or when more than a year went by: then one of the two is wrong. */
+/* `saved` before the start of the watch, seen from a time after it. Not when it lies in the future, except for a small
+ * correction of the clock: then one of the two is wrong. */
 bool still_counts(const std::optional<LocalMinute> &saved, LocalMinute now);
-
-/* It is up to a day ahead: a clock that is behind may still be set to a later time. */
-bool may_count_later(const std::optional<LocalMinute> &saved, LocalMinute now);

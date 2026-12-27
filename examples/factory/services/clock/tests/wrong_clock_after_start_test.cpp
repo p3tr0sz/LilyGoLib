@@ -203,12 +203,12 @@ TEST(clock_ahead_since_the_start_leaves_no_notice_and_the_alarm_rings_at_its_rea
             watch.start();
             EXPECT_FALSE(watch.rings_within(A_MINUTE));
             const bool is_missed = missed_at(watch) == 730;
-            EXPECT_EQ(is_missed, wrong.year == 2026);
+            EXPECT_TRUE(is_missed);
             if (is_told) watch.ringing().missed_was_told();
             watch.network_sets({ 2026, 12, 26, 7, 2, 0 });
             EXPECT_FALSE(watch.rings_within(500));
             EXPECT_EQ(missed_at(watch), -1);
-            EXPECT_EQ(watch.ringing().untrue_notice().has_value(), is_missed && is_told);
+            EXPECT_EQ(watch.ringing().untrue_notice().has_value(), is_told);
             watch.restart();
             watch.rings_within(500);
             watch.restart_after(35 * A_MINUTE);
@@ -232,7 +232,7 @@ TEST(alarm_missed_during_a_restart_rings_late_after_a_clock_that_was_ahead_since
         watch.network_sets({ 2026, 12, 26, 7, 5, 0 });
         EXPECT_TRUE(watch.rings_within(500));
         EXPECT_EQ(watch.hour_and_minute(), 701);
-        EXPECT_EQ(watch.ringing().untrue_notice().has_value(), wrong.year == 2026);     /* it rang after all */
+        EXPECT_TRUE(watch.ringing().untrue_notice().has_value());       /* it rang after all */
     }
 }
 
@@ -255,6 +255,42 @@ TEST(alarm_that_rang_does_not_ring_again_after_a_clock_that_was_ahead_since_the_
     after_it.rings_within(8 * A_MINUTE);
     after_it.network_sets({ 2026, 12, 26, 7, 5, 0 });
     EXPECT_FALSE(after_it.rings_within(20 * A_MINUTE));
+}
+
+/* Half a day ahead when its alarm of 7:30 was written, then without power, and right since the evening before. */
+struct WatchThatWasAhead : WatchWithAClock {
+    explicit WatchThatWasAhead(const Alarm &alarm) : WatchWithAClock({ 2026, 12, 26, 8, 0, 0 })
+    {
+        alarms().write(0, alarm);
+        stop();
+        rtc.set(RTC_WITHOUT_POWER);
+        start();
+        rings_within(A_MINUTE);
+        network_sets({ 2026, 12, 25, 21, 0, 0 });
+        EXPECT_FALSE(rings_within(A_MINUTE));
+    }
+};
+
+TEST(alarm_missed_during_a_restart_rings_late_although_the_file_had_a_minute_of_a_clock_that_was_ahead)
+{
+    for (const Alarm &alarm : { once(7, 30), on_days(EVERY_DAY, 7, 30) }) {
+        WatchThatWasAhead watch(alarm);
+        watch.sleep(10 * AN_HOUR + 28 * A_MINUTE);          /* 7:29 */
+        EXPECT_FALSE(watch.rings_within(500));
+        watch.restart_after(3 * A_MINUTE);
+        EXPECT_TRUE(watch.rings_within(500));
+    }
+}
+
+/* The milliseconds of a long sleep are not exact: here by more than two minutes. */
+TEST(alarm_rings_after_a_long_sleep_although_the_file_had_a_minute_of_a_clock_that_was_ahead)
+{
+    for (const Alarm &alarm : { once(7, 30), on_days(EVERY_DAY, 7, 30) }) {
+        WatchThatWasAhead watch(alarm);
+        watch.sleep(10 * AN_HOUR + 26 * A_MINUTE);
+        watch.rtc.run_ahead_by(3 * A_MINUTE);
+        EXPECT_TRUE(watch.rings_within(2000));
+    }
 }
 
 /* Set in two steps: what the file says counts for the second one, too. */

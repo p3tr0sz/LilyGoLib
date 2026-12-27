@@ -39,6 +39,7 @@ public:
     std::optional<Snooze> snoozed() const override { return snooze_.running(); }
     void cancel_snooze() override { snooze_.cancel(); }
 
+    void follow_the_clock();                    /* while something rings, too, so that the file is right after a restart */
     /* The earliest one due; those of the same minute are over with it, and "once" is switched off. */
     std::optional<RungAlarm> take_due();
     uint32_t next_wake_ms();                    /* as Ringing::next_wake_ms() */
@@ -66,6 +67,7 @@ private:
     SnoozeCountdown &snooze_;
     std::array<AlarmSlot, SLOTS> slots_;
     std::optional<ClockLook> last_look_;
+    bool may_be_due_ = false;                   /* since the last look; it waits while something rings */
     LocalMinute known_since_ = 0;               /* the first look at a known time; what is later comes while the watch runs */
     MissedAlarms missed_;
 };
