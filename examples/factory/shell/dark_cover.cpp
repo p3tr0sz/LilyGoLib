@@ -30,9 +30,9 @@ void DarkCover::show()
     KeyHolder::end_held_press();
 }
 
+/* A finger that is down stays with the area until it is lifted, also when that is hidden. */
 void DarkCover::hide()
 {
     keys_.reset();
-    ui_let_go_of_fingers();
     lv_obj_add_flag(area_, LV_OBJ_FLAG_HIDDEN);
 }
