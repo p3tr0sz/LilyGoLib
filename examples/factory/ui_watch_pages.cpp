@@ -14,7 +14,7 @@
 #include "ui_define.h"
 #include "word_list.h"
 #include "ui_kit/feedback.h"
-#include "ui_kit/hold_to_confirm.h"
+#include "ui_kit/hold_hint.h"
 #include "ui_kit/level_row.h"
 #include "ui_kit/page_slide.h"
 #include "ui_kit/pills.h"
@@ -1067,12 +1067,8 @@ void ui_require_hold(lv_obj_t *obj)
 
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint)
 {
-    static const HoldSurroundings surroundings = {
-        []() { ui_feedback(Feedback::Success); },
-        ui_toast,
-        ui_swipe_back_is_moving,
-    };
-    hold_to_confirm(obj, hint ? hint : "Hold to confirm", surroundings);
+    if (hint) ui_act_on_hold(obj, hint);
+    else ui_act_on_hold(obj);
 }
 
 #else

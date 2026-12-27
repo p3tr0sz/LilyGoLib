@@ -7,6 +7,7 @@
 
 lv_obj_t *s_back_button = nullptr;
 bool s_has_touch = true;
+bool s_pages_move = false;
 
 static lv_obj_t *full_size(lv_obj_t *parent)
 {
@@ -37,6 +38,8 @@ void ui_enable_page_back(lv_obj_t *, lv_obj_t *back)
     s_back_button = back;
     if (s_has_touch) lv_obj_add_flag(back, LV_OBJ_FLAG_HIDDEN);
 }
+
+bool ui_swipe_back_is_moving(lv_obj_t *) { return s_pages_move; }
 
 void ui_enable_message_back(lv_obj_t *, lv_obj_t *button) { s_back_button = button; }
 

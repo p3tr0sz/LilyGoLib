@@ -11,3 +11,6 @@ extern lv_obj_t *s_back_button;
 
 /* false: an encoder is all there is to go back with, so the button shows. For the pages made from now on. */
 extern bool s_has_touch;
+
+/* A back swipe moves every page. */
+extern bool s_pages_move;
