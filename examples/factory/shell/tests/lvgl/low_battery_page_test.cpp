@@ -121,6 +121,22 @@ TEST(low_battery_page_is_put_off_by_a_tap_on_the_button_only)
     EXPECT_EQ(s_put_off, 1);
 }
 
+TEST(low_battery_page_lets_no_tap_through_to_the_app_below)
+{
+    WarnedWatch watch;
+    int taps = 0;
+    lv_obj_t *const below = lv_button_create(lv_screen_active());
+    lv_obj_set_size(below, 400, 120);
+    lv_obj_add_event_cb(below, [](lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); }, LV_EVENT_CLICKED, &taps);
+    watch.screen.run(50);
+    watch.tap(below);
+    EXPECT_EQ(taps, 1);                         /* a finger does reach it without the page */
+    watch.page.open();
+    watch.tap(below);
+    EXPECT_EQ(taps, 1);
+    EXPECT_TRUE(watch.page.is_open());
+}
+
 /* On a board without keys nothing else makes LVGL work out where it is. */
 TEST(low_battery_page_has_its_button_in_place_at_once)
 {
@@ -222,6 +238,21 @@ TEST(low_battery_page_over_a_message_that_goes_below_it_keeps_the_encoder)
     watch.press_enter();
     EXPECT_EQ(s_put_off, 1);
     EXPECT_TRUE(watch.is_the_encoder_here());
+}
+
+TEST(low_battery_page_that_comes_back_over_a_message_ends_what_a_key_holds_there)
+{
+    WarnedWatch watch;
+    watch.page.open();
+    Question question;
+    question.tell();
+    Resets ended(button_with("OK"));
+    watch.screen.press(watch.screen.encoder);
+    watch.page.stay_on_top();
+    EXPECT_EQ(ended.times, 1);
+    watch.screen.lift(watch.screen.encoder);
+    EXPECT_EQ(question.heard, "");
+    EXPECT_TRUE(watch.page.is_open());
 }
 
 /* A press on the button goes on over many looks of the wiring. */

@@ -141,7 +141,8 @@ async function refusedByTheChip() {
 async function neverByAWrongReading() {
   await onWatch(async (dark, watch) => {
     const low = new LowWatch(watch);
-    for (const [name, mv, usb, more] of [['no answer', 0, 0], ['a voltage that cannot be right', NOT_RIGHT, 0], ['low, but with USB', LOW, 5000]]) {
+    for (const [name, mv, usb, more] of [['no answer', 0, 0], ['a voltage that cannot be right', NOT_RIGHT, 0], ['low, but with USB', LOW, 5000],
+      ['no battery, but a voltage', LOW, 0, { missing: true }]]) {
       await low.begin(mv, usb, more);
       await low.expectStays(`${name}: no warning, no end`, LONGER_THAN_ALL_MS, ({ shown, shutdowns }) => !shown && shutdowns === 0);
     }
@@ -227,6 +228,16 @@ async function waitsForARecording() {
   });
 }
 
+// The voltage at the USB port is its own then.
+async function givesPowerOut() {
+  await onWatch(async (dark, watch) => {
+    const low = new LowWatch(watch);
+    await low.begin(LOW, 0, { gives_power_out: true });
+    await low.expectWarning('a watch that gives power out');
+    await low.expect('...and it switches off', ({ shutdowns }) => shutdowns === 1);
+  });
+}
+
 // The dim clock is there after a minute without a request. A finger rests on it when a page comes over it, and is lifted while
 // that is there: what is below must be the face then.
 const DIM_CLOCK = 2, DIM_AFTER_S = 65, REST_MS = 6000;
@@ -292,7 +303,7 @@ async function anAlarmGoesFirst() {
   });
 }
 
-const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
+const SCENES = { warnsAndSwitchesOff, goesByItself, putOff, refusedByTheChip, neverByAWrongReading, lightsADarkApp, liesOverAMessage, waitsForAFile, waitsForARecording, givesPowerOut, underAFinger, alarmUnderAFinger, anAlarmGoesFirst };
 for (const [name, scene] of Object.entries(SCENES)) {
   if (only.length && !only.includes(name)) continue;
   console.log(name);
