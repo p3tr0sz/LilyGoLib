@@ -11,14 +11,15 @@
 #include "../step_part.h"
 
 #include <LilyGoLib.h>
-#include <LilyGoLog.h>
 
 #ifdef USING_BHI260_SENSOR
 #include "../event_age.h"
+#include "core/lifecycle/lifecycle_log.h"
 
 #include <bosch/bhi260x/bhy2_hif.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <optional>
 #endif
 
@@ -36,10 +37,12 @@ public:
         is_on = instance.sensor.onResultEvent(BoschSensorID::STEP_COUNTER, count_changed, this) && is_on;
         if (!is_on) {
             switch_off();
-            LILYGO_LOG_E("BHI260 step counter enable failed");
+            lifecycle_log("steps: the sensor refused to count");
             return false;
         }
-        LILYGO_LOG_I("BHI260 step counter enabled, queue of %u bytes", queue_size());
+        char line[64];
+        snprintf(line, sizeof(line), "steps: counting, the sensor's queue has %u bytes", queue_size());
+        lifecycle_log(line);
         return true;
     }
 
@@ -47,7 +50,6 @@ public:
     {
         instance.sensor.configure(BoschSensorID::STEP_COUNTER, 0, 0);
         instance.sensor.removeResultEvent(BoschSensorID::STEP_COUNTER, count_changed);
-        LILYGO_LOG_I("BHI260 step counter disabled");
     }
 
     void read_queue() override
@@ -57,12 +59,24 @@ public:
         uint64_t now = 0;
         if (bhy2_hif_req_and_get_hw_timestamp(&now, &instance.sensor.getDev()->hif) == BHY2_OK) now_ticks_ = now;
         instance.sensor.update();
-        LILYGO_LOG_I("BHI260 queue read in %u ms: %u step events, the oldest %u s old%s", unsigned(millis() - start_ms),
-                     unsigned(reports_), unsigned(oldest_s_), now_ticks_ ? "" : " (no time from the chip)");
+        log_if_worth_it(millis() - start_ms);
         now_ticks_.reset();
     }
 
 private:
+    /* The log keeps 200 lines, and the watch may sleep hundreds of times a day. */
+    void log_if_worth_it(uint32_t took_ms) const
+    {
+        constexpr uint32_t LONG_READ_MS = 50, LONG_WAIT_S = 10 * 60;
+        const bool has_time = now_ticks_.has_value();
+        const bool is_of_interest = took_ms >= LONG_READ_MS || oldest_s_ >= LONG_WAIT_S || (reports_ && !has_time);
+        if (!is_of_interest) return;
+        char line[128];
+        snprintf(line, sizeof(line), "steps: queue read in %u ms, %u step events, the oldest %u s old%s", unsigned(took_ms),
+                 unsigned(reports_), unsigned(oldest_s_), has_time ? "" : ", but the sensor did not tell its time");
+        lifecycle_log(line);
+    }
+
     static unsigned queue_size()
     {
         uint32_t sizes[4] = {};             /* watermark and size of the queue that wakes, then of the other one */

@@ -130,8 +130,8 @@ full runs. See the `web-testing-gotchas` memory.
 - **Real LVGL:** `shell/tests/lvgl/steps_settings_test.cpp`: the switch, also when it cannot be saved.
 - **Simulator:** starts at 0; `walk_steps` of `POST /api/_dev/parts` walks, `GET /api/sensors` tells the count.
   `tools/steps_screen_test.mjs <simulator binary> <port>`: the update, two days, a restart, the switch and the corners.
-- **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log has
-  a line with the first three after each sleep.
+- **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log
+  (`GET /api/logs`) has a line `steps: queue read in …` after a sleep with steps from more than 10 minutes ago, or when reading took 50 ms.
 
 ### The display that goes dark over an app (`shell/dark_*`, `shell/lit_while_shown.*`, `services/display/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who keeps the display lit, in any order; the order of what happens when it goes dark
