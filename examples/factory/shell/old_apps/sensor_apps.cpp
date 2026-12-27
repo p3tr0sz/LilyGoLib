@@ -13,7 +13,6 @@ LV_IMG_DECLARE(img_compass);
 LV_IMG_DECLARE(img_energy);
 LV_IMG_DECLARE(img_temperature);
 LV_IMG_DECLARE(img_monitoring);
-LV_IMG_DECLARE(img_gyroscope);
 
 /* services/: what the app holds while it is open. */
 extern const app_resource_t *const wifi_app_resources[];
@@ -105,6 +104,9 @@ constexpr AppDescription max30102_app = old_app(
     "Heart-rate and SpO2 readings from the MAX30102 sensor.",
     AppCategory::Sensors, &img_monitoring, max30102_code);
 
+/* Boards with nothing that measures rotation keep the old screen; for the others the app is in apps/motion-sensor/. */
+#if FACTORY_HAS_BMA423 && !FACTORY_HAS_BHI260
+LV_IMG_DECLARE(img_gyroscope);
 #if defined(EXCLUDE_IMU)
 static constexpr OldAppCode motion_sensor_code = LEFT_OUT;
 #else
@@ -115,3 +117,4 @@ constexpr AppDescription motion_sensor_app = old_app(
     "motion-sensor", "Sensor",
     "Motion sensor: orientation and movement.",
     AppCategory::Sensors, &img_gyroscope, motion_sensor_code);
+#endif

@@ -105,6 +105,16 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
+### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who counts as a user, also before the sensor is ready or after it refused; it is
+  off after the last one; old values are not shown again; the age across the wrap of the clock; the angles of a watch that stands upright.
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** "--", the numbers, the ball at the edge, the message without a sensor, the dark
+  screen, and that the sensor is given back from every state, also when the screen was built only half.
+- **Simulator:** the sensor lies at 0, 0, 0. `TWATCH_SIM_MOTION=30,-20,180` holds it otherwise, `missing` takes it away, `silent` lets it measure
+  nothing. It prints `[motion] on` and `[motion] off` on its output. `apps/motion-sensor/tests/motion_sensor_screen_test.mjs` looks at six
+  positions and closes the app 20 times.
+- **Only the watch:** the values themselves, the first seconds after a start, a chip that refuses.
+
 ### Stopwatch, timer, alarms and what rings (`services/clock/`, `shell/ring_page.*`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** on a watch whose milliseconds and RTC the test moves
   (`services/clock/tests/fake_clock_parts.h`): alarms by day, over the end of a month and a year, late after sleep up to 10 minutes,
