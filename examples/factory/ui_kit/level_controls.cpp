@@ -82,13 +82,21 @@ lv_obj_t *LevelControls::add_step_button(lv_obj_t *parent, const char *symbol)
     return button;
 }
 
-/* Not LV_EVENT_VALUE_CHANGED: LVGL sends that in the middle of its own work on the slider and goes on with it, also when
- * a listener has deleted the page. */
+/* Half of the knob stands out over either end of the bar, a pixel more at the lower one, and the content would cut it. */
+static void keep_knob_inside(lv_obj_t *bar, lv_obj_t *content)
+{
+    lv_obj_update_layout(content);
+    const int32_t stands_out = lv_obj_get_height(bar) / 2 + lv_obj_get_style_pad_left(bar, LV_PART_KNOB) + 1;
+    lv_obj_set_style_max_width(bar, lv_obj_get_width(content) - 2 * stands_out, 0);
+}
+
+/* Not LV_EVENT_VALUE_CHANGED: LVGL sends that amid its work on the slider, and goes on when a listener deleted the page. */
 void LevelControls::add_bar(lv_obj_t *content)
 {
     bar_ = ui_made(lv_slider_create(content));
     lv_obj_set_size(bar_, LV_PCT(88), 28);
     lv_obj_set_style_pad_all(bar_, 10, LV_PART_KNOB);
+    keep_knob_inside(bar_, content);
     lv_obj_set_ext_click_area(bar_, 24);
     lv_slider_set_range(bar_, scale_.min, scale_.max);
     for (lv_event_code_t code : { LV_EVENT_PRESSING, LV_EVENT_KEY, LV_EVENT_ROTARY, LV_EVENT_RELEASED,

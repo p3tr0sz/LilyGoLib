@@ -30,6 +30,41 @@ TEST(level_page_fits_on_every_board)
     }
 }
 
+/* Where LVGL draws the knob of a bar. */
+static lv_area_t drawn_knob(ScriptedScreen &screen, lv_obj_t *bar)
+{
+    lv_area_t knob{};
+    lv_obj_add_flag(bar, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    lv_obj_add_event_cb(bar, [](lv_event_t *event) {
+        lv_draw_task_t *const task = lv_event_get_draw_task(event);
+        if (!task) return;                          /* a bar says it once more after its indicator */
+        const auto *const what = static_cast<const lv_draw_dsc_base_t *>(lv_draw_task_get_draw_dsc(task));
+        if (what->part == LV_PART_KNOB) lv_draw_task_get_area(task, static_cast<lv_area_t *>(lv_event_get_user_data(event)));
+    }, LV_EVENT_DRAW_TASK_ADDED, &knob);
+    lv_obj_invalidate(bar);
+    screen.run(50);
+    lv_obj_remove_event_cb_with_user_data(bar, nullptr, &knob);
+    return knob;
+}
+
+/* At either end it stands out over the bar, and LVGL draws nothing of it outside of the content. */
+TEST(level_knob_is_seen_whole_at_both_ends_on_a_small_screen)
+{
+    lv_display_set_resolution(nullptr, 240, 240);
+    for (const int32_t value : { EFFECTS.min, EFFECTS.max }) {
+        AppPage app;
+        LevelOwner owner;
+        owner.open(app, value);
+        const LevelWidgets level(app);
+        lv_area_t room;
+        lv_obj_get_coords(lv_obj_get_parent(level.bar), &room);
+        const lv_area_t knob = drawn_knob(app.screen, level.bar);
+        EXPECT_TRUE(lv_area_get_width(&knob) > lv_obj_get_height(level.bar));
+        EXPECT_TRUE(knob.x1 >= room.x1 && knob.x2 <= room.x2);
+    }
+    lv_display_set_resolution(nullptr, 410, 502);
+}
+
 TEST(level_page_opens_whole_or_not_at_all_whatever_memory_is_left)
 {
     AppPage app;
