@@ -544,6 +544,7 @@ void ui_nfc_pop_up(wifi_conn_params_t &params)
     snprintf(msg_txt, sizeof(msg_txt), "Connect to \"%s\"?", params.ssid);
     msgbox = create_msgbox(lv_scr_act(), "NFC WiFi", msg_txt, btns,
                            goto_connect_wifi_event_cb, &params);
+    if (!msgbox) set_low_power_mode_flag(true);
 }
 
 #if defined(ARDUINO) && defined(USING_ST25R3916)

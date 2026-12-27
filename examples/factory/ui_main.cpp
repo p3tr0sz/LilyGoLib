@@ -18,6 +18,7 @@
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
 #include "shell/app_host.h"
+#include "ui_kit/key_holder.h"
 #include <thread>
 #include <math.h>
 
@@ -618,23 +619,7 @@ bool isinMenu()
 
 void set_default_group(lv_group_t *group)
 {
-    lv_indev_t *cur_drv = NULL;
-    for (;;) {
-        cur_drv = lv_indev_get_next(cur_drv);
-        if (!cur_drv) {
-            break;
-        }
-        if (lv_indev_get_type(cur_drv) == LV_INDEV_TYPE_KEYPAD) {
-            lv_indev_set_group(cur_drv, group);
-        }
-        if (lv_indev_get_type(cur_drv)  == LV_INDEV_TYPE_ENCODER) {
-            lv_indev_set_group(cur_drv, group);
-        }
-        if (lv_indev_get_type(cur_drv)  == LV_INDEV_TYPE_POINTER) {
-            lv_indev_set_group(cur_drv, group);
-        }
-    }
-    lv_group_set_default(group);
+    ui_set_default_group(group);
 }
 
 /* ── Grid page indicator update ── */

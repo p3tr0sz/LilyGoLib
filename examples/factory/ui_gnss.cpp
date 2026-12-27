@@ -1114,6 +1114,7 @@ static void show_gnss_unavailable_msgbox(void)
                                   btns,
                                   gnss_unavailable_msgbox_cb,
                                   NULL);
+    if (!gnss_unavailable_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 void ui_gnss_enter(lv_obj_t *parent)

@@ -1,6 +1,8 @@
 #if defined(LVGL_HOST_TEST)
 #include "lvgl_stage.h"
 
+#include "ui_kit/key_holder.h"
+
 static lv_obj_t *full_size(lv_obj_t *parent)
 {
     lv_obj_t *box = lv_obj_create(parent);
@@ -29,8 +31,8 @@ LvglStage::~LvglStage()
     screen.run(100);
     lv_obj_delete(tile);
     lv_obj_delete(launcher_icon);
+    ui_set_default_group(screen.group);         /* as the next test expects the encoder, not without a group */
     lv_group_set_default(nullptr);
-    lv_indev_set_group(screen.encoder.device, screen.group);    /* as the next test expects it, not without one */
     lv_group_delete(launcher_group);
 }
 
@@ -42,13 +44,11 @@ bool LvglStage::run_soon(void (*job)(void *), void *user_data)
 void LvglStage::before_build(const AppDescription &)
 {
     s_has_touch = has_touch;
-    lv_group_set_default(screen.group);
-    lv_indev_set_group(screen.encoder.device, screen.group);
+    ui_set_default_group(screen.group);
 }
 
 void LvglStage::show_launcher()
 {
-    lv_group_set_default(launcher_group);
-    lv_indev_set_group(screen.encoder.device, launcher_group);
+    ui_set_default_group(launcher_group);
 }
 #endif /* LVGL_HOST_TEST */

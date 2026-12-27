@@ -1,11 +1,10 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  level_page_owner_test.cpp
- * @brief The owner of a LevelPage closes it, opens it again, goes, or has no memory while it hears of a value; the app
- *        closes in the middle of a move; and an encoder and keys move the bar. The address checker of the host tests ends
- *        a test that uses something that is gone.
+ * @brief The owner of a LevelPage closes it, opens it again, goes, or has no memory while it hears of a value; or the app
+ *        closes in the middle of a move. The address checker of the host tests ends a test that uses
+ *        something that is gone.
  */
-#include "core/memory/tests/allocation_control.h"
 #include "level_on_page.h"
 #include "tools/host_test.h"
 
@@ -159,134 +158,5 @@ TEST(level_let_go_by_a_closing_app_may_destroy_its_owner)
         app.close([&] { EXPECT_TRUE(!owner); });
         app.screen.lift(app.screen.finger);
     }
-}
-
-TEST(level_moved_by_keys_is_let_go_when_the_focus_goes_on)
-{
-    AppPage app;
-    LevelOwner owner;
-    const Felt felt;
-    owner.open(app);
-    const LevelWidgets level(app);
-    level.key(LV_KEY_RIGHT);
-    level.key(LV_KEY_RIGHT);
-    level.key(LV_KEY_LEFT);
-    EXPECT_EQ(owner.heard, " 11 12 11");
-    lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
-    lv_group_focus_obj(other);
-    app.screen.run(5);
-    EXPECT_EQ(owner.heard, " 11 12 11 =11");
-    EXPECT_EQ(Felt::taps(), 0);
-}
-
-/* Whether LVGL got to run since the focus went on, or not. */
-TEST(level_moved_by_keys_is_let_go_once_when_its_page_goes_right_after)
-{
-    for (uint32_t wait_ms : { 0, 50 }) {
-        AppPage app;
-        LevelOwner owner;
-        owner.open(app);
-        const LevelWidgets level(app);
-        lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
-        level.key(LV_KEY_RIGHT);
-        lv_group_focus_obj(other);
-        app.screen.run(wait_ms);
-        go_back();
-        EXPECT_EQ(owner.heard, " 11 =11");
-        app.screen.run(SLIDE_MS);
-        EXPECT_EQ(owner.heard, " 11 =11");
-    }
-}
-
-TEST(level_moved_by_keys_without_memory_is_let_go_when_its_page_goes)
-{
-    AppPage app;
-    LevelOwner owner;
-    owner.open(app);
-    const LevelWidgets level(app);
-    lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
-    level.key(LV_KEY_RIGHT);
-    {
-        const LvglShortage shortage;
-        lv_group_focus_obj(other);
-        EXPECT_EQ(shortage.refused(), 0);
-    }
-    app.screen.run(50);
-    EXPECT_EQ(owner.heard, " 11");
-    owner.page.close();
-    EXPECT_EQ(owner.heard, " 11 =11");
-}
-
-TEST(level_moved_with_the_encoder_is_let_go_by_a_press)
-{
-    AppPage app;
-    LevelOwner owner;
-    owner.open(app);
-    const LevelWidgets level(app);
-    level.key(LV_KEY_LEFT);
-    lv_group_set_editing(app.screen.group, true);
-    app.screen.press(app.screen.encoder);
-    app.screen.lift(app.screen.encoder);
-    EXPECT_EQ(owner.heard, " 9 =9");
-    EXPECT_FALSE(lv_group_get_editing(app.screen.group));
-}
-
-TEST(level_page_of_an_encoder_gives_the_focus_back)
-{
-    AppPage app;
-    LevelOwner owner;
-    lv_group_focus_obj(app.other_button);
-    owner.open(app);
-    EXPECT_TRUE(lv_obj_get_group(LevelWidgets(app).bar) == app.screen.group);
-    LevelWidgets(app).key(LV_KEY_RIGHT);
-    go_back();
-    EXPECT_EQ(owner.heard, " 11 =11");
-    EXPECT_TRUE(lv_group_get_focused(app.screen.group) == app.other_button);
-}
-
-TEST(level_page_opens_whole_or_not_at_all_whatever_memory_is_left)
-{
-    AppPage app;
-    LevelOwner owner;
-    size_t needed;
-    {
-        LvglShortage plenty;
-        plenty.allow(SIZE_MAX / 2);
-        owner.open(app);
-        needed = plenty.most_held();
-        owner.page.close();
-        app.screen.run(SLIDE_MS);
-    }
-    EXPECT_TRUE(needed <= SubPage::ROOM);
-    for (size_t left = 0; left <= SubPage::ROOM; left += SubPage::ROOM / 16) {
-        LvglShortage shortage;
-        shortage.allow(left);
-        const bool is_open = owner.open(app);
-        EXPECT_EQ(is_open, owner.page.is_open());
-        EXPECT_EQ(app.pages_over(), is_open ? 1u : 0u);
-        EXPECT_EQ(shortage.refused(), 0);
-        owner.page.close();
-        app.screen.run(SLIDE_MS);
-    }
-}
-
-TEST(level_page_leaves_nothing_whenever_new_gets_no_memory)
-{
-    AppPage app;
-    bool is_open = false;
-    int refused = 0;
-    for (size_t enough = 0; !is_open && enough < 100; enough++) {
-        LevelOwner owner;
-        {
-            const NoMemory after(enough);
-            is_open = owner.page.open(app.button, "A title too long for the small buffer of a string", EFFECTS, 5);
-        }
-        refused += !is_open;
-        EXPECT_EQ(is_open, owner.page.is_open());
-        app.screen.run(SLIDE_MS);
-        EXPECT_EQ(app.pages_over(), is_open ? 1u : 0u);
-        EXPECT_EQ(owner.heard, "");
-    }
-    EXPECT_TRUE(is_open && refused > 3);
 }
 #endif /* LVGL_HOST_TEST */

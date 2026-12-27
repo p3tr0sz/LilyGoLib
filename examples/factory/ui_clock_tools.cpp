@@ -13,6 +13,8 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "services/clock/clock.h"
+#include "ui_kit/link_row.h"
+#include "ui_kit/wheel.h"
 
 #if !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -291,8 +293,8 @@ static void ntp_sync_cb(lv_event_t *e)
 #if FACTORY_WATCH_UI
 /* ── Watch: zone applies when picked; date and time are set on roller pages ── */
 
-static lv_obj_t *date_value_label = NULL;
-static lv_obj_t *time_value_label = NULL;
+static lv_obj_t *date_row = NULL;
+static lv_obj_t *time_row = NULL;
 static lv_obj_t *wheel[3] = {NULL};     /* Day, month, year; or hour, minute */
 static const char month_names[] =
     "Jan\nFeb\nMar\nApr\nMay\nJun\nJul\nAug\nSep\nOct\nNov\nDec";
@@ -302,13 +304,14 @@ static void update_set_rows(void)
 {
     struct tm now;
     hw_get_date_time(now);
-    if (date_value_label) {
-        lv_label_set_text_fmt(date_value_label, "%04d/%02d/%02d  " LV_SYMBOL_RIGHT,
-                              now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+    char text[32];
+    if (date_row) {
+        lv_snprintf(text, sizeof(text), "%04d/%02d/%02d", now.tm_year + 1900, now.tm_mon + 1, now.tm_mday);
+        ui_set_link_value(date_row, text);
     }
-    if (time_value_label) {
-        lv_label_set_text_fmt(time_value_label, "%02d:%02d  " LV_SYMBOL_RIGHT,
-                              now.tm_hour, now.tm_min);
+    if (time_row) {
+        lv_snprintf(text, sizeof(text), "%02d:%02d", now.tm_hour, now.tm_min);
+        ui_set_link_value(time_row, text);
     }
 }
 
@@ -405,10 +408,7 @@ static void open_time_page_cb(lv_event_t *e)
     lv_obj_t *row;
     lv_obj_t *content = wheel_page(lv_event_get_current_target_obj(e), "Set time", &row);
     wheel[0] = ui_create_wheel(row, hour_options, now.tm_hour, 130, true);
-    lv_obj_t *colon = lv_label_create(row);
-    lv_label_set_text(colon, ":");
-    lv_obj_set_style_text_font(colon, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(colon, UI_COLOR_TEXT_PRIMARY, 0);
+    ui_create_wheel_colon(row);
     wheel[1] = ui_create_wheel(row, minute_options, now.tm_min, 130, true);
     ui_create_card_icon_action(content, LV_SYMBOL_OK, set_time_cb);
 }
@@ -424,26 +424,14 @@ static void settings_page_delete_cb(lv_event_t *e)
         settings_timer = NULL;
     }
     timezone_dd = NULL;
-    date_value_label = NULL;
-    time_value_label = NULL;
+    date_row = NULL;
+    time_row = NULL;
 }
 
 static void settings_timer_cb(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
     update_set_rows();
-}
-
-static lv_obj_t *set_row(lv_obj_t *card, const char *icon, const char *title, lv_event_cb_t cb)
-{
-    lv_obj_t *row = ui_create_card_info(card, icon, title, "--");
-    lv_obj_set_style_bg_color(row, UI_COLOR_CARD_FOCUS, LV_STATE_PRESSED);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, LV_STATE_PRESSED);
-    lv_obj_set_style_radius(row, 12, 0);
-    lv_obj_t *value = lv_obj_get_child(row, -1);
-    lv_obj_set_style_text_color(value, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_obj_add_event_cb(row, cb, LV_EVENT_CLICKED, NULL);
-    return value;
 }
 
 /* Settings > Date & time: one gesture each. Picking a zone applies it, and the
@@ -456,8 +444,8 @@ void ui_clock_settings_build(lv_obj_t *content)
                                                tz_index_from_offset(hw_get_timezone_offset()),
                                                zone_picked_cb);
     timezone_dd = lv_obj_get_child(zone_row, -1);
-    date_value_label = set_row(card, LV_SYMBOL_EDIT, "Date", open_date_page_cb);
-    time_value_label = set_row(card, LV_SYMBOL_BELL, "Time", open_time_page_cb);
+    date_row = ui_create_link_row(card, LV_SYMBOL_EDIT, "Date", "--", open_date_page_cb, NULL);
+    time_row = ui_create_link_row(card, LV_SYMBOL_BELL, "Time", "--", open_time_page_cb, NULL);
     ui_create_card_button(card, LV_SYMBOL_WIFI, "Network Time", "Sync network time", ntp_sync_cb);
     update_set_rows();
 
@@ -496,8 +484,8 @@ static void back_event_handler(lv_event_t *e)
     minute_dd = NULL;
     second_dd = NULL;
 #if FACTORY_WATCH_UI
-    date_value_label = NULL;
-    time_value_label = NULL;
+    date_row = NULL;
+    time_row = NULL;
 #endif
     menu_show();
 }

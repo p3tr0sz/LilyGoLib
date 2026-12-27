@@ -7,6 +7,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"
+#include "ui_kit/wheel.h"
 
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
@@ -24,14 +25,7 @@ void build_wheel_options(void)
     ui_wheel_number_options(minute_options, sizeof(minute_options), 60, 0);
 }
 
-lv_obj_t *wheel_colon(lv_obj_t *row)
-{
-    lv_obj_t *colon = lv_label_create(row);
-    lv_label_set_text(colon, ":");
-    lv_obj_set_style_text_font(colon, &lv_font_montserrat_48, 0);
-    lv_obj_set_style_text_color(colon, UI_COLOR_TEXT_PRIMARY, 0);
-    return colon;
-}
+lv_obj_t *wheel_colon(lv_obj_t *row) { return ui_create_wheel_colon(row); }
 
 /* ── Shared page parts ── */
 

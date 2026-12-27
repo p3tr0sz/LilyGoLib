@@ -54,7 +54,7 @@ void ui_release_app_page(lv_obj_t *content)
         lv_group_set_default(nullptr);
         empty_group(group);
     }
-    /* The default group is another one while a message of the shell is open. */
+    /* The default group is another one while the shell asks for a password. */
     while (lv_obj_t *widget = widget_in_a_group(lv_obj_get_parent(content))) {
         empty_group(lv_obj_get_group(widget));
     }

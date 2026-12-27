@@ -617,6 +617,7 @@ static void show_sensor_unavailable_msgbox(void)
                         btns,
                         sensor_msgbox_cb,
                         NULL);
+    if (!sensor_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 static void create_overlay(lv_obj_t *parent)

@@ -10,6 +10,7 @@ struct ScriptedInput {
     lv_indev_t *device;
     lv_point_t point;
     bool down;
+    int16_t turned;     /* steps of an encoder, for the next time LVGL reads it */
 };
 
 class ScriptedScreen {

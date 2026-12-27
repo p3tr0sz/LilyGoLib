@@ -7,6 +7,7 @@
 #include "page_slide.h"
 #include "round_button.h"
 #include "screen_size.h"
+#include "spread_page.h"
 #include "theme.h"
 #include "try_build.h"
 
@@ -39,9 +40,7 @@ void LevelControls::build(lv_obj_t *content, const LevelScale &scale, int32_t va
     lv_obj_add_event_cb(controls->app_page_, [](lv_event_t *event) {
         static_cast<LevelControls *>(lv_event_get_user_data(event))->let_go(PressEnd::None);
     }, ui_app_closing_event(), controls);
-    /* Everything fits, so the page does not scroll and a drag only moves the bar. */
-    lv_obj_remove_flag(content, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ui_spread_page(content);
     controls->add_steps(content);
     controls->add_bar(content);
     controls->show(value);
@@ -61,13 +60,7 @@ LevelControls::~LevelControls()
 
 void LevelControls::add_steps(lv_obj_t *content)
 {
-    lv_obj_t *const row = ui_made(lv_obj_create(content));
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-
+    lv_obj_t *const row = ui_create_plain_row(content, LV_FLEX_ALIGN_SPACE_BETWEEN);
     minus_ = add_step_button(row, LV_SYMBOL_MINUS);
     number_ = ui_made(lv_label_create(row));
     lv_obj_set_style_text_font(number_, ui_number_font(), 0);
@@ -89,13 +82,21 @@ lv_obj_t *LevelControls::add_step_button(lv_obj_t *parent, const char *symbol)
     return button;
 }
 
-/* Not LV_EVENT_VALUE_CHANGED: LVGL sends that in the middle of its own work on the slider and goes on with it, also when
- * a listener has deleted the page. */
+/* Half of the knob stands out over either end of the bar, a pixel more at the lower one, and the content would cut it. */
+static void keep_knob_inside(lv_obj_t *bar, lv_obj_t *content)
+{
+    lv_obj_update_layout(content);
+    const int32_t stands_out = lv_obj_get_height(bar) / 2 + lv_obj_get_style_pad_left(bar, LV_PART_KNOB) + 1;
+    lv_obj_set_style_max_width(bar, lv_obj_get_width(content) - 2 * stands_out, 0);
+}
+
+/* Not LV_EVENT_VALUE_CHANGED: LVGL sends that amid its work on the slider, and goes on when a listener deleted the page. */
 void LevelControls::add_bar(lv_obj_t *content)
 {
     bar_ = ui_made(lv_slider_create(content));
     lv_obj_set_size(bar_, LV_PCT(88), 28);
     lv_obj_set_style_pad_all(bar_, 10, LV_PART_KNOB);
+    keep_knob_inside(bar_, content);
     lv_obj_set_ext_click_area(bar_, 24);
     lv_slider_set_range(bar_, scale_.min, scale_.max);
     for (lv_event_code_t code : { LV_EVENT_PRESSING, LV_EVENT_KEY, LV_EVENT_ROTARY, LV_EVENT_RELEASED,

@@ -349,6 +349,7 @@ void ui_xiaomi_lightbar_enter(lv_obj_t *parent)
         unavailable_msgbox = create_msgbox(lv_screen_active(), ui_app_title(),
                                             "NRF24 module was not detected.",
                                             buttons, unavailable_cb, nullptr);
+        if (!unavailable_msgbox) menu_show();    /* no memory for it: nobody could answer */
         return;
     }
 

@@ -33,10 +33,12 @@ void ScriptedScreen::add_input(ScriptedInput &input, lv_indev_type_t type)
     lv_indev_set_type(input.device, type);
     lv_indev_set_user_data(input.device, &input);
     lv_indev_set_read_cb(input.device, [](lv_indev_t *device, lv_indev_data_t *data) {
-        const ScriptedInput *from = static_cast<ScriptedInput *>(lv_indev_get_user_data(device));
+        ScriptedInput *from = static_cast<ScriptedInput *>(lv_indev_get_user_data(device));
         data->point = from->point;
         data->key = LV_KEY_ENTER;
         data->state = from->down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+        data->enc_diff = from->turned;
+        from->turned = 0;
     });
     if (type != LV_INDEV_TYPE_POINTER) lv_indev_set_group(input.device, group);
 }

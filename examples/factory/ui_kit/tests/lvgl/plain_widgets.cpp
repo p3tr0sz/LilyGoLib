@@ -13,6 +13,8 @@ uint32_t ui_active_track = 0x333333;
 const uint32_t ui_secondary_text = 0xA0A0A0;
 const lv_font_t *ui_caption_font() { return LV_FONT_DEFAULT; }
 const lv_font_t *ui_body_font() { return LV_FONT_DEFAULT; }
+const lv_font_t *ui_message_title_font() { return LV_FONT_DEFAULT; }
+const lv_font_t *ui_message_font() { return LV_FONT_DEFAULT; }
 const lv_font_t *ui_button_font() { return LV_FONT_DEFAULT; }
 const lv_font_t *ui_symbol_font() { return LV_FONT_DEFAULT; }
 const lv_font_t *ui_number_font() { return LV_FONT_DEFAULT; }
@@ -94,6 +96,7 @@ lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title)
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *, const char *title, lv_obj_t *widget)
 {
     lv_obj_t *row = column(card);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);       /* the control beside the title, as in the real one */
     if (title) label(row, title);
     if (widget) lv_obj_set_parent(widget, row);

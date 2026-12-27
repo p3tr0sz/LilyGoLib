@@ -127,6 +127,7 @@ static void show_nrf24_unavailable_msgbox(void)
                                    btns,
                                    nrf24_unavailable_msgbox_cb,
                                    NULL);
+    if (!nrf24_unavailable_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 static void format_hex_payload(const uint8_t *data, size_t len, char *out, size_t out_len)

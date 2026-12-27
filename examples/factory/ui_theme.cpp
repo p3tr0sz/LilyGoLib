@@ -21,6 +21,13 @@ ui_styles_t ui_styles;
 
 const lv_font_t *ui_caption_font() { return UI_FONT_CAPTION; }
 const lv_font_t *ui_body_font() { return UI_FONT_BODY; }
+#if FACTORY_WATCH_UI
+const lv_font_t *ui_message_title_font() { return UI_FONT_BODY; }
+const lv_font_t *ui_message_font() { return UI_FONT_BODY; }
+#else
+const lv_font_t *ui_message_title_font() { return &lv_font_montserrat_18; }
+const lv_font_t *ui_message_font() { return &lv_font_montserrat_14; }
+#endif
 const lv_font_t *ui_button_font() { return &lv_font_montserrat_24; }
 const lv_font_t *ui_symbol_font() { return &lv_font_montserrat_32; }
 const lv_font_t *ui_number_font() { return &lv_font_montserrat_48; }

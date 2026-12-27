@@ -10,6 +10,9 @@
 const lv_font_t *ui_caption_font();
 /* Rows, and a word on a pill. */
 const lv_font_t *ui_body_font();
+/* Of a message over everything. */
+const lv_font_t *ui_message_title_font();
+const lv_font_t *ui_message_font();
 /* A few words on a round button. */
 const lv_font_t *ui_button_font();
 /* An LV_SYMBOL_... that is a whole button, and what stands beside the digits of ui_clock_font(). */

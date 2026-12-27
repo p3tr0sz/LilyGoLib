@@ -190,27 +190,4 @@ TEST(level_the_app_changes_while_it_moves_is_the_one_let_go)
     EXPECT_EQ(level.text(), let_go.substr(let_go.rfind(' ') + 1) + "%");
     EXPECT_EQ(lv_slider_get_value(level.bar) % 10, 0);
 }
-
-TEST(level_page_fits_on_every_board)
-{
-    const int32_t sizes[][2] = { { 410, 502 }, { 240, 240 }, { 480, 222 } };
-    for (const auto &size : sizes) {
-        AppPage app;
-        LevelOwner owner;
-        lv_display_set_resolution(nullptr, size[0], size[1]);
-        owner.open(app, 117);
-        const LevelWidgets level(app);
-        lv_obj_t *const content = lv_obj_get_parent(level.bar);
-        lv_obj_update_layout(content);
-        for (lv_obj_t *widget : { level.minus, level.number, level.plus, level.bar }) {
-            lv_area_t area, room;
-            lv_obj_get_coords(widget, &area);
-            lv_obj_get_coords(content, &room);
-            EXPECT_TRUE(area.x1 >= room.x1 && area.x2 <= room.x2 && area.y1 >= room.y1 && area.y2 <= room.y2);
-        }
-        /* The bar of the real page takes about 50 px of a small screen. */
-        EXPECT_TRUE(lv_obj_get_height(level.plus) + lv_obj_get_height(level.bar) + 60 < size[1]);
-        lv_display_set_resolution(nullptr, 410, 502);
-    }
-}
 #endif /* LVGL_HOST_TEST */

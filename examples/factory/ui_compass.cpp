@@ -515,6 +515,7 @@ static void show_sensor_unavailable_msgbox(void)
                                     btns,
                                     sensor_unavailable_msgbox_cb,
                                     NULL);
+    if (!sensor_unavailable_msgbox) menu_show();    /* no memory for it: nobody could answer */
 }
 
 void ui_compass_enter(lv_obj_t *parent)
