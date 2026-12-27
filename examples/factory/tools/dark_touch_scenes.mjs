@@ -1,5 +1,5 @@
 // For dark_app_test.mjs: a dark display, and what lights it again. That presses nothing.
-import { FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, SHADE_SLIDER_Y, START_BUTTON } from './dark_watch.mjs';
+import { FACE_SLOT, FACE_SLOT_APP, LEVEL_OF, SAVED_PERCENT, SHADE_SLIDER_Y, START_BUTTON } from './dark_watch.mjs';
 import { looksLike, sleep } from './fresh_watch.mjs';
 
 const WIDTH = 502, EDGE_ROWS = 20, BETWEEN_THE_SLOTS = [200, 300];
@@ -71,7 +71,7 @@ async function switchedOffByTheDesktop(dark, watch) {
   await dark.expectStopwatchRuns('a touch after it was switched off');
   await watch.call('POST', '/api/display', { on: false, brightness: 30 });
   await dark.expectLit('switched off with a brightness', LEVEL_OF(30));
-  await dark.settings({ brightness: 60 });
+  await dark.settings({ brightness: SAVED_PERCENT });
 
   await dark.backSwipe();
   await sleep(1000);

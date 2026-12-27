@@ -1,6 +1,6 @@
 // For dark_app_test.mjs: brightness 0 is the dimmest level at which the display can still be read, whoever asks for it and
 // whenever. Only a display that is dark presses nothing, so one that is lit but black would let touches act unseen.
-import { DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, SHADE_SLIDER_Y, TIMEOUT_S } from './dark_watch.mjs';
+import { DIMMEST_LEVEL, FACE_SLOT, FACE_SLOT_APP, SAVED_PERCENT, SHADE_SLIDER_Y, TIMEOUT_S } from './dark_watch.mjs';
 import { sleep } from './fresh_watch.mjs';
 
 const ASLEEP_AFTER_MS = 68_000;                        // without a request from the desktop
@@ -18,7 +18,7 @@ async function zeroFromTheDesktop(dark, watch) {
     await dark.expectDark(`0 of the ${name}, after the timeout`);
     await watch.tap(5, 5);
     await dark.expectLit(`0 of the ${name}, a touch`, DIMMEST_LEVEL);
-    await dark.settings({ brightness: 60 });
+    await dark.settings({ brightness: SAVED_PERCENT });
     await dark.backSwipe();
     await sleep(1000);
   }

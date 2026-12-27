@@ -1,5 +1,5 @@
 // For dark_app_test.mjs: what has to be seen lights the display and keeps it lit, and gives it back on every way out.
-import { ONLY_BUTTON, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
+import { ONLY_BUTTON, SAVED_PERCENT, START_BUTTON, TIMEOUT_S } from './dark_watch.mjs';
 import { sleep } from './fresh_watch.mjs';
 
 const WEB_DESKTOP_ROW = [250, 395], WEB_DESKTOP_SWITCH = [420, 112], SET_UP_FROM_PHONE = [250, 357];
@@ -17,7 +17,7 @@ async function whatHasToBeSeen(dark, watch) {
   await dark.tap(...ONLY_BUTTON);
   await dark.expectDark('after the answer');
 
-  await Promise.all([dark.notify('And hail'), watch.tap(5, 5), dark.settings({ brightness: 60 })]);
+  await Promise.all([dark.notify('And hail'), watch.tap(5, 5), dark.settings({ brightness: SAVED_PERCENT })]);
   await dark.expectLit('a message, a touch and the desktop at once');
   if ((await watch.resources()).message_open) await dark.tap(...ONLY_BUTTON);
   await dark.expectStopwatchRuns('a message, a touch and the desktop at once');

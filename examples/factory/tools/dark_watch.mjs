@@ -11,7 +11,7 @@ const LONGER_THAN_THE_TIMEOUT_MS = TIMEOUT_S * 1000 + 1500;
 const DIM_GREEN = 32;                                  // of 63: the hint on the black screen is darker, digits are not
 export const DIMMEST_LEVEL = 10, DIM_CLOCK_LEVEL = 1;  // services/display/display.h
 export const LEVEL_OF = (percent) => DIMMEST_LEVEL + Math.floor((255 - DIMMEST_LEVEL) * percent / 100);
-export const SAVED_LEVEL = 153;                        // make_test_card.sh
+export const SAVED_PERCENT = 60, SAVED_LEVEL = LEVEL_OF(SAVED_PERCENT);   // what a scene starts with and goes back to
 const PAGE_OPENS_MS = 1200;
 const STARTS_MS = 1500;
 export const START_BUTTON = [323, 217];                // of the stopwatch
@@ -128,14 +128,14 @@ export const onFreshWatch = (simulator, checks) => (work) => withFreshWatch(simu
   await sleep(STARTS_MS);
   await watch.wake();
   const dark = new DarkWatch(watch, checks);
-  await dark.settings({ screen_timeout_s: TIMEOUT_S });
+  await dark.settings({ brightness: SAVED_PERCENT, screen_timeout_s: TIMEOUT_S });
   await work(dark, watch);
 });
 
 // A watch that starts with other settings than those of the test card.
 export const onWatchThatHas = (simulator, checks) => async (settings, work) => {
   const card = makeCard(), file = join(card, 'sim_flash/config/settings.json');
-  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...settings }));
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), brightness: SAVED_LEVEL, ...settings }));
   try {
     await withWatchOn(card, simulator, async (watch) => {
       await sleep(STARTS_MS);
