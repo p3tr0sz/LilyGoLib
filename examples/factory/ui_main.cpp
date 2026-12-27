@@ -9,6 +9,8 @@
 #include <LilyGoLog.h>
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "dark_display_wiring.h"
+#include "services/display/display.h"
 #include "core/lifecycle/open_app_lease.h"
 #include "core/lifecycle/ram_watch.h"
 #include "core/lifecycle/lifecycle_log.h"
@@ -18,6 +20,7 @@
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
 #include "shell/app_host.h"
+#include "shell/lit_while_shown.h"
 #include "ui_kit/key_holder.h"
 #include <thread>
 #include <math.h>
@@ -28,7 +31,6 @@ LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_60);
 LV_FONT_DECLARE(font_alibaba_100);
 
-#define DEVICE_CAN_SLEEP                (LV_OBJ_FLAG_USER_1)
 #define SCREEN_TIMEOUT 10000
 
 #if defined(USING_TOUCHPAD) || defined(USING_INPUT_DEV_TOUCHPAD) || defined(HAS_TOUCHSCREEN)
@@ -118,7 +120,6 @@ static void close_touch_guide(bool dismiss_permanently)
         touch_guide_group = NULL;
     }
     touch_guide_prev_group = NULL;
-    set_low_power_mode_flag(true);
     lv_display_trigger_activity(NULL);
     hw_feedback();
 }
@@ -182,8 +183,8 @@ static void show_touch_guide(void)
         set_default_group(touch_guide_group);
     }
 
-    set_low_power_mode_flag(false);
     touch_guide_overlay = lv_obj_create(lv_layer_top());
+    keep_display_lit_while_shown(touch_guide_overlay);
     lv_obj_set_size(touch_guide_overlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_bg_color(touch_guide_overlay, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(touch_guide_overlay, LV_OPA_80, 0);
@@ -421,6 +422,7 @@ static void show_power_menu(void)
     if (power_menu_overlay) return;
 
     power_menu_overlay = lv_obj_create(lv_layer_top());
+    keep_display_lit_while_shown(power_menu_overlay);
     lv_obj_t *overlay = power_menu_overlay;
     lv_obj_set_size(overlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_bg_color(overlay, lv_color_black(), 0);
@@ -573,23 +575,9 @@ static void power_menu_timer_cb(lv_timer_t *t)
 #endif
     lv_display_trigger_activity(NULL);
     show_power_menu();
-}
-
-/* ── Power management (unchanged logic) ── */
-
-void set_low_power_mode_flag(bool enable)
-{
-    if (enable) {
-        lv_obj_add_flag(main_screen, DEVICE_CAN_SLEEP);
-    } else {
-        lv_obj_remove_flag(main_screen, DEVICE_CAN_SLEEP);
-    }
-}
-
-bool get_enter_low_power_flag()
-{
-    bool rlst = lv_obj_has_flag(main_screen, DEVICE_CAN_SLEEP);
-    return rlst;
+#if FACTORY_WATCH_UI
+    watch_shell_wake();
+#endif
 }
 
 /* Launcher (row 0) or app (row 1) becomes the current tile, wiped in from that side. */
@@ -597,6 +585,9 @@ static void show_tile(uint32_t row, lv_dir_t from)
 {
     bool changes = lv_tileview_get_tile_active(main_screen) != lv_obj_get_child(main_screen, row);
     lv_tileview_set_tile_by_index(main_screen, 0, row, LV_ANIM_OFF);
+#if FACTORY_WATCH_UI
+    if (dark_display().is_dark()) return;       /* the light would come on halfway through the wipe */
+#endif
     if (changes) ui_screen_wipe_start(from);
 }
 
@@ -608,7 +599,9 @@ void menu_hidden()
     //     lv_tileview_set_tile(main_screen, app_tile, LV_ANIM_OFF);
     // }
     show_tile(1, LV_DIR_RIGHT);
+#if !FACTORY_WATCH_UI       /* there the display goes dark over an app too */
     lv_timer_pause(disp_timer);
+#endif
     if (status_bar_timer) lv_timer_pause(status_bar_timer);
 }
 
@@ -1629,9 +1622,7 @@ static void ui_poll_timer_callback(lv_timer_t *t)
 {
 #if FACTORY_WATCH_UI
     /* The watch shell has no lock screen page; it handles idle and wake itself. */
-    if (!power_menu_overlay) {
-        watch_shell_poll();
-    }
+    watch_shell_poll();
     return;
 #endif
 
@@ -1721,7 +1712,7 @@ static void ui_poll_timer_callback(lv_timer_t *t)
     /* ── Menu is showing — check for inactivity timeout ── */
     bool timeout = lv_display_get_inactive_time(NULL) > SCREEN_TIMEOUT;
     if (timeout) {
-        if (!lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN) && get_enter_low_power_flag()) {
+        if (!lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN) && display_may_go_dark()) {
             lv_obj_add_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
 
             keyboard_level = hw_get_kb_backlight();
@@ -1971,8 +1962,6 @@ void setupGui()
     disp_timer = lv_timer_create(ui_poll_timer_callback, 200, NULL);
     power_menu_timer = lv_timer_create(power_menu_timer_cb, 200, NULL);
 
-    /* Allow low power mode */
-    set_low_power_mode_flag(true);
     lv_display_trigger_activity(NULL);
 #if FACTORY_WATCH_UI && !defined(ARDUINO)
     /* Simulator only: FACTORY_SIM_APP="WiFi" (a name or an id) opens that app at

@@ -1330,6 +1330,9 @@ void ui_show_wifi_process_bar();
 void ui_msg_pop_up(const char *title_txt, const char *msg_txt);
 bool ui_msg_is_open(void);
 
+/* An open message keeps the display lit until somebody closes it. Not this one: nobody may be there. */
+void ui_msg_let_display_go_dark(void);
+
 /* ── Crash recovery ──
  * A crash can't safely be continued, so the watch restarts and comes back on the
  * face, skipping the logo, and says which app stopped. hw_crash_note_app() names

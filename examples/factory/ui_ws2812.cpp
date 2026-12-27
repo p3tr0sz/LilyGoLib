@@ -9,6 +9,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "shell/lit_while_shown.h"
 #include "ui_kit/widget_life.h"
 #include <math.h>
 
@@ -2243,7 +2244,6 @@ static void back_event_handler(lv_event_t *e)
     (void)e;
     stop_output();
     stop_expression_idle_timer();
-    set_low_power_mode_flag(true);
     if (page_container) {
         ui_destroy_app_page(page_container);
         page_container = NULL;
@@ -2362,7 +2362,7 @@ static lv_obj_t *create_led_preview_row(lv_obj_t *parent, const char *name, lv_o
 void ui_ws2812_enter(lv_obj_t *parent)
 {
     page_container = ui_create_main_page(parent, back_event_handler);
-    set_low_power_mode_flag(false);
+    keep_display_lit_while_shown(page_container);
 
     if (hw_has_lora_hardware()) {
         lv_obj_t *card = ui_create_card(page_container, "Unavailable");

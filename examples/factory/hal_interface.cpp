@@ -498,6 +498,15 @@ static void update_pmu_button_monitor_state(uint8_t event)
     pmu_button_monitor_count++;
 }
 
+/* Of a board whose display goes dark while an app is open: a button lights it, as a touch does. The buttons are read in
+ * instance.loop(), on the UI thread. */
+static void note_button_as_activity(void)
+{
+#if FACTORY_WATCH_UI
+    lv_display_trigger_activity(NULL);
+#endif
+}
+
 static const char *button_event_name(uint8_t event)
 {
 #ifdef ARDUINO
@@ -2394,6 +2403,7 @@ void hw_init()
         PMUEventType_t type = instance.getPMUEventType(event);
         if (type == PMU_EVENT_KEY_CLICKED || type == PMU_EVENT_KEY_LONG_PRESSED) {
             update_pmu_button_monitor_state(type);
+            note_button_as_activity();
         }
         if (type == PMU_EVENT_KEY_CLICKED) {
             LILYGO_LOG_D("ON EVENT PMU CLICK");
@@ -2411,6 +2421,7 @@ void hw_init()
         const ButtonEventParam_t *p = instance.getButtonEventParam(event);
         if (p) {
             update_button_monitor_state(p->id, p->event);
+            note_button_as_activity();
         }
         if (instance.getButtonEventType(event) == BUTTON_EVENT_CLICK) {
             LILYGO_LOG_D("ON EVENT BUTTON CLICK");
@@ -3203,10 +3214,16 @@ void hw_disp_enable_backlight(bool enable)
     }
 }
 
+#ifndef ARDUINO
+static uint8_t s_sim_backlight = DEVICE_MAX_BRIGHTNESS_LEVEL;
+#endif
+
 void hw_set_disp_backlight(uint8_t level)
 {
 #ifdef ARDUINO
     instance.setBrightness(level);
+#else
+    s_sim_backlight = level;
 #endif
 }
 
@@ -3215,7 +3232,7 @@ uint8_t hw_get_disp_backlight()
 #ifdef ARDUINO
     return instance.getBrightness();
 #else
-    return 100;
+    return s_sim_backlight;
 #endif
 }
 
@@ -5075,6 +5092,8 @@ void hw_inc_brightness(uint8_t level, bool async)
 {
 #ifdef ARDUINO
     instance.incrementalBrightness(level, DISP_BACKLIGHT_DELAY_MS, async);
+#else
+    if (level > s_sim_backlight) s_sim_backlight = level;
 #endif
 }
 
@@ -5082,6 +5101,8 @@ void hw_dec_brightness(uint8_t level, bool async)
 {
 #ifdef ARDUINO
     instance.decrementBrightness(level, DISP_BACKLIGHT_DELAY_MS, async);
+#else
+    if (level < s_sim_backlight) s_sim_backlight = level;
 #endif
 }
 

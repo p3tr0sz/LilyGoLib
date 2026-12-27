@@ -5,6 +5,7 @@
  * @copyright Copyright (c) 2025 ShenZhen XinYuan Electronic Technology Co., Ltd
  */
 #include "ui_define.h"
+#include "shell/lit_while_shown.h"
 #include <atomic>
 
 enum display_test_kind_t { SOLID, BARS, GRAY, GRID, CHECKER };
@@ -117,7 +118,6 @@ static void cleanup()
     for (lv_obj_t *&button : control_buttons) button = NULL;
     pending_steps.store(0);
     pending_exit.store(false);
-    set_low_power_mode_flag(true);
 }
 
 static void cleanup_and_exit()
@@ -294,7 +294,6 @@ static void exit_target_cb(lv_event_t *e)
 void ui_factory_enter(lv_obj_t *parent)
 {
     if (test_obj) return;
-    set_low_power_mode_flag(false);
     previous_group = lv_group_get_default();
     test_group = lv_group_create();
     set_default_group(test_group);
@@ -305,6 +304,7 @@ void ui_factory_enter(lv_obj_t *parent)
     int w = lv_disp_get_hor_res(NULL);
     int h = lv_disp_get_ver_res(NULL);
     test_obj = lv_obj_create(lv_scr_act());
+    keep_display_lit_while_shown(test_obj);
     lv_obj_remove_style_all(test_obj);
     lv_obj_set_pos(test_obj, 0, 0);
     lv_obj_set_size(test_obj, w, h);

@@ -69,8 +69,12 @@ void watch_lock_screen_build(lv_obj_t *content);
 /* Open the face editor as an app; slot >= 0 also opens that slot's choices. */
 void watch_face_editor_open(int slot);
 
-/* Turns the screen back on if it is off (simulator overlay) and resets the idle timer. */
+/* For what wants to be seen: lights the display at once if it is dark or off, and resets the idle timer. Called when
+ * there is something to see. */
 void watch_shell_wake(void);
+/* The desktop, on the UI thread. Dark until a touch, also over what stays lit otherwise. */
+void watch_shell_go_dark(void);
+void watch_shell_set_brightness(uint8_t level);     /* of the backlight. Lights a dark display too */
 /* Settings > Date & time (ui_clock_tools.cpp) */
 void ui_clock_settings_build(lv_obj_t *content);
 

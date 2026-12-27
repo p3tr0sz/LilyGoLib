@@ -7,13 +7,16 @@
  *   watch face --swipe up--> app list --tap--> app
  *   back (swipe right) returns app -> list (or face, if launched from a face slot) -> face.
  * Idle time on the face or list turns the screen off; any wake source returns to the face.
+ * In an app, and while a desktop is connected, it goes dark instead (shell/dark_display.h).
  * With lock mode "Clock", idle first shows a clock page for one more timeout.
  * With lock mode "Always on" (AOD), idle keeps the dim clock on instead of turning off.
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "ring_wiring.h"
+#include "dark_display_wiring.h"
 #include "web_server.h"
+#include "services/display/display.h"
 #include "shell/app_host.h"
 
 #if FACTORY_WATCH_UI
@@ -22,8 +25,6 @@
 #define WATCH_LIST_OPEN_MS      220
 #define WATCH_LIST_CLOSE_MS     180
 #define WATCH_UPDATE_PERIOD_MS  1000
-
-bool get_enter_low_power_flag();
 
 static lv_obj_t *home_tile;
 static lv_obj_t *face;
@@ -228,12 +229,10 @@ void watch_shell_launch(const AppDescription &app, watch_view_t return_view)
     if (!ui_launch_app(app)) view = tapped_from;
 }
 
-static void app_screen_on(void);
-
+/* A dark display is lit by the shell's next look, once the launcher is there. */
 void watch_shell_on_app_exit(void)
 {
     if (view != WATCH_VIEW_APP) return;
-    app_screen_on();
     quick_reset_hidden();  /* An app opened from the shade must not leave it behind */
     ui_app_accent_pop();   /* back to the theme accent for the launcher/face */
     if (app_return_view == WATCH_VIEW_FACE) {
@@ -270,9 +269,9 @@ static uint8_t aod_level(void)
     return lo ? lo : 1;
 }
 
-static void aod_clear(void)
+/* Returns the level from before. */
+static uint8_t aod_end(void)
 {
-    if (!aod_active) return;
     aod_active = false;
 #ifndef ARDUINO
     if (aod_dim_overlay) {
@@ -280,7 +279,12 @@ static void aod_clear(void)
         aod_dim_overlay = NULL;
     }
 #endif
-    hw_inc_brightness(aod_saved_brightness);
+    return aod_saved_brightness;
+}
+
+static void aod_clear(void)
+{
+    if (aod_active) hw_inc_brightness(aod_end());
 }
 
 static void aod_show(void)
@@ -303,13 +307,18 @@ static void aod_show(void)
 #endif
 }
 
+static void lock_page_to_face(void)
+{
+    lock_clock_hide();
+    view = WATCH_VIEW_FACE;
+    watch_face_update();
+}
+
 void watch_shell_unlock(void)
 {
     if (view != WATCH_VIEW_LOCK) return;
     aod_clear();
-    lock_clock_hide();
-    view = WATCH_VIEW_FACE;
-    watch_face_update();
+    lock_page_to_face();
     lv_display_trigger_activity(NULL);
 }
 
@@ -347,7 +356,7 @@ static void screen_off_overlay_cb(lv_event_t *e)
 
 static void screen_off(void)
 {
-    uint8_t brightness = hw_get_disp_backlight();
+    uint8_t brightness = dark_display().is_dark() ? dark_display().leave_unlit() : hw_get_disp_backlight();
     hw_disable_feedback();
 #ifdef ARDUINO
     hw_dec_brightness(0);
@@ -362,25 +371,18 @@ static void screen_off(void)
     screen_wake(brightness);
 #else
     screen_off_brightness = brightness;
-    screen_off_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(screen_off_overlay, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(screen_off_overlay, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(screen_off_overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(screen_off_overlay, 0, 0);
-    lv_obj_set_style_radius(screen_off_overlay, 0, 0);
-    lv_obj_remove_flag(screen_off_overlay, LV_OBJ_FLAG_SCROLLABLE);
+    sim_remove_black_screen_of_dark_display();
+    screen_off_overlay = sim_create_black_screen("Screen off (simulator) - click to wake");
     lv_obj_add_event_cb(screen_off_overlay, screen_off_overlay_cb, LV_EVENT_CLICKED, NULL);
-
-    lv_obj_t *hint = lv_label_create(screen_off_overlay);
-    lv_label_set_text(hint, "Screen off (simulator) - click to wake");
-    lv_obj_set_style_text_color(hint, lv_color_hex(0x333333), 0);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -12);
 #endif
 }
 
 void watch_shell_wake(void)
 {
+    if (dark_display().is_dark()) {
+        dark_display().light_now();
+        return;
+    }
 #ifndef ARDUINO
     if (screen_off_overlay) {
         lv_obj_delete(screen_off_overlay);
@@ -398,71 +400,58 @@ void watch_shell_wake(void)
     lv_display_trigger_activity(NULL);
 }
 
-/* ── Screen off inside apps ──
+/* ── Dark display ──
  * After the display timeout an open app keeps running with the backlight off
  * (no light sleep, so music, recording, scans and timers carry on); the next
  * touch or button turns it back on in the same app, and that touch presses
- * nothing. Apps that must stay lit call set_low_power_mode_flag(false).
+ * nothing. What must stay lit has a ScreenStaysOn (services/display/).
  * watch-ux-guidelines.md 9.1: screen time is the biggest cost. */
-static bool app_dark = false;
-static uint8_t app_dark_brightness = 0;
-#ifndef ARDUINO
-static lv_obj_t *app_dark_overlay = NULL;   /* The simulator has no backlight */
-#endif
 
-static void app_screen_on(void)
+/* What to come back to: never the dim clock, which has a touch of its own. */
+static uint8_t level_before_dark(void)
 {
-    if (!app_dark) return;
-    app_dark = false;
-#ifndef ARDUINO
-    if (app_dark_overlay) {
-        lv_obj_delete_async(app_dark_overlay);
-        app_dark_overlay = NULL;
-    }
-#endif
-    hw_inc_brightness(app_dark_brightness);
-    ui_app_host().screen_on();
-    lv_indev_reset(NULL, NULL);     /* The waking touch doesn't press a control */
-    lv_display_trigger_activity(NULL);
+    const uint8_t level = aod_active ? aod_end() : dark_display_level_before();
+    if (view == WATCH_VIEW_LOCK) lock_page_to_face();
+    return level;
 }
 
+void watch_shell_go_dark(void)
+{
 #ifndef ARDUINO
-static void app_dark_overlay_cb(lv_event_t *e)
-{
-    LV_UNUSED(e);
-    app_screen_on();
-}
+    if (screen_off_overlay) return;
 #endif
+    if (dark_display().is_dark()) return;
+    const uint8_t level = level_before_dark();
+    hw_set_disp_backlight(0);       /* at once: whoever asked waits for the answer */
+    dark_display().go_dark(DarkScreen::signs(), level);
+}
 
-static void app_idle_poll(void)
+void watch_shell_set_brightness(uint8_t level)
 {
-    if (app_dark) {
-        /* Any input since the screen went dark resets the inactive time. */
-        if (lv_display_get_inactive_time(NULL) < 400) app_screen_on();
+    if (dark_display().is_dark()) {
+        dark_display().light_at(level);
         return;
     }
-    uint32_t timeout = hw_get_disp_timeout_ms();
-    if (timeout == 0 || !get_enter_low_power_flag()) return;
-    if (lv_display_get_inactive_time(NULL) < timeout) return;
-    app_dark = true;
-    app_dark_brightness = hw_get_disp_backlight();
-    hw_dec_brightness(0);
-    ui_app_host().screen_off();
+    if (aod_active) {
+        aod_saved_brightness = level;
+        watch_shell_unlock();
+    }
 #ifndef ARDUINO
-    app_dark_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(app_dark_overlay, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(app_dark_overlay, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(app_dark_overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(app_dark_overlay, 0, 0);
-    lv_obj_set_style_radius(app_dark_overlay, 0, 0);
-    lv_obj_remove_flag(app_dark_overlay, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(app_dark_overlay, app_dark_overlay_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *hint = lv_label_create(app_dark_overlay);
-    lv_label_set_text(hint, "Backlight off, app running (simulator) - click to wake");
-    lv_obj_set_style_text_color(hint, lv_color_hex(0x333333), 0);
-    lv_obj_set_style_text_font(hint, &lv_font_montserrat_14, 0);
-    lv_obj_align(hint, LV_ALIGN_BOTTOM_MID, 0, -12);
+    if (screen_off_overlay) {
+        screen_off_brightness = level;
+        watch_shell_wake();
+    }
 #endif
+    hw_set_disp_backlight(level);
+}
+
+/* Light sleep would stop the app, or Wi-Fi under a connected desktop. */
+static bool must_stay_awake(void)
+{
+#if FACTORY_WEB
+    if (web_server_keep_awake()) return true;
+#endif
+    return view == WATCH_VIEW_APP;
 }
 
 void watch_shell_poll(void)
@@ -470,29 +459,23 @@ void watch_shell_poll(void)
 #ifndef ARDUINO
     if (screen_off_overlay) return;
 #endif
-    if (view == WATCH_VIEW_APP) {
-        app_idle_poll();
-        return;
-    }
-#if FACTORY_WEB
-    /* A browser desktop is connected: the screen may go dark, but light sleep would
-     * stop Wi-Fi under it, so the face goes dark like an open app instead. */
-    if (web_server_keep_awake() || app_dark) {
-        app_idle_poll();
-        return;
-    }
-#endif
+    const DisplaySigns signs = DarkScreen::signs();
+    if (dark_display().light_when_wanted(signs)) return;
 
     /* Display timeout setting: 0 keeps the screen on. */
     uint32_t timeout = hw_get_disp_timeout_ms();
-    if (timeout == 0 || !get_enter_low_power_flag()) return;
-    if (lv_display_get_inactive_time(NULL) < timeout) return;
+    if (timeout == 0 || !display_may_go_dark() || signs.idle_ms < timeout) return;
+    const bool is_dark = dark_display().is_dark();
+    if (must_stay_awake()) {
+        if (!is_dark) dark_display().go_dark(signs, level_before_dark());
+        return;
+    }
     uint8_t lock_mode = hw_get_watch_lock_mode();
-    if (view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_CLOCK) {
+    if (!is_dark && view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_CLOCK) {
         lock_show();
         return;
     }
-    if (view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_AOD) {
+    if (!is_dark && view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_AOD) {
         aod_show();
         return;
     }
@@ -554,6 +537,7 @@ void watch_shell_setup(lv_obj_t *tile)
     lv_obj_add_event_cb(quick_back_target, quick_back_cb, LV_EVENT_CLICKED, NULL);
     ui_enable_edge_swipe_back(quick, quick_back_target);
 
+    dark_display();             /* takes its memory now */
     update_timer = lv_timer_create(update_timer_cb, WATCH_UPDATE_PERIOD_MS, NULL);
     view = WATCH_VIEW_FACE;
     watch_face_update();

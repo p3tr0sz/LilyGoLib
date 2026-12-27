@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "hal_es7210_microphone.h"
 #include "hal_microphone_waveform.h"
+#include "shell/lit_while_shown.h"
 
 #include <math.h>
 #include <string.h>
@@ -609,7 +610,6 @@ static void close_app()
     }
     stop_microphone();
     stop_pixels();
-    set_low_power_mode_flag(true);
     if (page_container) {
         ui_destroy_app_page(page_container);
         page_container = NULL;
@@ -716,9 +716,9 @@ void ui_music_eyes_enter(lv_obj_t *parent)
     hw_set_es7210_mic_stop();
     hw_set_mic_waveform_stop();
     clear_references();
-    set_low_power_mode_flag(false);
 
     page_container = ui_create_main_page(parent, back_event_handler);
+    keep_display_lit_while_shown(page_container);       /* the eyes are there to be looked at */
     lv_obj_set_style_pad_all(page_container, 0, 0);
     lv_obj_set_style_pad_row(page_container, 0, 0);
     lv_obj_remove_flag(page_container, LV_OBJ_FLAG_SCROLLABLE);
