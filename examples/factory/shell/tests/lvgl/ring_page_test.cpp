@@ -203,7 +203,7 @@ TEST(ring_page_stays_while_an_app_opens_and_closes_below_it)
 {
     RingingWatch watch;
     FakeHeap heap;
-    AppHost host{ watch.stage, heap };
+    AppHost host{ watch.stage, heap, NO_APPS };
     AppDescription app = fixture_app("below");
     watch.countdown().start(1);
     EXPECT_TRUE(host.open(app));
