@@ -122,4 +122,17 @@ TEST(message_leaves_the_default_group_to_the_app)
     question.box.close();
     lv_obj_delete(row);
 }
+
+/* LVGL reads both at once, and goes on with the turn after the click. */
+TEST(encoder_may_be_turned_while_its_click_closes_the_message)
+{
+    AppBelow app;
+    Question question;
+    question.tell();
+    app.screen.press(app.screen.encoder);
+    app.screen.encoder.turned = 1;
+    app.screen.lift(app.screen.encoder);
+    EXPECT_EQ(question.heard, " 0");
+    EXPECT_TRUE(app.is_the_encoder_here());
+}
 #endif /* LVGL_HOST_TEST */
