@@ -3,108 +3,9 @@
  * @file  ring_page_test.cpp
  * @brief With LVGL's own events: the page that covers everything while the timer or an alarm rings.
  */
-#include "nosy_app.h"
-
-#include "services/clock/tests/fake_clock_parts.h"
-#include "shell/ring_page.h"
-
-#include <string>
-#include <vector>
+#include "ringing_watch.h"
 
 namespace {
-
-struct Told {
-    int wake_ups = 0;
-    int alerts = 0;
-    bool can_notify = true;
-    std::vector<std::string> toasts, notices;
-} s_told;
-
-class CountingHaptics final : public Haptics {
-public:
-    void play(Haptic kind) override { s_told.alerts += kind == Haptic::Alert; }
-    void play_tap_effect_although_off() override {}
-    uint8_t tap_effect() const override { return DEFAULT_TAP_EFFECT; }
-    bool choose_tap_effect(uint8_t) override { return true; }
-    bool is_on() const override { return true; }
-    bool switch_on() override { return true; }
-    bool switch_off() override { return true; }
-    void mute() override {}
-    void unmute() override {}
-};
-
-lv_obj_t *create_pill(lv_obj_t *box, const char *, const char *text, lv_event_cb_t)
-{
-    lv_obj_t *row = lv_obj_create(box);
-    lv_obj_set_size(row, LV_PCT(100), 60);
-    lv_obj_t *button = lv_button_create(row);
-    lv_obj_set_size(button, LV_PCT(100), LV_PCT(100));
-    lv_label_set_text(lv_label_create(button), text);
-    return row;
-}
-
-bool notify(const char *title, const char *text)
-{
-    if (s_told.can_notify) s_told.notices.push_back(std::string(title) + ": " + text);
-    return s_told.can_notify;
-}
-
-/* All labels below `parent`, one after the other. */
-std::string texts_in(lv_obj_t *parent)
-{
-    std::string texts;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(parent); i++) {
-        lv_obj_t *child = lv_obj_get_child(parent, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_label_class)) texts += std::string(lv_label_get_text(child)) + "|";
-        texts += texts_in(child);
-    }
-    return texts;
-}
-
-lv_obj_t *button_saying(lv_obj_t *parent, const char *text)
-{
-    for (uint32_t i = 0; i < lv_obj_get_child_count(parent); i++) {
-        lv_obj_t *child = lv_obj_get_child(parent, static_cast<int32_t>(i));
-        if (lv_obj_check_type(child, &lv_button_class) && texts_in(child) == std::string(text) + "|") return child;
-        if (lv_obj_t *found = button_saying(child, text)) return found;
-    }
-    return nullptr;
-}
-
-struct RingingWatch : WatchWithAClock {
-    RingingWatch() { s_told = Told{}; }
-
-    /* The shell's timer: the clock of the service and that of LVGL go on together. */
-    void run(uint32_t milliseconds)
-    {
-        for (uint32_t passed = 0; passed < milliseconds; passed += 250) {
-            fake_ms() += 250;
-            stage.screen.run(250);
-            page.poll();
-        }
-    }
-
-    std::string shown() { return texts_in(lv_layer_top()); }
-
-    void tap(const char *text)
-    {
-        lv_obj_t *button = button_saying(lv_layer_top(), text);
-        EXPECT_TRUE(button != nullptr);
-        if (!button) return;
-        lv_obj_update_layout(button);
-        lv_area_t place;
-        lv_obj_get_coords(button, &place);
-        stage.screen.press(stage.screen.finger, (place.x1 + place.x2) / 2, (place.y1 + place.y2) / 2);
-        stage.screen.run(50);
-        stage.screen.lift(stage.screen.finger);
-        stage.screen.run(50);
-    }
-
-    LvglStage stage;
-    CountingHaptics haptics;
-    RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; }, [](const char *text) { s_told.toasts.push_back(text); },
-                     notify, create_pill, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, 24 } };
-};
 
 const char ALARM_PAGE[] = LV_SYMBOL_BELL "|Alarm|07:01|Snooze 9 min|Stop|";
 
@@ -153,6 +54,18 @@ TEST(ring_page_snoozes_an_alarm_and_opens_again)
     EXPECT_EQ(watch.shown(), "");
     watch.run(1000);
     EXPECT_EQ(watch.shown(), ALARM_PAGE);
+}
+
+TEST(ring_page_promises_no_snooze_when_nothing_rings_any_more)
+{
+    RingingWatch watch;
+    watch.alarms().write(0, once(7, 1));
+    watch.run(61 * 1000);
+    watch.ringing().stop();                     /* since the page looked last */
+    watch.tap("Snooze 9 min");
+    EXPECT_EQ(watch.shown(), "");
+    EXPECT_TRUE(s_told.toasts.empty());
+    EXPECT_FALSE(watch.alarms().snoozed().has_value());
 }
 
 TEST(ring_page_of_the_timer_shows_its_length_and_has_no_snooze)
@@ -222,18 +135,47 @@ TEST(ring_page_stays_while_an_app_opens_and_closes_below_it)
     watch.run(500);
 }
 
+TEST(ring_page_opens_while_an_app_is_built_and_while_it_closes)
+{
+    RingingWatch watch;
+    FakeHeap heap;
+    AppHost host{ watch.stage, heap, NO_APPS };
+    AppDescription app = fixture_app("below");
+    app.create = create_nosy;
+    s_heard = Heard{};
+    s_script = NosyScript{};
+    watch.countdown().start(1);
+    fake_ms() += 1000;
+    s_script.on_build = [&watch] { watch.page.poll(); };
+    EXPECT_TRUE(host.open(app));
+    EXPECT_TRUE(watch.shown() != "");
+    watch.run(500);
+    watch.ringing().stop();
+    watch.run(500);
+    EXPECT_EQ(watch.shown(), "");
+
+    watch.countdown().start(1);
+    fake_ms() += 1000;
+    s_script.on_end = [&watch] { watch.page.poll(); };
+    host.close();
+    watch.stage.screen.run(100);
+    EXPECT_EQ(s_heard.destroyed, 1);
+    EXPECT_TRUE(watch.shown() != "");
+    watch.run(500);
+    watch.tap("Stop");
+    EXPECT_EQ(watch.shown(), "");
+    EXPECT_TRUE(s_heard.after_the_end.empty());
+    s_script = NosyScript{};
+}
+
 TEST(ring_page_keeps_taps_from_what_is_below)
 {
     RingingWatch watch;
     watch.countdown().start(1);
     watch.run(1000);
     const int before = watch.stage.icon_taps;
-    lv_area_t place;
-    lv_obj_get_coords(watch.stage.launcher_icon, &place);
-    watch.stage.screen.press(watch.stage.screen.finger, (place.x1 + place.x2) / 2, (place.y1 + place.y2) / 2);
-    watch.stage.screen.run(50);
-    watch.stage.screen.lift(watch.stage.screen.finger);
-    watch.stage.screen.run(50);
+    watch.put_finger_on(middle_of(watch.stage.launcher_icon));
+    watch.lift_finger();
     EXPECT_EQ(watch.stage.icon_taps, before);
 }
 

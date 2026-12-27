@@ -7,6 +7,7 @@
 
 #include "services/clock/whole_clock.h"
 
+#include <functional>
 #include <utility>
 
 inline uint32_t &fake_ms()
@@ -44,6 +45,13 @@ public:
     std::optional<LocalTime> read() override
     {
         readings++;
+        const std::optional<LocalTime> answer = answer_now();
+        if (during_reading) std::exchange(during_reading, nullptr)();
+        return answer;
+    }
+
+    std::optional<LocalTime> answer_now()
+    {
         if (gives_once) return std::exchange(gives_once, std::nullopt);
         if (gives_instead) return *gives_instead;
         if (!is_readable) return std::nullopt;
@@ -56,10 +64,12 @@ public:
         set_to_ms_ = second_of(time) * 1000;
         set_at_ms_ = fake_ms();
     }
+    void run_ahead_by(int64_t milliseconds) { set_to_ms_ += milliseconds; }
 
     bool is_readable = true;
     std::optional<LocalTime> gives_instead;
     std::optional<LocalTime> gives_once;        /* the next reading only */
+    std::function<void()> during_reading;       /* once, when the answer is fixed and not given yet */
     int readings = 0;
 
 private:

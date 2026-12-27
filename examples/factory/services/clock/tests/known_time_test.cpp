@@ -57,6 +57,20 @@ TEST(clock_reads_the_rtc_again_after_sleep_and_when_somebody_set_it)
     EXPECT_EQ(time.readings_in(1000), 0);
 }
 
+TEST(clock_set_while_the_rtc_is_read_is_read_again)
+{
+    Time time;
+    time.readings_in(1000);
+    time.rtc.during_reading = [&time] {
+        time.rtc.set({ 2026, 12, 26, 9, 0, 0 });
+        time.known->look_again_soon();
+    };
+    time.known->look_again_soon();
+    EXPECT_EQ(time.known->read_if_minute_may_have_changed(), second_of(SATURDAY_7_00) + 1);
+    EXPECT_FALSE(time.known->read_if_minute_may_have_changed().has_value());    /* in doubt */
+    EXPECT_EQ(time.known->read_if_minute_may_have_changed(), second_of({ 2026, 12, 26, 9, 0, 0 }));
+}
+
 TEST(clock_read_in_between_does_not_put_off_the_next_look)
 {
     Time time;
