@@ -31,7 +31,9 @@ std::unique_ptr<ParkedFocus> SubPage::goes()
             newer = at;
             continue;
         }
-        (newer ? newer->focus_ : freed) = std::move(at->focus_);
+        std::unique_ptr<ParkedFocus> &above = newer ? newer->focus_ : freed;
+        if (above) at->focus_->take_those_that_stay(*above);
+        above = std::move(at->focus_);
         (newer ? newer->next_ : s_open) = older;
         at->next_ = nullptr;
         lv_obj_t *const last = std::exchange(at->leaving_, page_of(std::exchange(at->content_, nullptr)));

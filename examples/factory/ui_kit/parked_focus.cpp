@@ -1,5 +1,6 @@
 #include "parked_focus.h"
 
+#include "page_slide.h"
 #include "widget_life.h"
 
 #include <vector>
@@ -39,10 +40,28 @@ void ParkedFocus::park()
     }
 }
 
+/* On a page that is neither leaving nor being deleted, nor lies on one that is. */
+static bool stays(lv_obj_t *widget)
+{
+    lv_obj_t *const page = ui_page_of(widget);
+    return page && ui_page_to_cover(widget) == page;
+}
+
+/* LVGL puts a new widget into the default group, also one that is made on a page below the one that has the focus. */
+void ParkedFocus::take_those_that_stay(lv_group_t *group)
+{
+    if (!waiting_ || !group) return;
+    for (uint32_t i = 0; lv_obj_t *widget = lv_group_get_obj_by_index(group, i);) {
+        if (stays(widget)) lv_group_add_obj(waiting_, widget);      /* takes it out of the other one */
+        else i++;
+    }
+}
+
 /* May run in a callback of LVGL, so nothing here takes C++ memory. */
 void ParkedFocus::give_back()
 {
     if (waiting_ && lv_group_get_default()) {
+        take_those_that_stay(taken_from_);
         lv_group_remove_all_objs(taken_from_);
         lv_group_set_editing(taken_from_, false);
         lv_group_focus_freeze(taken_from_, true);

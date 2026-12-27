@@ -18,10 +18,14 @@ public:
 
     /* Before the page is made. Does nothing where only fingers operate the board. May throw std::bad_alloc. */
     void park();
-    /* Takes the focus from the page above. Does nothing while an app is closing: there is no default group then. */
+    /* Takes the focus from the page above, which is leaving. Does nothing while an app is closing: there is no default
+     * group then. */
     void give_back();
+    /* Of what waits in the other one, for a page over this one that goes without coming back, all that is not on it. */
+    void take_those_that_stay(const ParkedFocus &above) { take_those_that_stay(above.waiting_); }
 
 private:
+    void take_those_that_stay(lv_group_t *group);
     void forget();
     void focus_again();
 
