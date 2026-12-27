@@ -1,7 +1,7 @@
 // A simulator for one test, on a fresh card or on a given one: starts it, pairs, touches the screen, takes
 // pictures.
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -54,8 +54,9 @@ async function refuseIfTaken(port) {
 class Watch {
   #cookie = '';
 
-  constructor(sim, port, pictures) {
+  constructor(sim, port, pictures, printed) {
     this.sim = sim;
+    this.printed = printed;
     this.base = `http://localhost:${port}`;
     this.pictures = pictures;
   }
@@ -149,13 +150,18 @@ export function makeCard() {
 }
 
 // The card stays, so the next watch on it is the same one started again.
-// pictures: a folder that gets every picture as a PNG, or null.
+// pictures: a folder that gets every picture as a PNG, or null. watch.printed() is all that the simulator has written on
+// its output since this start.
 export async function withWatchOn(card, { program, port, pictures }, work) {
   await refuseIfTaken(port);
-  const sim = spawn(resolve(program), [], { cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: 'ignore' });
+  const outputFile = join(card, 'printed.txt'), output = openSync(outputFile, 'w');
+  const sim = spawn(resolve(program), [], {
+    cwd: card, env: { ...process.env, TWATCH_SIM_WEB_PORT: port }, stdio: ['ignore', output, 'ignore'],
+  });
+  closeSync(output);
   const ended = new Promise((done) => sim.once('exit', done));
   try {
-    const watch = new Watch(sim, port, pictures && resolve(pictures));
+    const watch = new Watch(sim, port, pictures && resolve(pictures), () => readFileSync(outputFile, 'utf8'));
     await watch.pair();
     return await work(watch);
   } finally {

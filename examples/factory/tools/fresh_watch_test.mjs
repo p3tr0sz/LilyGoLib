@@ -70,6 +70,8 @@ await close(other);
 
 rmSync(STARTED, { force: true });
 
+const PRINTS = standIn('prints', 'echo started; exec sleep 60');
+
 // Pairs, and then has no time: 503, like the web server when the UI thread does not answer.
 const busy = createServer((request, answer) => {
   answer.setHeader('set-cookie', 'session=busy');
@@ -77,7 +79,8 @@ const busy = createServer((request, answer) => {
   answer.end('{}');
 });
 const listening = whenStarted().then(() => listen(busy, port, '127.0.0.1'));
-await withFreshWatch({ program: standIn('sleeps', 'exec sleep 60'), port }, async (watch) => {
+await withFreshWatch({ program: PRINTS, port }, async (watch) => {
+  checks.check('a test can read what the simulator printed', watch.printed() === 'started\n', watch.printed());
   const fault = () => watch.call('GET', '/api/_dev/sample').then(() => new Error('it was answered'), (error) => error);
   const says = (name, error, status, reason) =>
     checks.check(name, error.status === status && reason.test(error.message), `${error.status}, ${error.message}`);
