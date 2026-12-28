@@ -2,9 +2,10 @@
  * @file  storage.h
  * @brief The SD card: whether one is in, mounting it, how large and how fast it is, and a test of its speed.
  *
- * UI thread only, all of it. That thread has the board lock, so no other thread is inside a file of the card meanwhile;
- * one that reads or writes a long file is between two of its blocks. Only the audio thread does not take that lock: it
- * plays from the card with the lock of the SPI bus alone. Reading and writing files is not here: that is stdio on "/sd".
+ * UI thread only, all of it. That thread has the board lock, so nobody who takes it is inside a file of the card
+ * meanwhile; one that reads or writes a long file is between two of its blocks. Three do not take it and may be: the audio
+ * thread, which plays from the card, and USB Disk have the lock of the SPI bus alone, and the task of BadUSB reads its
+ * script without any. Reading and writing files is not here: that is stdio on "/sd".
  *
  * What takes long is done in steps, so that the thread draws and hears a person between them: CardMount and SpeedTest.
  * Whoever starts one shows it first and calls step() only once it is on the display.
@@ -46,18 +47,27 @@ struct CardSpace {
 
 enum class FileStep : uint8_t { Ok, Full, Failed };
 
-/* The file of a SpeedTest. A card has one at most, and an unmount removes it first. */
+/* The file of a SpeedTest. A card has one at most, and an unmount removes it first.
+ *
+ * It is open only within one step: others mount the card again without asking anybody, and then a file number that was
+ * kept is that of the next file somebody opens. So it is looked at each time it is opened and before it is removed: the
+ * name, how long it is and the first block, which has the number of the test in it. If it is another one, it is let be. */
 class SpeedTestFile {
 public:
-    /* Makes the file with this block in it, and only under a name that nobody has. What a test left behind when the watch
-     * lost its power is removed, if its name and its first block say that it is one. */
-    virtual FileStep create(const uint8_t *block, size_t bytes) = 0;
+    /* Makes the file with this block in it, and only under a name that nobody has; block gets the mark and the number of
+     * the test. What an earlier test left behind when the watch lost its power is removed, if its name and its first
+     * block say that it is one. */
+    virtual FileStep create(uint8_t *block, size_t bytes, uint32_t test) = 0;
+
+    virtual bool open_to_write() = 0;                               /* at its end. false: it is not there any more */
+    virtual bool open_to_read(uint32_t from) = 0;
     virtual FileStep write(const uint8_t *block, size_t bytes) = 0;
-    virtual FileStep end_writing() = 0;                             /* all of it is on the card now */
-    virtual bool start_reading() = 0;
     virtual bool read(uint8_t *block, size_t bytes) = 0;            /* false: not all of them */
+    virtual bool close() = 0;                                       /* false: not all that was written is on the card */
+
     virtual void remove() = 0;                                      /* nothing if there is none */
-    virtual bool is_there() const = 0;                              /* from create() to remove() */
+    virtual void forget() = 0;                                      /* it is out of reach: its card was taken out */
+    virtual bool is_there() const = 0;                              /* from create() to remove() or forget() */
 
 protected:
     ~SpeedTestFile() = default;
@@ -109,7 +119,7 @@ enum class MountEffort : uint8_t {
  * local variable: `new CardMount` does not compile.
  *
  * How long one step holds the thread, READ FROM THE DRIVER AND NOT MEASURED: 0.1 to 0.3 s when the card answers, also when
- * it is not FAT; about 0.6 s when it does not, and 2 s at worst. The driver has the bus for that long, so on a board whose
+ * it is not FAT; about 0.6 s when it does not, and 2.6 s at worst. The driver has the bus for that long, so on a board whose
  * display is on the same bus nothing is drawn meanwhile, whichever thread it is. */
 class CardMount {
 public:
@@ -148,7 +158,8 @@ class SpeedTest {
 public:
     static constexpr size_t BLOCK_BYTES = 4096;
     static constexpr uint32_t BLOCKS = 64;
-    static constexpr uint32_t STEP_MS = 30;         /* one step takes about that long, or one block */
+    static constexpr uint32_t STEP_MS = 30;         /* one step takes about that long, or one block. On a card that is
+                                                     * nearly full the driver may look for room for seconds, as read there */
 
     /* block: BLOCK_BYTES of memory for as long as the test lives. Nothing is written before the first step. */
     SpeedTest(CardStorage &card, Clock clock, uint8_t *block);
@@ -160,8 +171,8 @@ public:
     SpeedTestState state() const { return state_; }
     int percent() const;
 
-    /* Only time inside the card counts. Nothing: that part did not get to its end, or it took no time that this clock
-     * can see. */
+    /* Only writing and reading counts, not opening, looking at and closing the file. Nothing: that part did not get to
+     * its end, or it took no time that this clock can see. */
     std::optional<uint32_t> written_per_second() const { return written_per_second_; }     /* bytes */
     std::optional<uint32_t> read_per_second() const { return read_per_second_; }
 
@@ -169,8 +180,11 @@ private:
     void make_file();
     void write_some();
     void read_some();
+    FileStep write_block();
+    bool read_block();
     void end(SpeedTestState state);
 
+    CardStorage &card_;
     SpeedTestFile &file_;
     const Clock clock_;
     uint8_t *const block_;

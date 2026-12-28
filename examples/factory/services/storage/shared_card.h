@@ -27,8 +27,6 @@ public:
 private:
     enum class WhyNot : uint8_t { NotTried, ByPerson, Failed };
 
-    void take_off();
-
     CardSlot &slot_;
     WhyNot why_not_mounted_ = WhyNot::NotTried;     /* of the card that is in now */
     int mounts_under_way_ = 0;

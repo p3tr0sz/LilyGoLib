@@ -9,7 +9,8 @@ CardState SharedCard::look()
     } else if (slot_.has_card()) {
         state.slot = SlotState::HasCard;
     } else {
-        if (state.is_mounted) take_off();
+        slot_.speed_test_file().forget();
+        if (state.is_mounted) slot_.unmount();
         state.is_mounted = false;
     }
     if (state.is_mounted || state.slot == SlotState::Empty) why_not_mounted_ = WhyNot::NotTried;
@@ -32,16 +33,11 @@ std::optional<CardSpace> SharedCard::space()
     return look().is_mounted ? slot_.space() : std::nullopt;
 }
 
-void SharedCard::take_off()
-{
-    slot_.speed_test_file().remove();
-    slot_.unmount();
-}
-
 /* A card that failed stays one that failed: there was nothing to unmount. */
 void SharedCard::unmount()
 {
-    take_off();
+    slot_.speed_test_file().remove();
+    slot_.unmount();
     if (why_not_mounted_ != WhyNot::Failed) why_not_mounted_ = WhyNot::ByPerson;
 }
 

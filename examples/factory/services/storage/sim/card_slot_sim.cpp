@@ -34,12 +34,15 @@ void take(uint32_t ms)
 
 class SimulatedTestFile final : public SpeedTestFile {
 public:
-    FileStep create(const uint8_t *block, size_t bytes) override
+    FileStep create(uint8_t *block, size_t bytes, uint32_t test) override
     {
         blocks_ = 0;
         if (simulated_card().room_blocks == 0) return FileStep::Full;
-        return file_.create(block, bytes);
+        return file_.create(block, bytes, test);
     }
+
+    bool open_to_write() override { return file_.open_to_write(); }
+    bool open_to_read(uint32_t from) override { return file_.open_to_read(from); }
 
     FileStep write(const uint8_t *block, size_t bytes) override
     {
@@ -48,16 +51,15 @@ public:
         return file_.write(block, bytes);
     }
 
-    FileStep end_writing() override { return file_.end_writing(); }
-    bool start_reading() override { return file_.start_reading(); }
-
     bool read(uint8_t *block, size_t bytes) override
     {
         take(simulated_card().block_ms);
         return simulated_card().can_be_read && file_.read(block, bytes);
     }
 
+    bool close() override { return file_.close(); }
     void remove() override { file_.remove(); }
+    void forget() override { file_.forget(); }
     bool is_there() const override { return file_.is_there(); }
 
 private:

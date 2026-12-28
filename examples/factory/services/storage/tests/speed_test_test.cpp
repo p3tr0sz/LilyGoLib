@@ -6,9 +6,13 @@
 #include "tools/host_test.h"
 
 #include "fake_card_slot.h"
+#include "real_folder.h"
+#include "services/storage/card_test_file.h"
 #include "services/storage/shared_card.h"
 
 #include <array>
+
+#include <fcntl.h>
 
 namespace {
 
@@ -46,13 +50,16 @@ bool has_a_result(const SpeedTest &test)
 TEST(speed_test_measures_both_halves_and_removes_its_file)
 {
     Watch watch;
-    watch.slot.file.create_ms = 700;                /* making the file is not writing */
-    watch.slot.file.end_ms = 360;                   /* what it had not written until then is */
+    watch.slot.file.create_ms = 700;                /* only writing and reading is measured */
+    watch.slot.file.open_ms = 7;
+    watch.slot.file.close_ms = 9;
     EXPECT_TRUE(watch.run() == SpeedTestState::Done);
     EXPECT_EQ(watch.slot.file.writes, SpeedTest::BLOCKS);
     EXPECT_EQ(watch.slot.file.reads, SpeedTest::BLOCKS);
-    EXPECT_EQ(*watch.test.written_per_second(), ALL_BYTES);         /* 64 * 10 + 360 ms */
+    EXPECT_EQ(*watch.test.written_per_second(), ALL_BYTES * 1000u / 640);
     EXPECT_EQ(*watch.test.read_per_second(), ALL_BYTES * 1000u / 320);
+    EXPECT_EQ(watch.slot.file.read_from.front(), SpeedTest::BLOCK_BYTES);           /* not the one with the mark */
+    EXPECT_EQ(watch.slot.file.read_from.back(), ALL_BYTES);
     EXPECT_FALSE(watch.slot.file.is_there_now);
     EXPECT_EQ(watch.slot.file.removes, 1u);
     EXPECT_EQ(watch.test.percent(), 100);
@@ -146,12 +153,12 @@ TEST(speed_test_says_which_half_failed)
     EXPECT_FALSE(writing.slot.file.is_there_now);
 
     Watch closing;
-    closing.slot.file.when_ended = FileStep::Failed;
+    closing.slot.file.bad_close = SpeedTest::BLOCKS;
     EXPECT_TRUE(closing.run() == SpeedTestState::WriteFailed);
     EXPECT_FALSE(has_a_result(closing.test));
 
     Watch opening;
-    opening.slot.file.can_open = false;
+    opening.slot.file.bad_open = SpeedTest::BLOCKS + 1;
     EXPECT_TRUE(opening.run() == SpeedTestState::ReadFailed);
     EXPECT_EQ(opening.slot.file.reads, 0u);
 
@@ -180,24 +187,164 @@ TEST(speed_test_removes_its_file_wherever_it_is_left)
     }
 }
 
-/* The card is unmounted from the web while the page tests it: that removes the file first. */
-TEST(speed_test_ends_when_the_card_is_unmounted_during_it)
+/* From the web, while the page tests it: that removes the file first. */
+TEST(speed_test_ends_when_the_card_is_unmounted_during_it_also_when_it_is_mounted_again)
 {
-    Watch watch;
-    watch.test.step();
-    watch.test.step();
-    watch.card.unmount();
-    EXPECT_FALSE(watch.slot.file.is_there_now);
-    watch.slot.file.bad_write = watch.slot.file.writes + 1;         /* there is no file to write to */
-    EXPECT_TRUE(watch.run() == SpeedTestState::WriteFailed);
-    EXPECT_EQ(watch.slot.file.removes, 1u);
+    for (const bool is_mounted_again : { false, true }) {
+        Watch watch;
+        watch.test.step();
+        watch.test.step();
+        const uint32_t written = watch.slot.file.writes;
+        watch.card.unmount();
+        EXPECT_FALSE(watch.slot.file.is_there_now);
+        if (is_mounted_again) mount_card(watch.card);
+        EXPECT_TRUE(watch.run() == SpeedTestState::WriteFailed);
+        EXPECT_FALSE(has_a_result(watch.test));
+        EXPECT_EQ(watch.slot.file.writes, written);
+        EXPECT_EQ(watch.slot.file.creates, 1u);
+        EXPECT_EQ(watch.slot.file.removes, 1u);
+    }
 }
 
-TEST(speed_test_marks_its_file_as_what_it_is)
+TEST(speed_test_ends_when_the_card_is_taken_out_and_asks_it_nothing_more)
 {
     Watch watch;
     watch.test.step();
-    EXPECT_EQ(watch.slot.file.first_block.size(), SpeedTest::BLOCK_BYTES);
-    EXPECT_EQ(watch.slot.file.first_block.find("Left behind by the SD card speed test"), 0u);
+    watch.test.step();
+    const uint32_t opened = watch.slot.file.opens;
+    watch.slot.is_in = false;
+    EXPECT_TRUE(watch.test.step() == SpeedTestState::WriteFailed);
+    EXPECT_EQ(watch.slot.file.opens, opened);
+    EXPECT_EQ(watch.slot.file.removes, 0u);
+    EXPECT_EQ(watch.slot.file.forgotten, 1u);
+
+    Watch empty;
+    empty.slot.is_in = false;
+    EXPECT_TRUE(empty.test.step() == SpeedTestState::NoFile);
+    EXPECT_EQ(empty.slot.file.creates, 0u);
+}
+
+TEST(speed_test_has_no_file_open_between_two_steps)
+{
+    Watch watch;
+    while (watch.test.state() == SpeedTestState::Writing || watch.test.state() == SpeedTestState::Reading) {
+        watch.test.step();
+        EXPECT_FALSE(watch.slot.file.is_open);
+    }
+}
+
+TEST(speed_test_has_a_number_of_its_own_in_each_file)
+{
+    Watch first;
+    first.test.step();
+    const uint32_t number = first.slot.file.test_of_file;
+    Watch second;
+    fake_card_ms() += 5000;
+    second.test.step();
+    EXPECT_TRUE(second.slot.file.test_of_file != number);
+}
+
+namespace {
+
+/* On a real folder, so that file numbers are real ones. */
+struct WatchWithFolder {
+    WatchWithFolder()
+    {
+        fake_card_ms() = 1000;
+        slot.mounted_hz = 4000000;
+        folder.put("music.wav", "eleven byte");
+        folder.put(NAME, "a file of a person");
+        next_number = next_file_number();
+    }
+
+    int open_music() const { return open(folder.path_of("music.wav").c_str(), O_RDWR); }
+    bool has_only_what_was_there() const
+    {
+        return folder.names().size() == 2 && folder.text_of("music.wav") == "eleven byte" &&
+               folder.text_of(NAME) == "a file of a person";
+    }
+    static constexpr const char *NAME = "lilygo-speed-test-1.tmp", *NEXT_NAME = "lilygo-speed-test-2.tmp";
+
+    RealFolder folder;
+    CardTestFile file{ folder.path.c_str() };
+    FakeSlot slot{ &file };
+    SharedCard card{ slot };
+    std::array<uint8_t, SpeedTest::BLOCK_BYTES> block{};
+    int next_number = 0;
+};
+
+SpeedTestState run_to_its_end(SpeedTest &test)
+{
+    while (test.step() == SpeedTestState::Writing || test.state() == SpeedTestState::Reading) {
+    }
+    return test.state();
+}
+
+}   // namespace
+
+/* Music from the desktop mounts the card past the service: no file number is good any more, and its file gets the one that
+ * the test had. */
+TEST(speed_test_writes_into_no_other_file_when_the_card_is_mounted_past_the_service)
+{
+    WatchWithFolder watch;
+    SpeedTest test(watch.card, fake_card_clock, watch.block.data());
+    test.step();
+    EXPECT_EQ(watch.folder.names().size(), 3u);
+    watch.slot.mounted_hz = 20000000;
+    close(watch.next_number);
+    const int music = watch.open_music();
+    EXPECT_EQ(music, watch.next_number);
+    EXPECT_TRUE(run_to_its_end(test) == SpeedTestState::Done);      /* its file is still its own */
+    close(music);
+    EXPECT_TRUE(watch.has_only_what_was_there());
+}
+
+TEST(speed_test_ends_when_another_card_has_a_file_of_the_same_name)
+{
+    WatchWithFolder watch;
+    SpeedTest test(watch.card, fake_card_clock, watch.block.data());
+    test.step();
+    EXPECT_EQ(watch.folder.text_of(watch.NEXT_NAME).size(), SpeedTest::BLOCK_BYTES);
+    const std::string of_a_person(SpeedTest::BLOCK_BYTES, 'x');
+    watch.folder.put(watch.NEXT_NAME, of_a_person);
+    EXPECT_TRUE(test.step() == SpeedTestState::WriteFailed);
+    EXPECT_TRUE(watch.folder.text_of(watch.NEXT_NAME) == of_a_person);
+}
+
+/* fake_card_clock() stands still here, so a step does a whole half: this one goes on by itself. */
+static uint32_t ticking_clock()
+{
+    return fake_card_ms() += 7;
+}
+
+TEST(speed_test_on_a_real_folder_leaves_no_file_there_and_none_open)
+{
+    WatchWithFolder watch;
+    const FewFiles as_on_the_watch(5);
+    for (int time = 0; time < 12; time++) {
+        SpeedTest test(watch.card, ticking_clock, watch.block.data());
+        EXPECT_TRUE(run_to_its_end(test) == SpeedTestState::Done);
+        EXPECT_TRUE(test.written_per_second().has_value() && test.read_per_second().has_value());
+    }
+    for (int steps = 0; steps < 60; steps++) {
+        {
+            SpeedTest test(watch.card, ticking_clock, watch.block.data());
+            for (int i = 0; i < steps; i++) test.step();
+        }
+        EXPECT_TRUE(watch.has_only_what_was_there());
+        EXPECT_EQ(next_file_number(), watch.next_number);
+    }
+}
+
+TEST(speed_test_on_a_card_that_gets_full_says_so_and_removes_what_it_wrote)
+{
+    for (const uint32_t room : { 1000u, 5000u, 100000u, ALL_BYTES + 4095 }) {      /* never whole blocks: see SmallFiles */
+        WatchWithFolder watch;
+        SpeedTest test(watch.card, ticking_clock, watch.block.data());
+        const SmallFiles full(room);
+        EXPECT_TRUE(run_to_its_end(test) == SpeedTestState::CardFull);
+        EXPECT_FALSE(has_a_result(test));
+        EXPECT_TRUE(watch.has_only_what_was_there());
+    }
 }
 #endif

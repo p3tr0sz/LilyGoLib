@@ -99,7 +99,7 @@ TEST(storage_removes_the_file_of_a_speed_test_before_it_unmounts)
     taken_out.slot.is_in = false;
     taken_out.card.look();
     EXPECT_FALSE(taken_out.slot.file.is_there_now);
-    EXPECT_FALSE(taken_out.slot.file_was_there);
+    EXPECT_EQ(taken_out.slot.file.removes, 0u);     /* that card does not answer any more */
 }
 
 TEST(storage_keeps_a_card_mounted_that_was_put_in)

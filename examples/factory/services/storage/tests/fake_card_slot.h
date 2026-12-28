@@ -7,8 +7,6 @@
 #include "services/storage/card_slot.h"
 
 #include <algorithm>
-#include <cstring>
-#include <string>
 #include <vector>
 
 inline uint32_t &fake_card_ms()
@@ -24,13 +22,20 @@ inline uint32_t fake_card_clock()
 
 class FakeTestFile final : public SpeedTestFile {
 public:
-    FileStep create(const uint8_t *block, size_t bytes) override
+    FileStep create(uint8_t *, size_t, uint32_t test) override
     {
-        first_block.assign(reinterpret_cast<const char *>(block), bytes);
         fake_card_ms() += create_ms;
         creates++;
+        test_of_file = test;
         is_there_now = when_created == FileStep::Ok;
         return when_created;
+    }
+
+    bool open_to_write() override { return open(); }
+    bool open_to_read(uint32_t from) override
+    {
+        read_from.push_back(from);
+        return open();
     }
 
     FileStep write(const uint8_t *, size_t) override
@@ -39,22 +44,17 @@ public:
         return ++writes == bad_write ? how_bad : FileStep::Ok;
     }
 
-    FileStep end_writing() override
-    {
-        fake_card_ms() += end_ms;
-        return when_ended;
-    }
-
-    bool start_reading() override
-    {
-        fake_card_ms() += open_ms;
-        return can_open;
-    }
-
     bool read(uint8_t *, size_t) override
     {
         fake_card_ms() += read_ms;
         return ++reads != bad_read;
+    }
+
+    bool close() override
+    {
+        fake_card_ms() += close_ms;
+        is_open = false;
+        return ++closes != bad_close;
     }
 
     void remove() override
@@ -62,22 +62,37 @@ public:
         if (is_there_now) removes++;
         is_there_now = false;
     }
+    void forget() override
+    {
+        if (is_there_now) forgotten++;
+        is_there_now = false;
+    }
     bool is_there() const override { return is_there_now; }
 
-    uint32_t create_ms = 0, write_ms = 0, end_ms = 0, open_ms = 0, read_ms = 0;
-    FileStep when_created = FileStep::Ok, when_ended = FileStep::Ok, how_bad = FileStep::Failed;
-    bool can_open = true;
-    uint32_t bad_write = 0, bad_read = 0;           /* which one goes wrong, from 1; 0: none */
+    uint32_t create_ms = 0, open_ms = 0, write_ms = 0, read_ms = 0, close_ms = 0;
+    FileStep when_created = FileStep::Ok, how_bad = FileStep::Failed;
+    uint32_t bad_open = 0, bad_write = 0, bad_read = 0, bad_close = 0;      /* which one goes wrong, from 1; 0: none */
 
-    bool is_there_now = false;
-    uint32_t creates = 0, writes = 0, reads = 0, removes = 0;
-    std::string first_block;
+    bool is_there_now = false, is_open = false;
+    uint32_t creates = 0, opens = 0, writes = 0, reads = 0, closes = 0, removes = 0, forgotten = 0;
+    uint32_t test_of_file = 0;
+    std::vector<uint32_t> read_from;
+
+private:
+    bool open()
+    {
+        fake_card_ms() += open_ms;
+        is_open = is_there_now && ++opens != bad_open;
+        return is_open;
+    }
 };
 
 typedef std::vector<uint32_t> Speeds;
 
 class FakeSlot final : public CardSlot {
 public:
+    explicit FakeSlot(SpeedTestFile *real_file = nullptr) : file_in_use_(real_file ? *real_file : file) {}
+
     bool can_see_card() const override { return can_see; }
     bool has_card() override
     {
@@ -94,7 +109,7 @@ public:
         sectors_read++;
         return std::min<uint32_t>(mounted_hz, 20000000);
     }
-    SpeedTestFile &speed_test_file() override { return file; }
+    SpeedTestFile &speed_test_file() override { return file_in_use_; }
 
     uint32_t usual_speed_hz() const override { return usual_hz; }
     void mount_at(uint32_t hz) override
@@ -120,4 +135,7 @@ public:
     int unmounts = 0, sectors_read = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
+
+private:
+    SpeedTestFile &file_in_use_;
 };
