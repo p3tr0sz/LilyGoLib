@@ -75,7 +75,8 @@ TEST(steps_file_that_is_damaged_gives_nothing)
                               "{\"today\":99999999999,\"steps\":5}", "{\"today\":\"x\",\"steps\":5}",
                               "{\"today\":20449,\"steps\":5,\"before\":[]}", "{\"today\":20449,\"steps\":5,\"before\":[[20448]]}",
                               "{\"today\":20449,\"steps\":5,\"before\":[[20448,7],]}", "{\"today\":20449,\"steps\":5,\"else\":1}",
-                              "{\"today\":20449,\"steps\":5,\"before\":[[20448,99999999]]}" }) {
+                              "{\"today\":20449,\"steps\":5,\"before\":[[20448,99999999]]}",
+                              "{\"today\":20449,\"steps\":5,\"before\":[[20448,7]}" }) {
         EXPECT_TRUE(is_nothing(text));
     }
 }

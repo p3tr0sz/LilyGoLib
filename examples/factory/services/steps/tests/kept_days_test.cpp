@@ -10,6 +10,7 @@
 #include <map>
 #include <optional>
 #include <random>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -68,6 +69,27 @@ TEST(kept_days_a_day_without_a_step_was_counted_and_one_that_was_left_out_was_no
     visit(days, TODAY + 1, 0);
     visit(days, TODAY + 3, 5);
     EXPECT_TRUE(shown(days, TODAY + 3) == (Counts{ -1, -1, 1, 2, 0, -1, 5 }));
+}
+
+TEST(kept_days_are_in_the_order_in_which_the_watch_was_at_them_with_late_steps_right_after_today)
+{
+    KeptDays days = kept({ { TODAY, 1 }, { TODAY - 1, 2 }, { TODAY - 3, 3 } });
+    days.turn_to(TODAY - 3);
+    EXPECT_TRUE(days == kept({ { TODAY - 3, 3 }, { TODAY, 1 }, { TODAY - 1, 2 } }));
+    days.turn_to(TODAY);
+    days.add_steps(TODAY - 2, 4);
+    EXPECT_TRUE(days == kept({ { TODAY, 1 }, { TODAY - 2, 4 }, { TODAY - 3, 3 }, { TODAY - 1, 2 } }));
+}
+
+/* The steps of a wrong date ahead are not lost and not moved: they are there when that day comes. */
+TEST(kept_days_steps_of_a_wrong_date_ahead_wait_for_that_day)
+{
+    for (const auto &[worn, ahead] : { std::pair{ 1, 7 }, { 2, 6 }, { 7, 2 }, { 20, 2 } }) {
+        KeptDays days = days_up_to(TODAY, worn);
+        visit(days, TODAY + ahead, 40);
+        for (int32_t day = TODAY; day <= TODAY + ahead; day++) visit(days, day, 0);
+        EXPECT_EQ(days.today()->steps, 40u);
+    }
 }
 
 TEST(kept_days_of_more_than_a_week_ago_are_not_shown)

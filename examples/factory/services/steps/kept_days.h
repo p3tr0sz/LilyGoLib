@@ -5,6 +5,8 @@
  * The first is today by the clock of the watch, then come the others, those the watch was at last before older ones. When
  * there is no room, one goes that is none of the last seven, the one the watch was at longest ago. The one more is for a
  * wrong date: none of the seven is lost by it. Several wrong dates in a row can cost an older day, three in rare cases today.
+ * Steps walked on a wrong date ahead of today wait for that day and are in its count then: with a full week kept up to two
+ * days ahead, with fewer days up to seven, and longer if the watch is not worn in between.
  */
 #pragma once
 
