@@ -42,7 +42,7 @@ static void show_text(lv_obj_t *value, lv_obj_t *field)
     const char *const when_empty = lv_textarea_get_placeholder_text(field);
     if (!text[0]) lv_label_set_text(value, when_empty && when_empty[0] ? when_empty : "Add");
     else if (lv_textarea_get_password_mode(field)) show_dots(value, strlen(text));
-    else lv_label_set_text_fmt(value, "%.*s", static_cast<int>(LONGEST_TEXT - 1), text);
+    else lv_label_set_text_fmt(value, "%.*s", static_cast<int>(LONGEST_TEXT), text);
 }
 
 static void show(lv_obj_t *value, lv_obj_t *control)

@@ -142,6 +142,17 @@ TEST(text_row_of_the_watch_shows_the_text_and_opens_the_page_for_typing)
     EXPECT_EQ(last_field_page().title, "Name");
 }
 
+TEST(text_in_a_row_is_its_first_24_characters)
+{
+    CardOnPage on;
+    lv_obj_t *const field = lv_textarea_create(on.card);
+    lv_obj_t *const row = ui_create_card_item(on.card, nullptr, "Name", field);
+    lv_textarea_set_text(field, "abcdefghijklmnopqrstuvwx");
+    EXPECT_EQ(value_in(row), "abcdefghijklmnopqrstuvwx");
+    lv_textarea_set_text(field, "abcdefghijklmnopqrstuvwxy");
+    EXPECT_EQ(value_in(row), "abcdefghijklmnopqrstuvwx");
+}
+
 TEST(password_in_a_row_is_dots_and_says_no_more_than_12)
 {
     CardOnPage on;
