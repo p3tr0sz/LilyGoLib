@@ -85,7 +85,6 @@ ui_monitor.cpp
 ui_msg.cpp
 ui_music_eyes.cpp
 ui_music_player.cpp
-ui_navigation.cpp
 ui_nes.cpp
 ui_net_radio.cpp
 ui_nfc.cpp

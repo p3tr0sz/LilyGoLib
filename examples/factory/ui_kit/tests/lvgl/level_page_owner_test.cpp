@@ -5,6 +5,7 @@
  *        closes in the middle of a move. The address checker of the host tests ends a test that uses
  *        something that is gone.
  */
+#include "board_of_test.h"
 #include "level_on_page.h"
 #include "tools/host_test.h"
 
@@ -54,7 +55,7 @@ static const std::function<void(const LevelWidgets &)> WAYS[] = {
 /* A board without touch, so the back button is there for the focus to go on to. */
 template <typename Try> static void in_every_way(Try attempt)
 {
-    s_has_touch = false;
+    const OnBoard board(Board::Pager);
     for (At at : { At::Moves, At::LetGo }) {
         for (const auto &move : WAYS) {
             AppPage app;
@@ -66,7 +67,6 @@ template <typename Try> static void in_every_way(Try attempt)
             app.screen.run(SLIDE_MS);
         }
     }
-    s_has_touch = true;
 }
 
 TEST(level_may_destroy_its_owner_whatever_it_reports)

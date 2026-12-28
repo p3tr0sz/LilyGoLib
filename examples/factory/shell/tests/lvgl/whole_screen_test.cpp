@@ -5,6 +5,7 @@
  *        and closes like one with a title bar, and leaves nothing behind.
  */
 #include "nosy_app.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 
 static bool covers(const lv_obj_t *widget, const lv_obj_t *other)
 {
@@ -14,12 +15,6 @@ static bool covers(const lv_obj_t *widget, const lv_obj_t *other)
     return a.x1 == b.x1 && a.y1 == b.y1 && a.x2 == b.x2 && a.y2 == b.y2;
 }
 
-static void go_back(OpenApp &open)
-{
-    lv_obj_send_event(s_back_button, LV_EVENT_CLICKED, nullptr);
-    open.stage.screen.run(20);
-}
-
 TEST(whole_screen_page_has_no_bar_margin_or_visible_button)
 {
     OpenApp open(NosyScript(), AppFrame::WholeScreen);
@@ -27,7 +22,7 @@ TEST(whole_screen_page_has_no_bar_margin_or_visible_button)
     lv_area_t inside;
     lv_obj_get_content_coords(s_app->root, &inside);
     EXPECT_EQ(lv_area_get_width(&inside), lv_obj_get_width(lv_screen_active()));
-    EXPECT_FALSE(lv_obj_is_visible(s_back_button));
+    EXPECT_FALSE(lv_obj_is_visible(last_back_button()));
     EXPECT_FALSE(lv_obj_has_flag(s_app->root, LV_OBJ_FLAG_SCROLLABLE));
     open.close();
 }
@@ -48,20 +43,22 @@ TEST(whole_screen_app_hears_nothing_once_it_is_destroyed)
 TEST(whole_screen_app_goes_back)
 {
     OpenApp open(NosyScript(), AppFrame::WholeScreen);
-    go_back(open);
+    go_back();
+    open.stage.screen.run(20);
     open.expect_closed();
 }
 
 TEST(whole_screen_app_goes_back_with_an_encoder_whose_button_shows_only_then)
 {
-    OpenApp open(NosyScript(), AppFrame::WholeScreen, false);
+    const OnBoard pager(Board::Pager);
+    OpenApp open(NosyScript(), AppFrame::WholeScreen);
     ScriptedScreen &screen = open.stage.screen;
     lv_group_focus_obj(s_app->button);
     screen.run(500);
-    EXPECT_EQ(lv_obj_get_style_opa(s_back_button, LV_PART_MAIN), LV_OPA_TRANSP);
-    lv_group_focus_obj(s_back_button);
+    EXPECT_EQ(lv_obj_get_style_opa(last_back_button(), LV_PART_MAIN), LV_OPA_TRANSP);
+    lv_group_focus_obj(last_back_button());
     screen.run(500);
-    EXPECT_EQ(lv_obj_get_style_opa(s_back_button, LV_PART_MAIN), LV_OPA_COVER);
+    EXPECT_EQ(lv_obj_get_style_opa(last_back_button(), LV_PART_MAIN), LV_OPA_COVER);
     screen.press(screen.encoder);
     screen.lift(screen.encoder);
     open.expect_closed();

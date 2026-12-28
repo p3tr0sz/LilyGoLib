@@ -184,7 +184,7 @@ TEST(ble_watch_screen_closes_from_every_state)
     }));
     EXPECT_TRUE(closes_and_stops<OpenWatch>([](OpenWatch &watch) {
         watch.open_options();
-        watch.click(s_back_button);
+        watch.click(last_back_button());
         watch.run(50);
     }));
 }

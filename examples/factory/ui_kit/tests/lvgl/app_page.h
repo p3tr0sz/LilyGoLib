@@ -5,6 +5,7 @@
  */
 #pragma once
 
+#include "back_button.h"
 #include "lvgl_memory.h"
 #include "plain_page.h"
 #include "scripted_screen.h"
@@ -41,9 +42,6 @@ public:
     ScriptedScreen &screen = ScriptedScreen::get();
     lv_obj_t *content, *button, *other_button;
 };
-
-/* As the back key and an accepted back swipe do, on the page made last. */
-inline void go_back() { lv_obj_send_event(s_back_button, LV_EVENT_CLICKED, nullptr); }
 
 /* Longer than any page needs to slide in or out. */
 constexpr uint32_t SLIDE_MS = 300;

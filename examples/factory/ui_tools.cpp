@@ -36,125 +36,6 @@ typedef struct {
     bool enabled;
 } ui_nav_auto_hide_t;
 
-#if defined(ARDUINO_T_LORA_PAGER)
-typedef struct {
-    lv_obj_t *root;
-    lv_obj_t *back_button;
-    lv_obj_t *top_layer;
-    lv_indev_t *keyboard;
-    bool back_pending;
-} ui_keyboard_navigation_t;
-
-/* A page may lie over another one; the keys are for the upper one, and for the lower one again after that. */
-static int ui_pages_with_keyboard = 0;
-
-static lv_key_t ui_app_page_keyboard_remap_cb(lv_indev_t *indev, lv_key_t key)
-{
-    (void)indev;
-    if (hw_get_keyboard_navigation_enabled() && key == LV_KEY_BACKSPACE) {
-        return LV_KEY_ESC;
-    }
-    return key;
-}
-
-static void ui_app_page_keyboard_back_async_cb(void *user_data)
-{
-    ui_keyboard_navigation_t *state = (ui_keyboard_navigation_t *)user_data;
-    if (!state) return;
-
-    state->back_pending = false;
-    if (state->back_button && ui_exists(state->back_button)) {
-        lv_obj_send_event(state->back_button, LV_EVENT_CLICKED, state->keyboard);
-    }
-}
-
-static void ui_app_page_keyboard_event_cb(lv_event_t *e)
-{
-    ui_keyboard_navigation_t *state = (ui_keyboard_navigation_t *)lv_event_get_user_data(e);
-    if (!state || !hw_get_keyboard_navigation_enabled() ||
-            !state->back_button || !ui_exists(state->back_button)) {
-        return;
-    }
-    if (lv_event_get_key(e) != LV_KEY_ESC || ui_is_page_covered(state->root)) {
-        return;
-    }
-
-    lv_event_stop_processing(e);
-    lv_indev_wait_release(state->keyboard);
-    if (!state->back_pending) {
-        state->back_pending =
-            lv_async_call(ui_app_page_keyboard_back_async_cb, state) == LV_RESULT_OK;
-    }
-}
-
-static lv_obj_tree_walk_res_t ui_app_page_keyboard_bubble_walk_cb(lv_obj_t *obj, void *user_data)
-{
-    lv_obj_t *root = (lv_obj_t *)user_data;
-    if (obj != root) {
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);
-    }
-    return LV_OBJ_TREE_WALK_NEXT;
-}
-
-static void ui_app_page_keyboard_child_created_cb(lv_event_t *e)
-{
-    lv_obj_t *child = (lv_obj_t *)lv_event_get_param(e);
-    lv_obj_t *root = lv_event_get_current_target_obj(e);
-    if (child && root) {
-        lv_obj_tree_walk(child, ui_app_page_keyboard_bubble_walk_cb, root);
-    }
-}
-
-static void ui_app_page_keyboard_delete_cb(lv_event_t *e)
-{
-    ui_keyboard_navigation_t *state = (ui_keyboard_navigation_t *)lv_event_get_user_data(e);
-    if (!state) return;
-
-    if (state->back_pending) {
-        lv_async_call_cancel(ui_app_page_keyboard_back_async_cb, state);
-        state->back_pending = false;
-    }
-    if (--ui_pages_with_keyboard == 0) {
-        lv_indev_set_key_remap_cb(state->keyboard, NULL);
-    }
-    if (state->top_layer && ui_exists(state->top_layer)) {
-        lv_obj_remove_event_cb_with_user_data(state->top_layer,
-                                              ui_app_page_keyboard_event_cb, state);
-        lv_obj_remove_event_cb_with_user_data(state->top_layer,
-                                              ui_app_page_keyboard_child_created_cb, state);
-    }
-    lv_free(state);
-}
-
-static void ui_app_page_enable_keyboard_navigation(lv_obj_t *root, lv_obj_t *back_button)
-{
-    lv_indev_t *keyboard = lv_get_keyboard_indev();
-    if (!root || !back_button || !keyboard) return;
-
-    ui_keyboard_navigation_t *state =
-        (ui_keyboard_navigation_t *)lv_malloc(sizeof(ui_keyboard_navigation_t));
-    if (!state) return;
-
-    ui_pages_with_keyboard++;
-    state->root = root;
-    state->back_button = back_button;
-    state->top_layer = lv_layer_top();
-    state->keyboard = keyboard;
-    state->back_pending = false;
-    lv_indev_set_key_remap_cb(keyboard, ui_app_page_keyboard_remap_cb);
-    lv_obj_add_event_cb(root, ui_app_page_keyboard_event_cb, LV_EVENT_KEY, state);
-    lv_obj_add_event_cb(root, ui_app_page_keyboard_child_created_cb, LV_EVENT_CHILD_CREATED, state);
-    lv_obj_add_event_cb(root, ui_app_page_keyboard_delete_cb, LV_EVENT_DELETE, state);
-    lv_obj_tree_walk(root, ui_app_page_keyboard_bubble_walk_cb, root);
-    if (state->top_layer) {
-        lv_obj_add_event_cb(state->top_layer, ui_app_page_keyboard_event_cb, LV_EVENT_KEY, state);
-        lv_obj_add_event_cb(state->top_layer, ui_app_page_keyboard_child_created_cb,
-                            LV_EVENT_CHILD_CREATED, state);
-        lv_obj_tree_walk(state->top_layer, ui_app_page_keyboard_bubble_walk_cb, state->top_layer);
-    }
-}
-#endif
-
 static int32_t ui_app_page_bottom_bar_height(void)
 {
     return 0;
@@ -350,34 +231,6 @@ lv_obj_t *ui_create_option(lv_obj_t *parent, const char *title, const char *symb
 void destroy_msgbox(lv_obj_t *msgbox)
 {
     if (msgbox) lv_msgbox_close(msgbox);
-}
-
-static void ui_msgbox_keyboard_back_cb(lv_event_t *e)
-{
-    if (!hw_get_keyboard_navigation_enabled()) return;
-
-    uint32_t key = lv_event_get_key(e);
-    if (key != LV_KEY_BACKSPACE && key != LV_KEY_ESC) return;
-
-    lv_event_stop_bubbling(e);
-    lv_event_stop_processing(e);
-    lv_indev_t *indev = lv_indev_active();
-    if (indev) {
-        lv_indev_wait_release(indev);
-    }
-    ui_click_soon((lv_obj_t *)lv_event_get_user_data(e));
-}
-
-void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button)
-{
-    lv_obj_t *footer = lv_msgbox_get_footer(box);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(footer); ++i) {
-        lv_obj_add_event_cb(lv_obj_get_child(footer, i), ui_msgbox_keyboard_back_cb,
-                            (lv_event_code_t)(LV_EVENT_KEY | LV_EVENT_PREPROCESS), button);
-    }
-#if FACTORY_WATCH_UI
-    ui_enable_edge_swipe_back(box, button, LV_EVENT_CLICKED);
-#endif
 }
 
 lv_obj_t *create_msgbox(lv_obj_t *parent, const char *title_txt,
@@ -743,17 +596,6 @@ lv_obj_t *ui_create_app_page(lv_obj_t *parent, const char *title, lv_event_cb_t 
     ui_enable_page_back(page, back_btn);
 
     return content;
-}
-
-void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn)
-{
-#if FACTORY_HAS_TOUCH_INPUT
-    lv_obj_add_flag(back_btn, LV_OBJ_FLAG_HIDDEN);
-#endif
-    ui_enable_edge_swipe_back(page, back_btn);
-#if defined(ARDUINO_T_LORA_PAGER)
-    ui_app_page_enable_keyboard_navigation(page, back_btn);
-#endif
 }
 
 const char *ui_app_title(void)

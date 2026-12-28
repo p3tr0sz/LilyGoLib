@@ -5,7 +5,7 @@
 #pragma once
 
 #include "open_scanner_screen.h"
-#include "ui_kit/tests/lvgl/plain_page.h"
+#include "ui_kit/tests/lvgl/back_button.h"
 
 namespace ble_scan {
 
@@ -36,7 +36,7 @@ public:
     /* As the back swipe does, until the page has slid away. */
     void go_back()
     {
-        click(s_back_button);
+        click(last_back_button());
         run(300);
     }
 
