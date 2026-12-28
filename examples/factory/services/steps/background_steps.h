@@ -26,7 +26,7 @@ public:
     static constexpr uint32_t SAVE_EVERY_MS = 30 * 1000;        /* the flash and the card wear, and are slow */
     static constexpr uint32_t TRY_AGAIN_MS = 60 * 1000;
     static constexpr uint32_t READ_AGAIN_MS = 2 * 1000;         /* the bus may be disturbed for a moment */
-    static constexpr int READS_AFTER_SLEEP = 5;
+    static constexpr int QUICK_READS = 5;                       /* then every TRY_AGAIN_MS: until it is read, the sensor is silent */
 
     explicit BackgroundSteps(const StepParts &parts) : parts_(parts) {}
     BackgroundSteps(const BackgroundSteps &) = delete;
@@ -62,8 +62,8 @@ private:
     std::optional<bool> saved_switch_;      /* nothing: not known, as the last writing failed */
     bool is_on_ = false;
     bool is_counting_ = false;
-    int reads_left_ = 0;                    /* more than 0: the queue of the last sleep waits */
+    bool queue_waits_ = false;              /* that of the last sleep */
+    int failed_reads_ = 0;                  /* in a row, also over several sleeps; not counted beyond QUICK_READS */
     bool is_reading_queue_ = false;
     bool is_refusal_in_log_ = false;
-    bool is_failed_read_in_log_ = false;
 };

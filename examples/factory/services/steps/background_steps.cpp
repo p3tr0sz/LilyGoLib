@@ -31,7 +31,7 @@ bool BackgroundSteps::switch_off()
 {
     is_on_ = false;
     if (is_counting_) {
-        if (reads_left_ > 0) read_queue();
+        if (queue_waits_) read_queue();
         is_counting_ = false;
         parts_.part.switch_off();
         chip_total_.forget();
@@ -78,38 +78,37 @@ void BackgroundSteps::steps_reported(const StepReport &report)
 
 void BackgroundSteps::watch_was_asleep()
 {
-    reads_left_ = READS_AFTER_SLEEP;
+    queue_waits_ = true;
     since_failed_read_.reset();
 }
 
 void BackgroundSteps::read_queue_if_due()
 {
-    if (reads_left_ == 0) return;
-    if (since_failed_read_ && since_failed_read_->elapsed(parts_.clock()) < READ_AGAIN_MS) return;
+    if (!queue_waits_) return;
+    const uint32_t pause_ms = failed_reads_ < QUICK_READS ? READ_AGAIN_MS : TRY_AGAIN_MS;
+    if (since_failed_read_ && since_failed_read_->elapsed(parts_.clock()) < pause_ms) return;
     read_queue();
 }
 
 /* A night can leave hundreds of reports: the clock, which is on the same bus, is read once for all of them. */
 void BackgroundSteps::read_queue()
 {
-    reads_left_--;
     if (!parts_.part.is_ready()) {
-        reads_left_ = 0;                    /* nothing waits in a sensor that is not prepared */
+        queue_waits_ = false;               /* nothing waits in a sensor that is not prepared */
         return;
     }
     if (is_counting_) days_.clock_shows(parts_.time_of_day());
     is_reading_queue_ = true;
     const bool is_read = parts_.part.read_queue();
     is_reading_queue_ = false;
+    queue_waits_ = !is_read;
     if (is_read) {
-        reads_left_ = 0;
-        is_failed_read_in_log_ = false;
+        failed_reads_ = 0;
         return;
     }
     since_failed_read_.emplace().start(parts_.clock());
-    if (reads_left_ > 0 || is_failed_read_in_log_) return;
-    lifecycle_log("steps: the sensor's queue cannot be read");
-    is_failed_read_in_log_ = true;
+    if (failed_reads_ == QUICK_READS) return;
+    if (++failed_reads_ == QUICK_READS) lifecycle_log("steps: the sensor's queue cannot be read");
 }
 
 void BackgroundSteps::poll()
@@ -137,9 +136,9 @@ void BackgroundSteps::save_from_time_to_time()
 
 bool BackgroundSteps::save_now()
 {
-    if (reads_left_ > 0) read_queue();
+    if (queue_waits_) read_queue();
     if (days_.has_undated()) days_.clock_shows(parts_.time_of_day());
-    return write() && !days_.has_undated();
+    return write() && !queue_waits_ && !days_.has_undated();
 }
 
 bool BackgroundSteps::write()

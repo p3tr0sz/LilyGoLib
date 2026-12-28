@@ -69,19 +69,20 @@ TEST(steps_queue_that_was_not_read_is_read_again_after_a_pause)
     EXPECT_STREQ(test_platform_log(), "");
 }
 
-TEST(steps_queue_that_cannot_be_read_is_given_up_until_the_next_sleep)
+TEST(steps_queue_that_cannot_be_read_is_tried_five_times_and_then_once_a_minute)
 {
     LoggedWatch watch;
     watch.start();
     watch.part.failing_reads = 100;
     watch.wake();
     for (int second = 0; second < 60; second++) watch.wait(1);
-    EXPECT_EQ(watch.part.times_read, BackgroundSteps::READS_AFTER_SLEEP);
+    EXPECT_EQ(watch.part.times_read, BackgroundSteps::QUICK_READS);
     EXPECT_STREQ(test_platform_log(), NOT_READ);
 
     watch.wake();                                           /* at once, not after the pause of the last failure */
-    EXPECT_EQ(watch.part.times_read, BackgroundSteps::READS_AFTER_SLEEP + 1);
+    EXPECT_EQ(watch.part.times_read, BackgroundSteps::QUICK_READS + 1);
     for (int second = 0; second < 60; second++) watch.wait(1);
+    EXPECT_EQ(watch.part.times_read, BackgroundSteps::QUICK_READS + 2);
     EXPECT_STREQ(test_platform_log(), NOT_READ);            /* still once */
 
     watch.part.failing_reads = 0;
@@ -91,5 +92,41 @@ TEST(steps_queue_that_cannot_be_read_is_given_up_until_the_next_sleep)
     watch.wake();
     for (int second = 0; second < 60; second++) watch.wait(1);
     EXPECT_STREQ(test_platform_log(), NOT_READ);            /* it had worked in between */
+}
+
+TEST(steps_queue_that_could_not_be_read_for_long_is_counted_when_the_bus_works_again_without_another_sleep)
+{
+    LoggedWatch watch;
+    watch.start();
+    watch.part.failing_reads = BackgroundSteps::QUICK_READS;
+    watch.part.walk_asleep(3000, 60);
+    watch.wake();
+    for (int second = 0; second < 90; second++) watch.wait(1);
+    EXPECT_EQ(watch.steps.today().value_or(0), 3000u);
+}
+
+TEST(steps_end_of_the_watch_reads_a_queue_that_failed_five_times_and_says_when_it_still_cannot)
+{
+    LoggedWatch watch;
+    watch.start();
+    watch.part.failing_reads = BackgroundSteps::QUICK_READS + 1;
+    watch.part.walk_asleep(3000, 60);
+    watch.wake();
+    for (int second = 0; second < 20; second++) watch.wait(1);
+    EXPECT_FALSE(watch.steps.save_now());
+    EXPECT_TRUE(watch.steps.save_now());
+    EXPECT_EQ(watch.store.saved.today.value_or(DayOfSteps{}).steps, 3000u);
+}
+
+TEST(steps_queue_that_cannot_be_read_is_in_the_log_also_when_every_wake_is_short)
+{
+    LoggedWatch watch;
+    watch.start();
+    watch.part.failing_reads = 1000;
+    for (int wakes = 0; wakes < 50; wakes++) {
+        watch.wake();
+        for (int second = 0; second < 5; second++) watch.wait(1);
+    }
+    EXPECT_STREQ(test_platform_log(), NOT_READ);
 }
 #endif

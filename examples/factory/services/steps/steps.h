@@ -34,7 +34,7 @@ public:
     virtual void watch_was_asleep() = 0;
 
     /* For whoever ends the watch: poll() may be up to 9 steps or half a minute behind. Reads what waits after a sleep, which
-     * can take long. false: not written, or there are steps that belong to no day, as the clock has had no date since they
+     * can take long. false: not written, the sensor cannot be read, or there are steps that belong to no day, as the clock has had no date since they
      * were walked. Those are never in the file and end with the watch. */
     virtual bool save_now() = 0;
 
