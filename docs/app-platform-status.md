@@ -656,6 +656,9 @@ With a real card: none yet.
 - Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
 - Found by `unit/wiring`: `wiring/low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
 - Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
+- Found by the reviews of milestone 5, older: `ui_kit/card.cpp:17` and the label in `ui_kit/pills.cpp:29` use a widget without asking whether it was made. If exactly that one is refused, the program crashes. It takes another
+  task that uses up the memory after the shell has asked for its room. Every app with a card; for a small unit of its own. The colour of a pressed round button or pill stays that of the old accent when the theme changes
+  while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
 - Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
   which the unmount on the Ultra does not take. The card is never read faster than 20 MHz, so the tries at 40, 25 and 20 MHz are the same.
 - Older than `unit/real-cards`, only read: an endless roller that a key turns on a scrolling page takes the value that was not confirmed (`shell/tests/lvgl/closing_busy_widgets_test.cpp:65`). If LVGL refuses the timer of
