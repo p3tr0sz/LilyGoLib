@@ -105,6 +105,21 @@ TEST(timer_that_ends_goes_back_to_the_top_of_the_lengths)
     EXPECT_TRUE(open.app.felt == Vibrations{ Feedback::Start });
 }
 
+/* The recent lengths and "Custom" are only in reach on a page that is scrolled. */
+TEST(timer_started_from_the_end_of_the_page_shows_all_of_the_ring)
+{
+    OpenWithRecent<5400, 302, 3910> open;
+    lv_obj_scroll_to_y(open.app.page(), LV_COORD_MAX, LV_ANIM_OFF);
+    EXPECT_TRUE(lv_obj_get_scroll_y(open.app.page()) > 0);
+    open.app.tap(open.app.button("5 min\n2 s"));
+    EXPECT_TRUE(open.app.shows_ring());
+    EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), 0);
+    lv_area_t page, ring;
+    lv_obj_get_coords(open.app.page(), &page);
+    lv_obj_get_coords(open.app.ring(), &ring);
+    EXPECT_TRUE(ring.y1 >= page.y1);
+}
+
 TEST(timer_that_waits_behind_another_ring_stays_at_zero_until_it_rings)
 {
     OpenTimer open;

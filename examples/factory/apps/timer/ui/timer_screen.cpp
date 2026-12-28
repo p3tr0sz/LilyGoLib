@@ -110,13 +110,14 @@ void TimerScreen::show()
     else lv_timer_pause(refresh_.get());
 }
 
-/* Only when it does change: LVGL lays the page out and draws it again. */
+/* Only when it does change: LVGL lays the page out and draws it again. Each view begins at its top, also when the other one
+ * was scrolled. */
 void TimerScreen::change_view()
 {
     const bool is_idle = session_.is_idle();
     lv_obj_set_flag(lengths_, LV_OBJ_FLAG_HIDDEN, !is_idle);
     lv_obj_set_flag(started_, LV_OBJ_FLAG_HIDDEN, is_idle);
-    if (is_idle) lv_obj_scroll_to_y(lv_obj_get_parent(lengths_), 0, LV_ANIM_OFF);
+    lv_obj_scroll_to_y(lv_obj_get_parent(lengths_), 0, LV_ANIM_OFF);
 }
 
 void TimerScreen::screen_off()
