@@ -36,7 +36,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 3. **`unit/hold-standstill` is merged,** see 6. All checks after it passed on 9697584 (`main/checks/hold-standstill/`): LVGL 642 on both versions, the same three pictures differ, firmware for the three boards. For the watch:
    `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **`unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`: the first half is merged: fonts, colours, styles, cards, rows and the signal row are in
    `ui_kit/`, the root hands in what only the board knows (`ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks after it passed on c422597 (`main/checks/real-cards-1/`): LVGL 698 on both versions, the same three pictures differ, firmware for the three boards.
-   In work: the second half, in two parts: back swipe and back key, then page and title bar.
+   The second part is merged too: back swipe, its arrow and the pager's back key (b490929). Its review found nothing serious; old and new were compared with random fingers and keys on three boards, also with a second finger and with pages that come up in mid-swipe
+   (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks run again after `unit/wiring` is merged. In work: the last part, page and title bar.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -52,7 +53,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    fill, a long press from the desktop's Screen app, and the encoder of the pager.
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
-   the contract go (`ButtonHandler`, `AppButton`, `AppContext::installed`). The user asked on 2026-12-28 for the clean-up before M5. Correction 5 is in work: `unit/wiring`, brief in `briefs/wiring.md`; `ui_kit_wiring.*` moves last, because `unit/real-cards` changes it.
+   the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. Correction 5 is in work: `unit/wiring`, brief in `briefs/wiring.md`; `ui_kit_wiring.*` moves last, because `unit/real-cards` changes it.
 8. **M5** starts only when the user says so.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc.
@@ -643,6 +644,13 @@ With a real card: none yet.
 - Found by `unit/real-cards`, older: a dropdown that gets the focus stops its page from scrolling although nobody touched it, for example after the row before it was deleted. LVGL takes memory without
   asking when the focus moves. On a 410 px wide display the BLE list cuts an address to "c8:2b:9...". Thermal and Mic may hit an assert when they are closed without their back handler: not confirmed.
 - Older than `unit/real-cards`: a text in a row is cut after 24 bytes, so it can end in half an accented letter (`ui_kit/value_row.cpp`).
+- Older than `unit/real-cards`: choosing a row of the picker page after its dropdown was deleted below it restarts the watch (`ui_kit/picker_page.cpp:31`). Seen with a test script; no app is known to do it. Fix: ask
+  `ui_exists(dropdown)` first and only slide the page out.
+- Pager, found by `unit/real-cards`: Backspace under the low battery page goes back in the app below it. In plain text fields of LVGL the Escape that Backspace becomes is taken as an invisible character.
+- S3, older: a slow back swipe on a page that does not scroll ends at LVGL's long press (400 ms), not after the 1,000 ms meant for it.
+- Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
+- Found by `unit/wiring`: `low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
+- Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
   `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
@@ -677,7 +685,7 @@ With a real card: none yet.
   ("Stop Deauth Flood first.") for the few seconds it takes, although it also pauses scans. No app does that today.
 - `build_host_program.py` ends at once on SIGTERM and leaves its compilers running for a moment. On Ctrl-C it waits for them.
 
-- With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_navigation.cpp`) and is
+- With no PSRAM left at all, a touch already restarts the watch: LVGL starts a timer for it (`ui_kit/back_swipe.cpp`) and is
   refused. The reserve only helps once an app is closing, for whatever reason. Seen by the reviewer in a test. Older than
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
 - `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
