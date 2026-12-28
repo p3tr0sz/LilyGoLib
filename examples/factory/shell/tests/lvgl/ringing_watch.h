@@ -19,7 +19,7 @@ struct Told {
     std::function<void()> on_wake = [] {};
     int alerts = 0;
     bool can_notify = true;
-    std::vector<std::string> toasts, notices;
+    std::vector<std::string> notices;
     std::map<std::string, std::string> list;            /* what stands in the list of notifications, by id */
 };
 
@@ -38,18 +38,6 @@ public:
     void mute() override {}
     void unmute() override {}
 };
-
-/* As ui_create_card_action(): no key reaches the button. */
-inline lv_obj_t *create_pill(lv_obj_t *box, const char *, const char *text, lv_event_cb_t)
-{
-    lv_obj_t *row = lv_obj_create(box);
-    lv_obj_set_size(row, LV_PCT(100), 60);
-    lv_obj_t *button = lv_button_create(row);
-    lv_group_remove_obj(button);
-    lv_obj_set_size(button, LV_PCT(100), LV_PCT(100));
-    lv_label_set_text(lv_label_create(button), text);
-    return row;
-}
 
 inline bool notify(const char *id, const char *title, const char *text)
 {
@@ -90,7 +78,11 @@ inline lv_point_t middle_of(lv_obj_t *obj)
 }
 
 struct RingingWatch : WatchWithAClock {
-    RingingWatch() { s_told = Told{}; }
+    RingingWatch()
+    {
+        s_told = Told{};
+        stage.screen.run(2000);         /* a toast of the test before is gone */
+    }
 
     /* The shell's timer: the clock of the service and that of LVGL go on together. */
     void run(uint32_t milliseconds)
@@ -102,6 +94,7 @@ struct RingingWatch : WatchWithAClock {
         }
     }
 
+    /* The page, and a toast. */
     std::string shown() { return texts_in(lv_layer_top()); }
 
     void put_finger_on(lv_point_t place)
@@ -128,6 +121,6 @@ struct RingingWatch : WatchWithAClock {
 
     LvglStage stage;
     CountingHaptics haptics;
-    RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; s_told.on_wake(); }, [](const char *text) { s_told.toasts.push_back(text); },
-                     notify, [](const char *id) { s_told.list.erase(id); }, create_pill, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, 24 } };
+    RingPage page{ { ringing(), haptics, [] { s_told.wake_ups++; s_told.on_wake(); }, notify, [](const char *id) { s_told.list.erase(id); },
+                     LV_FONT_DEFAULT, 24 } };
 };

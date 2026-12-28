@@ -63,8 +63,7 @@ TEST(ring_page_snoozes_an_alarm_and_opens_again)
     watch.alarms().write(0, once(7, 1));
     watch.run(61 * 1000);
     watch.tap("Snooze 9 min");
-    EXPECT_EQ(watch.shown(), "");
-    EXPECT_EQ(s_told.toasts, (std::vector<std::string>{ "Snoozed for 9 min" }));
+    EXPECT_EQ(watch.shown(), "Snoozed for 9 min|");
     EXPECT_TRUE(watch.alarms().snoozed().has_value());
     watch.run(9 * A_MINUTE - 1000);
     EXPECT_EQ(watch.shown(), "");
@@ -80,7 +79,6 @@ TEST(ring_page_promises_no_snooze_when_nothing_rings_any_more)
     watch.ringing().stop();                     /* since the page looked last */
     watch.tap("Snooze 9 min");
     EXPECT_EQ(watch.shown(), "");
-    EXPECT_TRUE(s_told.toasts.empty());
     EXPECT_FALSE(watch.alarms().snoozed().has_value());
 }
 
