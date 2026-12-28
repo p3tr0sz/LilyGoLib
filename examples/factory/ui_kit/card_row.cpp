@@ -18,9 +18,12 @@ static constexpr int32_t ICON_COLUMN = 30;      /* on the watch: titles start at
 
 static bool is_kind(lv_obj_t *control, const lv_obj_class_t &kind) { return control && lv_obj_check_type(control, &kind); }
 
-static bool needs_a_line(lv_obj_t *control)
+enum class ControlPlace { BesideTitle, OnItsOwnLine };
+
+static ControlPlace place_for(lv_obj_t *control)
 {
-    return is_kind(control, lv_slider_class) || (ui_is_small_screen() && is_kind(control, lv_dropdown_class));
+    const bool needs_the_width = is_kind(control, lv_slider_class) || (ui_is_small_screen() && is_kind(control, lv_dropdown_class));
+    return needs_the_width ? ControlPlace::OnItsOwnLine : ControlPlace::BesideTitle;
 }
 
 static bool takes_the_focus(lv_obj_t *control)
@@ -60,8 +63,9 @@ static void set_padding(lv_obj_t *row)
     lv_obj_set_style_transform_width(row, ui_card_sizes().side_padding - 4, LV_STATE_PRESSED);
 }
 
-static lv_obj_t *make_row(lv_obj_t *card, bool has_two_lines)
+static lv_obj_t *make_row(lv_obj_t *card, ControlPlace place)
 {
+    const bool wraps = place == ControlPlace::OnItsOwnLine;
     lv_obj_t *const row = ui_board_input().has_touch ? lv_obj_create(card) : make_row_for_keys(card);
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
@@ -70,10 +74,10 @@ static lv_obj_t *make_row(lv_obj_t *card, bool has_two_lines)
     lv_obj_set_style_radius(row, 0, 0);
     lv_obj_set_style_shadow_width(row, 0, 0);
     set_padding(row);
-    lv_obj_set_flex_flow(row, has_two_lines ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_flow(row, wraps ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, ui_card_sizes().column_gap, 0);
-    lv_obj_set_style_pad_row(row, has_two_lines ? ui_card_sizes().line_gap : 0, 0);
+    lv_obj_set_style_pad_row(row, wraps ? ui_card_sizes().line_gap : 0, 0);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     return row;
@@ -97,10 +101,10 @@ static void add_icon(lv_obj_t *row, const char *icon)
 }
 
 /* Fixed on a small screen, so that the controls are in line. On the watch one line, up to about half of the row. */
-static void set_title_width(lv_obj_t *title, bool has_control_below)
+static void set_title_width(lv_obj_t *title, ControlPlace place)
 {
     if (ui_is_small_screen()) {
-        lv_obj_set_width(title, !ui_is_text_small() ? 100 : has_control_below ? 58 : 70);
+        lv_obj_set_width(title, !ui_is_text_small() ? 100 : place == ControlPlace::OnItsOwnLine ? 58 : 70);
         return;
     }
     lv_obj_set_width(title, LV_SIZE_CONTENT);
@@ -108,14 +112,14 @@ static void set_title_width(lv_obj_t *title, bool has_control_below)
     lv_obj_set_height(title, lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
 }
 
-static lv_obj_t *add_title(lv_obj_t *row, const char *text, bool has_control_below)
+static lv_obj_t *add_title(lv_obj_t *row, const char *text, ControlPlace place)
 {
     lv_obj_t *const title = lv_label_create(row);
     lv_label_set_text(title, text);
     lv_obj_set_style_text_color(title, UI_COLOR_TEXT_PRIMARY, 0);
     ui_use_chosen_text_size(title);
     lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
-    set_title_width(title, has_control_below);
+    set_title_width(title, place);
     return title;
 }
 
@@ -170,7 +174,7 @@ static void put_control(lv_obj_t *row, lv_obj_t *title, lv_obj_t *control)
     if (!shows_value_only && lv_obj_get_style_flex_grow(control, LV_PART_MAIN) == 0) add_spacer(row);
     move_control(control, row);
     guard(control);
-    if (needs_a_line(control)) put_on_its_own_line(control);
+    if (place_for(control) == ControlPlace::OnItsOwnLine) put_on_its_own_line(control);
     if (takes_the_focus(control)) give_it_the_focus(control, row);
     if (shows_value_only) ui_make_value_row(row, title, control);
 }
@@ -186,12 +190,12 @@ static void grow_to_row_height(lv_obj_t *row, lv_obj_t *control)
 
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *title, lv_obj_t *widget)
 {
-    const bool has_control_below = needs_a_line(widget);
-    lv_obj_t *const row = make_row(card, has_control_below);
+    const ControlPlace place = place_for(widget);
+    lv_obj_t *const row = make_row(card, place);
     if (icon) add_icon(row, icon);
-    lv_obj_t *const title_label = title ? add_title(row, title, has_control_below) : nullptr;
+    lv_obj_t *const title_label = title ? add_title(row, title, place) : nullptr;
     if (widget) put_control(row, title_label, widget);
-    if (!ui_is_small_screen() && !has_control_below) grow_to_row_height(row, widget);
+    if (!ui_is_small_screen() && place == ControlPlace::BesideTitle) grow_to_row_height(row, widget);
     ui_add_card_divider(card);
     return row;
 }
