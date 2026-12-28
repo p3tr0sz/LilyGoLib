@@ -19,8 +19,9 @@ public:
     CardState keep_mounted() override;
 
     uint32_t usual_speed_hz() const override { return slot_.usual_speed_hz(); }
+    void begin_mount() override { mounts_under_way_++; }
     void mount_at(uint32_t hz) override;
-    void gave_up_mounting() override;
+    void end_mount(bool has_failed) override;
     SpeedTestFile &speed_test_file() override { return slot_.speed_test_file(); }
 
 private:
@@ -30,4 +31,5 @@ private:
 
     CardSlot &slot_;
     WhyNot why_not_mounted_ = WhyNot::NotTried;     /* of the card that is in now */
+    int mounts_under_way_ = 0;
 };

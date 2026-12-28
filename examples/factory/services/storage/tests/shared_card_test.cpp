@@ -154,9 +154,11 @@ TEST(storage_tries_a_card_that_failed_only_when_a_person_asks_or_it_was_taken_ou
     watch.card.unmount();                           /* there was nothing to unmount */
     EXPECT_TRUE(watch.card.look().has_failed);
 
-    CardMount again(watch.card);
-    again.step();
-    EXPECT_FALSE(watch.card.look().has_failed);     /* not yet */
+    {
+        CardMount again(watch.card);
+        again.step();
+        EXPECT_TRUE(watch.card.look().has_failed);  /* until it is mounted */
+    }
 
     watch.slot.is_in = false;
     EXPECT_FALSE(watch.card.look().has_failed);

@@ -29,7 +29,7 @@ enum class CardKind : uint8_t { Unknown, Mmc, Sdsc, Sdhc };
 struct CardState {
     SlotState slot = SlotState::Empty;
     bool is_mounted = false;
-    bool has_failed = false;                /* not mounted, and the last CardMount got through all speeds without success */
+    bool has_failed = false;                /* not mounted, and the last CardMount that came to its end had no success */
     CardKind kind = CardKind::Unknown;      /* this and the size only when mounted */
     uint64_t bytes = 0;                     /* 0: it did not say */
 };
@@ -84,10 +84,11 @@ public:
      * person unmounted it or it failed. */
     virtual CardState keep_mounted() = 0;
 
-    /* Only for CardMount and SpeedTest. */
+    /* Only for CardMount and SpeedTest. keep_mounted() mounts nothing between begin_mount() and end_mount(). */
     virtual uint32_t usual_speed_hz() const = 0;    /* of this board; 0: it has no slot */
+    virtual void begin_mount() = 0;
     virtual void mount_at(uint32_t hz) = 0;         /* nothing if it is mounted already, at whatever speed */
-    virtual void gave_up_mounting() = 0;
+    virtual void end_mount(bool has_failed) = 0;
     virtual SpeedTestFile &speed_test_file() = 0;
 
 protected:
@@ -101,7 +102,11 @@ enum class MountEffort : uint8_t {
     OnceIfUnseen,       /* a board that cannot see its slot tries only the lowest speed, as there may be no card */
 };
 
-/* Tries one speed after the other, the usual one of the board first. Destroyed before its end it tries no further.
+/* Tries one speed after the other, the usual one of the board first. Destroyed before its end it tries no further, and
+ * whether the web server may mount the card is as it was before.
+ *
+ * While it is Trying the web server mounts nothing. So that none can be forgotten in that state, it is a member or a
+ * local variable: `new CardMount` does not compile.
  *
  * How long one step holds the thread, READ FROM THE DRIVER AND NOT MEASURED: 0.1 to 0.3 s when the card answers, also when
  * it is not FAT; about 0.6 s when it does not, and 2 s at worst. The driver has the bus for that long, so on a board whose
@@ -111,6 +116,11 @@ public:
     static constexpr size_t MOST_SPEEDS = 7;
 
     explicit CardMount(CardStorage &card, MountEffort effort = MountEffort::EverySpeed);
+    ~CardMount();
+    CardMount(const CardMount &) = delete;
+    CardMount &operator=(const CardMount &) = delete;
+    static void *operator new(size_t) = delete;
+    static void *operator new[](size_t) = delete;
 
     MountState step();                              /* one speed. After the end it does nothing */
     MountState state() const { return state_; }

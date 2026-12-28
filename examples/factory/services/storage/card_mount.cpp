@@ -10,6 +10,12 @@ CardMount::CardMount(CardStorage &card, MountEffort effort) : card_(card)
     speeds_ = speeds.hz;
     count_ = speeds.count;
     state_ = state_with(now);
+    if (state_ == MountState::Trying) card_.begin_mount();
+}
+
+CardMount::~CardMount()
+{
+    if (state_ == MountState::Trying) card_.end_mount(false);
 }
 
 MountState CardMount::state_with(const CardState &card) const
@@ -29,10 +35,11 @@ MountState CardMount::step()
 {
     if (state_ != MountState::Trying) return state_;
     state_ = state_with(card_.look());
-    if (state_ != MountState::Trying) return state_;
-    card_.mount_at(speeds_[tried_++]);
-    state_ = state_with(card_.look());
-    if (state_ == MountState::Failed) card_.gave_up_mounting();
+    if (state_ == MountState::Trying) {
+        card_.mount_at(speeds_[tried_++]);
+        state_ = state_with(card_.look());
+    }
+    if (state_ != MountState::Trying) card_.end_mount(state_ == MountState::Failed);
     return state_;
 }
 

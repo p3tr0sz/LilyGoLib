@@ -8,12 +8,25 @@
 #include "fake_card_slot.h"
 #include "services/storage/shared_card.h"
 
+#include <optional>
+#include <type_traits>
+#include <utility>
+
 namespace {
 
 struct Watch {
     FakeSlot slot;
     SharedCard card{ slot };
 };
+
+template <typename T, typename = void>
+struct CanBeNewed : std::false_type {};
+template <typename T>
+struct CanBeNewed<T, std::void_t<decltype(new T(std::declval<CardStorage &>()))>> : std::true_type {};
+
+/* One that is forgotten would keep the web server from mounting for good. */
+static_assert(!CanBeNewed<CardMount>::value, "it is a member or a local variable");
+static_assert(!std::is_copy_constructible_v<CardMount> && !std::is_move_constructible_v<CardMount>, "each ends once");
 
 }   // namespace
 
@@ -103,6 +116,80 @@ TEST(card_mount_ends_when_somebody_else_mounted_the_card_between_two_steps)
     watch.slot.mounted_hz = 4000000;
     EXPECT_TRUE(mount.step() == MountState::Mounted);
     EXPECT_EQ(watch.slot.tries.size(), 1u);
+}
+
+TEST(card_mount_is_not_disturbed_by_the_web_server_between_two_steps)
+{
+    Watch watch;
+    watch.slot.works_up_to_hz = 0;
+    CardMount mount(watch.card);
+    watch.card.keep_mounted();
+    while (mount.step() == MountState::Trying) {
+        EXPECT_FALSE(watch.card.keep_mounted().is_mounted);
+        EXPECT_EQ(watch.slot.tries.size(), mount.speeds_tried());
+    }
+    watch.card.keep_mounted();
+    EXPECT_EQ(watch.slot.tries.size(), 6u);
+}
+
+TEST(card_mount_that_is_left_changes_nothing_about_what_the_web_server_may_do)
+{
+    const auto leave_after_two_steps = [](Watch &watch) {
+        watch.slot.works_up_to_hz = 0;
+        {
+            CardMount mount(watch.card);
+            mount.step();
+            mount.step();
+        }
+        watch.slot.works_up_to_hz = UINT32_MAX;
+        return watch.card.keep_mounted().is_mounted;
+    };
+    Watch new_card;
+    EXPECT_TRUE(leave_after_two_steps(new_card));
+
+    Watch by_person;
+    mount_card(by_person.card);
+    by_person.card.unmount();
+    EXPECT_FALSE(leave_after_two_steps(by_person));
+
+    Watch failed;
+    failed.slot.works_up_to_hz = 0;
+    mount_card(failed.card);
+    EXPECT_FALSE(leave_after_two_steps(failed));
+    EXPECT_TRUE(failed.card.look().has_failed);
+}
+
+TEST(card_mount_that_has_ended_holds_nobody_up_while_it_is_kept)
+{
+    Watch watch;
+    std::optional<CardMount> mount;
+    mount.emplace(watch.card);
+    EXPECT_TRUE(mount->step() == MountState::Mounted);
+    watch.slot.mounted_hz = 0;                      /* lost in a light sleep */
+    EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+
+    watch.slot.is_in = false;
+    mount.emplace(watch.card);                      /* over at once */
+    watch.slot.is_in = true;
+    watch.card.look();
+    watch.slot.mounted_hz = 0;
+    EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+    mount.reset();
+}
+
+TEST(card_mount_beside_another_one_ends_only_itself)
+{
+    Watch watch;
+    watch.slot.works_up_to_hz = 0;
+    CardMount page(watch.card);
+    page.step();
+    {
+        CardMount other(watch.card);
+        other.step();
+    }
+    const size_t tries = watch.slot.tries.size();
+    watch.card.keep_mounted();
+    EXPECT_EQ(watch.slot.tries.size(), tries);
 }
 
 TEST(card_mount_with_little_effort_tries_the_lowest_speed_once_where_the_slot_cannot_be_seen)

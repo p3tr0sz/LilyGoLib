@@ -48,19 +48,20 @@ void SharedCard::unmount()
 CardState SharedCard::keep_mounted()
 {
     const CardState state = look();
-    if (state.slot != SlotState::HasCard || state.is_mounted || why_not_mounted_ != WhyNot::NotTried) return state;
+    if (state.slot != SlotState::HasCard || state.is_mounted) return state;
+    if (mounts_under_way_ > 0 || why_not_mounted_ != WhyNot::NotTried) return state;
     mount_card(*this);
     return look();
 }
 
 void SharedCard::mount_at(uint32_t hz)
 {
-    if (slot_.is_mounted()) return;
-    why_not_mounted_ = WhyNot::NotTried;            /* somebody wants it again */
-    slot_.mount_at(hz);
+    if (!slot_.is_mounted()) slot_.mount_at(hz);
 }
 
-void SharedCard::gave_up_mounting()
+/* One that was left, or had success, says nothing about the card here: look() sees a mounted one. */
+void SharedCard::end_mount(bool has_failed)
 {
-    why_not_mounted_ = WhyNot::Failed;
+    mounts_under_way_--;
+    if (has_failed) why_not_mounted_ = WhyNot::Failed;
 }
