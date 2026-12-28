@@ -252,10 +252,10 @@ full runs. See the `web-testing-gotchas` memory.
   gives its own. A wrong font or a missing page shows in the pictures of the simulators (`tools/app_screenshots.mjs`; run the S3 and
   the pager too, as each board has fonts of its own). That the keys go on and off with a field shows only on the pager itself.
 - **Going back with a finger or a key** (`ui_kit/back_swipe.*`, `follow_finger.*`, `swipe_bubble.*`, `back_key.*`, `way_back.cpp`):
-  `back_swipe_test.cpp`, `back_swipe_controls_test.cpp`, `follow_finger_test.cpp`, `swipe_bubble_test.cpp` and `back_key_test.cpp` in the
-  same folder, with a finger on the watch and the S3 and a key on the pager. That a page over everything keeps the swipe to itself is
-  in the tests of the ring page and the low battery page (`shell/tests/lvgl/`). **Not tested:** the last screen, and the real page with
-  its title bar, in whose place is `plain_page.cpp`.
+  `back_swipe_test.cpp`, `swipe_interrupted_test.cpp`, `back_swipe_controls_test.cpp`, `follow_finger_test.cpp`, `swipe_bubble_test.cpp`
+  and `back_key_test.cpp` in the same folder, with a finger on the watch and the S3 and a key on the pager. That a page over everything
+  keeps the swipe to itself is in the tests of the ring page and the low battery page (`shell/tests/lvgl/`). **Not tested:** the last
+  screen, and the real page with its title bar, in whose place is `plain_page.cpp`.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly and while the simulator stands still for 1.2 s, and holds them, also with the long press of the
   desktop. It starts the simulator itself, on a fresh card.

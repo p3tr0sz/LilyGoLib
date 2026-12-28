@@ -82,3 +82,22 @@ private:
     }
     static inline int s_felt = 0;
 };
+
+/* The page with a finger on it that came down at from_x and has gone so far since. */
+struct Swiping : SwipedPage {
+    explicit Swiping(int32_t dx, int32_t dy = 0, int32_t from_x = 100)
+    {
+        screen.press(screen.finger, from_x, height() / 2);
+        move(dx, dy);
+    }
+    void move(int32_t dx, int32_t dy = 0)
+    {
+        screen.slide(screen.finger, dx, dy, 100);
+        screen.run(40);         /* the finger is read, and then looked at */
+    }
+    void let_go(uint32_t ms = 300)
+    {
+        screen.finger.down = false;
+        screen.run(ms);
+    }
+};

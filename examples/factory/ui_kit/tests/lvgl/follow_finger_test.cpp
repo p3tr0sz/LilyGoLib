@@ -6,28 +6,7 @@
 #include "swiped_page.h"
 #include "tools/host_test.h"
 
-#include "ui_kit/page_slide.h"
-
 namespace {
-
-/* The page with a finger on it that has gone so far. */
-struct Swiping : SwipedPage {
-    explicit Swiping(int32_t dx, int32_t dy = 0)
-    {
-        screen.press(screen.finger, 100, height() / 2);
-        move(dx, dy);
-    }
-    void move(int32_t dx, int32_t dy = 0)
-    {
-        screen.slide(screen.finger, dx, dy, 100);
-        screen.run(40);         /* the finger is read, and then looked at */
-    }
-    void let_go(uint32_t ms = 300)
-    {
-        screen.finger.down = false;
-        screen.run(ms);
-    }
-};
 
 void slide_by_its_owner(lv_obj_t *page, int32_t from, int32_t to)
 {
