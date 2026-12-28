@@ -3,7 +3,7 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * What Timer and Alarm share on the screen (ui_watch_clock_parts.h).
+ * What is only for the pages of Alarm by now (ui_watch_clock_parts.h).
  */
 #include "ui_define.h"
 #include "ui_watch_clock_parts.h"

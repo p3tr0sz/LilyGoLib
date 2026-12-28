@@ -1,0 +1,127 @@
+#include "timer_screen.h"
+
+#include "apps/timer/domain/presets.h"
+#include "column.h"
+#include "create_screen.h"
+#include "length_buttons.h"
+#include "ui_kit/feedback.h"
+#include "ui_kit/made.h"
+#include "ui_kit/pills.h"
+#include "ui_kit/toast.h"
+
+namespace timer {
+
+static constexpr uint32_t REFRESH_MS = 200;
+static constexpr int32_t WHEEL_WIDTH = 110;
+
+AppInstance create_screen(const TimerSession &session)
+{
+    auto screen = std::make_unique<TimerScreen>(session);
+    AppInstance instance;
+    instance.theme = screen.get();
+    instance.power = screen.get();
+    instance.screen = std::move(screen);
+    return instance;
+}
+
+void TimerScreen::build(lv_obj_t *root)
+{
+    build_lengths(root);
+    started_ = add_column(root);
+    lv_obj_add_flag(started_, LV_OBJ_FLAG_HIDDEN);
+    running_.build(started_, [](lv_event_t *event) {
+        static_cast<TimerScreen *>(lv_event_get_user_data(event))->cancel();
+    }, [](lv_event_t *event) {
+        static_cast<TimerScreen *>(lv_event_get_user_data(event))->pause_or_resume();
+    }, this);
+    refresh_ = ui_start_timer([](lv_timer_t *timer) {
+        static_cast<TimerScreen *>(lv_timer_get_user_data(timer))->show();
+    }, REFRESH_MS, this);
+    show();
+}
+
+void TimerScreen::build_lengths(lv_obj_t *page)
+{
+    lengths_ = add_column(page);
+    lv_obj_t *const presets = add_length_grid(lengths_, 8, 16);
+    const int32_t button_size = length_button_size(presets);
+    for (const uint32_t seconds : PRESETS_S) add_length_button(presets, button_size, seconds, length_cb, this);
+    recent_.build(lengths_, button_size, session_.recent_lengths(), length_cb, this);
+    lv_obj_t *const below = add_column(lengths_);
+    lv_obj_set_style_pad_top(below, 16, 0);
+    ui_made(ui_create_action_pill(below, "Custom", custom_cb, this));
+}
+
+void TimerScreen::length_cb(lv_event_t *event)
+{
+    static_cast<TimerScreen *>(lv_event_get_user_data(event))->start(tapped_length_s(event));
+}
+
+void TimerScreen::custom_cb(lv_event_t *event)
+{
+    static_cast<TimerScreen *>(lv_event_get_user_data(event))->open_custom(lv_event_get_current_target_obj(event));
+}
+
+void TimerScreen::open_custom(lv_obj_t *from)
+{
+    const int32_t length = static_cast<int32_t>(session_.suggested_length_s());
+    custom_.open(from, "Custom timer", LV_SYMBOL_PLAY,
+                 { Wheel::of_numbers(0, 24, length / 3600, WHEEL_WIDTH), Wheel::of_numbers(0, 60, length / 60 % 60, WHEEL_WIDTH),
+                   Wheel::of_numbers(0, 60, length % 60, WHEEL_WIDTH) },
+                 BetweenWheels::Colon);
+}
+
+void TimerScreen::start_custom()
+{
+    const uint32_t seconds = static_cast<uint32_t>(custom_.value(0) * 3600 + custom_.value(1) * 60 + custom_.value(2));
+    if (seconds == 0) return ui_toast("Pick a time first");
+    start(seconds);
+    custom_.close();
+}
+
+void TimerScreen::start(uint32_t seconds)
+{
+    if (!session_.start(seconds)) return;
+    ui_feedback(Feedback::Start);
+    show();
+}
+
+void TimerScreen::pause_or_resume()
+{
+    session_.pause_or_resume();
+    ui_feedback(session_.is_running() ? Feedback::Start : Feedback::Stop);
+    show();
+}
+
+void TimerScreen::cancel()
+{
+    session_.cancel();
+    ui_feedback(Feedback::Stop);
+    show();
+}
+
+void TimerScreen::show()
+{
+    const bool is_idle = session_.is_idle();
+    if (is_idle) recent_.show(session_.recent_lengths());       /* what was started last may be a new one */
+    else running_.show(session_);
+    if (is_idle == lv_obj_has_flag(lengths_, LV_OBJ_FLAG_HIDDEN)) change_view();
+    if (session_.is_running()) lv_timer_resume(refresh_.get());
+    else lv_timer_pause(refresh_.get());
+}
+
+/* Only when it does change: LVGL lays the page out and draws it again. */
+void TimerScreen::change_view()
+{
+    const bool is_idle = session_.is_idle();
+    lv_obj_set_flag(lengths_, LV_OBJ_FLAG_HIDDEN, !is_idle);
+    lv_obj_set_flag(started_, LV_OBJ_FLAG_HIDDEN, is_idle);
+    if (is_idle) lv_obj_scroll_to_y(lv_obj_get_parent(lengths_), 0, LV_ANIM_OFF);
+}
+
+void TimerScreen::screen_off()
+{
+    lv_timer_pause(refresh_.get());
+}
+
+}   // namespace timer
