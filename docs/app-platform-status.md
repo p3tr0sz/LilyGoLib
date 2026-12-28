@@ -25,20 +25,14 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power | Open. The user has to start it |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
-## Next steps (written on 2026-12-27, 23:20)
+## Next steps (written on 2026-12-28)
 
-Two units are written but **not merged**. Their branches are only on this Mac, in `~/Development/app-platform-build/<unit>/LilyGoLib`; nothing in them is uncommitted.
-
-1. **`unit/low-battery`** (92ae821), the warning below 3.3 V. Reviewed twice, no serious fault, all points fixed, `feat/app-platform` (6b69458) is merged into it. Passed on
-   92ae821: three simulators, `low_battery`, `last_screen`, `hold_rows`, `dark_app`, LVGL 625 tests on both versions. **Missing:** `run_checks.sh` stopped because two
-   test headers have a type `Watch` (`services/power/tests/low_battery_watch.h:19` and one more): rename it, run `run_checks.sh` again; and the three firmware builds.
-   Then merge it first. Agreed exceptions: seven long files 2 to 35 lines longer, and one include in `low_battery_wiring.h`.
-2. **`unit/step-counter`** (709df80): "Count steps" in Settings > Steps, on by default, counts in the background, starts again at midnight. `run_checks.sh`, LVGL
-   (610 on both versions), its simulator test and `twatch_ultra` (4,578,777 / 115,200) passed. **Missing:** the end of the independent review; nothing serious so far, 38 faults
-   planted, 34 noticed. The reviewer's tests for the other four are in `review-tests/step-counter/`. To fix: `save_now()` first reads the queue
-   (`if (must_read_queue_) read_queue();`), otherwise the steps of a sleep are missing in the file. Then merge it second.
-3. **When both are merged,** call `step_counter().save_now()` before every end of the watch, after the last screen is drawn and before the delay: `ui_switch_off()`, restart and
-   deep sleep in `ui_power.cpp` and `ui_main.cpp`, `web_plat_reboot()` and `firmware_update().restart()`. Not in `hw_crash_restart()`.
+1. **`unit/low-battery` is merged** (897e0f5): the warning below 3.3 V, reviewed twice. Most of its 55 KB of flash is the picture of the battery.
+   **`unit/step-counter` is merged** (6223612): "Count steps" in Settings > Steps, on by default, counts in the background, starts again at midnight. Two reviews without a serious
+   fault. `step_counter().save_now()` is called before every end that a person chooses: power off, sleep, restart, the low battery, "reboot" and new firmware from the desktop; not in
+   `hw_crash_restart()`. `tools/steps_saved_at_the_end_test.mjs` tries eight ways.
+2. **All checks for both together**, with firmware for the three boards: `main/checks/low-battery+steps/`.
+3. **In work: `unit/hold-standstill`,** see 6.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -49,7 +43,7 @@ Two units are written but **not merged**. Their branches are only on this Mac, i
    - Steps: the switch is on; 50 steps with the display on, 100 in the dark; off shows "--"; past midnight asleep; a restart; Sensor shows values after a sleep with the counter off. Read
      "steps: counting, the sensor's queue has N bytes" and "steps: queue read in ..." in `/api/logs`.
    - Battery: two nights lying on the table with the same settings, counter on and off, `percent` and `mv` from `GET /api/monitor` before and after. It decides whether "on" stays the default.
-6. **A small unit: a standstill does not count as a hold.** If the UI stands still for more than 0.8 s while a finger swipes over "Restart" or "Power off", that time counts as
+6. **`unit/hold-standstill`: a standstill does not count as a hold.** If the UI stands still for more than 0.8 s while a finger swipes over "Restart" or "Power off", that time counts as
    holding and the watch restarts (`ui_kit/hold_to_confirm.cpp`). Shown in the simulator by stopping it for 1.2 s; older than all units above.
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
@@ -63,7 +57,7 @@ Two units are written but **not merged**. Their branches are only on this Mac, i
 1. Read this file, then in the plan "Must-have: structure and code rules" and "The app contract". Agents get
    [`app-platform/agent-rules.md`](app-platform/agent-rules.md) as their first reading.
 2. Make sure no other session coordinates. Then look at what is open: `git worktree list`, `git branch --list 'unit/*'`, and "Now" below.
-3. Outside this branch are only the two units under "Next steps": every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
+3. Outside this branch is only the unit under "Next steps": every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
    The old copies of `unit/*` on GitHub are deleted.
 4. **After milestone 4**: do "Next steps" above, read "Now", then ask the user the open questions. What is left on the watch is the list under "Now". Then waves 2 and 3 of section 7 of
    [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md): Timer, Alarm and SD Card, then Display Test, Help
@@ -139,8 +133,7 @@ phone", is in `review-tests/dark-apps-2/watch_steps.txt`.
 **All checks on 3549fc2** (`main/checks/final-20261227/`) passed. Of the pictures only `monitor-3.png` and `sensor-0.png` differ, as decided. `presence-8.png`
 was missing once; three repeats had it.
 
-**In work:** `unit/low-battery` and `unit/step-counter`, both asked for by the user on 2026-12-27, see "Next steps". Briefs: `~/Development/app-platform-build/briefs/low-battery.md`
-and `step-counter.md`.
+**In work:** see "Next steps".
 
 **The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
 the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
@@ -426,6 +419,7 @@ Next, in this order:
 | 3 | Shared UI parts, first half | Done, 2026-12-27 |
 | 3 | Shared UI parts, second half | Done, 2026-12-27 |
 | 3 | Stopwatch, Sensor, Vibration | Done, 2026-12-27. Not run on the watch yet |
+| 3 | Low-battery warning, steps in the background | Done, 2026-12-28. Not run on the watch yet |
 | 3 | The other apps | Open |
 
 ## Sizes
@@ -632,6 +626,9 @@ With a real card: none yet.
   [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
 - Older than `unit/web-faults`: no roll-back after the first update from the desktop that follows a flash over USB. `boot_app0.bin`, which USB
   writes, gives the slot the state "undefined", and `can_rollback` wants "valid". Same plan, its change 6.
+- `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
+  web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
+  `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
 - An app that the desktop opens while the display is dark is not told that it is dark, so it draws until the light comes. Every app; only read in the code.
 - BLE Scanner, older than `unit/ble-flaws`: a short name in a later advertisement replaces the full one until the answer comes
   (`domain/found_device.cpp`); keep whether the name is the full one. The desktop page can stay on "Scanning…" when the event of the
