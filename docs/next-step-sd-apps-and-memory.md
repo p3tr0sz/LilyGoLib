@@ -348,7 +348,8 @@ examples/factory/
 
 The folder is the id, and everything in it is in a namespace with that name, `-` written as `_`: `apps/ble-scan/`, `namespace ble_scan`. The id is
 written once, in the description. An app that stores something gets its id from one constant in its own header, and the
-description uses the same one: `apps/ble-scan/application/app_id.h`.
+description uses the same one: `apps/ble-scan/application/app_id.h`. One id cannot name its namespace: `alarm()` is a function of
+`<unistd.h>`, so `apps/alarm/` has `namespace alarms` (`NAMES_OF_THE_C_LIBRARY` in `tools/architecture_app_contract.py`).
 
 File names have the `_` too: `ble_scan_app.cpp`. Outside the namespace are only:
 
