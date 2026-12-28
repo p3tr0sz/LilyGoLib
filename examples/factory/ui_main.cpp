@@ -9,12 +9,11 @@
 #include <LilyGoLog.h>
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "wiring/app_host_wiring.h"
 #include "wiring/dark_display_wiring.h"
 #include "wiring/low_battery_wiring.h"
 #include "services/display/display.h"
 #include "services/steps/steps.h"
-#include "core/lifecycle/open_app_lease.h"
-#include "core/lifecycle/ram_watch.h"
 #include "core/lifecycle/lifecycle_log.h"
 #include "ui_last_screen.h"
 #include "ui_resource_notice.h"
@@ -25,7 +24,6 @@
 #include "shell/app_host.h"
 #include "shell/lit_while_shown.h"
 #include "ui_kit/key_holder.h"
-#include <thread>
 #include <math.h>
 
 LV_FONT_DECLARE(font_alibaba_24);
@@ -540,31 +538,6 @@ static void power_menu_timer_cb(lv_timer_t *t)
 #endif
 }
 
-/* Launcher (row 0) or app (row 1) becomes the current tile, wiped in from that side. */
-static void show_tile(uint32_t row, lv_dir_t from)
-{
-    bool changes = lv_tileview_get_tile_active(main_screen) != lv_obj_get_child(main_screen, row);
-    lv_tileview_set_tile_by_index(main_screen, 0, row, LV_ANIM_OFF);
-#if FACTORY_WATCH_UI
-    if (dark_display().is_dark()) return;       /* the light would come on halfway through the wipe */
-#endif
-    if (changes) ui_screen_wipe_start(from);
-}
-
-void menu_hidden()
-{
-    // lv_obj_t *app_tile = lv_obj_get_child(main_screen, 1);
-    // if (app_tile) {
-    //     /* App pages build their detail widgets asynchronously; show the page immediately. */
-    //     lv_tileview_set_tile(main_screen, app_tile, LV_ANIM_OFF);
-    // }
-    show_tile(1, LV_DIR_RIGHT);
-#if !FACTORY_WATCH_UI       /* there the display goes dark over an app too */
-    lv_timer_pause(disp_timer);
-#endif
-    if (status_bar_timer) lv_timer_pause(status_bar_timer);
-}
-
 bool isinMenu()
 {
     return !lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN);
@@ -592,145 +565,6 @@ void update_page_indicator(void)
             lv_obj_set_style_bg_color(dot, lv_color_hex(0x555558), 0);
         }
     }
-}
-
-/* An app that stopped: say so on a full-screen message over the face
- * (watch-ux-guidelines.md 7.2). `restarted` when the watch had to restart. */
-static void show_app_stopped(const char *name, bool restarted)
-{
-    char title[48];
-    if (name && name[0]) {
-        snprintf(title, sizeof(title), "%s stopped", name);
-    } else {
-        snprintf(title, sizeof(title), "Something went wrong");
-    }
-    ui_msg_pop_up(title, restarted ? "The watch restarted to recover." :
-                  "Back on the watch face.");
-}
-
-/* The task that runs LVGL, noted in setupGui(). */
-#ifdef ARDUINO
-static TaskHandle_t ui_task = NULL;
-#else
-static std::thread::id ui_task;
-#endif
-
-/* What the watch does around an app, in the order AppHost asks for it (shell/app_host.h). */
-class WatchStage final : public AppStage {
-public:
-    bool is_ui_thread() override
-    {
-#ifdef ARDUINO
-        return xTaskGetCurrentTaskHandle() == ui_task;
-#else
-        return std::this_thread::get_id() == ui_task;
-#endif
-    }
-
-    void log_refused(const char *call, const char *reason) override
-    {
-        char line[96];
-        snprintf(line, sizeof(line), "app host: %s refused, %s", call, reason);
-        lifecycle_log(line);
-    }
-
-    bool run_soon(void (*job)(void *), void *user_data) override
-    {
-        return lv_async_call(job, user_data) == LV_RESULT_OK;
-    }
-
-    lv_obj_t *area() override
-    {
-        return lv_obj_has_flag(main_screen, LV_OBJ_FLAG_HIDDEN) ? nullptr : lv_obj_get_child(main_screen, 1);
-    }
-
-    bool take_resources(const AppDescription &app) override
-    {
-        ram_watch_app_opened(app.name);     /* the Memory page shows it */
-        resource_error_t error;
-        if (open_app_lease_take(app.name, app.resources, &error)) return true;
-        say_refused(app, error.message);
-        return false;
-    }
-
-    void say_refused(const AppDescription &app, const char *reason) override
-    {
-        ram_watch_app_refused(reason);
-        ui_resource_notice_show(app.name, reason);
-    }
-
-    void before_build(const AppDescription &app) override
-    {
-        set_default_group(app_g);
-        hw_feedback();
-        /* Remembered across a crash restart, so the face can say which app it was. */
-        hw_crash_note_app(app.id);
-        /* Vivid/Expressive: the app wears its category accent while it's open. */
-        ui_app_accent_push(app_category_name(app.category));
-    }
-
-    void show_app() override { menu_hidden(); }
-
-    void give_back_resources() override
-    {
-        open_app_lease_return();
-        ram_watch_app_closed();     /* what the app and its resources gave back */
-        hw_crash_note_app(NULL);
-    }
-
-    void show_launcher() override
-    {
-        set_default_group(menu_g);
-#if FACTORY_WATCH_UI
-        watch_shell_on_app_exit();
-#endif
-        show_tile(0, LV_DIR_LEFT);  /* back is a rightward swipe: the launcher comes in from the left */
-        lv_timer_resume(disp_timer);
-        if (status_bar_timer) lv_timer_resume(status_bar_timer);
-        lv_disp_trig_activity(NULL);
-        hw_feedback();
-    }
-
-    void log_slow_closing(const AppDescription &app, uint32_t total_ms, uint32_t app_ms) override
-    {
-        char line[128];
-        snprintf(line, sizeof(line), "slow closing: '%s' took %u ms, %u of them its own", app.name,
-                 (unsigned)total_ms, (unsigned)app_ms);
-        lifecycle_log(line);
-    }
-
-    void clear_area() override
-    {
-        lv_obj_clean(lv_obj_get_child(main_screen, 1));
-        hw_crash_note_app(NULL);
-        ui_app_accent_pop();        /* an app that threw while opening still restores the accent */
-    }
-
-    void say_app_stopped(const AppDescription &app) override
-    {
-#if FACTORY_WATCH_UI
-        watch_shell_show_face(false);
-#endif
-        show_app_stopped(app.name, false);
-    }
-};
-
-static WatchStage watch_stage;
-static AppHost app_host(watch_stage, app_heap(), app_catalog());
-
-AppHost &ui_app_host()
-{
-    return app_host;
-}
-
-void menu_show()
-{
-    app_host.close_old_app();
-}
-
-bool ui_launch_app(const AppDescription &app)
-{
-    return app_host.open(app);
 }
 
 /* ── Grid icon button callbacks ── */
@@ -1756,11 +1590,7 @@ static bool crash_recovered = false;
 
 void setupGui()
 {
-#ifdef ARDUINO
-    ui_task = xTaskGetCurrentTaskHandle();
-#else
-    ui_task = std::this_thread::get_id();
-#endif
+    app_host_note_ui_thread();
 
     ui_kit_connect();
 
@@ -1904,6 +1734,11 @@ void setupGui()
 
     /* ── Sleep/wake timer — 200ms for responsive button wake ── */
     disp_timer = lv_timer_create(ui_poll_timer_callback, 200, NULL);
+    LauncherScreen launcher{ main_screen, menu_g, app_g, {} };
+#if !FACTORY_WATCH_UI       /* there the display goes dark over an app too */
+    launcher.resting = { disp_timer, status_bar_timer };
+#endif
+    app_host_start(launcher);
     power_menu_timer = lv_timer_create(power_menu_timer_cb, 200, NULL);
     low_battery_start();
 
@@ -1922,7 +1757,7 @@ void setupGui()
     }
 #endif
     if (crash_recovered) {
-        show_app_stopped(crashed_app, true);
+        ui_app_restarted_notice_show(crashed_app);
         return;
     }
 #if FACTORY_HAS_TOUCH_INPUT

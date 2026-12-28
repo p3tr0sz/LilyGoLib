@@ -303,7 +303,6 @@ describes the part.
 | Opening another app by id | No app can, and none needs it. Not planned |
 | The code of `ui_kit/` for pages | Only the header is there. The code is in `ui_tools.cpp` and `ui_navigation.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. To be moved before milestone 5 |
 | Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp`, `ui_navigation.cpp` and `ui_tools.cpp` |
-| A folder for what connects the parts at the start | `ring_wiring.cpp`, `dark_display_wiring.cpp`, `memory_wiring.cpp` and `WatchStage` in `ui_main.cpp` are in the root, without unit tests |
 
 **Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
 `ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a

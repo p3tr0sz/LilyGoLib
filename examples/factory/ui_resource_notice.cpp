@@ -1,6 +1,6 @@
 /**
  * @file  ui_resource_notice.cpp
- * @brief Why an app did not open, as the watch's standard message pop-up (ui_resource_notice.h).
+ * @brief Why an app did not open, or that it stopped, as the watch's standard message pop-up (ui_resource_notice.h).
  */
 #include "ui_resource_notice.h"
 
@@ -25,3 +25,19 @@ void ui_resource_notice_show(const char *app_name, const char *reason)
     if (!memory_has_room_for(HeapToAsk::kPsram, ROOM_FOR_POPUP)) return;
     ui_msg_pop_up(title, reason && reason[0] ? reason : "What it needs is busy. Try again.");
 }
+
+/* watch-ux-guidelines.md 7.2 */
+static void show_stopped(const char *app_name, const char *what_now)
+{
+    char title[48];
+    if (app_name && app_name[0]) {
+        snprintf(title, sizeof(title), "%s stopped", app_name);
+    } else {
+        snprintf(title, sizeof(title), "Something went wrong");
+    }
+    ui_msg_pop_up(title, what_now);
+}
+
+void ui_app_stopped_notice_show(const char *app_name) { show_stopped(app_name, "Back on the watch face."); }
+
+void ui_app_restarted_notice_show(const char *app_name) { show_stopped(app_name, "The watch restarted to recover."); }

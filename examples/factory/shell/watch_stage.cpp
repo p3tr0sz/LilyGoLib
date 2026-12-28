@@ -1,0 +1,105 @@
+#include "watch_stage.h"
+
+#include "core/lifecycle/lifecycle_log.h"
+#include "core/lifecycle/open_app_lease.h"
+#include "core/lifecycle/ram_watch.h"
+#include "ui_kit/feedback.h"
+#include "ui_kit/key_holder.h"
+
+#include <cstdio>
+
+static constexpr uint32_t LAUNCHER_ROW = 0, APP_ROW = 1;
+
+void WatchStage::log_refused(const char *call, const char *reason)
+{
+    char line[96];
+    snprintf(line, sizeof(line), "app host: %s refused, %s", call, reason);
+    lifecycle_log(line);
+}
+
+bool WatchStage::run_soon(void (*job)(void *), void *user_data)
+{
+    return lv_async_call(job, user_data) == LV_RESULT_OK;
+}
+
+lv_obj_t *WatchStage::app_tile() const
+{
+    return lv_obj_get_child(screen_.tiles, APP_ROW);
+}
+
+lv_obj_t *WatchStage::area()
+{
+    return screen_.tiles && !lv_obj_has_flag(screen_.tiles, LV_OBJ_FLAG_HIDDEN) ? app_tile() : nullptr;
+}
+
+bool WatchStage::take_resources(const AppDescription &app)
+{
+    ram_watch_app_opened(app.name);     /* the Memory page shows it */
+    resource_error_t error;
+    if (open_app_lease_take(app.name, app.resources, &error)) return true;
+    say_refused(app, error.message);
+    return false;
+}
+
+void WatchStage::say_refused(const AppDescription &app, const char *reason)
+{
+    ram_watch_app_refused(reason);
+    parts_.say_refused(app.name, reason);
+}
+
+void WatchStage::before_build(const AppDescription &app)
+{
+    ui_set_default_group(screen_.app_keys);
+    ui_feedback(Feedback::Tap);
+    parts_.note_open_app(app.id);
+    parts_.wear_accent_of(app.category);        /* what the app builds has it */
+}
+
+void WatchStage::show_tile(uint32_t row, lv_dir_t from)
+{
+    const bool changes = lv_tileview_get_tile_active(screen_.tiles) != lv_obj_get_child(screen_.tiles, static_cast<int32_t>(row));
+    lv_tileview_set_tile_by_index(screen_.tiles, 0, row, LV_ANIM_OFF);
+    if (changes && !parts_.is_dark()) parts_.wipe_in(from);     /* in the dark the light would come on halfway through */
+}
+
+void WatchStage::show_app()
+{
+    show_tile(APP_ROW, LV_DIR_RIGHT);
+    for (lv_timer_t *timer : screen_.resting) {
+        if (timer) lv_timer_pause(timer);
+    }
+}
+
+void WatchStage::give_back_resources()
+{
+    open_app_lease_return();
+    ram_watch_app_closed();             /* what the app and its resources gave back */
+    parts_.note_open_app(nullptr);
+}
+
+void WatchStage::show_launcher()
+{
+    ui_set_default_group(screen_.launcher_keys);
+    parts_.launcher_returns();
+    show_tile(LAUNCHER_ROW, LV_DIR_LEFT);       /* back is a swipe to the right: the launcher comes in from the left */
+    for (lv_timer_t *timer : screen_.resting) {
+        if (timer) lv_timer_resume(timer);
+    }
+    lv_display_trigger_activity(nullptr);
+    ui_feedback(Feedback::Tap);
+}
+
+void WatchStage::log_slow_closing(const AppDescription &app, uint32_t total_ms, uint32_t app_ms)
+{
+    char line[128];
+    snprintf(line, sizeof(line), "slow closing: '%s' took %u ms, %u of them its own", app.name,
+             static_cast<unsigned>(total_ms), static_cast<unsigned>(app_ms));
+    lifecycle_log(line);
+}
+
+void WatchStage::clear_area()
+{
+    lv_obj_clean(app_tile());
+    parts_.note_open_app(nullptr);
+    parts_.take_accent_off();
+}

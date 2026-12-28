@@ -231,7 +231,6 @@ void destroy_msgbox(lv_obj_t *msgbox);
 lv_indev_t *lv_get_encoder_indev();
 lv_indev_t *lv_get_keyboard_indev();
 void menu_show();
-void menu_hidden();
 void set_default_group(lv_group_t *group);
 void leave_clock_page(void);        /* boards without the watch shell: for what wants to be seen. Nothing when it is not shown */
 
