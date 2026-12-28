@@ -35,9 +35,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    for the three boards. Pictures: `monitor-3`, `sensor-0` and `settings-1` (the Steps row) differ, as expected. Firmware for the watch: `device/run/low-battery+steps-7725966.bin`.
 3. **`unit/hold-standstill` is merged,** see 6. All checks after it passed on 9697584 (`main/checks/hold-standstill/`): LVGL 642 on both versions, the same three pictures differ, firmware for the three boards. For the watch:
    `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **`unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`: the first half is merged: fonts, colours, styles, cards, rows and the signal row are in
-   `ui_kit/`, the root hands in what only the board knows (`ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks after it passed on c422597 (`main/checks/real-cards-1/`): LVGL 698 on both versions, the same three pictures differ, firmware for the three boards.
+   `ui_kit/`, the root hands in what only the board knows (`wiring/ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks after it passed on c422597 (`main/checks/real-cards-1/`): LVGL 698 on both versions, the same three pictures differ, firmware for the three boards.
    The second part is merged too: back swipe, its arrow and the pager's back key (b490929). Its review found nothing serious; old and new were compared with random fingers and keys on three boards, also with a second finger and with pages that come up in mid-swipe
-   (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks run again after `unit/wiring` is merged. In work: the last part, page and title bar.
+   (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks run after `unit/wiring` is merged (`main/checks/wiring+back-swipe/`). In work: the last part, page and title bar (b24e459, in review).
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -53,7 +53,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    fill, a long press from the desktop's Screen app, and the encoder of the pager.
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
-   the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. Correction 5 is in work: `unit/wiring`, brief in `briefs/wiring.md`; `ui_kit_wiring.*` moves last, because `unit/real-cards` changes it.
+   the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. **Correction 5 is merged** (`unit/wiring`, 4e0ffff, brief in `briefs/wiring.md`): `wiring/` connects the parts at the start, `shell/watch_stage.*` has the stage of the open app with tests, `RingPageParts` has 7 members instead of 11. One review, nothing serious.
 8. **M5** starts only when the user says so.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc.
@@ -649,7 +649,7 @@ With a real card: none yet.
 - Pager, found by `unit/real-cards`: Backspace under the low battery page goes back in the app below it. In plain text fields of LVGL the Escape that Backspace becomes is taken as an invisible character.
 - S3, older: a slow back swipe on a page that does not scroll ends at LVGL's long press (400 ms), not after the 1,000 ms meant for it.
 - Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
-- Found by `unit/wiring`: `low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
+- Found by `unit/wiring`: `wiring/low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
 - Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
 - Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
