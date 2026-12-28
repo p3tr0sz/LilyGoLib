@@ -151,9 +151,7 @@ static std::string sd_json(void)
     char b[64];
     snprintf(b, sizeof(b), ",\"total\":%llu,\"free\":%llu", (unsigned long long)sd.space.total, (unsigned long long)sd.space.free);
     j += b;
-    j += ",\"error\":";
-    j += has_card(sd) && sd.card.has_failed ? "\"mount_failed\"" : "null";
-    j += "}";
+    j += has_card(sd) && sd.card.has_failed ? ",\"error\":\"mount_failed\"}" : ",\"error\":null}";
     return j;
 }
 
@@ -728,12 +726,14 @@ static void publish_sd(void)
     web_events_publish("sd.changed", sd_json().c_str());
 }
 
-/* Says so when it finds a change: the monitor compares with what is kept here, and would see none any more. */
+/* Tells the desktop of a change, as the monitor compares with what is kept here and would see none any more. A card that
+ * was just put in is not told of: the monitor tries it first. */
 static void refresh_sd(void)
 {
     const CardState before = s_sd.card;
     read_sd_snapshot();
-    if (!(s_sd.card == before)) publish_sd();
+    const bool is_untried = before.slot == SlotState::Empty && !s_sd.card.is_mounted && !s_sd.card.has_failed;
+    if (!(s_sd.card == before) && !is_untried) publish_sd();
 }
 
 bool web_fs_sd_mounted(void)

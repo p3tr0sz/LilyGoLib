@@ -74,7 +74,8 @@ async function testInAndOut({ call, check, desk, put, until }) {
   await put({ present: true, unseen: true });
   const back = await until((sd) => sd.mounted);
   told = desk.toldSince();
-  check('a card that is put in is mounted, though the last one was unmounted', back.mounted && told.at(-1)?.mounted === true, { back, told });
+  check('a card that is put in is mounted, though the last one was unmounted', back.mounted, back);
+  check('...the desktop is told once, also when it was asking all the time', told.length === 1 && told[0].mounted, told);
   await put({ present: false, unseen: true });
   const pulled = await until((sd) => !sd.mounted);
   check('a mounted card that is taken out is not mounted any more', !pulled.present && !pulled.mounted && pulled.total === 0, pulled);
@@ -85,6 +86,8 @@ async function testBadCard({ call, check, desk, put, until }) {
   await put({ present: true, works_up_to_hz: 0, unseen: true });
   const bad = await until((sd) => sd.error);
   check('a card that does not mount is in, and says mount_failed', bad.present && !bad.mounted && bad.error === 'mount_failed' && bad.card === 'unknown', bad);
+  const told = desk.toldSince();
+  check('...the desktop is told that, and not before that it is in', told.at(-1)?.error === 'mount_failed' && told.every((sd) => sd.error || !sd.present), told);
   const mount = await call('POST', '/api/sd/mount');
   check('...a person who mounts it gets 503', mount.status === 503 && mount.json?.error === 'sd_missing', mount.json);
   await call('POST', '/api/sd/unmount');
