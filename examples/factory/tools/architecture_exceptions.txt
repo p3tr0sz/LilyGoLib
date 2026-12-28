@@ -59,11 +59,11 @@ file-too-long ui_sdcard.cpp 569
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1235
 file-too-long ui_thermal.cpp 788
-file-too-long ui_tools.cpp 1860
+file-too-long ui_tools.cpp 928
 file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
 file-too-long ui_watch_face.cpp 456
-file-too-long ui_watch_pages.cpp 1093
+file-too-long ui_watch_pages.cpp 746
 file-too-long ui_watch_shell.cpp 547
 file-too-long ui_wifi_analyzer.cpp 949
 file-too-long ui_wifi_tools.cpp 455
