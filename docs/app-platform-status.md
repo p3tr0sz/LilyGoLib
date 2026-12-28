@@ -651,6 +651,7 @@ With a real card: none yet.
 - Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
 - Found by `unit/wiring`: `low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
 - Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
+- Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
   `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
