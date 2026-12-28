@@ -24,6 +24,7 @@
 typedef std::vector<std::string> Asked;
 inline Asked s_asked;
 inline bool s_is_stage_on_ui_thread = true, s_is_stage_dark = false;
+inline lv_group_t *s_launcher_keys = nullptr;
 
 inline void ask(const std::string &what) { s_asked.push_back(what); }
 
@@ -83,7 +84,7 @@ inline const WatchStageParts NOTED_PARTS = {
     [](const char *id) { ask(std::string("note ") + (id ? id : "none")); },
     [](AppCategory category) { ask(std::string("accent of ") + app_category_name(category)); },
     [] { ask("accent off"); },
-    [] { ask("launcher returns"); },
+    [] { ask(lv_group_get_default() == s_launcher_keys ? "launcher returns" : "launcher returns without its keys"); },
     [](const char *app, const char *reason) { ask(std::string("refused ") + app + ": " + reason); },
     [](const char *app) { ask(std::string("stopped ") + app); },
 };
@@ -96,6 +97,7 @@ public:
         s_sample = SampleScript();
         s_is_stage_on_ui_thread = true;
         s_is_stage_dark = s_is_part_busy = false;
+        s_launcher_keys = launcher_keys;
         ui_set_feedback([](Feedback kind) { ask(kind == Feedback::Tap ? "tap felt" : "something else felt"); });
         lv_group_add_obj(launcher_keys, icon);
         ui_set_default_group(launcher_keys);

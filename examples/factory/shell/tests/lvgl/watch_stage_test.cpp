@@ -6,6 +6,9 @@
  */
 #include "staged_watch.h"
 
+#include "core/lifecycle/ram_watch.h"
+#include "core/memory/app_ram_observer.h"
+
 #include <new>
 
 namespace {
@@ -30,6 +33,14 @@ void expect_app(const StagedWatch &watch)
     EXPECT_TRUE(watch.do_timers_rest());
     EXPECT_EQ(lv_obj_get_child_count(watch.app_tile), 1u);
 }
+
+struct NotedMeasuring final : AppRamObserver {
+    NotedMeasuring() { ram_watch_set_observer(this); }
+    ~NotedMeasuring() { ram_watch_set_observer(nullptr); }
+    void app_opened(const char *, internal_ram_t) override {}
+    void app_refused() override {}
+    void app_closed() override { ask("memory measured"); }
+};
 
 }   // namespace
 
@@ -58,6 +69,19 @@ TEST(stage_brings_the_launcher_back_from_the_left_with_its_keys_and_timers)
     expect_launcher(watch);
     EXPECT_EQ(lv_display_get_inactive_time(nullptr), 0u);   /* or it went dark right after a long look at an app */
     EXPECT_TRUE(lv_group_get_focused(watch.launcher_keys) == watch.icon);
+}
+
+TEST(stage_measures_the_memory_of_a_closed_app_once_its_parts_are_back)
+{
+    StagedWatch watch;
+    watch.host.open(watch.app);
+    watch.start_anew();
+    const NotedMeasuring measuring;
+    watch.host.close_old_app();
+    Asked expected = CLOSED;
+    expected.insert(expected.begin() + 2, "memory measured");       /* right after "part back" */
+    EXPECT_EQ(s_asked, expected);
+    EXPECT_EQ(log_of_test().find("close 'Sample': "), 0u);
 }
 
 TEST(stage_in_the_dark_changes_the_tile_without_a_wipe)
