@@ -221,13 +221,13 @@ static void queue_swipe(int16_t x, int16_t y, int16_t x2, int16_t y2)
 }
 
 #ifndef ARDUINO
-/* For tests: a finger that goes to one place first, then straight to where it is lifted. */
-void web_screen_bent_swipe(lv_point_t from, lv_point_t via, lv_point_t to)
+/* For tests: a finger that goes to one place first, rests there, then goes straight to where it is lifted. */
+void web_screen_bent_swipe(lv_point_t from, lv_point_t via, uint16_t rest_ms, lv_point_t to)
 {
     const auto part = [](int32_t a, int32_t b, int i) { return (int16_t)(a + (b - a) * i / 10); };
     std::lock_guard<std::mutex> lk(s_in_lock);
     s_steps.push_back({ (int16_t)from.x, (int16_t)from.y, true, 30 });
-    s_steps.push_back({ (int16_t)via.x, (int16_t)via.y, true, 100 });
+    s_steps.push_back({ (int16_t)via.x, (int16_t)via.y, true, rest_ms });
     for (int i = 1; i <= 10; i++) s_steps.push_back({ part(via.x, to.x, i), part(via.y, to.y, i), true, 20 });
     s_steps.push_back({ (int16_t)to.x, (int16_t)to.y, false, 60 });
 }

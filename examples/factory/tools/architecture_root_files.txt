@@ -38,6 +38,8 @@ hw_radio_log.h
 hw_si4735.cpp
 hw_sx1262.cpp
 hw_sx1280.cpp
+low_battery_wiring.cpp  starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
+low_battery_wiring.h    starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
 main.cpp
 memory_wiring.cpp
 memory_wiring.h
@@ -163,6 +165,7 @@ web_stop_times.h
 web_tool_airspace.cpp
 web_tool_audio.cpp
 web_tool_automation.cpp
+web_tool_battery_dev.cpp  test hook of the simulator beside the other web_tool_*_dev.cpp; it belongs to no app
 web_tool_beaconspam.cpp
 web_tool_deauthflood.cpp
 web_tool_display_dev.cpp

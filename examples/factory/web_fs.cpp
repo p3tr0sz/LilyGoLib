@@ -5,6 +5,7 @@
  *            and on the simulator's folders.
  */
 #include "web_internal.h"
+#include "services/power/power.h"
 
 #if FACTORY_WEB
 
@@ -126,6 +127,7 @@ static bool remove_tree(const std::string &path)
 
 static bool copy_tree(const std::string &from, const std::string &to)
 {
+    const PowerStaysOn until_written;
     struct stat st;
     if (!stat_path(from, &st)) return false;
     if (S_ISDIR(st.st_mode)) {
@@ -336,6 +338,7 @@ static bool body_to_file(web_req_t *r, FILE *f, long long *written)
 
 static void handle_write(web_req_t *r, const char *api_path, const std::string &host)
 {
+    const PowerStaysOn until_written;
     struct stat st;
     bool exists = stat_path(host, &st);
     if (exists && S_ISDIR(st.st_mode)) {

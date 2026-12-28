@@ -104,6 +104,7 @@ bool web_tools_handle(web_req_t *r)
     if (web_wifi_scan_dev_handle(r)) return true;
     if (web_ui_busy_dev_handle(r)) return true;
     if (web_display_dev_handle(r)) return true;
+    if (web_battery_dev_handle(r)) return true;
     if (web_memory_dev_handle(r)) return true;
 #endif
 #if !defined(ARDUINO) || defined(LILYGO_DISP_PERF)

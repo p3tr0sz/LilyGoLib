@@ -543,6 +543,12 @@ void web_hw_mic_close(void)
 #else   /* simulator: a 440 Hz tone, at the real pace */
 
 static uint32_t s_sim_mic_t0 = 0, s_sim_mic_sent = 0;
+static std::atomic<uint32_t> s_sim_mic_silent_until { 0 };
+
+void web_hw_sim_mic_silent_ms(int ms)
+{
+    s_sim_mic_silent_until = lv_tick_get() + (uint32_t)ms;
+}
 
 bool web_hw_mic_open(void)
 {
@@ -554,6 +560,7 @@ bool web_hw_mic_open(void)
 /* Waits until they are all there, as the watch's driver does: an app that wants the microphone waits for that. */
 int web_hw_mic_read(int16_t *buf, size_t samples)
 {
+    if (lv_tick_get() < s_sim_mic_silent_until) return 0;
     uint32_t due = (lv_tick_get() - s_sim_mic_t0) * 16;
     if (due < s_sim_mic_sent + samples) {
         std::this_thread::sleep_for(std::chrono::milliseconds((s_sim_mic_sent + samples - due + 15) / 16));

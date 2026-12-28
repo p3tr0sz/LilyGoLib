@@ -73,6 +73,9 @@ class Watch {
     return answer;
   }
 
+  // For a request that fetch() cannot make.
+  cookie = () => this.#cookie;
+
   // null while it runs.
   #ended() {
     const { exitCode, signalCode } = this.sim;

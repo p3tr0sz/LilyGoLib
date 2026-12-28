@@ -49,7 +49,8 @@ Simulator: after the last screen nothing happens. The main screen is destroyed, 
   (`restart()` in `services/firmware_update/esp/firmware_slots_esp.cpp`).
 - Power menu: long press of the power key (`hal_interface.cpp:2419`), F2 in the simulator. Rows "Power Off", "Restart",
   "Sleep" in another order and look; "Hold to confirm, swipe right to cancel". **Its Sleep shows no last screen** (`ui_main.cpp:369-373`).
-- Low battery: below 3300 mV without USB, "Battery Low!", 3 s, off (`ui_main.cpp:1602-1626`). Third copy of the screen.
+- Low battery (`services/power/low_battery.*`, `shell/low_battery_page.*`): a page that counts down, then the same as "Power off".
+  The last screen, the delay and the power-off of all three are one function, `ui_switch_off()` in `ui_last_screen.cpp`.
 
 ## 5. Under the contract
 - id `power`, name "Power", category Tools, icon `img_power`, frame TitledPage. No resources, buffers or minimum.

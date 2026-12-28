@@ -76,6 +76,11 @@ void ring_page_start()
     LV_UNUSED(timer);
 }
 
+bool is_ring_page_open()
+{
+    return ring_page().is_open();
+}
+
 uint32_t ring_next_wake_ms()
 {
     return clock_service().ringing.next_wake_ms();
@@ -84,6 +89,7 @@ uint32_t ring_next_wake_ms()
 #else
 
 void ring_page_start() {}
+bool is_ring_page_open() { return false; }
 uint32_t ring_next_wake_ms() { return 0; }
 
 #endif /* FACTORY_WATCH_UI && !EXCLUDE_CLOCK_TOOLS */

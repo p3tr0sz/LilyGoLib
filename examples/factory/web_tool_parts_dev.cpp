@@ -20,6 +20,7 @@ static const struct {
     { "card_ms", web_plat_sim_slow_card },
     { "player_stop_ms", web_hw_sim_player_stop_ms },
     { "lora_send_ms", web_hw_sim_send_ms },
+    { "mic_silent_ms", web_hw_sim_mic_silent_ms },
     { "walk_steps", [](int steps) { web_ui_call([steps] { walk_in_simulator(steps); }); } },
 };
 
@@ -31,7 +32,7 @@ static void set_values(web_req_t *r)
     for (const auto &value : VALUES) {
         if (!web_json_has(body, value.key)) continue;
         if (!web_json_get_num(body, value.key, &number) || number < 0 || number > MOST) {
-            web_resp_error(r, 400, "bad_request", "card_ms, player_stop_ms, lora_send_ms, walk_steps: 0-10000");
+            web_resp_error(r, 400, "bad_request", "card_ms, player_stop_ms, lora_send_ms, mic_silent_ms, walk_steps: 0-10000");
             return;
         }
         value.set((int)number);

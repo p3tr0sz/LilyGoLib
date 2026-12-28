@@ -4,7 +4,8 @@ The plan is [`next-step-sd-apps-and-memory.md`](next-step-sd-apps-and-memory.md)
 so another session can take over. Scope of the current work: steps 1 to 3.
 
 Branches: `feat/app-platform` in LilyGoLib and in LilyGoLib-PlatformIO. Both are needed: the second one sets C++17.
-`feat/app-platform` of LilyGoLib is pushed since 2026-12-26, last at b0db562, without a pull request; `dev` was pushed with it; every further push needs a question.
+`feat/app-platform` of LilyGoLib is pushed, last on 2026-12-27 in the evening at the user's word, without a pull request. `dev` is at b0db562: it does not have
+the stricter structure check and the BLE Scanner correction yet. Every further push, and every merge into `dev`, needs a question.
 
 ## Milestones
 
@@ -24,14 +25,47 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power | Open. The user has to start it |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
+## Next steps (written on 2026-12-27, 23:20)
+
+Two units are written but **not merged**. Their branches are only on this Mac, in `~/Development/app-platform-build/<unit>/LilyGoLib`; nothing in them is uncommitted.
+
+1. **`unit/low-battery`** (92ae821), the warning below 3.3 V. Reviewed twice, no serious fault, all points fixed, `feat/app-platform` (6b69458) is merged into it. Passed on
+   92ae821: three simulators, `low_battery`, `last_screen`, `hold_rows`, `dark_app`, LVGL 625 tests on both versions. **Missing:** `run_checks.sh` stopped because two
+   test headers have a type `Watch` (`services/power/tests/low_battery_watch.h:19` and one more): rename it, run `run_checks.sh` again; and the three firmware builds.
+   Then merge it first. Agreed exceptions: seven long files 2 to 35 lines longer, and one include in `low_battery_wiring.h`.
+2. **`unit/step-counter`** (709df80): "Count steps" in Settings > Steps, on by default, counts in the background, starts again at midnight. `run_checks.sh`, LVGL
+   (610 on both versions), its simulator test and `twatch_ultra` (4,578,777 / 115,200) passed. **Missing:** the end of the independent review; nothing serious so far, 38 faults
+   planted, 34 noticed. The reviewer's tests for the other four are in `review-tests/step-counter/`. To fix: `save_now()` first reads the queue
+   (`if (must_read_queue_) read_queue();`), otherwise the steps of a sleep are missing in the file. Then merge it second.
+3. **When both are merged,** call `step_counter().save_now()` before every end of the watch, after the last screen is drawn and before the delay: `ui_switch_off()`, restart and
+   deep sleep in `ui_power.cpp` and `ui_main.cpp`, `web_plat_reboot()` and `firmware_update().restart()`. Not in `hw_crash_restart()`.
+4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
+   `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
+   the new Steps row.
+5. **The watch** (runs 0af1c93a = fdae7d3): ask the user to wake and connect it, look at the slot with `GET /api/ota`, flash, compare `fw` in `/api/caps`. To try there:
+   - BLE Scanner: a filled list goes dark after the display timeout and is lit again by a touch.
+   - Low battery without an empty battery: a throwaway build with `LOW_BELOW_MV` 4250 and `GOOD_ABOVE_MV` 4300. Unplug: after about 30 s the page and one vibration. "Not now": it comes back
+     after 5 minutes. Plug in: it goes. An alarm over it: "Stop" can be reached. Let it count down: the watch is off. Then the normal build again.
+   - Steps: the switch is on; 50 steps with the display on, 100 in the dark; off shows "--"; past midnight asleep; a restart; Sensor shows values after a sleep with the counter off. Read
+     "steps: counting, the sensor's queue has N bytes" and "steps: queue read in ..." in `/api/logs`.
+   - Battery: two nights lying on the table with the same settings, counter on and off, `percent` and `mv` from `GET /api/monitor` before and after. It decides whether "on" stays the default.
+6. **A small unit: a standstill does not count as a hold.** If the UI stands still for more than 0.8 s while a finger swipes over "Restart" or "Power off", that time counts as
+   holding and the watch restarts (`ui_kit/hold_to_confirm.cpp`). Shown in the simulator by stopping it for 1.2 s; older than all units above.
+7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
+   `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
+   the contract go (`ButtonHandler`, `AppButton`, `AppContext::installed`). Both need a brief of their own; `briefs/corrections-20261227.md` has the beginning. Both come before M5.
+8. **M5** starts only when the user says so.
+
+**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; a "Steps" app (today, the last days, a goal): yes or no.
+
 ## Start here: the steps for the next session
 
 1. Read this file, then in the plan "Must-have: structure and code rules" and "The app contract". Agents get
    [`app-platform/agent-rules.md`](app-platform/agent-rules.md) as their first reading.
 2. Make sure no other session coordinates. Then look at what is open: `git worktree list`, `git branch --list 'unit/*'`, and "Now" below.
-3. Nothing is outside this branch: every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
+3. Outside this branch are only the two units under "Next steps": every `unit/*` branch of M1 to M4 is merged. `unit/device` holds only the serial logger's folder.
    The old copies of `unit/*` on GitHub are deleted.
-4. **After milestone 4**: read "Now", then ask the user the questions there. What is left on the watch is the list under "Now". Then waves 2 and 3 of section 7 of
+4. **After milestone 4**: do "Next steps" above, read "Now", then ask the user the open questions. What is left on the watch is the list under "Now". Then waves 2 and 3 of section 7 of
    [`app-platform/briefs/contract-review.md`](app-platform/briefs/contract-review.md): Timer, Alarm and SD Card, then Display Test, Help
    and Power. What the contract names but does not exist yet is in the plan under "Not built yet"; a unit that builds a part
    removes its row.
@@ -105,8 +139,8 @@ phone", is in `review-tests/dark-apps-2/watch_steps.txt`.
 **All checks on 3549fc2** (`main/checks/final-20261227/`) passed. Of the pictures only `monitor-3.png` and `sensor-0.png` differ, as decided. `presence-8.png`
 was missing once; three repeats had it.
 
-**In work:** `unit/low-battery` (brief in `~/Development/app-platform-build/briefs/low-battery.md`), decided by the user on 2026-12-27: the warning below 3.3 V
-comes back; its timer went with 4fc0c6e. And a review of the whole architecture against the rules of the plan.
+**In work:** `unit/low-battery` and `unit/step-counter`, both asked for by the user on 2026-12-27, see "Next steps". Briefs: `~/Development/app-platform-build/briefs/low-battery.md`
+and `step-counter.md`.
 
 **The architecture was reviewed on 2026-12-27** by an agent that wrote none of it (`review-tests/architecture-20261227/report.md`). Inside the new folders
 the rules are kept, with BLE Scanner as the exception; `ui_kit/` is separate only by its headers; the structure check noticed 8 of 24 small violations.
@@ -549,6 +583,19 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
+  `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
+- `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
+  timer that wakes the watch for it would be the way, and costs battery.
+- `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then
+  refuses. Switching it on again at once would do nothing, as the chip refuses both while USB is in (`enableBoost()` of the driver). "OTG Output" in
+  Settings switches it on again.
+- "Still on" and "Ship mode unavailable" do not appear when a message is open already: `ui_msg_pop_up()` (`ui_msg.cpp`) shows one at a time and drops the next.
+- Older than `unit/low-battery`, read only: a watch that vanishes while it sends a file leaves the transfer at "receiving", and no next file is taken until
+  someone cancels it on the desktop (`link_handle_packet()` in `web_tools_hw2.cpp`).
+- Older than `unit/low-battery`, read only: the T-Deck has no power chip that says whether USB is in; the firmware takes more than 4200 mV
+  for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery
+  warning can come there.
 - **Alarms, limits that were accepted** (`services/clock/alarm_slot.h` has the reasons). With a clock that is wrong at the start or for a while,
   an alarm can ring or be told a second time, and a "Once" alarm once more the next day. One that rang late rings again when the clock is set
   back an hour soon after, as at the end of summer time. One stays silent only if a wrong saved minute and a jump of the clock, or a long
@@ -559,8 +606,11 @@ With a real card: none yet.
 - Switched off by the desktop while a message is open, the watch is dark but does not sleep until it is touched (`watch_shell_poll()`). Older than
   `unit/dark-apps`. Let a dark display without an app go on to sleep, but look at USB Disk first.
 - In "Arrange apps" the back swipe takes the finger while a row is dragged. The order is kept.
-- If `hw_shutdown()` failed, the display would stay black (read only). Not lit again on purpose: it also returns when it worked, before the
-  power is gone, and would flash "Powering off...".
+- **A swipe that starts on "Restart" or "Power off" can act as a hold** if the UI stands still for longer than the 0.8 s of the hold in the
+  middle of it. Seen in the simulator, stopped for 1.2 s during a swipe of 45 px: "Restarting..." is there (116,700 pixels differ). A
+  simulator with the code of 3549fc2 does the same, so it is older than `unit/low-battery`. It is the likely cause when
+  `tools/hold_rows_test.mjs` fails now and then at "ready for a hold after a swipe" on a busy computer (seen once, without a picture; it
+  keeps one now). On the watch a UI that stands still could restart it under a swiping finger. Gets a unit of its own.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).

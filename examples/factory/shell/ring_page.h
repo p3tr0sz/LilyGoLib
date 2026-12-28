@@ -35,6 +35,7 @@ public:
     RingPage(const RingPage &) = delete;
     RingPage &operator=(const RingPage &) = delete;
 
+    bool is_open() const { return page_ != nullptr; }
     void poll();            /* every 250 ms: opens and closes the page, and tells of rings nobody answered and alarms missed */
 
 private:
