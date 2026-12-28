@@ -34,7 +34,7 @@ BLOCKS+=( "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp"
 for SOURCE in "$ROOT"/shell/*.cpp; do
     case "$(basename "$SOURCE")" in
         # These need LVGL itself: run_lvgl_host_test.sh
-        ring_page.cpp|low_battery_page.cpp|dark_cover.cpp|dark_screen.cpp|lit_while_shown.cpp|steps_settings.cpp|usb_disk_overlay.cpp) ;;
+        ring_page.cpp|low_battery_page.cpp|dark_cover.cpp|dark_screen.cpp|lit_while_shown.cpp|sim_black_screen.cpp|steps_settings.cpp|usb_disk_overlay.cpp) ;;
         *) BLOCKS+=( "$SOURCE" ) ;;
     esac
 done
