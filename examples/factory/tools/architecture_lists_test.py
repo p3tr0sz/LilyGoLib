@@ -163,19 +163,19 @@ class Against(WholeRun):
         self.passes("--against", "trunk")
 
     def test_a_root_file_is_added_with_a_reason(self):
-        self.write("ring_wiring.cpp", "")
-        self.write(ROOT_FILES, "ring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
-        self.assertIn("say behind the name why it has to be there:\n  ring_wiring.cpp\n", self.refused("--against", "trunk"))
-        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.write("boot_screen.cpp", "")
+        self.write(ROOT_FILES, "boot_screen.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("say behind the name why it has to be there:\n  boot_screen.cpp\n", self.refused("--against", "trunk"))
+        self.write(ROOT_FILES, "boot_screen.cpp   the build looks for it here\nui_main.cpp\nui_nes.cpp\n")
         self.passes("--against", "trunk")
 
     def test_a_reason_stays(self):
-        self.write("ring_wiring.cpp", "")
-        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.write("boot_screen.cpp", "")
+        self.write(ROOT_FILES, "boot_screen.cpp   the build looks for it here\nui_main.cpp\nui_nes.cpp\n")
         self.commit()
         self.passes("--against", "trunk")
-        self.write(ROOT_FILES, "ring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
-        self.assertIn("why it has to be there:\n  ring_wiring.cpp\n", self.refused("--against", "trunk"))
+        self.write(ROOT_FILES, "boot_screen.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("why it has to be there:\n  boot_screen.cpp\n", self.refused("--against", "trunk"))
 
     def test_a_branch_that_is_behind_has_not_changed_what_the_other_did(self):
         self.git("branch", "unit")
@@ -232,16 +232,16 @@ class OldRootFolder(WholeRun):
             self.assertEqual(self.rules(name), ["new-root-file"])
 
     def test_one_with_a_reason_may_be_there_with_static_objects(self):
-        self.write("ring_wiring.cpp", "static Ring s_ring;\n")
-        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nui_main.cpp\nui_nes.cpp\n")
+        self.write("boot_screen.cpp", "static Screen s_screen;\n")
+        self.write(ROOT_FILES, "boot_screen.cpp   the build looks for it here\nui_main.cpp\nui_nes.cpp\n")
         self.passes()
-        self.write("ring_wiring.cpp", self.LONG_FUNCTION)
-        self.assertEqual(self.rules("ring_wiring.cpp"), ["function-too-long"])
+        self.write("boot_screen.cpp", self.LONG_FUNCTION)
+        self.assertEqual(self.rules("boot_screen.cpp"), ["function-too-long"])
 
     def test_a_file_has_one_line(self):
-        self.write("ring_wiring.cpp", "")
-        self.write(ROOT_FILES, "ring_wiring.cpp   start-up wiring\nring_wiring.cpp\nui_main.cpp\nui_nes.cpp\n")
-        self.assertIn("keep one line:\n  ring_wiring.cpp\n", self.refused())
+        self.write("boot_screen.cpp", "")
+        self.write(ROOT_FILES, "boot_screen.cpp   the build looks for it here\nboot_screen.cpp\nui_main.cpp\nui_nes.cpp\n")
+        self.assertIn("keep one line:\n  boot_screen.cpp\n", self.refused())
 
     def test_one_from_before_is_left_as_it_is(self):
         self.write("ui_nes.cpp", self.LONG_FUNCTION + "static int s_count; std::thread a(b);\n")
