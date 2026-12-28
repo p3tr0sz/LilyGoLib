@@ -64,8 +64,6 @@ ui_ir_recorder.cpp
 ui_ir_remote.cpp
 ui_ir_universal.cpp
 ui_keyboard.cpp
-ui_kit_wiring.cpp  start-up wiring: gives ui_kit/ the fonts, the keys and what else only the firmware of a board knows
-ui_kit_wiring.h  start-up wiring: gives ui_kit/ the fonts, the keys and what else only the firmware of a board knows
 ui_last_screen.cpp
 ui_last_screen.h
 ui_lora_hub.cpp

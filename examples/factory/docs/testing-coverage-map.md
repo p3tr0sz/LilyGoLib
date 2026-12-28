@@ -255,7 +255,7 @@ full runs. See the `web-testing-gotchas` memory.
   `found_rows_test.cpp`, `card_layout_test.cpp` and `theme_test.cpp` in the same folder, each on the size of the watch and of the small
   boards. The tests of `shell/` and of the apps run with them as well. **Not tested:** the fonts of the watch, in whose place are LVGL's
   own, so where a text ends in dots may differ by a few letters; the page for typing (`ui_open_text_page()`), and a card as a picture.
-  `ui_kit_wiring.cpp`, which gives `ui_kit/` the fonts, the keys and the pages of the board, is **in no test**: `board_of_test.cpp`
+  `wiring/ui_kit_wiring.cpp`, which gives `ui_kit/` the fonts, the keys and the pages of the board, is **in no test**: `board_of_test.cpp`
   gives its own. A wrong font or a missing page shows in the pictures of the simulators (`tools/app_screenshots.mjs`; run the S3 and
   the pager too, as each board has fonts of its own). That the keys go on and off with a field shows only on the pager itself.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at

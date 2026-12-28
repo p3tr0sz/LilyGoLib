@@ -17,7 +17,7 @@
 #include "core/lifecycle/lifecycle_log.h"
 #include "ui_last_screen.h"
 #include "ui_resource_notice.h"
-#include "ui_kit_wiring.h"
+#include "wiring/ui_kit_wiring.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
