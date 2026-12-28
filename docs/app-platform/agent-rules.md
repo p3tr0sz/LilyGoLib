@@ -23,8 +23,8 @@ The coordinator is "main". Read first, in `docs/`: `app-platform-status.md` ("Ru
 
 `tools/check_architecture.py` says with each finding what to do instead. Its two lists are in `examples/factory/tools/`:
 
-- `architecture_root_files.txt`: the old root folder takes no new files. If one can only be there, such as start-up wiring, add one line in
-  its place: name, spaces, reason. Its functions and its name still follow the rules.
+- `architecture_root_files.txt`: the old root folder takes no new files. What connects a part at the start goes to `wiring/`. If a file can
+  only be in the root, add one line in its place: name, spaces, reason. Its functions and its name still follow the rules.
 - `architecture_exceptions.txt`: only lines go out, for what the unit deleted, moved or solved. A long file has its size there, and may not
   grow beyond it: put what is new into a file of its own. If a file got shorter, leave the size. The coordinator lowers all sizes after
   a merge with `tools/check_architecture.py --write-exceptions`, in a commit of its own.
@@ -41,5 +41,6 @@ A script could only guess here, so a person looks at each of these in every chan
 - **Inheritance** only for an interface, never to take over code of another screen.
 - **What a test checks:** a result that a user or caller sees, and it fails without the change. The script only sees a file without any check.
 - **Static objects** outside apps: one owner, and a reason to live as long as the watch.
+- **Logic in `wiring/`:** a decision, a calculation or a text there has no test. It belongs to the part, which is handed what it decides on.
 - **Ways around the include rule** that the script does not see: a variable of another file with `extern`, a function declared by hand in
   a header or without `extern` inside a function, a header that only passes another one on.

@@ -16,15 +16,13 @@ struct RingPageParts {
     Ringing &ringing;
     Haptics &haptics;
     void (*wake_display)();
-    void (*toast)(const char *text);
     /* Of a ring nobody answered, or of an alarm that did not ring. It takes the place of the one with the same id, if that
      * is not "". false: not now, ask again. */
     bool (*notify)(const char *id, const char *title, const char *text);
     void (*take_notice_back)(const char *id);
 
-    lv_obj_t *(*create_pill)(lv_obj_t *box, const char *icon, const char *text, lv_event_cb_t cb);   /* as cards.h: the
-                                                                                             button is the last child */
-    const lv_font_t *bell_font, *title_font, *digits_font;
+    /* As on every page of this board. ui_kit/ does not have them yet. */
+    const lv_font_t *title_font;
     int32_t side_margin;
 };
 

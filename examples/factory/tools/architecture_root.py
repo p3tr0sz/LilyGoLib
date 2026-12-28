@@ -9,8 +9,8 @@ from pathlib import Path
 
 LIST = "tools/architecture_root_files.txt"
 WHERE_INSTEAD = ("the old folder takes no new files. A screen goes to apps/<id>/ui/, a web route to apps/<id>/web/, a widget to "
-                 "ui_kit/, what drives a part to services/<context>/, logic without hardware to core/ or a service. If it can only "
-                 f"be here, add a line with its name and the reason to {LIST}")
+                 "ui_kit/, what drives a part to services/<context>/, logic without hardware to core/ or a service, what connects "
+                 f"the parts at the start to wiring/. If it can only be here, add a line with its name and the reason to {LIST}")
 
 
 def names_and_reasons(text):

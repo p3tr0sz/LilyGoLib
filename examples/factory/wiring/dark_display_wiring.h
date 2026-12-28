@@ -10,8 +10,7 @@
 DarkDisplay &dark_display();
 
 #ifndef ARDUINO
-/* The simulator has no backlight: a black screen over everything instead. */
-lv_obj_t *sim_create_black_screen(const char *hint);
+/* shell/sim_black_screen.h, if the dark display has put one there. */
 void sim_remove_black_screen_of_dark_display();
 
 /* The last light came with the fade, which on the watch takes up to 1.3 s: not for what has to be seen at once. */

@@ -5,7 +5,7 @@
  * @copyright Copyright (c) 2025 ShenZhen XinYuan Electronic Technology Co., Ltd
  */
 #include "ui_define.h"
-#include "dark_display_wiring.h"
+#include "wiring/dark_display_wiring.h"
 #include "shell/lit_while_shown.h"
 #include <atomic>
 

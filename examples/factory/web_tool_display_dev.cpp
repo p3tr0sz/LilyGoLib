@@ -8,7 +8,7 @@
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
-#include "dark_display_wiring.h"
+#include "wiring/dark_display_wiring.h"
 #include "services/display/display.h"
 
 void web_screen_bent_swipe(lv_point_t from, lv_point_t via, uint16_t rest_ms, lv_point_t to);     /* web_screen.cpp */

@@ -1,16 +1,14 @@
 # The files of the old root folder, examples/factory/ itself (check_architecture.py). One in a line, sorted.
 #
 # A name alone was there on 2026-12-27, when this list was made, and is left as it is until its app or part is rewritten.
-# No name alone is added. A file that is not here is refused: new code goes into the new folders. If one can only be here,
-# as start-up wiring until that has its own folder, add a line in its place: the name, spaces, the reason. Such a file may keep
+# No name alone is added. A file that is not here is refused: new code goes into the new folders, and what connects the parts at
+# the start into wiring/. If one can only be here, add a line in its place: the name, spaces, the reason. Such a file may keep
 # static objects, but its functions and its name follow the rules of new code.
 # A file that is deleted or moved takes its line with it.
 ble_hid_helper.cpp
 ble_hid_helper.h
 capture_store.cpp
 capture_store.h
-dark_display_wiring.cpp
-dark_display_wiring.h
 display_speed.cpp
 display_speed.h
 event_define.h
@@ -38,16 +36,10 @@ hw_radio_log.h
 hw_si4735.cpp
 hw_sx1262.cpp
 hw_sx1280.cpp
-low_battery_wiring.cpp  starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
-low_battery_wiring.h    starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
 main.cpp
-memory_wiring.cpp
-memory_wiring.h
 pause_messages.cpp
 perf_sampler.cpp
 psram_static.h
-ring_wiring.cpp
-ring_wiring.h
 screen_web_server.cpp
 screen_web_server.h
 sim_lvgl_memory.cpp
@@ -72,8 +64,6 @@ ui_ir_recorder.cpp
 ui_ir_remote.cpp
 ui_ir_universal.cpp
 ui_keyboard.cpp
-ui_kit_wiring.cpp  start-up wiring: gives ui_kit/ the fonts, the keys and what else only the firmware of a board knows
-ui_kit_wiring.h  start-up wiring: gives ui_kit/ the fonts, the keys and what else only the firmware of a board knows
 ui_last_screen.cpp
 ui_last_screen.h
 ui_lora_hub.cpp
