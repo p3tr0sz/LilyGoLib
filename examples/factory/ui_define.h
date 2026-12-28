@@ -41,6 +41,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "ui_kit/text_size.h"
 #include "ui_kit/theme.h"
 #include "ui_kit/theme_look.h"
+#include "ui_kit/title_bar_hiding.h"
 #include "ui_kit/toast.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
@@ -170,24 +171,13 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_FONT_TINY          (&lv_font_montserrat_22)   /* was 10 px */
 #define UI_FONT_CAPTION       (&lv_font_montserrat_22)   /* was 12 px */
 #define UI_FONT_SMALL         (&lv_font_montserrat_24)   /* was 14 px */
-/* Taller than the 44 px the header needs, so its title and clock sit low in it,
- * under the deepest part of the display's top corner curve. */
-#define UI_APP_NAV_H          56
-/* One side margin for every watch screen (app list, app pages, sheets): the
+/* One side margin for every watch screen (app list, sheets; app pages have the same one from ui_kit/app_page.cpp): the
  * Ultra's display has rounded corners, so content stays this far from the edge. */
 #define UI_SCREEN_MARGIN      24
-#define UI_APP_PAD_HOR        UI_SCREEN_MARGIN
-/* The Ultra's top corners are a large curve (about 130 px radius), far deeper than
- * UI_SCREEN_MARGIN at the header's height: the header's title and clock stay this
- * far from the left and right edges, or the curve hides them. 64 px still cut the
- * first letter of the title and the clock's last digit. */
-#define UI_NAV_CORNER_INSET   80
 #else
 #define UI_FONT_TINY          (&lv_font_montserrat_10)
 #define UI_FONT_CAPTION       (&lv_font_montserrat_12)
 #define UI_FONT_SMALL         (&lv_font_montserrat_14)
-#define UI_APP_NAV_H          32
-#define UI_APP_PAD_HOR        8
 #endif
 #if FACTORY_WATCH_UI
 #define UI_FONT_BODY          (&lv_font_montserrat_28)
@@ -277,8 +267,6 @@ lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_
 const char *ui_app_title(void);
 /* The first page of an app that is not rewritten yet, under that name. The shell makes the page of a new app. */
 lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb);
-void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
-void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
 lv_obj_t *ui_create_status_bar(lv_obj_t *parent);
 void ui_status_bar_update(void);
 

@@ -3,8 +3,11 @@
 #include "ui_define.h"
 #include "shell/feedback_wiring.h"
 #include "ui_kit/board_input.h"
+#include "ui_kit/title_bar.h"
 #include "ui_kit/value_row.h"
 
+LV_FONT_DECLARE(font_alibaba_12);
+LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_100);
 
 static UiFonts fonts_of_the_board()
@@ -14,14 +17,19 @@ static UiFonts fonts_of_the_board()
     fonts.body = UI_FONT_BODY;
 #if FACTORY_WATCH_UI
     fonts.message_title = fonts.message = UI_FONT_BODY;
+    fonts.title = &font_alibaba_24;
+    fonts.title_time = &lv_font_montserrat_20;
 #else
     fonts.message_title = &lv_font_montserrat_18;
     fonts.message = &lv_font_montserrat_14;
+    fonts.title = &font_alibaba_12;
+    fonts.title_time = LV_FONT_DEFAULT;         /* never seen: the status bar has the time */
 #endif
     fonts.button = &lv_font_montserrat_24;
     fonts.symbol = &lv_font_montserrat_32;
     fonts.number = &lv_font_montserrat_48;
     fonts.clock = &font_alibaba_100;
+    fonts.back_arrow = &lv_font_montserrat_16;
 #if FACTORY_HAS_TOUCH_INPUT && !FACTORY_WATCH_UI
     fonts.swipe_arrow = &lv_font_montserrat_22;
 #else
@@ -74,6 +82,7 @@ void ui_kit_connect()
     ui_feedback_connect();
     ui_set_fonts(fonts_of_the_board());
     ui_set_board_input(input_of_the_board());
+    ui_set_title_bar_source({ hw_get_date_time, hw_get_nav_auto_hide_enabled });
 #if FACTORY_WATCH_UI
     ui_set_row_pages({ ui_open_picker_page, ui_open_text_page });
 #endif

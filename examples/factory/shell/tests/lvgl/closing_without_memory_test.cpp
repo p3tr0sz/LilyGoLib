@@ -31,12 +31,13 @@ TEST(closing_without_memory_while_a_finger_swipes_back)
     open.close_by([&] { open.host.close_old_app(); });
 }
 
-/* The content does not scroll, so what is around it does. */
+/* The content does not scroll, and what is around it does: here its page, which an app may allow. */
 TEST(closing_without_memory_while_a_finger_scrolls_what_is_around_the_page)
 {
     OpenApp open;
     ScriptedScreen &screen = open.stage.screen;
     lv_obj_t *around = lv_obj_get_parent(s_app->root);
+    lv_obj_add_flag(around, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(s_app->root, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_height(s_app->root, 2000);
     screen.run(50);

@@ -301,7 +301,6 @@ describes the part.
 | Buttons: `ButtonHandler` with `AppButton` and `ButtonPress`, and `AppInstance::buttons` (9) | No app hears of a button. Needed before Display Test, which waits for it. The form is agreed, see "Behaviour" |
 | Ending the watch through the shell (9) | Power waits for it |
 | Opening another app by id | No app can, and none needs it. Not planned |
-| The page with the title bar in `ui_kit/` | Only its header is there. The code is in `ui_tools.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. The ways back from it, the swipe and the back key, are in `ui_kit/`. To be moved before milestone 5 |
 | The decisions of the low battery page in `services/power/` | `wiring/low_battery_wiring.cpp` makes them, against the rule of its folder: what keeps the watch on for now, when a warning is put off, what the page shows for each advice, when a dark display gets light. They go to `services/power/`, with tests; the file keeps only what connects |
 | Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp` and `ui_tools.cpp` |
 
@@ -369,7 +368,7 @@ list link the description without LVGL and hardware. Everything else needs a rea
 | `infrastructure/` | it needs something from outside that no service offers |
 | `web/` | it has routes |
 
-The test in `tests/lvgl/` runs with the real cards, rows, colours and styles of `ui_kit/`. It is the T-Watch Ultra unless
+The test in `tests/lvgl/` runs with the real page, cards, rows, colours and styles of `ui_kit/`. It is the T-Watch Ultra unless
 the test says `OnBoard` or `MadeFor` (`ui_kit/tests/lvgl/board_of_test.h`). A long text ends in dots there too, so a test
 looks for it with `find_text()` or `whole_text()`, and a row's control is `ui_row_control()`. A function that is still
 outside `ui_kit/` does not link. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.

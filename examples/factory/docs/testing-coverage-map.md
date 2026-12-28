@@ -262,7 +262,11 @@ full runs. See the `web-testing-gotchas` memory.
   `back_swipe_test.cpp`, `swipe_interrupted_test.cpp`, `back_swipe_controls_test.cpp`, `follow_finger_test.cpp`, `swipe_bubble_test.cpp`
   and `back_key_test.cpp` in the same folder, with a finger on the watch and the S3 and a key on the pager. That a page over everything
   keeps the swipe to itself is in the tests of the ring page and the low battery page (`shell/tests/lvgl/`). **Not tested:** the last
-  screen, and the real page with its title bar, in whose place is `plain_page.cpp`.
+  screen.
+- **The page with its title bar** (`ui_kit/app_page.cpp`, `title_bar.*`, `title_bar_hiding.*`): `app_page_test.cpp`, `title_bar_test.cpp`
+  and `title_bar_hiding_test.cpp` in the same folder, on the size of every board, also with a page that is deleted, hidden or covered while
+  its bar goes or comes. All tests of `ui_kit/`, `shell/` and the apps that open a page are on the real one. **Not tested:** the title in the
+  font of the board, and that the round corners of the Ultra leave it whole; the pictures of the simulators show the first.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly and while the simulator stands still for 1.2 s, and holds them, also with the long press of the
   desktop. It starts the simulator itself, on a fresh card.

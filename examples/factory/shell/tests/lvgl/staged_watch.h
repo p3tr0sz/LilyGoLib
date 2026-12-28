@@ -13,7 +13,6 @@
 #include "ui_kit/feedback.h"
 #include "ui_kit/key_holder.h"
 #include "ui_kit/tests/lvgl/lvgl_memory.h"
-#include "ui_kit/tests/lvgl/plain_page.h"
 #include "ui_kit/tests/lvgl/quiet_platform.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 

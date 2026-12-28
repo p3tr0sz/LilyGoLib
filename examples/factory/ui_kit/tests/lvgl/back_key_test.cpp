@@ -173,6 +173,7 @@ TEST(back_key_goes_to_the_page_that_covers_the_other)
     app.screen.run(SLIDE_MS);
     EXPECT_EQ(app.pages_over(), 0u);
     EXPECT_EQ(times_back, 0);
+    lv_group_add_obj(app.screen.group, app.button);         /* the page above took the keys from it */
     lv_group_focus_obj(app.button);
     press_key(LV_KEY_BACKSPACE);
     EXPECT_EQ(times_back, 1);

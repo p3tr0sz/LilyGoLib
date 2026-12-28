@@ -7,8 +7,8 @@
 
 #include "back_button.h"
 #include "lvgl_memory.h"
-#include "plain_page.h"
 #include "scripted_screen.h"
+#include "ui_kit/page.h"
 
 #include <functional>
 
@@ -36,8 +36,8 @@ public:
     }
 
     lv_obj_t *page() { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
-    /* Those that lie directly over this one: its other children are the bar and the content. */
-    uint32_t pages_over() { return lv_obj_get_child_count(page()) - 2; }
+    /* Those that lie directly over this one: its other children are the bar, the line under it and the content. */
+    uint32_t pages_over() { return lv_obj_get_child_count(page()) - 3; }
 
     ScriptedScreen &screen = ScriptedScreen::get();
     lv_obj_t *content, *button, *other_button;
