@@ -23,10 +23,12 @@ static lv_obj_t *make_slider(lv_obj_t *parent) { return lv_slider_create(parent)
 static lv_obj_t *make_field(lv_obj_t *parent) { return lv_textarea_create(parent); }
 static lv_obj_t *make_keys(lv_obj_t *parent) { return lv_keyboard_create(parent); }
 static lv_obj_t *make_arc(lv_obj_t *parent) { return lv_arc_create(parent); }
+/* It only shows something, and a finger finds the button in it. */
 static lv_obj_t *make_gauge(lv_obj_t *parent)
 {
     lv_obj_t *const arc = lv_arc_create(parent);
     lv_obj_remove_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(lv_button_create(arc), LV_PCT(100), LV_PCT(100));
     return arc;
 }
 

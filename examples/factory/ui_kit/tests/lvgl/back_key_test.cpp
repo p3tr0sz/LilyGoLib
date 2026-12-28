@@ -86,6 +86,16 @@ TEST(back_key_may_delete_its_page)
     EXPECT_TRUE(on.page.root == nullptr);
 }
 
+TEST(back_key_goes_nowhere_when_its_page_is_deleted_before_the_click)
+{
+    OnPager on;
+    lv_group_send_data(on.screen.group, LV_KEY_ESC);
+    lv_obj_delete(on.page.root);
+    on.page.root = nullptr;
+    on.screen.run(50);
+    EXPECT_EQ(on.page.times_back, 0);
+}
+
 /* Made after the page, with a parent that was not there yet either. */
 TEST(back_key_reaches_the_page_from_every_widget_on_it)
 {
@@ -166,6 +176,26 @@ TEST(back_key_goes_to_the_page_that_covers_the_other)
     lv_group_focus_obj(app.button);
     press_key(LV_KEY_BACKSPACE);
     EXPECT_EQ(times_back, 1);
+}
+
+/* Both pages listen there. */
+TEST(back_key_on_the_top_layer_goes_back_on_the_page_that_covers_the_other)
+{
+    const OnBoard pager(Board::Pager);
+    AppPage app;
+    lv_obj_t *const above = ui_push_page(app.button, "Above");
+    app.screen.run(SLIDE_MS);
+    int above_back = 0, below_back = 0;
+    count(back_button_of(app.page()), LV_EVENT_CLICKED, below_back);
+    count(ui_page_back_button(ui_page_of(above)), LV_EVENT_CLICKED, above_back);
+    lv_obj_t *const over = lv_button_create(lv_layer_top());
+    lv_group_add_obj(app.screen.group, over);
+    lv_group_focus_obj(over);
+    press_key(LV_KEY_BACKSPACE);
+    EXPECT_EQ(above_back, 1);
+    EXPECT_EQ(below_back, 0);
+    lv_obj_delete(over);
+    app.screen.run(SLIDE_MS);
 }
 
 TEST(back_key_on_a_message_clicks_its_last_button)

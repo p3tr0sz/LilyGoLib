@@ -112,7 +112,8 @@ TEST(page_that_slides_out_is_not_caught)
 {
     Swiping page(150);
     page.let_go(60);
-    page.screen.press(page.screen.finger, 100, 250);
+    EXPECT_TRUE(page.x() < 380);
+    page.screen.press(page.screen.finger, 380, 250);
     page.screen.run(300);
     EXPECT_EQ(page.times_back, 1);
 }

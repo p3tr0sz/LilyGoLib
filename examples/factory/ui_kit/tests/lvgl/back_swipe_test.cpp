@@ -3,9 +3,12 @@
  * @file  back_swipe_test.cpp
  * @brief When a finger goes back: how far, how straight, how fast, from where, over what. On the watch and on a small screen.
  */
+#include "app_page.h"
 #include "swiped_page.h"
 #include "tools/host_test.h"
 #include "ui_kit/back_swipe.h"
+#include "ui_kit/key_holder.h"
+#include "ui_kit/message_view.h"
 
 /* The Ultra is 410 px wide: a fifth, but not above 80, is far enough. */
 static constexpr int32_t FAR_ENOUGH = 80;
@@ -82,6 +85,19 @@ TEST(swipe_on_a_small_screen_begins_at_either_edge_and_goes_inward)
     EXPECT_EQ(page.x(), 0);
 }
 
+TEST(swipe_on_a_small_screen_clicks_nothing_it_began_on)
+{
+    const OnBoard s3(Board::S3);
+    SwipedPage page;
+    lv_obj_set_size(page.button, LV_PCT(100), LV_PCT(100));
+    page.screen.run(50);
+    page.swipe(5, 100);
+    EXPECT_EQ(page.times_back, 1);
+    EXPECT_EQ(page.taps, 0);
+    page.swipe(5, 0);
+    EXPECT_EQ(page.taps, 1);
+}
+
 /* The page does not scroll here, so the finger makes a long press, and that ends it even earlier. */
 TEST(swipe_on_a_small_screen_ends_with_a_long_press_or_after_a_second)
 {
@@ -125,6 +141,31 @@ TEST(swipe_does_nothing_while_going_back_is_not_possible)
     lv_obj_remove_flag(page.root, LV_OBJ_FLAG_HIDDEN);
     page.swipe(200, 150);
     EXPECT_EQ(page.times_back, 1);
+}
+
+TEST(swipe_over_a_message_clicks_its_last_button_on_the_watch_only)
+{
+    for (const Board board : { Board::Ultra, Board::S3 }) {
+        const OnBoard size(board);
+        AppPage app;
+        const char *const words[] = { "Delete", "Cancel" };
+        lv_obj_t *const box = ui_show_message("Question", "Delete it?", words, 2);
+        KeyHolder::end_held_press();
+        int deleted = 0, cancelled = 0;
+        count(ui_message_button(box, 0), LV_EVENT_CLICKED, deleted);
+        count(ui_message_button(box, 1), LV_EVENT_CLICKED, cancelled);
+        app.screen.run(50);
+        lv_area_t place;
+        lv_obj_get_coords(box, &place);
+        app.screen.press(app.screen.finger, place.x1 + 10, place.y1 + 10);
+        app.screen.slide(app.screen.finger, 120, 0, 100);
+        app.screen.lift(app.screen.finger);
+        app.screen.run(300);
+        EXPECT_EQ(cancelled, board == Board::Ultra ? 1 : 0);
+        EXPECT_EQ(deleted, 0);
+        lv_msgbox_close(box);
+        app.screen.run(500);
+    }
 }
 
 TEST(swipe_sends_the_event_it_was_given)
