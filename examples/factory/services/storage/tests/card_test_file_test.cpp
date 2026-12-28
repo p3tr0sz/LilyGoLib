@@ -26,11 +26,6 @@ Block block_of(uint8_t value)
     return block;
 }
 
-std::string as_text(const Block &block)
-{
-    return std::string(block.begin(), block.end());
-}
-
 /* One test on a card of its own; its number is that of its file. */
 struct Card {
     FileStep create(uint32_t test = 1)
