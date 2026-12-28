@@ -32,7 +32,7 @@ void VibrationScreen::build(lv_obj_t *root)
     effect_.build(card, LV_SYMBOL_BELL, "Effect", { FIRST_TAP_EFFECT, LAST_TAP_EFFECT }, haptics_.tap_effect());
     /* Not ui_create_action_pill(): the encoder of the pager does not reach a pill. */
     lv_obj_t *const row = ui_made(ui_create_card_button(card, LV_SYMBOL_PLAY, "Preview", "Play", nullptr));
-    lv_obj_add_event_cb(lv_obj_get_child(row, -1), play_cb, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(ui_row_control(row), play_cb, LV_EVENT_CLICKED, this);
     ui_made(ui_create_note(root, note_));
 }
 

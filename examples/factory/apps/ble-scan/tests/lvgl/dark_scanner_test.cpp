@@ -48,7 +48,7 @@ template <typename Screen> void is_up_to_date_after_a_moment()
     Screen screen;
     go_dark_with_one_device(screen);
     screen.screen_on();
-    screen.click(screen.control("Scan"));
+    screen.click(screen.scan_button());
     screen.run(2600);
     screen.screen_off();
     screen.hear_lamps(1);
@@ -64,7 +64,7 @@ template <typename Screen> void is_up_to_date_under_the_finger_that_lit_it()
 {
     Screen screen;
     go_dark_with_one_device(screen);
-    screen.click(screen.control("Scan"));
+    screen.click(screen.scan_button());
     screen.hear_lamps(1);
     screen.run(600);
     ScriptedInput &finger = ScriptedScreen::get().finger;
@@ -111,7 +111,7 @@ TEST(ble_watch_screen_brings_the_open_page_of_a_device_up_to_date_with_the_light
     watch.bluetooth.hear(1, "Fan", -50);
     watch.finish_scan();
     watch.open_device("Fan");
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     watch.run(1000);
     watch.screen_off();
     watch.bluetooth.hear(1, "Fan", -77);
@@ -152,7 +152,7 @@ TEST(ble_board_screen_keeps_the_encoder_on_its_device_through_the_dark)
     lv_group_focus_obj(board.row_of("Lock"));
     board.run(500);
     board.screen_off();
-    board.click(board.control("Scan"));
+    board.click(board.scan_button());
     board.hear_lamps(3);
     board.run(3000);
     board.screen_on();

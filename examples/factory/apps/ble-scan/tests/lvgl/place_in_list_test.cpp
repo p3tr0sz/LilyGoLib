@@ -53,7 +53,7 @@ TEST(ble_board_list_keeps_the_focused_row_in_sight_when_it_is_drawn_again)
         board.finish_scan();
         lv_group_focus_obj(board.row_of("Lamp 9"));
         board.run(1000);
-        board.click(board.control("Scan"));
+        board.click(board.scan_button());
         hear_twenty(board, turned_by);
         expect_in_sight_while_it_is_drawn_again(board, "Lamp 9");
     }

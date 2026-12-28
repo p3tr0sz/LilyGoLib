@@ -10,8 +10,20 @@
 
 struct CardSizes {
     int32_t side_padding;           /* from the edge of the card to its title, icons, values and lines */
+    int32_t below_title;            /* of the card */
+    int32_t row_height;             /* of a row with one line; 0: as high as what is in it */
+    int32_t column_gap, line_gap;   /* in a row */
+    int32_t switch_width, switch_height;
 };
 
-constexpr CardSizes UI_WATCH_CARD{ 16 }, UI_SMALL_CARD{ 12 };
+/* 88 px: 82 (44 pt) is the comfortable target for a finger (watch-ux-guidelines.md 3.1). */
+constexpr CardSizes UI_WATCH_CARD{ 16, 4, 88, 12, 12, 64, 36 }, UI_SMALL_CARD{ 12, 8, 0, 8, 6, 44, 24 };
 
 inline const CardSizes &ui_card_sizes() { return ui_is_small_screen() ? UI_SMALL_CARD : UI_WATCH_CARD; }
+
+/* Above and below what is in a row, so that it is as high as the others. */
+inline int32_t ui_row_padding(int32_t content_height)
+{
+    const int32_t spare = (ui_card_sizes().row_height - content_height) / 2;
+    return spare > 8 ? spare : 8;
+}

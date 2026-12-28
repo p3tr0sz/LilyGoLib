@@ -5,7 +5,7 @@
 #include "tappable_row.h"
 #include "theme.h"
 
-static lv_obj_t *value_of(lv_obj_t *row) { return lv_obj_get_child(row, -1); }
+static lv_obj_t *value_of(lv_obj_t *row) { return ui_row_control(row); }
 
 lv_obj_t *ui_create_link_row(lv_obj_t *card, const char *icon, const char *title, const char *value, lv_event_cb_t cb,
                              void *user_data)

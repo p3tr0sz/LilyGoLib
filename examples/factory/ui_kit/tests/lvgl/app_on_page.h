@@ -6,12 +6,14 @@
 #pragma once
 
 #include "core/app/app_instance.h"
+#include "label_text.h"
 #include "lvgl_memory.h"
 #include "scripted_screen.h"
 #include "ui_kit/page.h"
 
 #include <stdio.h>
 #include <string>
+#include <vector>
 
 /* The first widget of this kind on `object`, which may be the one itself. */
 inline lv_obj_t *find_widget(lv_obj_t *object, const lv_obj_class_t *kind)
@@ -23,14 +25,25 @@ inline lv_obj_t *find_widget(lv_obj_t *object, const lv_obj_class_t *kind)
     return nullptr;
 }
 
-/* The first label with exactly this text. */
+/* The first label that was given exactly this text; it may show only the beginning of it. */
 inline lv_obj_t *find_text(lv_obj_t *object, const char *text)
 {
-    if (lv_obj_check_type(object, &lv_label_class) && std::string(lv_label_get_text(object)) == text) return object;
+    if (lv_obj_check_type(object, &lv_label_class) && whole_text(object) == text) return object;
     for (uint32_t i = 0; i < lv_obj_get_child_count(object); i++) {
         if (lv_obj_t *found = find_text(lv_obj_get_child(object, i), text)) return found;
     }
     return nullptr;
+}
+
+/* What lies on a card or in a list, without the lines between the rows (card_dividers.h). */
+inline std::vector<lv_obj_t *> rows_of(lv_obj_t *card)
+{
+    std::vector<lv_obj_t *> rows;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(card); i++) {
+        lv_obj_t *const child = lv_obj_get_child(card, static_cast<int32_t>(i));
+        if (!lv_obj_has_flag(child, LV_OBJ_FLAG_USER_2)) rows.push_back(child);
+    }
+    return rows;
 }
 
 class AppOnPage {

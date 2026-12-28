@@ -1,7 +1,46 @@
-/* The lines between the rows of a card: ui_create_card_item() puts one under each row and marks it. */
 #include "card_dividers.h"
 
 #include "cards.h"
+#include "screen_size.h"
+#include "theme.h"
+
+/* USER_2: a line. USER_3: hidden because no row follows. USER_1: hidden with a row. */
+static constexpr lv_obj_flag_t IS_LINE = LV_OBJ_FLAG_USER_2;
+static constexpr lv_obj_flag_t HIDDEN_AS_LAST = static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_3);
+
+/* The row that is there now was the last one until now. */
+static void show_the_last_line(lv_obj_t *card)
+{
+    for (int32_t i = static_cast<int32_t>(lv_obj_get_child_count(card)) - 1; i >= 0; i--) {
+        lv_obj_t *const line = lv_obj_get_child(card, i);
+        if (!lv_obj_has_flag(line, IS_LINE)) continue;
+        if (lv_obj_has_flag(line, LV_OBJ_FLAG_USER_3)) lv_obj_remove_flag(line, HIDDEN_AS_LAST);
+        return;
+    }
+}
+
+static lv_obj_t *add_line(lv_obj_t *card, int32_t width)
+{
+    lv_obj_t *const line = lv_obj_create(card);
+    lv_obj_add_flag(line, IS_LINE);
+    lv_obj_remove_flag(line, LV_OBJ_FLAG_SCROLLABLE);       /* no scrollbar to work out in each repaint */
+    lv_obj_set_size(line, width, 1);
+    lv_obj_set_style_bg_color(line, UI_COLOR_DIVIDER, 0);
+    lv_obj_set_style_bg_opa(line, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(line, 0, 0);
+    lv_obj_set_style_radius(line, 0, 0);
+    return line;
+}
+
+void ui_add_card_divider(lv_obj_t *card)
+{
+    if (ui_is_small_screen()) {
+        add_line(card, LV_PCT(95));
+        return;
+    }
+    show_the_last_line(card);
+    lv_obj_add_flag(add_line(card, LV_PCT(100)), HIDDEN_AS_LAST);
+}
 
 void ui_card_row_set_hidden(lv_obj_t *row, bool hidden)
 {

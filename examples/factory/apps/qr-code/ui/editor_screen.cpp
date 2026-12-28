@@ -54,7 +54,7 @@ void EditorScreen::build_content_card(lv_obj_t *root)
     lv_obj_t *card = ui_made(ui_create_card(root, "Content"));
     lv_obj_t *row = ui_made(ui_create_card_dropdown(card, LV_SYMBOL_LIST, "Template",
                                                     "Device\nWiFi\nGNSS\nCustom", 0, nullptr));
-    lv_obj_t *templates = lv_obj_get_child(row, -1);
+    lv_obj_t *templates = ui_row_control(row);
     lv_obj_set_width(templates, 128);
     lv_obj_add_event_cb(templates, picked_cb, LV_EVENT_VALUE_CHANGED, this);
 
@@ -65,7 +65,7 @@ void EditorScreen::build_content_card(lv_obj_t *root)
     ui_made(ui_create_card_item(card, LV_SYMBOL_EDIT, "Text", field_));
 
     row = ui_made(ui_create_card_button(card, LV_SYMBOL_REFRESH, "Generate", "Update", nullptr));
-    lv_obj_add_event_cb(lv_obj_get_child(row, -1), update_cb, LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(ui_row_control(row), update_cb, LV_EVENT_CLICKED, this);
 }
 
 lv_obj_t *EditorScreen::build_field(lv_obj_t *card)

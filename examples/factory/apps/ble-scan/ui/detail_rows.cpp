@@ -47,7 +47,7 @@ void DetailRows::build(lv_obj_t *card)
 
 lv_obj_t *create_value_row(lv_obj_t *card, const char *icon, const char *title, const char *value)
 {
-    lv_obj_t *label = lv_obj_get_child(ui_create_card_info(card, icon, title, value), -1);
+    lv_obj_t *label = ui_row_control(ui_create_card_info(card, icon, title, value));
     lv_obj_set_width(label, ui_is_small_screen() ? 116 : 170);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     return label;

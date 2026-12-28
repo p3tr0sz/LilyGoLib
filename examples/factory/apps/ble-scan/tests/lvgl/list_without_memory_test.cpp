@@ -37,7 +37,7 @@ template <typename Screen> void hear_one(Screen &screen)
     screen.bluetooth.hear(1, "Fan", -50);
     screen.finish_scan();
     screen.run(2000);
-    screen.click(screen.control("Scan"));
+    screen.click(screen.scan_button());
 }
 
 template <typename Screen> void keeps_its_rows()
@@ -51,7 +51,7 @@ template <typename Screen> void keeps_its_rows()
         screen.hear_lamps(30);
         screen.run(10000);
         EXPECT_EQ(shortage.refused(), 0);
-        EXPECT_EQ(lv_obj_get_child_count(screen.box()), 1u);
+        EXPECT_EQ(rows_of(screen.box()).size(), 1u);
         EXPECT_TRUE(screen.lists("Fan") && screen.row_of("Fan") == row);
     }
     screen.run(3600);
@@ -72,7 +72,7 @@ template <typename Screen> void tells_it_once()
         }
         EXPECT_EQ(times_told(screen, 4000), 0);
         EXPECT_TRUE(screen.lists("Lamp 0"));
-        screen.click(screen.control("Scan"));
+        screen.click(screen.scan_button());
     }
 }
 
@@ -106,10 +106,10 @@ template <typename Screen> void asks_for_the_room_of_its_rows()
     shortage.allow(UI_ROOM_FOR_PART + 8 * 1024);
     screen.hear_lamps(2);
     screen.run(3000);
-    EXPECT_EQ(lv_obj_get_child_count(screen.box()), 3u);
+    EXPECT_EQ(rows_of(screen.box()).size(), 3u);
     screen.hear_lamps(30);
     screen.run(3000);
-    EXPECT_EQ(lv_obj_get_child_count(screen.box()), 3u);
+    EXPECT_EQ(rows_of(screen.box()).size(), 3u);
     EXPECT_EQ(shortage.refused(), 0);
 }
 
@@ -131,7 +131,7 @@ TEST(ble_watch_row_that_stayed_without_memory_opens_its_own_device)
     watch.bluetooth.hear(1, "Fan", -40);
     watch.bluetooth.hear(2, "Lock", -60);
     watch.finish_scan();
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     {
         LvglShortage shortage;
         shortage.allow(ENOUGH_FOR_A_MESSAGE);
@@ -154,7 +154,7 @@ TEST(ble_board_row_that_stayed_without_memory_keeps_the_focus_and_selects_its_ow
     lv_obj_t *const row = board.row_of("Lock");
     lv_group_focus_obj(row);
     board.run(500);
-    board.click(board.control("Scan"));
+    board.click(board.scan_button());
     {
         LvglShortage shortage;
         shortage.allow(ENOUGH_FOR_A_MESSAGE);
@@ -179,7 +179,7 @@ TEST(ble_board_list_asks_for_the_room_of_its_note_too)
 {
     OpenBoard board;
     hear_one(board);
-    board.click(board.control("Clear"));
+    board.click(board.clear_button());
     board.run(1000);
     {
         LvglShortage shortage;

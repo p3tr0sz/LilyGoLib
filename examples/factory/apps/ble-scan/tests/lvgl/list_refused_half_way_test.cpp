@@ -29,7 +29,7 @@ template <typename Screen> void hear_two(Screen &screen)
     screen.bluetooth.hear(1, "Fan", -40);
     screen.bluetooth.hear(2, "Lock", -60);
     screen.finish_scan();
-    screen.click(screen.control("Scan"));
+    screen.click(screen.scan_button());
 }
 
 template <typename Screen> void hear_others_in_front(Screen &screen)

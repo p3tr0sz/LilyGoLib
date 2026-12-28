@@ -2,9 +2,12 @@
 #include "board_of_test.h"
 
 #include "scripted_screen.h"
+#include "ui_kit/board_input.h"
 #include "ui_kit/fonts.h"
+#include "ui_kit/picker_page.h"
 #include "ui_kit/theme.h"
 #include "ui_kit/theme_look.h"
+#include "ui_kit/value_row.h"
 
 static UiFonts fonts_of(Board board)
 {
@@ -35,8 +38,22 @@ static lv_point_t size_of(Board board)
     return { 410, 502 };
 }
 
+static bool s_has_keys = false, s_are_keys_on = false;
+static FieldPage s_field_page;
+
+bool are_keys_on() { return s_are_keys_on; }
+const FieldPage &last_field_page() { return s_field_page; }
+
+static void open_field_page(lv_obj_t *row, const char *title, lv_obj_t *field) { s_field_page = { row, title ? title : "", field }; }
+
+static bool is_watch(Board board) { return board == Board::Ultra || board == Board::UltraOnItsSide; }
+
 static void become(Board board)
 {
+    s_has_keys = board == Board::Pager;
+    s_are_keys_on = false;
+    ui_set_board_input({ board != Board::Pager, [] { return s_has_keys; }, [] { s_are_keys_on = true; }, [] { s_are_keys_on = false; } });
+    ui_set_row_pages(is_watch(board) ? RowPages{ ui_open_picker_page, open_field_page } : RowPages{ nullptr, nullptr });
     const lv_point_t size = size_of(board);
     lv_display_set_resolution(nullptr, size.x, size.y);
     ui_set_fonts(fonts_of(board));

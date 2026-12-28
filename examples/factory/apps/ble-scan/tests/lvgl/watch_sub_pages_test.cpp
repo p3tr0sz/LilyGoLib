@@ -17,7 +17,7 @@ TEST(ble_watch_screen_opens_the_device_of_the_row_also_when_the_order_has_change
     watch.bluetooth.hear(1, "Lamp", -40);
     watch.bluetooth.hear(2, "Fan", -60);
     watch.finish_scan();
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     watch.bluetooth.hear(2, "Fan", -30);        /* the first one now, but the list is not drawn again yet */
     watch.run(500);
     EXPECT_TRUE(watch.shows_before("Lamp", "Fan"));
@@ -102,9 +102,10 @@ TEST(ble_watch_screen_opens_no_page_without_memory)
     watch.bluetooth.hear(1, "Lamp");
     watch.finish_scan();
     {
+        lv_obj_t *const lamp = watch.row_of("Lamp"), *const options = lv_obj_get_parent(watch.text("Options"));
         LvglShortage nothing_left;
-        watch.click(watch.row_of("Lamp"));
-        watch.click(lv_obj_get_parent(watch.text("Options")));
+        watch.click(lamp);
+        watch.click(options);
         EXPECT_EQ(nothing_left.refused(), 0);
     }
     EXPECT_EQ(watch.sub_pages(), 0u);

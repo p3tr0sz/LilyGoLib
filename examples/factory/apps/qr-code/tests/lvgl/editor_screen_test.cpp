@@ -6,15 +6,16 @@
  *        together with a way to operate it.
  */
 #include "open_screen.h"
-#include "ui_kit/tests/lvgl/plain_widgets.h"
-
 #include "tools/host_test.h"
+#include "ui_kit/keyboard.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 
 using namespace qr_code;
 
 namespace {
 
-class OpenEditor : public OpenScreen {
+/* Its screen is for all boards but the Ultra; this one has touch, so also the keyboard on the screen. */
+class OpenEditor : MadeFor<Board::S3>, public OpenScreen {
 public:
     OpenEditor() : OpenScreen(create_editor_screen, FakeWatch()) {}
 
@@ -136,7 +137,7 @@ TEST(qr_editor_has_the_keys_on_only_while_editing)
 
 TEST(qr_editor_never_built_closes_and_turns_the_keys_off)
 {
-    enable_keys();
+    enable_keyboard();
     FakeWatch watch;
     create_editor_screen(watch).reset();
     EXPECT_FALSE(are_keys_on());
