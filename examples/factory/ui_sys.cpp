@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "display_speed.h"
 #include "ui_watch_shell.h"
+#include "shell/steps_settings.h"
 
 #define UI_SYS_DEFERRED_PERIOD_MS 10
 #define UI_SYS_LOW_RES_SAFE_MIN_BRIGHTNESS 1
@@ -1097,12 +1098,7 @@ static void watch_haptics_build(lv_obj_t *content)
 {
     lv_obj_t *card = ui_create_card(content, NULL);
     ui_create_card_switch(card, LV_SYMBOL_BELL, "Vibration", hw_get_watch_haptics(), haptics_switch_cb);
-    lv_obj_t *note = lv_label_create(content);
-    lv_label_set_text(note, "Alarms and timers always vibrate");
-    lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(note, LV_PCT(100));
-    lv_obj_set_style_text_font(note, UI_FONT_CAPTION, 0);
-    lv_obj_set_style_text_color(note, UI_COLOR_TEXT_SECONDARY, 0);
+    ui_create_note(content, "Alarms and timers always vibrate");
 }
 
 static const sys_section_t sys_sections[] = {
@@ -1116,6 +1112,7 @@ static const sys_section_t sys_sections[] = {
 #endif
     {"Keyboard", LV_SYMBOL_KEYBOARD,    {}, ui_keyboard_settings_build},
     {"Vibration", LV_SYMBOL_BELL,       {}, watch_haptics_build},
+    {"Steps",   LV_SYMBOL_GPS,          {}, [](lv_obj_t *content) { build_steps_settings(content, step_counter()); }},
     {"Display", LV_SYMBOL_IMAGE,        {{UI_SYS_BUILD_DISPLAY_CARD, UI_SYS_BUILD_ROTARY}}},
     {"Input",   LV_SYMBOL_KEYBOARD,     {{UI_SYS_BUILD_ROTARY, UI_SYS_BUILD_AUDIO}}},
     {"Sound",   LV_SYMBOL_VOLUME_MAX,   {{UI_SYS_BUILD_AUDIO, UI_SYS_BUILD_POWER_CARD}}},

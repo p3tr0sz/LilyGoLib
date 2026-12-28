@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # merge_checks.sh <name> [env...]: all checks of the merged branch in main/, results in main/checks/<name>/.
-# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8192.
+# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8195.
 set -uo pipefail
 B=/Users/piotrbartkiewicz/Development/app-platform-build
 NAME="$1"; shift; ENVS=("${@:-twatch_ultra}")
@@ -26,6 +26,9 @@ sim api 8180 && step api_simulator node "$T/web_api_test.mjs" --url http://local
 [ -f "$T/app_order_restart_test.mjs" ] && step order_restart node "$T/app_order_restart_test.mjs" "$PROGRAM" 8184
 step hold_rows node "$T/hold_rows_test.mjs" "$PROGRAM" 8181
 [ -f "$T/last_screen_test.mjs" ] && step last_screen node "$T/last_screen_test.mjs" "$PROGRAM" 8192
+[ -f "$T/low_battery_test.mjs" ] && step low_battery node "$T/low_battery_test.mjs" "$PROGRAM" 8193
+[ -f "$T/steps_screen_test.mjs" ] && step steps_screen node "$T/steps_screen_test.mjs" "$PROGRAM" 8194
+[ -f "$T/steps_saved_at_the_end_test.mjs" ] && step steps_saved node "$T/steps_saved_at_the_end_test.mjs" "$PROGRAM" 8195
 step app_list_drag node "$T/app_list_drag_test.mjs" "$PROGRAM" 8182
 [ -f "$T/lvgl_memory_test.mjs" ] && step lvgl_memory node "$T/lvgl_memory_test.mjs" "$PROGRAM" 8187
 [ -f "$T/app_leaks_test.mjs" ] && step app_leaks node "$T/app_leaks_test.mjs" "$PROGRAM" 8188

@@ -11,6 +11,7 @@
 #include "ui_watch_shell.h"
 #include "core/app/app_past_names.h"
 #include "psram_static.h"
+#include "shell/steps_settings.h"
 
 #if FACTORY_WATCH_UI
 
@@ -158,6 +159,7 @@ static void slot_picker_cb(lv_event_t *e)
         slot.app_hash = app_text_hash(picker_apps[picker_lines[option].ref]->id);
     }
     hw_set_watch_face_slot(index, slot);
+    if (slot.type == WATCH_SLOT_STEPS || slot.type == WATCH_SLOT_CALORIES) switch_steps_on(step_counter());
     watch_face_rebuild();
     if (editor_direct) {
         lv_timer_create(editor_close_timer_cb, DIRECT_CLOSE_DELAY_MS, NULL);

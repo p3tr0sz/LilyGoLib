@@ -16,3 +16,6 @@ lv_obj_t *ui_show_last_screen(const char *text, const lv_image_dsc_t &picture = 
  * is as before. true comes back only in the simulator, where the last screen stays. */
 bool ui_switch_off(const lv_image_dsc_t &picture = img_poweroff);
 void ui_say_not_switched_off();         /* a message */
+
+/* The last screen, then the watch starts again. It comes back only in the simulator, where the last screen stays. */
+void ui_restart();

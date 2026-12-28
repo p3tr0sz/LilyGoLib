@@ -50,7 +50,7 @@ Every control is used with one gesture: a tap, a vertical scroll, a swipe right 
 | 11 | Capture catalogs: save captured signals to the SD card and replay them (NFC, sub-GHz, nRF24) | Done; all on hardware-only code paths — needs checking on hardware (see "Capture catalogs") |
 | 12 | Wi-Fi setup from a phone: a SoftAP captive page takes the home password, typed on the phone | Done; page/endpoints verified in the simulator, the real Wi-Fi join needs checking on hardware (see "Wi-Fi setup from a phone") |
 | 13 | Corner picker grouping: the face-corner app chooser grouped by category | Done; verified in the simulator (see "Corner picker grouping") |
-| 14 | Steps across a reboot: today's step count persisted to SD/flash | Done; builds on both targets, the real pedometer restore needs checking on hardware (see "Steps across a reboot") |
+| 14 | Steps: counted in the background with a switch, from midnight to midnight, kept over a reboot | Done; the night, midnight and the battery need checking on hardware (see "Steps in the background") |
 | 15 | Keyboard word completion: a suggestion bar above the on-screen keyboard | Done; verified in the simulator (see "Keyboard word completion") |
 | 16 | Accents in titles: accented glyphs in the Alibaba title fonts | Wired (builds on both targets) but dormant — the glyph font needs generating from the Alibaba TTF (see "Accents in titles") |
 
@@ -65,7 +65,7 @@ In order. Details are in the follow-up sections further down.
    - **Always-on clock:** ~~a dim clock that stays on.~~ Done 2026-11-27 (lock mode "Always on"; see "Always-on clock").
    - **Typing:** ~~word completion on the keyboard.~~ Done 2026-11-28 (suggestion bar above the keys; see "Keyboard word completion").
    - **Accents in titles:** ~~in the Alibaba title font.~~ Wired 2026-11-28, font generation pending the Alibaba TTF (see "Accents in titles").
-   - **Steps:** ~~keep today's count across a reboot.~~ Done 2026-11-28 (`steps.json`; see "Steps across a reboot").
+   - **Steps:** ~~keep today's count across a reboot.~~ Done 2026-11-28, replaced 2026-12-27 (see "Steps in the background").
    - **Corner picker:** ~~group the apps instead of one 35-row list.~~ Done 2026-11-28 (grouped by category; see "Corner picker grouping").
 
 ## Next phases
@@ -474,13 +474,17 @@ Asked for: the face-corner app chooser was one flat ~35-row list; group it by ca
 - **`ui_app_list.cpp` / `ui_watch_shell.h`:** `watch_app_category_order()` exposes the existing `APP_CATEGORY_ORDER[]` so the chooser reuses the exact chip order (no second ordering to drift). App categories come from `ui_app_category_for()` as before.
 - Verified in the simulator: the "Watch" header + values, then "RF → LoRa Hub", "NFC → NFC", etc., current value check-marked.
 
-### Steps across a reboot (2026-11-28)
+### Steps in the background (2026-12-27)
 
-Asked for: today's step count should survive a reboot (the BHI260 pedometer resets to 0 on boot).
+Asked for: count steps all day, also with no corner for them, with a switch of its own, and start again at midnight. Replaces "Steps across a reboot" of 2026-11-28, whose day was never set (the driver of the RTC leaves `tm_yday` as it is), so the count did not reliably start again at midnight.
 
-- **`hal_interface.cpp`** (behind `ARDUINO && USING_BHI260_SENSOR`): the pedometer already tracked `step_count_today` + day and zeroed on a day change, but lost it on boot. Added `steps.json` persistence through the existing `hw_config_*` store (FFat, mirrored to `/sd/config`, like the magnetometer calibration): `step_count_save()` writes `{year, day, steps}`; `step_count_load_once()` restores on the first post-boot step access only if the saved year **and** `tm_yday` match today (new day → stays 0); the restored total becomes the base that the session's sensor deltas add onto. Day/year rollover while running zeroes it.
-- **`hw_steps_poll()`** (new, called from `factory.ino` `loop()` next to `hw_wifi_poll()`): a throttled writer — saves when the count moved ≥ 10 steps or the day rolled, at most once per 30 s. No-op on other boards and the desktop sim.
-- Builds on both targets. The real pedometer restore across a power cycle, the FFat/SD mirror, and midnight rollover are hardware-only — needs checking on the wrist.
+- **Settings > Steps, "Count steps":** on for a new and for an updated watch (`count_steps` in `settings.json`). Off: nothing is counted, the Steps and Calories corners show "--", and today's number is kept. Choosing Steps or Calories for a corner switches it on.
+- **Which day:** a step belongs to the date the watch had when it was walked. Steps that waited in the sensor over midnight still count for the day before, as the sensor keeps the time of each. The watch is not woken for midnight. Today and one more day are kept, so a clock that is set back finds its count again.
+- **What is lost:** if the sensor's queue was full, steps from around midnight may count for the wrong one of the two days. After switching on again, up to one second of walking may be missing. Steps walked while the watch has no date yet belong to the first date it gets; until then they are not saved, and a restart loses them.
+- **`steps.json`** (flash, mirrored to the card): `today`, `steps`, `other_day`, `other_steps`; days since 1970. It is written after 10 more steps or on a new day, at most every 30 s, and before the watch is switched off, restarted or put to sleep; so only a crash or a sudden loss of power loses up to that much. The file of older firmware is not read: after the update today starts at 0 once.
+- **Where:** `services/steps/`; the page is `shell/steps_settings.*`. The queue is read right after a light sleep, once the display is lit, with the counter off too, because the motion sensor uses the same chip. If that fails, it is tried 5 times in all, 2 s apart, and then once a minute.
+- **Boards:** only the T-Watch Ultra counts. The pager has the sensor but no watch face; the T-Watch S3 has another sensor (BMA423) and no watch face.
+- **Needs checking on the watch:** the count over a night and over midnight, and what it costs in light sleep.
 
 ### Keyboard word completion (2026-11-28)
 
@@ -635,19 +639,14 @@ Items 2–6 of the previous next-steps list.
   - Waking from screen off always returns to the face.
 - On the watch, the clock page has no unlock hint. It fills the screen, sits lower, and its digits have no box-shaped shadows. The battery line uses `UI_FONT_CAPTION`. Other boards keep the old lock screen.
 
-**Pedometer (`hal_interface.cpp`):**
-- `hw_get_step_count()` returns steps since midnight. It reads the BHI260AP's step counter (`BoschSensorID::STEP_COUNTER`, on-change, 1 Hz). Desktop returns a fixed 6420.
-- The counter runs only while a face slot shows steps or calories, to save power.
-- Its interrupt can't wake the watch from light sleep. After each wake, `hw_low_power_loop()` reads the sensor's queued data, so the interrupt line doesn't stay high and stall later updates.
-- Steps start counting from 0 when the counter is switched on or the watch boots. The count resets at midnight.
+**Pedometer:** see "Steps in the background".
 
 ## Phase 4 follow-ups
 
 - **Check on hardware:**
   - Steps count while walking, keep counting through screen off, and reset at midnight.
-  - Light-sleep current with and without a steps slot. The BHI260AP keeps running while the counter is on.
+  - Light-sleep current with the step counter on and off. The BHI260AP keeps running while it is on.
   - The settings survive a reboot, and a watch flashed with older settings still boots to the default face.
-- **Steps survive only until reboot.** Keeping today's count across a reboot would need it saved, e.g. to NVS a few times a day.
 - **Corner picker length:** values plus every app make a long list (about 35 rows). Grouping apps on their own page, with icons, would be quicker to scroll.
 - **Lock clock:** the page still has two breathing glow animations. They redraw large areas while the clock is shown; drop them on the watch if the lock mode costs too much battery.
 
@@ -699,7 +698,7 @@ Items 2–6 of the previous next-steps list.
   ```
   - Swipe up on the face for the app list, and swipe right to go back.
   - Settings: open a section, then a picker (e.g. Display → Theme). Each swipe right goes back one page.
-  - Long-press a face corner to change it. Steps show a fixed 6420 on desktop.
+  - Long-press a face corner to change it. In the simulator nobody walks: `walk_steps` of `POST /api/_dev/parts` does.
   - App list: long-press a row, drag it up or down and let go. Restart the simulator; the order stays (delete `sim_flash/config/app_order.json` to reset it).
   - Lock mode: set Settings → Display → Timeout to 10 s and Settings → Lock screen to Clock. Then leave the face idle; set the timeout back afterwards.
   - Clock Tools: Date → move the wheels → Set date. The face shows the new date; restarting the simulator resets it.

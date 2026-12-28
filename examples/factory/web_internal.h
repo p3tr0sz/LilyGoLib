@@ -108,7 +108,8 @@ typedef struct {
 /* UI thread only. */
 void web_plat_dev_info(web_dev_info_t *out);
 const char *web_plat_fw_version(void);
-void web_plat_reboot(void);
+void web_plat_reboot(void);      /* at once: web_reboot() saves first */
+void web_reboot(void);
 /* One line to the console (serial on the watch, stdout in the simulator). */
 void web_plat_log(const char *fmt, ...);
 

@@ -12,6 +12,7 @@
 #include "dark_display_wiring.h"
 #include "low_battery_wiring.h"
 #include "services/display/display.h"
+#include "services/steps/steps.h"
 #include "core/lifecycle/open_app_lease.h"
 #include "core/lifecycle/ram_watch.h"
 #include "core/lifecycle/lifecycle_log.h"
@@ -288,12 +289,6 @@ static void power_menu_close(void)
     }
 }
 
-static void power_action_screen(const char *text)
-{
-    power_menu_close();
-    ui_show_last_screen(text);
-}
-
 static const char *power_menu_primary_label(bool compact)
 {
     switch (hw_get_power_off_mode()) {
@@ -338,16 +333,14 @@ static void power_menu_action_cb(lv_event_t *e)
 
     if (action == POWER_MENU_SLEEP) {
         power_menu_close();
+        step_counter().save_now();
         hw_sleep();
         return;
     }
 
     if (action == POWER_MENU_RESTART) {
-        power_action_screen("Restarting...");
-        lv_delay_ms(300);
-#ifdef ARDUINO
-        ESP.restart();
-#endif
+        power_menu_close();
+        ui_restart();
     }
 }
 
