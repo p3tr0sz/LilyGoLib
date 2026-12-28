@@ -20,6 +20,7 @@ public:
     bool switch_on() override { return change_to(true); }
     bool switch_off() override { return change_to(false); }
     std::optional<uint32_t> today() override { return std::nullopt; }
+    std::optional<LastDays> last_days() override { return std::nullopt; }
     void poll() override {}
     void watch_was_asleep() override {}
     bool save_now() override { return true; }

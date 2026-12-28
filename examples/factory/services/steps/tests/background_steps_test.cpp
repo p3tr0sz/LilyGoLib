@@ -27,7 +27,7 @@ TEST(steps_of_a_switched_off_counter_are_not_counted_and_the_number_is_kept)
     EXPECT_FALSE(watch.part.is_on());
     EXPECT_FALSE(watch.steps.today().has_value());
     EXPECT_EQ(watch.store.saved_switch, std::optional<bool>(false));
-    EXPECT_EQ(watch.store.saved.today->steps, 100u);        /* at once, not after half a minute */
+    EXPECT_EQ(watch.store.saved_today(), 100u);        /* at once, not after half a minute */
     watch.wait(3600);
     EXPECT_FALSE(watch.part.is_on());
     watch.part.total += 5000;                               /* should the sensor count on by itself */
@@ -54,7 +54,7 @@ TEST(steps_switched_off_over_midnight_start_at_zero)
 TEST(steps_switch_that_is_off_at_the_start_leaves_the_sensor_off)
 {
     WalkingWatch watch;
-    watch.store.saved.today = DayOfSteps{ StepDays::day_of(SUNDAY), 40 };
+    watch.store.saved = kept({ { StepDays::day_of(SUNDAY), 40 } });
     watch.start(false);
     watch.wait(60);
     EXPECT_FALSE(watch.steps.is_on());
@@ -90,6 +90,7 @@ TEST(steps_of_a_board_that_cannot_count_are_never_there)
     EXPECT_FALSE(steps.is_on());
     EXPECT_FALSE(steps.switch_on());
     EXPECT_FALSE(steps.today().has_value());
+    EXPECT_FALSE(steps.last_days().has_value());
     EXPECT_EQ(parts.part.times_asked, 0);
     steps.watch_was_asleep();                               /* its chip is read all the same, for the motion sensor */
     steps.poll();
@@ -121,7 +122,7 @@ TEST(steps_walked_asleep_before_midnight_are_not_of_the_new_day)
     watch.wake();
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(25));
     watch.steps.save_now();
-    EXPECT_EQ(watch.store.saved.other->steps, 1300u);
+    EXPECT_EQ(watch.store.saved_on(SUNDAY), 1300u);
     watch.part.walk(1);
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(26));
 }
@@ -171,6 +172,48 @@ TEST(steps_follow_the_clock_at_midnight_after_a_sleep_too)
     watch.set_clock(MONDAY);
     watch.part.walk(3);
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(3));
+}
+
+TEST(steps_of_the_last_days_end_with_today_and_follow_the_clock)
+{
+    WalkingWatch watch;
+    watch.store.saved = kept({ { StepDays::day_of(SUNDAY), 40 }, { StepDays::day_of(SUNDAY) - 6, 9000 } });
+    watch.start();
+    watch.part.walk(2);
+    const LastDays sunday = watch.steps.last_days().value();
+    EXPECT_EQ(sunday.today, StepDays::day_of(SUNDAY));
+    EXPECT_EQ(sunday.steps[6], std::optional<uint32_t>(42));
+    EXPECT_EQ(sunday.steps[0], std::optional<uint32_t>(9000));
+    for (int i = 1; i < 6; i++) EXPECT_FALSE(sunday.steps[i].has_value());
+    watch.set_clock(MONDAY);
+    const LastDays monday = watch.steps.last_days().value();    /* before anybody asks for today */
+    EXPECT_EQ(monday.today, StepDays::day_of(MONDAY));
+    EXPECT_EQ(monday.steps[6], std::optional<uint32_t>(0));
+    EXPECT_EQ(monday.steps[5], std::optional<uint32_t>(42));
+    EXPECT_FALSE(monday.steps[0].has_value());
+}
+
+TEST(steps_of_the_last_days_are_there_with_the_counter_off_which_counts_no_day)
+{
+    WalkingWatch watch;
+    watch.start();
+    watch.part.walk(100);
+    watch.steps.switch_off();
+    EXPECT_EQ(watch.steps.last_days()->steps[6], std::optional<uint32_t>(100));
+    watch.set_clock(MONDAY);
+    EXPECT_EQ(watch.steps.last_days()->steps[5], std::optional<uint32_t>(100));
+    EXPECT_FALSE(watch.steps.last_days()->steps[6].has_value());
+}
+
+TEST(steps_of_the_last_days_wait_for_a_date)
+{
+    WalkingWatch watch;
+    watch.set_clock(std::nullopt);
+    watch.start();
+    watch.part.walk(8);
+    EXPECT_FALSE(watch.steps.last_days().has_value());
+    watch.set_clock(SUNDAY);
+    EXPECT_EQ(watch.steps.last_days()->steps[6], std::optional<uint32_t>(8));
 }
 
 /* The RTC does not answer for a while: steps wait for the next date and are not put on the last one. */

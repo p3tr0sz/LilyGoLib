@@ -7,39 +7,82 @@ namespace {
 
 constexpr uint32_t MOST_STEPS = 9999999;            /* as many digits as are read */
 
-bool is_sound(const DayOfSteps &day)
+/* Reads one piece of the text after the other. %n of a format is only written when all before it was there. */
+class Pieces {
+public:
+    explicit Pieces(const std::string &text) : rest_(text.c_str()) {}
+
+    /* `format` has %6d for the day, %7u for its steps and %n at its end. */
+    bool take_day(const char *format, DayOfSteps &day)
+    {
+        int number = 0, length = 0;
+        unsigned steps = 0;
+        sscanf(rest_, format, &number, &steps, &length);
+        day = { number, steps };
+        return go_on(length);
+    }
+
+    bool take(const char *format)                   /* only %n */
+    {
+        int length = 0;
+        sscanf(rest_, format, &length);
+        return go_on(length);
+    }
+
+private:
+    bool go_on(int length)
+    {
+        rest_ += length;
+        return length > 0;
+    }
+
+    const char *rest_;
+};
+
+void append_if_sound(KeptDays &days, const DayOfSteps &day)
 {
-    return day.day > 0 && day.steps <= MOST_STEPS;
+    if (day.day > 0 && day.steps <= MOST_STEPS) days.append(day);
+}
+
+bool take_days_before(Pieces &pieces, KeptDays &days)
+{
+    DayOfSteps day;
+    if (pieces.take_day(" , \"other_day\" : %6d , \"other_steps\" : %7u%n", day)) {
+        append_if_sound(days, day);
+        return true;
+    }
+    if (!pieces.take(" , \"before\" : [%n")) return true;       /* there is none */
+    do {
+        if (!pieces.take_day(" [ %6d , %7u ]%n", day)) return false;
+        append_if_sound(days, day);
+    } while (pieces.take(" ,%n"));
+    return pieces.take(" ]%n");
 }
 
 }   // namespace
 
 std::string steps_file_text(const KeptDays &days)
 {
-    if (!days.today) return "{}\n";
-    char text[128];
-    int length = snprintf(text, sizeof(text), "{\"today\":%d,\"steps\":%u", static_cast<int>(days.today->day),
-                          static_cast<unsigned>(std::min(days.today->steps, MOST_STEPS)));
-    if (days.other) {
-        snprintf(text + length, sizeof(text) - length, ",\"other_day\":%d,\"other_steps\":%u", static_cast<int>(days.other->day),
-                 static_cast<unsigned>(std::min(days.other->steps, MOST_STEPS)));
+    if (!days.today()) return "{}\n";
+    std::string text;
+    for (const DayOfSteps &day : days) {
+        const bool is_today = &day == days.today(), is_first_before = &day == days.today() + 1;
+        const char *const format = is_today ? "{\"today\":%d,\"steps\":%u" : is_first_before ? ",\"before\":[[%d,%u]" : ",[%d,%u]";
+        char piece[48];
+        snprintf(piece, sizeof(piece), format, static_cast<int>(day.day), static_cast<unsigned>(std::min(day.steps, MOST_STEPS)));
+        text += piece;
     }
-    return std::string(text) + "}\n";
+    const bool has_days_before = days.today() + 1 != days.end();
+    return text + (has_days_before ? "]}\n" : "}\n");
 }
 
 KeptDays days_in_steps_file(const std::string &text)
 {
-    int day = 0, other_day = 0;
-    unsigned steps = 0, other_steps = 0;
-    char next = 0, end = 0;
-    const int found = sscanf(text.c_str(), " { \"today\" : %6d , \"steps\" : %7u %c \"other_day\" : %6d , \"other_steps\" : %7u %c",
-                             &day, &steps, &next, &other_day, &other_steps, &end);
-    const bool has_one = found == 3 && next == '}';
-    const bool has_two = found == 6 && next == ',' && end == '}';
-    const DayOfSteps today = { day, steps }, other = { other_day, other_steps };
-    if (!(has_one || has_two) || !is_sound(today)) return {};
+    Pieces pieces(text);
     KeptDays days;
-    days.today = today;
-    if (has_two && is_sound(other) && other.day != today.day) days.other = other;
+    DayOfSteps today;
+    if (!pieces.take_day(" { \"today\" : %6d , \"steps\" : %7u%n", today)) return {};
+    append_if_sound(days, today);
+    if (!days.today() || !take_days_before(pieces, days) || !pieces.take(" }%n")) return {};
     return days;
 }

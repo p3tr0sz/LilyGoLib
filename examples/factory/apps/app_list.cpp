@@ -20,7 +20,7 @@ extern const AppDescription
     player_app, net_radio_app, i2s_test_app, music_eyes_app, nes_app, led_strip_app, sub_ghz_app,
     lora_hub_app, lorawan_app, walkie_talkie_app, gnss_app, track_log_app, monitor_app,
     vibration_app, ina219_app, thermal_camera_app, max30102_app, power_app, microphone_app,
-    motion_sensor_app;
+    motion_sensor_app, steps_app;
 
 const AppDescription *const APP_LIST[] = {
     &ir_send_app,
@@ -87,6 +87,7 @@ const AppDescription *const APP_LIST[] = {
     &power_app,
     &microphone_app,
     &motion_sensor_app,
+    &steps_app,
 };
 
 const size_t APP_LIST_SIZE = sizeof(APP_LIST) / sizeof(APP_LIST[0]);

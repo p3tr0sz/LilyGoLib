@@ -233,4 +233,7 @@ inline const std::vector<Row> TABLE = {
     { "motion-sensor", "Sensor", Category::Sensors, EVERY, NOTHING, Holds::None, { "IMU", "Accel", "Sensor" },
       "img_gyroscope", nullptr,
       "Motion sensor: orientation and movement." },
+    { "steps", "Steps", Category::Sensors, SIM | WATCH, NOTHING, Holds::None, {},
+      "img_watch_steps", nullptr,
+      "The steps of today and of the last seven days." },
 };

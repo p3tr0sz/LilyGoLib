@@ -125,8 +125,8 @@ full runs. See the `web-testing-gotchas` memory.
 
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
-- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, restarts, damaged files and those of
-  older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
+- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, which of the last seven days are kept,
+  also in 2,000 random lives with wrong dates against a diary, restarts, damaged files and those of older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
 - **Real LVGL:** `shell/tests/lvgl/steps_settings_test.cpp`: the switch, also when it cannot be saved.
 - **Simulator:** starts at 0; `walk_steps` of `POST /api/_dev/parts` walks, `GET /api/sensors` tells the count.
   `tools/steps_screen_test.mjs <simulator binary> <port>`: the update, two days, a restart, the switch and the corners.
@@ -134,6 +134,15 @@ full runs. See the `web-testing-gotchas` memory.
   from the power menu, a restart and new firmware from the desktop.
 - **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log
   (`GET /api/logs`) has a line `steps: queue read in …` after a sleep with steps from more than 10 minutes ago, or when reading took 50 ms.
+
+### Steps, the app (`apps/steps/`)
+- **Host and LVGL (`tools/run_app_tests.sh steps`):** the names of the days, the scale of the bars; a full week, days on which nobody
+  counted, no step yet, numbers of seven digits, no date, a sensor that is not ready; that it follows within a second, not in the
+  dark, and is right at once with the light; the button that switches the counter on, also when that is not saved; closed from every state.
+- **Simulator (`apps/steps/tests/steps_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`, about a minute, with pictures
+  two and a half):** a week from `steps.json`, steps and midnight while it is open, a clock set back, what the file has afterwards,
+  and the button with `settings.json`.
+- **Only the watch:** the real sensor, as for the counter above.
 
 ### What the watch does around an app (`shell/watch_stage.*`)
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** `shell/tests/lvgl/watch_stage_test.cpp` has the stage under `AppHost`, with LVGL's
