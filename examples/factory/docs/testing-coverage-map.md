@@ -113,6 +113,16 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
+### Timer, the app (`apps/timer/`)
+- **Host and LVGL (`tools/run_app_tests.sh timer`):** the words on a round button for each set of units; what is left, rounded up; which lengths are
+  remembered; every button in every state; the wheels, with nothing picked and with a preset; the recent lengths up to a fourth, one that is
+  not saved and new ones without memory; that nothing is refreshed while the timer stands or in the dark, and that the page is right at
+  once with the light; opened over a timer in every state, and closed from each, also with the wheels open.
+- **Simulator (`apps/timer/tests/timer_screen_test.mjs <simulator binary> <port>`):** it rings over its page and while the app is closed; the
+  order of the recent lengths in `settings.json` on flash and card, a file that cannot be written and a damaged one; a restart. macOS only.
+  `app_screenshots.mjs` has only the idle page without recent lengths.
+- **Only the watch:** the vibrations, and that it rings out of light sleep.
+
 ### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who counts as a user, also before the sensor is ready or after it refused; it is
   off after the last one; old values are not shown again; the age across the wrap of the clock; the angles of a watch that stands upright.

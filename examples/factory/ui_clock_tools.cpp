@@ -8,7 +8,7 @@
  * Timezone, manual clock setting, and NTP sync tools.
  *
  * On the watch, these live in Settings > Date & time (ui_clock_settings_build()),
- * and Stopwatch, Timer and Alarm are apps of their own (apps/stopwatch/, ui_watch_timer.cpp, ui_watch_alarm.cpp).
+ * and Stopwatch, Timer and Alarm are apps of their own (apps/stopwatch/, apps/timer/, ui_watch_alarm.cpp).
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"

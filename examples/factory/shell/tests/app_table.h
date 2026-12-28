@@ -93,7 +93,7 @@ inline const std::vector<Row> TABLE = {
       "img_watch_stopwatch", nullptr,
       "A stopwatch with lap times." },
     { "timer", "Timer", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Timer" },
-      "img_watch_timer", "ui_timer_main",
+      "img_watch_timer", nullptr,
       "A countdown timer with an alert when it ends." },
     { "alarm", "Alarm", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Alarm", "Clock Tools" },
       "img_clock", "ui_alarm_main",

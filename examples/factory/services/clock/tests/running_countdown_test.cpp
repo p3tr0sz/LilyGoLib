@@ -42,6 +42,20 @@ TEST(timer_paused_keeps_what_is_left)
     EXPECT_TRUE(watch.rings_within(250));
 }
 
+TEST(timer_paused_with_its_last_millisecond_rings_only_after_it_goes_on_days_later)
+{
+    WatchWithAClock watch;
+    watch.countdown().start(60);
+    watch.sleep(59999);
+    watch.countdown().pause();
+    EXPECT_EQ(watch.countdown().left_ms(), 1u);
+    watch.sleep(3 * 24 * AN_HOUR);
+    EXPECT_FALSE(watch.rings());
+    watch.countdown().resume();
+    EXPECT_EQ(watch.countdown().left_ms(), 1u);
+    EXPECT_TRUE(watch.rings_within(250));
+}
+
 TEST(timer_ignores_what_does_not_fit_its_state)
 {
     WatchWithAClock watch;
