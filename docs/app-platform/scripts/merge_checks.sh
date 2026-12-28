@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # merge_checks.sh <name> [env...]: all checks of the merged branch in main/, results in main/checks/<name>/.
-# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8195.
+# Envs are firmware builds besides the simulator (default: twatch_ultra). Ports 8180 to 8196.
 set -uo pipefail
 B=/Users/piotrbartkiewicz/Development/app-platform-build
 NAME="$1"; shift; ENVS=("${@:-twatch_ultra}")
@@ -34,6 +34,8 @@ step app_list_drag node "$T/app_list_drag_test.mjs" "$PROGRAM" 8182
 [ -f "$T/app_leaks_test.mjs" ] && step app_leaks node "$T/app_leaks_test.mjs" "$PROGRAM" 8188
 [ -f "$T/missed_alarm_restart_test.mjs" ] && step missed_alarm_restart node "$T/missed_alarm_restart_test.mjs" "$PROGRAM" 8189
 [ -f "$T/alarm_file_and_notice_test.mjs" ] && step alarm_file_and_notice node "$T/alarm_file_and_notice_test.mjs" "$PROGRAM" 8190
+# The scenes of the apps, one after the other: each starts its own simulator.
+for t in "$F"/apps/*/tests/*_test.mjs; do step "scene_$(basename "$t" _test.mjs)" node "$t" "$PROGRAM" 8196; done
 # About 25 minutes, so beside the rest; its result is waited for at the end.
 [ -f "$T/dark_app_test.mjs" ] && { step dark_app node "$T/dark_app_test.mjs" "$PROGRAM" 8191 & DARK=$!; }
 mkdir -p "$OUT/run-mock"; (cd "$T" && exec node web_mock_device.mjs --dev --port 8185 --root "$OUT/run-mock" > "$OUT/mock.log" 2>&1) & PIDS+=($!); sleep 2
