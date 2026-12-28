@@ -32,7 +32,9 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "ui_kit/keyboard.h"
 #include "ui_kit/labels.h"
 #include "ui_kit/page.h"
+#include "ui_kit/styles.h"
 #include "ui_kit/theme.h"
+#include "ui_kit/theme_look.h"
 #include "ui_kit/toast.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
@@ -84,6 +86,7 @@ enum {
 extern uint8_t ui_active_style;
 const char *ui_style_name(uint8_t idx);
 void ui_apply_style(uint8_t idx);
+void ui_choose_style(uint8_t idx);      /* before anything is built with it */
 /* Recolour the already-built launcher live on a style change (defined in
  * ui_app_list.cpp; safe no-op before the launcher exists). */
 void ui_app_list_restyle(void);
@@ -191,26 +194,6 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_FONT_BODY          (MAIN_FONT)
 #endif
 
-/* ── Shared styles ── */
-typedef struct {
-    lv_style_t card;
-    lv_style_t card_item;
-    lv_style_t accent_btn;
-    lv_style_t accent_focus_ring;
-    lv_style_t focus_glow;
-    lv_style_t text_secondary;
-    lv_style_t accent_text;   /* Text + shadow color that follows theme accent */
-    lv_style_t accent_shadow; /* Shadow-only style for glow effects */
-    lv_style_t divider;
-    lv_style_t slider_track;
-    lv_style_t slider_knob;
-    lv_style_t switch_on;
-    lv_style_t switch_off;
-} ui_styles_t;
-
-extern ui_styles_t ui_styles;
-void ui_styles_init(void);
-
 enum {
     LV_MENU_ITEM_BUILDER_VARIANT_1,
     LV_MENU_ITEM_BUILDER_VARIANT_2
@@ -254,8 +237,6 @@ void leave_clock_page(void);        /* boards without the watch shell: for what 
 
 lv_obj_t *ui_create_process_bar(lv_obj_t *parent, const char *title);
 
-void theme_init();
-void ui_styles_refresh(void);
 
 /* A white-mask copy of an app icon, scaled once so its longest side is `target`
  * px. Draw it with the image recolor style. NULL when the icon cannot be
@@ -282,7 +263,6 @@ void ui_screen_wipe_start(lv_dir_t from);
 void ui_label_set_text_fmt_if_changed(lv_obj_t *label, const char *fmt, ...) LV_FORMAT_ATTRIBUTE(2, 3);
 void ui_obj_set_text_color_if_changed(lv_obj_t *obj, lv_color_t color);
 void ui_theme_apply(void);
-void ui_add_accent_focus_style(lv_obj_t *obj);
 
 void disable_input_devices();
 void enable_input_devices();

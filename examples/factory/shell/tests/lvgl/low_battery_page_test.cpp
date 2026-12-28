@@ -7,6 +7,7 @@
 
 #include "services/display/display.h"
 #include "shell/low_battery_page.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 #include "ui_kit/tests/lvgl/held_control.h"
 #include "ui_kit/try_build.h"
 
@@ -293,10 +294,11 @@ TEST(low_battery_page_lies_below_an_alarm_that_rings_later)
 
 TEST(low_battery_page_fits_on_the_display_of_every_board)
 {
-    const lv_point_t boards[] = { { 410, 502 }, { 502, 410 }, { 240, 240 }, { 480, 222 } };
-    for (const lv_point_t board : boards) {
+    for (const Board board : ALL_BOARDS) {
         WarnedWatch watch;
-        lv_display_set_resolution(nullptr, board.x, board.y);
+        const OnBoard on(board);
+        const int32_t width = lv_display_get_horizontal_resolution(nullptr);
+        const int32_t height = lv_display_get_vertical_resolution(nullptr);
         EXPECT_TRUE(watch.page.open());
         watch.page.show_waiting();
         watch.screen.run(50);
@@ -304,13 +306,12 @@ TEST(low_battery_page_fits_on_the_display_of_every_board)
         int32_t end_of_last = -1;
         for (uint32_t i = 0; i < lv_obj_get_child_count(page); i++) {
             const lv_area_t place = place_of(lv_obj_get_child(page, static_cast<int32_t>(i)));
-            EXPECT_TRUE(place.x1 >= 0 && place.x2 < board.x && place.y2 < board.y);
+            EXPECT_TRUE(place.x1 >= 0 && place.x2 < width && place.y2 < height);
             EXPECT_TRUE(place.y1 > end_of_last);
             end_of_last = place.y2;
         }
         EXPECT_EQ(lv_obj_get_child_count(page), 4u);
         watch.page.close();
-        lv_display_set_resolution(nullptr, boards[0].x, boards[0].y);
         watch.screen.run(50);
     }
 }

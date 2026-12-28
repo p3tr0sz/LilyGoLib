@@ -58,7 +58,6 @@ file-too-long ui_sd_manager.cpp 1044
 file-too-long ui_sdcard.cpp 569
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1235
-file-too-long ui_theme.cpp 451
 file-too-long ui_thermal.cpp 788
 file-too-long ui_tools.cpp 1860
 file-too-long ui_track_logger.cpp 579

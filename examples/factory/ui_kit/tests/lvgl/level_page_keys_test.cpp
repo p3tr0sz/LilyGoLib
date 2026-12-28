@@ -3,6 +3,7 @@
  * @file  level_page_keys_test.cpp
  * @brief An encoder and keys move the bar of a level, and what lets it go then.
  */
+#include "full_when_unfocused.h"
 #include "level_on_page.h"
 #include "tools/host_test.h"
 
@@ -51,11 +52,7 @@ TEST(level_moved_by_keys_without_memory_is_let_go_when_its_page_goes)
     const LevelWidgets level(app);
     lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
     level.key(LV_KEY_RIGHT);
-    {
-        const LvglShortage shortage;
-        lv_group_focus_obj(other);
-        EXPECT_EQ(shortage.refused(), 0);
-    }
+    EXPECT_EQ(FullWhenUnfocused(level.bar, other).refused(), 0);
     app.screen.run(50);
     EXPECT_EQ(owner.heard, " 11");
     owner.page.close();

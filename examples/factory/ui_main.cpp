@@ -18,7 +18,7 @@
 #include "core/lifecycle/lifecycle_log.h"
 #include "ui_last_screen.h"
 #include "ui_resource_notice.h"
-#include "shell/feedback_wiring.h"
+#include "ui_kit_wiring.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
@@ -1762,7 +1762,7 @@ void setupGui()
     ui_task = std::this_thread::get_id();
 #endif
 
-    ui_feedback_connect();
+    ui_kit_connect();
 
     /* After a crash restart: no logo wait, no boot sound, and a message on the face. */
     crash_recovered = hw_crash_take_report(crashed_id, sizeof(crashed_id));
@@ -1774,7 +1774,7 @@ void setupGui()
         ui_apply_theme_preset(settings.theme_preset_idx);
     }
     if (settings.ui_style_idx < UI_STYLE_COUNT) {
-        ui_active_style = settings.ui_style_idx;   /* read by ui_styles_init() below */
+        ui_choose_style(settings.ui_style_idx);   /* read by ui_styles_init() below */
     }
     ui_styles_init();
 
@@ -1860,7 +1860,7 @@ void setupGui()
     lv_theme_default_init(NULL, UI_COLOR_BG, lv_palette_darken(LV_PALETTE_GREY, 3),
                           LV_THEME_DEFAULT_DARK, main_font);
 
-    theme_init();
+    ui_install_theme();
 
     menu_g = lv_group_create();
     app_g = lv_group_create();
