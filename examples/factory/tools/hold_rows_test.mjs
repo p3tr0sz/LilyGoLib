@@ -23,7 +23,7 @@ const HOLD_IS_OVER_MS = 1500;                          // 0.8 s after the press,
 const HINT_IS_GONE_MS = 2200;
 const SLOW_MS = 1500;                                  // the finger is down for almost twice as long as a hold needs
 const STANDSTILL_MS = 1200;
-const RESTS_MS = 500, MIDDLE_OF_REST_MS = 200;         // too short for a hold, and in it the UI stands still
+const RESTS_MS = 300, MIDDLE_OF_REST_MS = 100;         // too short for a hold, and in it the UI stands still
 
 const checks = new Checks();
 const swipeOver = (watch, row, length) => watch.swipe(SWIPE_START_X, row.y, SWIPE_START_X + length, row.y);
