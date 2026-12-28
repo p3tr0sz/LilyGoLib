@@ -183,7 +183,6 @@ TEST(steps_page_tells_when_the_switch_was_not_saved_and_counts)
     open.app.run(TOAST_GOES_MS);
 }
 
-/* From the desktop or a rule, say. */
 TEST(steps_page_follows_a_switch_that_somebody_else_used)
 {
     OpenSteps open(counter_with(A_FULL_WEEK));
