@@ -13,7 +13,6 @@
 #pragma once
 
 #include <memory>
-#include <stdint.h>
 
 /* LVGL's object type, declared by name only: core does not know LVGL. */
 typedef struct _lv_obj_t lv_obj_t;
@@ -56,18 +55,6 @@ protected:
     ~BackHandler() = default;
 };
 
-enum class AppButton : uint8_t { Power, Crown };
-
-/* NOT CALLED YET: the shell has no place from which it could pass buttons on. An app that sets
- * AppInstance::buttons opens as usual, never hears of a button, and is named in the log. */
-class ButtonHandler {
-public:
-    virtual bool handle_button(AppButton button) = 0;   /* true: handled, the shell does nothing */
-
-protected:
-    ~ButtonHandler() = default;
-};
-
 /* Only for what an app draws itself: shared cards and styles follow the theme on their own. */
 class ThemeListener {
 public:
@@ -89,7 +76,6 @@ protected:
 struct AppInstance {
     std::unique_ptr<AppScreen> screen;          /* owns the app; the pointers below point into it */
     BackHandler *back = nullptr;
-    ButtonHandler *buttons = nullptr;           /* not called yet, see ButtonHandler */
     ThemeListener *theme = nullptr;
     PowerListener *power = nullptr;
 };

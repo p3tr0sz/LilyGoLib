@@ -108,7 +108,7 @@ lost its place in the saved order.
 struct AppContext {                              // what the shell gives the app when it opens
     const AppMemory &memory;                     // the buffers it declared
     AppCloser &closer;                           // to ask to be closed: closer.close()
-    const AppRegistry &installed;                // the apps of this watch: to show, not to open
+    const AppRegistry &installed;                // the apps of this watch, for Help: to show, not to open
 };
 
 struct AppDescription {
@@ -148,7 +148,6 @@ public:
     virtual void build(lv_obj_t *root) = 0;
 };
 class BackHandler   { public: virtual bool handle_back() = 0;            protected: ~BackHandler() = default; };
-class ButtonHandler { public: virtual bool handle_button(AppButton) = 0; protected: ~ButtonHandler() = default; };
 class ThemeListener { public: virtual void theme_changed() = 0;          protected: ~ThemeListener() = default; };
 class PowerListener { public: virtual void screen_off() = 0;
                               virtual void screen_on() = 0;              protected: ~PowerListener() = default; };
@@ -156,7 +155,6 @@ class PowerListener { public: virtual void screen_off() = 0;
 struct AppInstance {                             // what create() returns
     std::unique_ptr<AppScreen> screen;           // owns the app
     BackHandler   *back    = nullptr;            // point into the app, or stay empty
-    ButtonHandler *buttons = nullptr;
     ThemeListener *theme   = nullptr;
     PowerListener *power   = nullptr;
 };
@@ -180,8 +178,8 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **With a dark screen an app goes on.** Measuring, recording, scanning and sending continue. What only refreshes a picture stops in `screen_off()`
   and is brought up to date in `screen_on()`. An app without such a timer does not implement `PowerListener`.
 
-**Agreed on 2026-12-26, not built yet.** Until it is, the code above holds, and nothing calls `ButtonHandler`. The two types for
-buttons here replace today's, which nobody uses:
+**Agreed on 2026-12-26, not built yet.** Until it is, an app hears of no button. Display Test needs them first; their unit adds this
+to `core/app/app_instance.h`, and `ButtonHandler *buttons` to `AppInstance`:
 
 ```cpp
 enum class AppButton : uint8_t { Power, Boot };                 // nothing in the firmware reports a crown
@@ -300,7 +298,8 @@ describes the part.
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
-| Button events, ending the watch through the shell (9) | Display Test and Power wait for their part |
+| Buttons: `ButtonHandler` with `AppButton` and `ButtonPress`, and `AppInstance::buttons` (9) | No app hears of a button. Needed before Display Test, which waits for it. The form is agreed, see "Behaviour" |
+| Ending the watch through the shell (9) | Power waits for it |
 | Opening another app by id | No app can, and none needs it. Not planned |
 | The code of `ui_kit/` for pages | Only the header is there. The code is in `ui_tools.cpp` and `ui_navigation.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. To be moved before milestone 5 |
 | Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp`, `ui_navigation.cpp` and `ui_tools.cpp` |

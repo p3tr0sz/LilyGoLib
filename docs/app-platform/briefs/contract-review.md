@@ -95,7 +95,7 @@ second look if it stays; that is a guess, not a measurement.
 | Declared buffers | **Yes**, in one pilot | BLE Scanner: 2 × 5,952 bytes in PSRAM. QR Code has none. `Internal` is used by no real app |
 | Declared need | **Not tried** | Both leave it 0; only the sample uses it. The agent's reason is good: a guessed minimum refuses an app that opens today |
 | 64 KB reserve, 64 KB room | **Only in tests** | Sample, host tests, random input on simulated PSRAM. Not on the watch |
-| `BackHandler`, `ThemeListener`, `PowerListener`, `WholeScreen`, `AppCloser` | **Not tried** by a real app | Only the sample. `ButtonHandler` is never called (`core/app/app_instance.h:61-69`) |
+| `BackHandler`, `ThemeListener`, `PowerListener`, `WholeScreen`, `AppCloser` | **Not tried** by a real app | Only the sample. `ButtonHandler` was never called and was taken out on 2026-12-28; change 9 brings another one |
 | A throw when memory is used up | **Does not hold yet** | `build()` may throw, but without memory for the exception itself the firmware ends. The reserve for exceptions is not built (status file, "Next", item 6) |
 
 The interfaces nobody has used are not wrong for that, but M4 should prove them early: Display Test uses three of them, LoRa Hub the back key, Mic the theme, Sensor
@@ -324,7 +324,8 @@ Add to "Done means" (339): "files and lines, old and new, are reported".
 ### Change 9. Additions to the interfaces
 
 `installed` goes in with change 6, because each test that makes an `AppContext` has to change with it, and there are few now. The rest is needed by
-Display Test and Power, so before the third wave. It replaces `AppButton` and `ButtonHandler`, which nobody uses.
+Display Test and Power, so before the third wave. The `AppButton` and `ButtonHandler` of then, which nobody used, were taken out on
+2026-12-28: until the unit for Display Test adds these, there are none. `installed` is there, and Help is the first to need it.
 
 ```cpp
 struct AppContext { const AppMemory &memory; AppCloser &closer; const AppRegistry &installed; };   // installed: to show, not to open

@@ -11,6 +11,7 @@
 #include "app_instance.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 typedef struct app_resource app_resource_t;     /* core/lifecycle/app_resource.h */
 class AppRegistry;                              /* app_registry.h */
@@ -20,7 +21,7 @@ class AppRegistry;                              /* app_registry.h */
 struct AppContext {
     const AppMemory &memory;                    /* the buffers the description declares */
     AppCloser &closer;                          /* to ask to be closed */
-    const AppRegistry &installed;               /* the apps of this watch: to show, not to open */
+    const AppRegistry &installed;               /* the apps of this watch, for Help: to show, not to open */
 };
 
 /* The page build() gets. The shell makes it and deletes it, and back works the same on both kinds: the
