@@ -2,8 +2,7 @@
 /**
  * @file  shared_headers_test.cpp
  * @brief The headers of the shared widgets are enough by themselves: a screen in apps/<id>/ui builds with them and
- *        LVGL alone, for a board without the watch UI too. Most of what they declare is defined in ui_tools.cpp,
- *        ui_watch_pages.cpp and ui_theme.cpp, so it is only named here and not called.
+ *        LVGL alone, for a board without the watch UI too. What they declare is only named here, not called.
  */
 #include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"

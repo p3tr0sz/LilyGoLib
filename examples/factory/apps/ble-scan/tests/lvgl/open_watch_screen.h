@@ -13,6 +13,9 @@ class OpenWatch : public OpenScannerScreen {
 public:
     explicit OpenWatch(const Scene &scene = Scene()) : OpenScannerScreen(create_watch_screen, Letters::Latin, scene) {}
 
+    lv_obj_t *scan_button() { return button("Scan now"); }
+    lv_obj_t *clear_button() { return button("Clear list"); }
+
     void open_options()
     {
         click(lv_obj_get_parent(text("Options")));

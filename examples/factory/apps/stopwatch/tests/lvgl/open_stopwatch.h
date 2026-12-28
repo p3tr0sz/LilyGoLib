@@ -113,9 +113,8 @@ public:
     /* From the top down, as a person sees them. */
     std::vector<std::string> laps()
     {
-        std::vector<lv_obj_t *> rows;
         lv_obj_update_layout(lap_card());
-        for (uint32_t i = 0; i < lv_obj_get_child_count(lap_card()); i++) rows.push_back(lv_obj_get_child(lap_card(), i));
+        std::vector<lv_obj_t *> rows = rows_of(lap_card());
         std::sort(rows.begin(), rows.end(), [](lv_obj_t *a, lv_obj_t *b) { return lv_obj_get_y(a) < lv_obj_get_y(b); });
         std::vector<std::string> words;
         for (lv_obj_t *row : rows) words.push_back(words_on(row));

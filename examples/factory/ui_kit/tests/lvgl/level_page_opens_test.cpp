@@ -4,16 +4,16 @@
  * @brief The page of a level fits on every board, and opens whole or not at all, whichever memory runs out.
  */
 #include "core/memory/tests/allocation_control.h"
+#include "board_of_test.h"
 #include "level_on_page.h"
 #include "tools/host_test.h"
 
 TEST(level_page_fits_on_every_board)
 {
-    const int32_t sizes[][2] = { { 410, 502 }, { 240, 240 }, { 480, 222 } };
-    for (const auto &size : sizes) {
+    for (const Board board : ALL_BOARDS) {
         AppPage app;
         LevelOwner owner;
-        lv_display_set_resolution(nullptr, size[0], size[1]);
+        const OnBoard on(board);
         owner.open(app, 117);
         const LevelWidgets level(app);
         lv_obj_t *const content = lv_obj_get_parent(level.bar);
@@ -25,8 +25,7 @@ TEST(level_page_fits_on_every_board)
             EXPECT_TRUE(area.x1 >= room.x1 && area.x2 <= room.x2 && area.y1 >= room.y1 && area.y2 <= room.y2);
         }
         /* The bar of the real page takes about 50 px of a small screen. */
-        EXPECT_TRUE(lv_obj_get_height(level.plus) + lv_obj_get_height(level.bar) + 60 < size[1]);
-        lv_display_set_resolution(nullptr, 410, 502);
+        EXPECT_TRUE(lv_obj_get_height(level.plus) + lv_obj_get_height(level.bar) + 60 < lv_display_get_vertical_resolution(nullptr));
     }
 }
 
@@ -50,7 +49,7 @@ static lv_area_t drawn_knob(ScriptedScreen &screen, lv_obj_t *bar)
 /* At either end it stands out over the bar, and LVGL draws nothing of it outside of the content. */
 TEST(level_knob_is_seen_whole_at_both_ends_on_a_small_screen)
 {
-    lv_display_set_resolution(nullptr, 240, 240);
+    const OnBoard small(Board::S3);
     for (const int32_t value : { EFFECTS.min, EFFECTS.max }) {
         AppPage app;
         LevelOwner owner;
@@ -62,7 +61,6 @@ TEST(level_knob_is_seen_whole_at_both_ends_on_a_small_screen)
         EXPECT_TRUE(lv_area_get_width(&knob) > lv_obj_get_height(level.bar));
         EXPECT_TRUE(knob.x1 >= room.x1 && knob.x2 <= room.x2);
     }
-    lv_display_set_resolution(nullptr, 410, 502);
 }
 
 TEST(level_page_opens_whole_or_not_at_all_whatever_memory_is_left)

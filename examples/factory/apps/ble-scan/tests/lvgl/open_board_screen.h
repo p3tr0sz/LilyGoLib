@@ -5,12 +5,16 @@
 #pragma once
 
 #include "open_scanner_screen.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 
 namespace ble_scan {
 
-class OpenBoard : public OpenScannerScreen {
+class OpenBoard : MadeFor<Board::S3>, public OpenScannerScreen {
 public:
     explicit OpenBoard(const Scene &scene = Scene()) : OpenScannerScreen(create_board_screen, Letters::Ascii, scene) {}
+
+    lv_obj_t *scan_button() { return control("Scan"); }
+    lv_obj_t *clear_button() { return control("Clear"); }
 
     lv_obj_t *box() { return lv_obj_get_child(card("Nearby Devices"), -1); }
     lv_obj_t *card(const char *title) { return lv_obj_get_parent(text(title)); }

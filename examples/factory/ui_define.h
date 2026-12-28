@@ -28,11 +28,18 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "core/lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
 #include "ui_kit/cards.h"
+#include "ui_kit/control_guards.h"
 #include "ui_kit/fonts.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/labels.h"
 #include "ui_kit/page.h"
+#include "ui_kit/picker_page.h"
+#include "ui_kit/slider_row.h"
+#include "ui_kit/styles.h"
+#include "ui_kit/text_field.h"
+#include "ui_kit/text_size.h"
 #include "ui_kit/theme.h"
+#include "ui_kit/theme_look.h"
 #include "ui_kit/toast.h"
 
 #if !defined(EXCLUDE_BLE_SCANNER)
@@ -84,6 +91,7 @@ enum {
 extern uint8_t ui_active_style;
 const char *ui_style_name(uint8_t idx);
 void ui_apply_style(uint8_t idx);
+void ui_choose_style(uint8_t idx);      /* before anything is built with it */
 /* Recolour the already-built launcher live on a style change (defined in
  * ui_app_list.cpp; safe no-op before the launcher exists). */
 void ui_app_list_restyle(void);
@@ -161,7 +169,6 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_FONT_TINY          (&lv_font_montserrat_22)   /* was 10 px */
 #define UI_FONT_CAPTION       (&lv_font_montserrat_22)   /* was 12 px */
 #define UI_FONT_SMALL         (&lv_font_montserrat_24)   /* was 14 px */
-#define UI_ROW_MIN_H          88   /* 3.1: 82 px (44 pt) is the comfortable target */
 /* Taller than the 44 px the header needs, so its title and clock sit low in it,
  * under the deepest part of the display's top corner curve. */
 #define UI_APP_NAV_H          56
@@ -174,42 +181,18 @@ LV_FONT_DECLARE(font_latin_48)
  * far from the left and right edges, or the curve hides them. 64 px still cut the
  * first letter of the title and the clock's last digit. */
 #define UI_NAV_CORNER_INSET   80
-#define UI_CARD_PAD_HOR       16   /* Card edge to its caption, icons, values and dividers */
-#define UI_ROW_ICON_W         30   /* A card row's icon column */
 #else
 #define UI_FONT_TINY          (&lv_font_montserrat_10)
 #define UI_FONT_CAPTION       (&lv_font_montserrat_12)
 #define UI_FONT_SMALL         (&lv_font_montserrat_14)
-#define UI_ROW_MIN_H          0
 #define UI_APP_NAV_H          32
 #define UI_APP_PAD_HOR        8
-#define UI_CARD_PAD_HOR       12
 #endif
 #if FACTORY_WATCH_UI
 #define UI_FONT_BODY          (&lv_font_montserrat_28)
 #else
 #define UI_FONT_BODY          (MAIN_FONT)
 #endif
-
-/* ── Shared styles ── */
-typedef struct {
-    lv_style_t card;
-    lv_style_t card_item;
-    lv_style_t accent_btn;
-    lv_style_t accent_focus_ring;
-    lv_style_t focus_glow;
-    lv_style_t text_secondary;
-    lv_style_t accent_text;   /* Text + shadow color that follows theme accent */
-    lv_style_t accent_shadow; /* Shadow-only style for glow effects */
-    lv_style_t divider;
-    lv_style_t slider_track;
-    lv_style_t slider_knob;
-    lv_style_t switch_on;
-    lv_style_t switch_off;
-} ui_styles_t;
-
-extern ui_styles_t ui_styles;
-void ui_styles_init(void);
 
 enum {
     LV_MENU_ITEM_BUILDER_VARIANT_1,
@@ -254,8 +237,6 @@ void leave_clock_page(void);        /* boards without the watch shell: for what 
 
 lv_obj_t *ui_create_process_bar(lv_obj_t *parent, const char *title);
 
-void theme_init();
-void ui_styles_refresh(void);
 
 /* A white-mask copy of an app icon, scaled once so its longest side is `target`
  * px. Draw it with the image recolor style. NULL when the icon cannot be
@@ -282,7 +263,6 @@ void ui_screen_wipe_start(lv_dir_t from);
 void ui_label_set_text_fmt_if_changed(lv_obj_t *label, const char *fmt, ...) LV_FORMAT_ATTRIBUTE(2, 3);
 void ui_obj_set_text_color_if_changed(lv_obj_t *obj, lv_color_t color);
 void ui_theme_apply(void);
-void ui_add_accent_focus_style(lv_obj_t *obj);
 
 void disable_input_devices();
 void enable_input_devices();
@@ -307,25 +287,11 @@ const char *ui_app_title(void);
 lv_obj_t *ui_create_main_page(lv_obj_t *parent, lv_event_cb_t back_cb);
 void ui_app_page_enable_nav_auto_hide(lv_obj_t *content, uint32_t timeout_ms);
 void ui_app_page_disable_nav_auto_hide(lv_obj_t *content);
-void ui_prepare_slider_for_encoder(lv_obj_t *slider);
-void ui_style_textarea(lv_obj_t *textarea);
-void ui_prepare_textarea_for_encoder(lv_obj_t *textarea);
 lv_obj_t *ui_create_status_bar(lv_obj_t *parent);
 void ui_status_bar_update(void);
 
 #if FACTORY_WATCH_UI
-/* An option line that begins with this byte is drawn as a non-selectable section
- * header (caption styling, no check mark) in the radio list a picker opens. It
- * still holds its option index, so the dropdown's selection stays aligned. */
-#define UI_PICKER_HEADER_PREFIX '\x1F'
-/* ui_create_card_item() calls this for a dropdown row: the dropdown only shows the
- * choice, and tapping the row opens a radio list. Apps don't need to call it. */
-void ui_picker_adopt(lv_obj_t *row, lv_obj_t *title_label, lv_obj_t *dd);
-/* ui_create_card_item() calls this for a text field row: the field is hidden, the row
- * shows its text (dots for a password, the placeholder when empty) and a tap opens
- * ui_open_text_page(). The field keeps the text, so apps read it as before. */
-void ui_text_adopt(lv_obj_t *row, lv_obj_t *title_label, lv_obj_t *ta);
-/* A full-screen keyboard page that edits a copy of `ta`'s text. The OK key writes it
+/* An OpenRowPage (ui_kit/value_row.h): a full-screen keyboard page that edits a copy of `ta`'s text. The OK key writes it
  * back and sends LV_EVENT_VALUE_CHANGED and LV_EVENT_READY to `ta`; the keyboard
  * key or swiping right leaves `ta` as it was. Number-only fields get the number pad. */
 void ui_open_text_page(lv_obj_t *from, const char *title, lv_obj_t *ta);
@@ -335,11 +301,6 @@ void ui_keyboard_settings_build(lv_obj_t *content);
 /* Settings > Web desktop (ui_web.cpp): server on/off, QR code, address, PIN. */
 void ui_web_settings_build(lv_obj_t *content);
 #endif
-/* ui_create_card_slider() on the watch: the row shows the value ("60% >") and opens
- * a full-screen −/+ page. Its last child is a hidden lv_slider that holds the value
- * and sends LV_EVENT_VALUE_CHANGED. */
-lv_obj_t *ui_create_card_level(lv_obj_t *card, const char *icon, const char *title,
-                                int32_t min, int32_t max, int32_t val, lv_event_cb_t cb);
 /* ui_create_card_button() on the watch: one verb on a full-width pill. The row's last
  * child is the button, and the button's first child is the label. */
 lv_obj_t *ui_create_card_action(lv_obj_t *card, const char *icon, const char *label,
@@ -364,8 +325,6 @@ void ui_require_hold(lv_obj_t *obj);
 void ui_require_hold_hint(lv_obj_t *obj, const char *hint);
 
 bool is_screen_small(void);
-void ui_set_font_size_pref(uint8_t pref);
-uint8_t ui_get_font_size_pref(void);
 void ui_apply_theme_preset(uint8_t preset_idx);
 void update_page_indicator(void);
 

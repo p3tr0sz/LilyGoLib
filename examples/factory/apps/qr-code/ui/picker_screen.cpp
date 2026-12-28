@@ -25,7 +25,7 @@ void PickerScreen::build(lv_obj_t *root)
     lv_obj_t *card = ui_made(ui_create_card(root, nullptr));
     lv_obj_t *row = ui_made(ui_create_card_picker(card, LV_SYMBOL_LIST, "Show",
                                                   watch_.has_gnss() ? ROWS : ROWS_WITHOUT_GNSS, 0, nullptr));
-    lv_obj_add_event_cb(lv_obj_get_child(row, -1), picked_cb, LV_EVENT_VALUE_CHANGED, this);
+    lv_obj_add_event_cb(ui_row_control(row), picked_cb, LV_EVENT_VALUE_CHANGED, this);
     show(QrTemplate::Device);
 }
 

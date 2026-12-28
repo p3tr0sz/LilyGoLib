@@ -10,19 +10,21 @@
 
 lv_obj_t *ui_create_card(lv_obj_t *parent, const char *title);
 
-/* Each of these returns the row. Its last child is the control: the slider, switch, dropdown, button, value
- * label or `widget`. icon: an LV_SYMBOL_..., or nullptr. cb: gets no user data; a callback that needs some is
- * added to the control instead, and cb is nullptr. */
+/* Each of these returns the row; ui_row_control() is its slider, switch, dropdown, button, value label or `widget`.
+ * icon: an LV_SYMBOL_..., or nullptr. cb: gets no user data; a callback that needs some is added to the control
+ * instead, and cb is nullptr.
+ * `widget` moves into the row, and what it was made in is deleted, unless that is the card. */
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *title, lv_obj_t *widget);
+/* Not of a row without a control: a signal row, a menu row, or one made with nullptr for `widget`. */
+lv_obj_t *ui_row_control(lv_obj_t *row);
 lv_obj_t *ui_create_card_slider(lv_obj_t *card, const char *icon, const char *title,
                                  int32_t min, int32_t max, int32_t val, lv_event_cb_t cb);
 lv_obj_t *ui_create_card_switch(lv_obj_t *card, const char *icon, const char *title,
                                  bool checked, lv_event_cb_t cb);
 lv_obj_t *ui_create_card_dropdown(lv_obj_t *card, const char *icon, const char *title,
                                    const char *options, uint8_t sel, lv_event_cb_t cb);
-/* Same arguments as ui_create_card_dropdown(), and the row's last child is still the
- * lv_dropdown that holds the choice and sends LV_EVENT_VALUE_CHANGED. On the watch,
- * tapping the row opens a list page instead of the dropdown popup. */
+/* The same as ui_create_card_dropdown(). The control of either is the lv_dropdown that holds the choice and sends
+ * LV_EVENT_VALUE_CHANGED; on the watch it is hidden, and a tap on the row opens a page with the choices. */
 lv_obj_t *ui_create_card_picker(lv_obj_t *card, const char *icon, const char *title,
                                  const char *options, uint8_t sel, lv_event_cb_t cb);
 lv_obj_t *ui_create_card_button(lv_obj_t *card, const char *icon, const char *title,

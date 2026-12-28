@@ -4,17 +4,19 @@
  * @brief A level whose app closes while its last value still waits to be let go, or that opens its page again then.
  */
 #include "core/memory/tests/allocation_control.h"
+#include "full_when_unfocused.h"
 #include "level_on_page.h"
 #include "tools/host_test.h"
 #include "ui_kit/level_row.h"
 
 /* The focus goes on from the bar: `let_go` waits for LVGL's next round. */
-static void move_and_go_on(AppPage &app)
+static void move_and_go_on(AppPage &app, bool has_memory = true)
 {
     const LevelWidgets level(app);
     lv_obj_t *const other = lv_button_create(lv_obj_get_parent(level.bar));
     level.key(LV_KEY_RIGHT);
-    lv_group_focus_obj(other);
+    if (has_memory) lv_group_focus_obj(other);
+    else EXPECT_EQ(FullWhenUnfocused(level.bar, other).refused(), 0);
 }
 
 TEST(level_that_waits_to_be_let_go_is_so_when_the_app_closes)
@@ -25,11 +27,7 @@ TEST(level_that_waits_to_be_let_go_is_so_when_the_app_closes)
         auto page = std::make_unique<LevelPage>(LevelListener{ nullptr, [&](int32_t value) { heard += " =" + std::to_string(value); } });
         page->open(app.button, "Effect", EFFECTS, 10);
         app.screen.run(SLIDE_MS);
-        {
-            LvglShortage shortage;
-            if (has_memory) shortage.allow(SIZE_MAX / 2);
-            move_and_go_on(app);
-        }
+        move_and_go_on(app, has_memory);
         if (!has_memory) app.screen.run(500);
         EXPECT_EQ(heard, "");
         app.close([&] {

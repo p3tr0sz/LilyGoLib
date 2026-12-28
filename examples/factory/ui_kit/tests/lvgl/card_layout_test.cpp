@@ -3,12 +3,12 @@
  * @file  card_layout_test.cpp
  * @brief The grid of equal cells, and the lines between the rows of a card when some of them are hidden.
  */
+#include "board_of_test.h"
 #include "scripted_screen.h"
 #include "tools/host_test.h"
 #include "ui_kit/card_dividers.h"
 #include "ui_kit/cards.h"
 
-/* A card as ui_create_card_item() makes it: under each row a line, marked with USER_2. */
 struct LinedCard {
     static constexpr int ROWS = 3;
     lv_obj_t *card, *rows[ROWS], *lines[ROWS];
@@ -16,14 +16,11 @@ struct LinedCard {
     LinedCard()
     {
         ScriptedScreen::get();
-        card = lv_obj_create(lv_screen_active());
-        lv_obj_set_size(card, 300, 300);
+        card = ui_create_card(lv_screen_active(), nullptr);
         for (int i = 0; i < ROWS; i++) {
-            rows[i] = lv_obj_create(card);
-            lines[i] = lv_obj_create(card);
-            lv_obj_add_flag(lines[i], LV_OBJ_FLAG_USER_2);
+            rows[i] = ui_create_card_item(card, nullptr, "Row", nullptr);
+            lines[i] = lv_obj_get_sibling(rows[i], 1);
         }
-        lv_obj_add_flag(lines[ROWS - 1], static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_USER_3));
     }
     ~LinedCard() { lv_obj_delete(card); }
 
@@ -61,7 +58,17 @@ TEST(row_without_a_line_never_gets_one)
     ui_card_row_set_hidden(card.rows[1], false);
     EXPECT_FALSE(card.has_line(1));
     ui_card_row_without_divider(card.rows[2]);
-    EXPECT_FALSE(lv_obj_has_flag(card.lines[2], LV_OBJ_FLAG_USER_3));       /* or the next row would bring it back */
+    ui_create_card_item(card.card, nullptr, "One more", nullptr);
+    EXPECT_FALSE(card.has_line(2));
+}
+
+TEST(line_shows_between_two_rows_and_on_a_small_screen_below_the_last_one_too)
+{
+    LinedCard watch;
+    EXPECT_TRUE(watch.has_line(0) && watch.has_line(1) && !watch.has_line(2));
+    const OnBoard s3(Board::S3);
+    LinedCard board;
+    EXPECT_TRUE(board.has_line(0) && board.has_line(1) && board.has_line(2));
 }
 
 /* The last thing on its parent, or before something that is no line. */

@@ -113,7 +113,7 @@ TEST(ble_watch_screen_clears_the_list_and_scans)
     watch.bluetooth.hear(1, "Lamp");
     watch.finish_scan();
     watch.open_options();
-    watch.click(watch.control("Clear"));
+    watch.click(watch.clear_button());
     EXPECT_TRUE(watch.bluetooth.is_scanning());
     watch.run(3000);
     EXPECT_FALSE(watch.shows("Lamp"));
@@ -128,7 +128,7 @@ TEST(ble_watch_screen_colours_the_status_and_the_signal)
     lv_obj_t *status = watch.text("Bluetooth is off.");
     EXPECT_TRUE(lv_color_eq(lv_obj_get_style_text_color(status, LV_PART_MAIN), lv_color_hex(0xFF4444)));
     watch.bluetooth.result = ScanStart::Started;
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     watch.bluetooth.hear(1, "Lamp", -80);
     watch.finish_scan();
     status = watch.text("1 found, 1 named");
@@ -144,7 +144,7 @@ TEST(ble_watch_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
     watch.run(600);
     EXPECT_TRUE(watch.shows("Scan interrupted."));
     EXPECT_FALSE(watch.shows("Bluetooth is off."));
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     watch.bluetooth.end(ScanEnd::BluetoothOff);
     watch.run(600);
     EXPECT_TRUE(watch.shows("Bluetooth is off."));
@@ -157,12 +157,12 @@ TEST(ble_watch_screen_in_a_build_without_bluetooth)
     OpenWatch watch(scene);
     EXPECT_TRUE(watch.shows("Bluetooth scanning isn't in this build"));
     EXPECT_FALSE(lv_obj_is_visible(watch.text("")));
-    watch.click(watch.control("Scan"));
+    watch.click(watch.scan_button());
     EXPECT_TRUE(watch.shows("Demo scan ready."));
     watch.open_options();
     watch.turn("Named only", false);
     EXPECT_TRUE(watch.store.options.is_named_only);
-    watch.click(watch.control("Clear"));
+    watch.click(watch.clear_button());
     EXPECT_TRUE(watch.shows("Demo list cleared."));
     watch.run(60000);
     EXPECT_EQ(watch.bluetooth.log, "");

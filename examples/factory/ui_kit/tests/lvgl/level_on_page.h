@@ -6,7 +6,7 @@
 
 #include "app_on_page.h"
 #include "app_page.h"
-#include "ui_kit/feedback.h"
+#include "felt.h"
 #include "ui_kit/level_page.h"
 
 #include <string>
@@ -70,21 +70,6 @@ struct LevelWidgets {
 
     ScriptedScreen &screen;
     lv_obj_t *bar, *plus, *minus, *number;
-};
-
-/* Counts what is felt while it lives. */
-struct Felt {
-    Felt()
-    {
-        taps() = 0;
-        ui_set_feedback([](Feedback kind) { taps() += kind == Feedback::Tap ? 1 : 100; });
-    }
-    ~Felt() { ui_set_feedback(nullptr); }
-    static int &taps()
-    {
-        static int count = 0;
-        return count;
-    }
 };
 
 /* The last value of `heard`, as it was let go: " =46" for " 40 46 =46". */

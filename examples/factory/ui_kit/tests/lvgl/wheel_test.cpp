@@ -4,6 +4,7 @@
  * @brief A wheel: what is on it, which value it says it has, and how it is turned.
  */
 #include "app_page.h"
+#include "board_of_test.h"
 #include "tools/host_test.h"
 #include "ui_kit/screen_size.h"
 #include "ui_kit/wheel.h"
@@ -63,15 +64,12 @@ TEST(wheel_goes_on_from_the_last_to_the_first_when_its_ends_are_joined)
 TEST(wheel_is_narrower_and_lower_on_a_small_screen)
 {
     AppPage app;
-    const int32_t width = lv_display_get_horizontal_resolution(nullptr);
-    const int32_t height = lv_display_get_vertical_resolution(nullptr);
     lv_obj_t *const large = ui_create_wheel(app.content, Wheel::of_numbers(0, 24, 0, 130));
-    lv_display_set_resolution(nullptr, 240, 240);
+    const OnBoard s3(Board::S3);
     lv_obj_t *const small = ui_create_wheel(app.content, Wheel::of_numbers(0, 24, 0, 130));
     app.screen.run(50);
     EXPECT_TRUE(lv_obj_get_width(small) < lv_obj_get_width(large));
     EXPECT_TRUE(lv_obj_get_height(small) < lv_obj_get_height(large));
-    lv_display_set_resolution(nullptr, width, height);
 }
 
 /* With fingers only: a touched wheel gets no focus, whose frame would stay on it. */

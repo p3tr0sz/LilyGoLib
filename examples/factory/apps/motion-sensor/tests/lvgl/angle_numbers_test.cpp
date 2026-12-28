@@ -1,12 +1,13 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  angle_numbers_test.cpp
- * @brief The size of the numbers on a high and on a low card, and that the dial beside them holds still. ui_kit/ has
- *        only one font in the tests, so these have two of their own, as high as those of the watch.
+ * @brief The size of the numbers on a high and on a low card, and that the dial beside them holds still. The numbers have
+ *        fonts of their own here, as high as those of the watch, but wider.
  */
 #include "apps/motion-sensor/ui/angle_numbers.h"
 #include "apps/motion-sensor/ui/dial.h"
 #include "tools/host_test.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
 using motion_sensor::AngleNumbers;
@@ -91,6 +92,7 @@ TEST(sensor_has_large_numbers_on_a_card_that_leaves_8_pixels_above_and_below)
 
 TEST(sensor_has_small_numbers_that_keep_clear_of_the_edges_on_the_card_of_the_pager)
 {
+    const OnBoard pager(Board::Pager);
     const Card card(176);
     EXPECT_TRUE(card.has_only(SMALL));
     EXPECT_TRUE(card.height_of_column() + 2 * 8 <= 176);

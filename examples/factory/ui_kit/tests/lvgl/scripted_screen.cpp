@@ -1,6 +1,8 @@
 #if defined(LVGL_HOST_TEST)
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
+#include "ui_kit/tests/lvgl/board_of_test.h"
+
 static const int32_t WIDTH = 410, HEIGHT = 502;     /* T-Watch Ultra */
 static const uint32_t STEP_MS = 5;
 
@@ -20,6 +22,7 @@ ScriptedScreen::ScriptedScreen()
     lv_display_t *display = lv_display_create(WIDTH, HEIGHT);
     lv_display_set_buffers(display, buffer, nullptr, sizeof(buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *, uint8_t *) { lv_display_flush_ready(d); });
+    start_board_of_test();
     group = lv_group_create();
     add_input(finger, LV_INDEV_TYPE_POINTER);
     add_input(encoder, LV_INDEV_TYPE_ENCODER);

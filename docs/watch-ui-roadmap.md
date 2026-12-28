@@ -127,7 +127,7 @@ App by app, checked in the simulator:
 
 **Shared helpers (every app gets these at once):**
 - **No dropdowns on the watch.** `ui_create_card_dropdown()` returns `ui_create_card_picker()`, the way `ui_create_card_slider()` returns a level row.
-  - `ui_create_card_item()` also turns any `lv_dropdown` an app builds itself into a picker row (`ui_picker_adopt()` in `ui_watch_pages.cpp`). It resets the app's sizes and colours, so Walkie, Track Log, Sensor Log, BadUSB, INA219, I2S Test and the LoRa Hub editor get pickers with no change of their own.
+  - `ui_create_card_item()` also turns any `lv_dropdown` an app builds itself into a picker row (`ui_make_value_row()` in `ui_kit/value_row.cpp`; the page is `ui_kit/picker_page.cpp`). It resets the app's sizes and colours, so Walkie, Track Log, Sensor Log, BadUSB, INA219, I2S Test and the LoRa Hub editor get pickers with no change of their own.
   - The row's last child is still the `lv_dropdown`, so `lv_dropdown_get_selected()`, `lv_dropdown_set_options()` and widths that apps set keep working. The picker reads the options when it opens.
 - **Action pills.** `ui_create_card_button()` returns `ui_create_card_action()`: one full-width 64 px pill with the verb, dark text on the accent (it reads on every theme, Mono's white included). The title only labelled the button and is dropped.
   - The row's last child is the button and the button's first child its label, so `row_widget()`, `ui_require_hold()` and `set_button_text()` keep working. A disabled pill turns grey.
@@ -175,7 +175,7 @@ Asked for on 2026-11-04: setting the date and time is a setting, and Clock Tools
 
 **Wheels** moved to `ui_watch_pages.cpp` as `ui_create_wheel()`, `ui_push_wheel_page()` and `ui_wheel_number_options()`.
 
-**One screen margin:** `UI_SCREEN_MARGIN` (24 px) is the side margin of app pages, the app list and the ring page; it was 12 px on pages and 0 on the IMU page. Inside cards, `UI_CARD_PAD_HOR` (16 px) lines up caption, icons, values and full-width dividers (they were 95 % wide, so they stopped short of the values); rows have no side padding of their own, and a pressed row's highlight is drawn wider.
+**One screen margin:** `UI_SCREEN_MARGIN` (24 px) is the side margin of app pages, the app list and the ring page; it was 12 px on pages and 0 on the IMU page. Inside cards, 16 px (`side_padding` in `ui_kit/card_sizes.h`) lines up caption, icons, values and full-width dividers (they were 95 % wide, so they stopped short of the values); rows have no side padding of their own, and a pressed row's highlight is drawn wider.
 
 **Chevrons only where they're needed:** pill rows (Settings sections, Clock Tools, alarms) and Power's button rows have no ">"; they plainly are buttons. Value rows inside cards (pickers, level rows, Date and Time) keep it, because it is what tells them apart from read-only info rows.
 
@@ -206,7 +206,7 @@ Asked for on 2026-11-04: setting the date and time is a setting, and Clock Tools
   - **Cursor:** a thin steady accent bar (no blinking, no block that changes width).
   - **Number-only fields:** a 3 × 4 number pad, the last row . 0 ⌫.
   - Keys act on release (`LV_BUTTONMATRIX_CTRL_CLICK_TRIG`) and the matrix has `UI_FLAG_SWIPE_BACK_OK`, so swiping right across the keys cancels instead of typing. Only ⌫ repeats when held. The ✓ button writes the text back to `ta` and sends `LV_EVENT_VALUE_CHANGED` and `LV_EVENT_READY`, so apps' existing handlers run; the keyboard key or swiping right leaves `ta` as it was. Fields that accept only digits get the number pad. Password mode, maximum length, accepted characters and placeholder are copied from `ta`.
-- **Text field rows:** `ui_create_card_item()` with an `lv_textarea` now calls `ui_text_adopt()` on the watch, as dropdowns call `ui_picker_adopt()`. The field is hidden and stays the row's last child; the row shows its text ("Enter >" when empty, dots for a password) and opens the keyboard page. This covers LoRa Hub's profile Name, Seconds and Custom Sync and Walkie's Name without changes in those apps.
+- **Text field rows:** `ui_create_card_item()` with an `lv_textarea` now becomes such a row on the watch too, as with a dropdown (`ui_make_value_row()` in `ui_kit/value_row.cpp`). The field is hidden and stays the row's last child; the row shows its text ("Enter >" when empty, dots for a password) and opens the keyboard page. This covers LoRa Hub's profile Name, Seconds and Custom Sync and Walkie's Name without changes in those apps.
 
 **Accents:**
 - **Fonts:** on the watch, every Montserrat size the app uses (10–48 px) points at `font_latin_<size>` (`src/font/font_latin.c`, `#define`s in `ui_define.h`). Each holds Latin-1, Latin Extended-A, curly quotes, dashes, … and € (234 glyphs) and falls back to LVGL's built-in font, so ASCII and icons are unchanged. About 0.45 MB of flash, Ultra builds only. `tools/gen_latin_fonts.py` draws them from LVGL's own `Montserrat-Medium.ttf` with Pillow (no `lv_font_conv` needed) and checks its metrics against the built-ins.
@@ -237,11 +237,11 @@ Asked for on 2026-11-04: setting the date and time is a setting, and Clock Tools
 - **Show password:** a password field has a round eye button between the field and ✓. A tap switches between dots and the text (crossed-out eye while it's shown). It always opens hidden. Added 2026-11-05: a slip is easy on a small screen.
 - **Long text:** LVGL animated the scroll to the cursor on every key, so text past the right edge slid back and forth. `kb_snap_scroll()` jumps there instead, after each key and when the page opens.
 
-**Scan lists** (`ui_create_card_signal_row()` in `ui_watch_pages.cpp`): a found network or device is a normal card row: the icon in the signal's colour, the name in the body font over a grey detail line, and the signal ("-58 dBm") on the right in the same colour. Same height, edges and divider as other rows; a long name ends in dots. The lists sit in the page's scroll instead of a 218 px box that scrolled inside it.
+**Scan lists** (`ui_create_card_signal_row()` in `ui_kit/signal_row.cpp`): a found network or device is a normal card row: the icon in the signal's colour, the name in the body font over a grey detail line, and the signal ("-58 dBm") on the right in the same colour. Same height, edges and divider as other rows; a long name ends in dots. The lists sit in the page's scroll instead of a 218 px box that scrolled inside it.
 - **WiFi:** detail "Channel 6 · WPA2". A tap opens the network's page as before.
 - **BLE Scanner:** detail "type · 12s ago"; an unnamed device shows its address as the name. A tap opens a page for the device (name, address, signal, type, seen, service, maker data, advert), which keeps updating; the "Selected Device" card below the list is gone on the watch. Its labels are cleared on `LV_EVENT_DELETE`.
 
-**Card rows:** the icon sits in a 30 px column (`UI_ROW_ICON_W`), so titles start at the same x whatever the icon's width (WiFi's Signal, Security and Password rows used to be a few pixels apart).
+**Card rows:** the icon sits in a 30 px column (`ICON_COLUMN` in `ui_kit/card_row.cpp`), so titles start at the same x whatever the icon's width (WiFi's Signal, Security and Password rows used to be a few pixels apart).
 
 **Simulator:** a WiFi scan returns four networks (strong to weak, one open, one with a long name) instead of one.
 
@@ -309,7 +309,7 @@ Every item above, checked app by app in the simulator. Other boards are unchange
 - **WiFi:** with the empty rows hidden (E), the networks are on the first screen.
 - **WiFi Analyzer:** a "Channels" card first: "4 networks, 1 open", the chart (170 px, axis numbers kept inside it) and "Least crowded: channel 6". Networks below as scan rows ("Channel 6 · WPA2", signal on the right), then "Scan now" and "Options" (Auto scan, Every, Export CSV). The Overview and Selected AP cards are gone on the watch.
 
-**E. No rows of "--":** `ui_card_row_set_hidden(row, hidden)` (new, `ui_tools.cpp`) hides a card row with its divider and keeps dividers only between visible rows.
+**E. No rows of "--":** `ui_card_row_set_hidden(row, hidden)` (new, `ui_kit/card_dividers.cpp`) hides a card row with its divider and keeps dividers only between visible rows.
 - **WiFi:** WiFi switch and "Network" (Off / Not connected / Not found / the network's name). IP, Signal and "Forget network" show only while connected. The SSID row is gone (Network says it); MAC is in Settings > About.
 - **WiFi Tools:** "Network: Not connected", or the name with IP, Router, DNS server, Signal and Refresh.
 - **SD Card:** one "Card" row (No card / Not mounted / Mounted) instead of the coloured dot (colour alone, 5.3) and "Status: Unknown"; Size, Format and Bus speed once mounted; the Speed Test card only with a card, Write and Read only after a test.
@@ -470,7 +470,7 @@ Asked for: make sure the tools' operations can be safely interrupted, and the wa
 Asked for: the face-corner app chooser was one flat ~35-row list; group it by category.
 
 - **`ui_watch_face_edit.cpp`:** the chooser now builds a line model (`picker_lines[]` of header / value / app entries): a "Watch" header with the six non-app corner values (None, Battery, Wi-Fi, Date, Steps, Calories) first, then apps grouped by category in the app-list chip order (WiFi, Bluetooth, RF, IR, NFC, USB, GNSS, Sensors, Media, Clock, Security, Tools), each keeping its within-group order, then an "Other" catch-all. Selection maps the dropdown line index back through the model, so picking still sets the corner and returns to the face; headers are non-selectable.
-- **`ui_watch_pages.cpp`:** the generic watch picker renders an option whose text starts with a marker byte (`UI_PICKER_HEADER_PREFIX`, `ui_define.h`) as a non-selectable section header (caption font, no check mark, not clickable). Other callers never emit the marker, so they're unchanged.
+- **`ui_kit/picker_page.cpp`:** the generic watch picker renders an option whose text starts with a marker byte (`UI_PICKER_HEADER_PREFIX`, `ui_kit/picker_page.h`) as a non-selectable section header (caption font, no check mark, not clickable). Other callers never emit the marker, so they're unchanged.
 - **`ui_app_list.cpp` / `ui_watch_shell.h`:** `watch_app_category_order()` exposes the existing `APP_CATEGORY_ORDER[]` so the chooser reuses the exact chip order (no second ordering to drift). App categories come from `ui_app_category_for()` as before.
 - Verified in the simulator: the "Watch" header + values, then "RF → LoRa Hub", "NFC → NFC", etc., current value check-marked.
 
@@ -579,7 +579,7 @@ Items 2–6 of the previous next-steps list.
 **Shared helpers:**
 - **Size tokens** in `ui_define.h`:
   - `UI_FONT_TINY / CAPTION / SMALL / BODY`
-  - `UI_ROW_MIN_H`, `UI_APP_NAV_H`, `UI_APP_PAD_HOR`
+  - `UI_APP_NAV_H`, `UI_APP_PAD_HOR`; the height of a row is `row_height` in `ui_kit/card_sizes.h`
   - On other boards each font token is the exact font it replaces, so swapping a hard-coded font for a token changes nothing there.
 - **`ui_tools.cpp`, on the watch:**
   - App page: 44 px header with the time on the right.

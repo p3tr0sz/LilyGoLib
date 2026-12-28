@@ -114,7 +114,7 @@ TEST(ble_board_screen_keeps_the_encoder_on_its_device)
     lv_obj_t *before = board.row_of("Lamp 7");
     lv_group_focus_obj(before);
     board.run(500);
-    board.click(board.control("Scan"));
+    board.click(board.scan_button());
     board.bluetooth.hear(0, "Lamp 0", -90);                     /* moves the others up */
     board.finish_scan();
     lv_obj_t *after = board.row_of("Lamp 7");
@@ -131,7 +131,7 @@ TEST(ble_board_screen_gives_the_focus_away_when_its_device_is_gone)
     board.bluetooth.hear(1, "Lamp");
     board.finish_scan();
     lv_group_focus_obj(board.row_of("Lamp"));
-    board.click(board.control("Clear"));
+    board.click(board.clear_button());
     board.run(3000);
     EXPECT_TRUE(find_text(board.box(), "Scanning for named devices...") != nullptr);
     EXPECT_EQ(lv_obj_get_child_count(board.box()), 1u);
@@ -189,7 +189,7 @@ TEST(ble_board_screen_tells_an_interrupted_scan_from_bluetooth_that_is_off)
     board.run(600);
     EXPECT_TRUE(board.shows("Scan interrupted."));
     EXPECT_FALSE(board.shows("Bluetooth is off."));
-    board.click(board.control("Scan"));
+    board.click(board.scan_button());
     board.bluetooth.end(ScanEnd::BluetoothOff);
     board.run(600);
     EXPECT_TRUE(board.shows("Bluetooth is off."));
@@ -203,9 +203,9 @@ TEST(ble_board_screen_in_a_build_without_bluetooth)
     EXPECT_TRUE(board.shows("NimBLE observer role unavailable."));
     EXPECT_TRUE(board.shows("This build cannot scan BLE devices."));
     EXPECT_TRUE(board.shows("BLE scan is not available in this build."));
-    board.click(board.control("Scan"));
+    board.click(board.scan_button());
     EXPECT_TRUE(board.shows("Demo scan ready."));
-    board.click(board.control("Clear"));
+    board.click(board.clear_button());
     EXPECT_TRUE(board.shows("Demo list cleared."));
 }
 

@@ -7,6 +7,7 @@
 
 #include "apps/ble-scan/tests/fake_bluetooth.h"
 #include "apps/ble-scan/ui/screens.h"
+#include "ui_kit/cards.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
 #include "ui_kit/tests/lvgl/lvgl_memory.h"
 
@@ -75,8 +76,10 @@ public:
     }
 
     /* The control of the row with this title. */
-    lv_obj_t *control(const char *title) { return lv_obj_get_child(lv_obj_get_parent(text(title)), -1); }
-    std::string value(const char *title) { return lv_label_get_text(control(title)); }
+    lv_obj_t *control(const char *title) { return ui_row_control(lv_obj_get_parent(text(title))); }
+    std::string value(const char *title) { return whole_text(control(title)); }
+
+    lv_obj_t *button(const char *verb) { return lv_obj_get_parent(text(verb)); }
 
     void turn(const char *title, bool on)
     {

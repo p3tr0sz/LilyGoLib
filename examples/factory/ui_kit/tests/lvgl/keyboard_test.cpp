@@ -4,15 +4,13 @@
  * @brief The keyboard on the screen and the card being typed into: above everything while it shows, and gone with
  *        the page they were made on.
  */
+#include "board_of_test.h"
 #include "scripted_screen.h"
 #include "tools/host_test.h"
 #include "ui_kit/keyboard.h"
 #include "ui_kit/widget_life.h"
 
 #include <string.h>
-
-static bool s_has_keys = false;
-bool ui_soft_keyboard_should_open() { return !s_has_keys; }
 
 static uint32_t on_top_layer()
 {
@@ -119,9 +117,8 @@ TEST(keyboard_and_card_are_above_everything_while_it_shows)
 TEST(keyboard_does_not_show_on_a_board_with_keys)
 {
     TypingPage typing;
-    s_has_keys = true;
+    const OnBoard pager(Board::Pager);
     typing.show();
-    s_has_keys = false;
     EXPECT_TRUE(lv_obj_has_flag(typing.keyboard, LV_OBJ_FLAG_HIDDEN));
     EXPECT_TRUE(lv_obj_get_parent(typing.card) == typing.page);
 }

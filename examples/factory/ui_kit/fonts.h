@@ -21,3 +21,11 @@ const lv_font_t *ui_symbol_font();
 const lv_font_t *ui_number_font();
 /* Digits and the colon only: the time that fills the screen of the watch. */
 const lv_font_t *ui_clock_font();
+
+/* What each of these returns. */
+struct UiFonts {
+    const lv_font_t *caption, *body, *message_title, *message, *button, *symbol, *number, *clock;
+};
+
+/* For the start of the firmware, before the first widget: only it knows which fonts are in it. LVGL's own font until then. */
+void ui_set_fonts(const UiFonts &fonts);

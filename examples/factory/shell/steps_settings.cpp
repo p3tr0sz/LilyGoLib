@@ -25,7 +25,7 @@ void build_steps_settings(lv_obj_t *page, StepCounter &counter)
 {
     lv_obj_t *card = ui_create_card(page, nullptr);
     lv_obj_t *row = ui_create_card_switch(card, LV_SYMBOL_GPS, "Count steps", counter.is_on(), nullptr);
-    lv_obj_add_event_cb(lv_obj_get_child(row, -1), switched_cb, LV_EVENT_VALUE_CHANGED, &counter);
+    lv_obj_add_event_cb(ui_row_control(row), switched_cb, LV_EVENT_VALUE_CHANGED, &counter);
     ui_create_note(page, "Counts all day, also while the watch sleeps, and starts again at midnight. Switched off, the number "
                          "of today is kept.");
 }
