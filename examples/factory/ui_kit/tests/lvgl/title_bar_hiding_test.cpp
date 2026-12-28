@@ -136,6 +136,18 @@ TEST(widgets_made_later_pass_their_touches_on)
     EXPECT_FALSE(page.is_hidden());
 }
 
+/* As in Settings, where the switch for it is on the page. */
+TEST(widgets_that_were_there_before_hiding_was_turned_on_pass_their_touches_on)
+{
+    TitledPage page;
+    lv_obj_t *const deep = lv_button_create(lv_obj_create(lv_obj_create(page.content)));
+    ui_app_page_enable_nav_auto_hide(page.content, AFTER_MS);
+    page.screen.run(AFTER_MS + 50);
+    EXPECT_TRUE(lv_obj_has_flag(page.bar, LV_OBJ_FLAG_HIDDEN));
+    lv_obj_send_event(deep, LV_EVENT_KEY, nullptr);
+    EXPECT_FALSE(lv_obj_has_flag(page.bar, LV_OBJ_FLAG_HIDDEN));
+}
+
 TEST(title_bar_stays_after_hiding_was_turned_off)
 {
     HidingPage page;
@@ -215,6 +227,37 @@ TEST(page_deleted_by_the_widget_that_is_touched)
                         LV_EVENT_PRESSED, page.page);
     page.touch(10);
     EXPECT_FALSE(ui_exists(page.page));
+    EXPECT_EQ(timers(), before);
+}
+
+/* An app that lets go of its page may still turn the hiding on or off: from a widget, or from the page itself. */
+TEST(hiding_turned_on_or_off_while_its_page_is_being_deleted_does_nothing)
+{
+    ScriptedScreen::get();
+    const int before = timers();
+    const lv_event_cb_t turn_off = [](lv_event_t *event) { ui_app_page_disable_nav_auto_hide(static_cast<lv_obj_t *>(lv_event_get_user_data(event))); };
+    const lv_event_cb_t turn_on = [](lv_event_t *event) { ui_app_page_enable_nav_auto_hide(static_cast<lv_obj_t *>(lv_event_get_user_data(event)), AFTER_MS); };
+    for (const lv_event_cb_t turn : { turn_off, turn_on }) {
+        for (const bool by_the_page : { false, true }) {
+            HidingPage page;
+            page.wait_until_hidden();
+            lv_obj_add_event_cb(by_the_page ? page.page : page.tall, turn, LV_EVENT_DELETE, page.content);
+            page.close();
+            EXPECT_EQ(timers(), before);
+        }
+    }
+}
+
+/* The title bar goes before the content, which may scroll then: LVGL looks for another widget to focus. */
+TEST(content_that_scrolls_while_its_page_is_being_deleted_starts_nothing)
+{
+    ScriptedScreen::get();
+    const int before = timers();
+    HidingPage page;
+    lv_obj_add_event_cb(page.bar, [](lv_event_t *event) {
+        lv_obj_send_event(static_cast<lv_obj_t *>(lv_event_get_user_data(event)), LV_EVENT_SCROLL, nullptr);
+    }, LV_EVENT_DELETE, page.content);
+    page.close();
     EXPECT_EQ(timers(), before);
 }
 

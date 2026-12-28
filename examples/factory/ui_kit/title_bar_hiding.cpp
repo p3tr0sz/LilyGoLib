@@ -141,7 +141,12 @@ HidingBar *HidingBar::of(lv_obj_t *page)
     return nullptr;
 }
 
-lv_obj_t *page_of(lv_obj_t *content) { return content ? static_cast<lv_obj_t *>(lv_obj_get_user_data(content)) : nullptr; }
+/* nullptr once its deletion has begun: the HidingBar goes first, and LVGL still calls back from the content after that. */
+lv_obj_t *page_of(lv_obj_t *content)
+{
+    lv_obj_t *const page = content ? static_cast<lv_obj_t *>(lv_obj_get_user_data(content)) : nullptr;
+    return ui_is_being_deleted(page) ? nullptr : page;
+}
 
 }   // namespace
 
