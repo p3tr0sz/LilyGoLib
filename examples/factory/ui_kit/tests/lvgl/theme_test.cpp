@@ -6,6 +6,7 @@
 #include "app_page.h"
 #include "board_of_test.h"
 #include "tools/host_test.h"
+#include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"
 #include "ui_kit/styles.h"
 #include "ui_kit/theme.h"
@@ -82,6 +83,22 @@ TEST(theme_change_draws_every_widget_again)
     const ThemeChange ocean;
     app.screen.run(100);
     EXPECT_TRUE(drawn > 0);
+}
+
+TEST(theme_change_colors_the_card_and_the_rows_of_an_open_page)
+{
+    AppPage app;
+    lv_obj_t *const card = ui_create_card(app.content, "Sound");
+    lv_obj_t *const row = ui_create_card_switch(card, LV_SYMBOL_BELL, "Vibrate", true, nullptr);
+    const auto expect_colors = [&](const ThemeColors &colors) {
+        app.screen.run(500);
+        EXPECT_EQ(fill_of(card), colors.card_bg);
+        EXPECT_EQ(fill_of(ui_row_control(row), LV_PART_INDICATOR), colors.accent);
+        EXPECT_EQ(rgb(lv_obj_get_style_text_color(lv_obj_get_child(row, 0), LV_PART_MAIN)), colors.accent);
+    };
+    expect_colors(MINT);
+    const ThemeChange ocean;
+    expect_colors(OCEAN);
 }
 
 TEST(theme_of_an_app_changes_the_accent_only)
