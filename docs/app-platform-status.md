@@ -52,8 +52,10 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    fill, a long press from the desktop's Screen app, and the encoder of the pager.
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
-   the contract go (`ButtonHandler`, `AppButton`, `AppContext::installed`). Both need a brief of their own; `briefs/corrections-20261227.md` has the beginning. Both come before M5.
+   the contract go (`ButtonHandler`, `AppButton`, `AppContext::installed`). The user asked on 2026-12-28 for the clean-up before M5. Correction 5 is in work: `unit/wiring`, brief in `briefs/wiring.md`; `ui_kit_wiring.*` moves last, because `unit/real-cards` changes it.
 8. **M5** starts only when the user says so.
+
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc.
 
 **Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; a "Steps" app (today, the last days, a goal): yes or no.
 
