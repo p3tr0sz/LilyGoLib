@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/m5-*.md`. In work: Timer, SD Card with `services/storage/`, Steps |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps and Timer are merged. In work: Alarm, SD Card with `services/storage/` (step 1 reviewed) |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -57,7 +57,12 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
    the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. **Correction 5 is merged** (`unit/wiring`, 4e0ffff, brief in `briefs/wiring.md`): `wiring/` connects the parts at the start, `shell/watch_stage.*` has the stage of the open app with tests, `RingPageParts` has 7 members instead of 11. One review, nothing serious.
-8. **M5** was started by the user on 2026-12-28. Alarm follows Timer; then Display Test (needs change 9 first), Help and Power.
+8. **M5** was started by the user on 2026-12-28. **Merged: `unit/m5-steps-app`** (31497f2): the app Steps with today and the last seven days, last in the list, group Sensors. `services/steps/kept_days.*` keeps eight days,
+   one of them spare. The review found one serious fault (wrong dates could cost today's count), fixed with tests. Limits are in the header: several wrong dates in a row can cost an older day; steps on a wrong date in the future
+   wait for that day; older firmware does not read the new `steps.json` and starts today at 0. LVGL 823 on both versions, Ultra 4,646,245 / 115,448.
+   **Merged: `unit/m5-timer`** (a9e2641): Timer in `apps/timer/`, `ui_watch_timer.cpp` is gone. New for a person: started from a scrolled page it shows the whole ring; the ring follows a change of the theme; "Not enough
+   memory" instead of missing recent lengths. A length that could not be saved is still not said. Nothing of it was tried on a watch. LVGL 846 on both versions before the merge with Steps.
+   The full check of Steps and Timer together is still to come. Alarm is in work; then Display Test (needs change 9 first), Help and Power.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` stays at 243bdcc until the user says so.
 
@@ -631,7 +636,7 @@ With a real card: none yet.
   strip. Older than `unit/motion-sensor`.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
   and acts. The first opening of the wheels of
-  the timer or an alarm can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
+  an alarm (Timer's are guarded since `unit/m5-timer`) can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
   before as well.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).

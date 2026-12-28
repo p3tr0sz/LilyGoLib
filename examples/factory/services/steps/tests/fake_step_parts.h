@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include "kept.h"
 #include "services/steps/background_steps.h"
 
 #include <vector>
@@ -81,6 +82,14 @@ public:
         saved_switch = is_on;
         return true;
     }
+
+    /* What a restart would find; 0 also for a day that is not there. */
+    uint32_t saved_on(int64_t second) const
+    {
+        const DayOfSteps *const day = saved.find(StepDays::day_of(second));
+        return day ? day->steps : 0;
+    }
+    uint32_t saved_today() const { return saved.today() ? saved.today()->steps : 0; }
 
     bool is_writable = true;
     int times_tried = 0, times_switch_tried = 0;

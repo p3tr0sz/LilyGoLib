@@ -20,7 +20,7 @@ const APPS = ['Airspace', 'Alarm', 'Authenticator', 'Automation', 'BLE HID', 'BL
   'Compass', 'Deauth Flood', 'Display Test', 'Evil Portal', 'FIDO2 Key', 'Files', 'GNSS', 'Help', 'I2C Scanner',
   'INA219', 'IR Player', 'IR Recorder', 'IR Send', 'Keyboard', 'LoRa Hub', 'LoRaWAN', 'Monitor', 'Music Eyes',
   'NFC', 'NFC Card', 'NRF24', 'Net Radio', 'Player', 'Power', 'Presence', 'QR Code', 'Recorder', 'SD Card', 'Scripts',
-  'Sensor', 'Sentinel', 'Settings', 'Stopwatch', 'Sub-G', 'Terminal', 'Thermal', 'Timer', 'Track Log', 'Vibration',
+  'Sensor', 'Sentinel', 'Settings', 'Steps', 'Stopwatch', 'Sub-G', 'Terminal', 'Thermal', 'Timer', 'Track Log', 'Vibration',
   'WiFi', 'WiFi Analyzer', 'WiFi Sniffer', 'WiFi Tools', 'Wardrive',
   // Last: without a microphone (the simulator) its error screen has no way back.
   'Mic'];

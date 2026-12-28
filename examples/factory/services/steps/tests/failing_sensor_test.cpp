@@ -115,7 +115,7 @@ TEST(steps_end_of_the_watch_reads_a_queue_that_failed_five_times_and_says_when_i
     for (int second = 0; second < 20; second++) watch.wait(1);
     EXPECT_FALSE(watch.steps.save_now());
     EXPECT_TRUE(watch.steps.save_now());
-    EXPECT_EQ(watch.store.saved.today.value_or(DayOfSteps{}).steps, 3000u);
+    EXPECT_EQ(watch.store.saved_today(), 3000u);
 }
 
 TEST(steps_queue_that_cannot_be_read_is_in_the_log_also_when_every_wake_is_short)

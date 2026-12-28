@@ -113,6 +113,16 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `app_screenshots.mjs` has only the page at zero, as a time that runs is never the same twice.
 - **Only the watch:** the vibrations, and the time after light sleep.
 
+### Timer, the app (`apps/timer/`)
+- **Host and LVGL (`tools/run_app_tests.sh timer`):** the words on a round button for each set of units; what is left, rounded up; which lengths are
+  remembered; every button in every state; the wheels, with nothing picked and with a preset; the recent lengths up to a fourth, one that is
+  not saved and new ones without memory; that nothing is refreshed while the timer stands or in the dark, and that the page is right at
+  once with the light; opened over a timer in every state, and closed from each, also with the wheels open.
+- **Simulator (`apps/timer/tests/timer_screen_test.mjs <simulator binary> <port>`):** it rings over its page and while the app is closed; the
+  order of the recent lengths in `settings.json` on flash and card, a file that cannot be written and a damaged one; a restart. macOS only.
+  `app_screenshots.mjs` has only the idle page without recent lengths.
+- **Only the watch:** the vibrations, and that it rings out of light sleep.
+
 ### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who counts as a user, also before the sensor is ready or after it refused; it is
   off after the last one; old values are not shown again; the age across the wrap of the clock; the angles of a watch that stands upright.
@@ -135,8 +145,8 @@ full runs. See the `web-testing-gotchas` memory.
 
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
-- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, restarts, damaged files and those of
-  older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
+- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, which of the last seven days are kept,
+  also in 2,000 random lives with wrong dates against a diary, restarts, damaged files and those of older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
 - **Real LVGL:** `shell/tests/lvgl/steps_settings_test.cpp`: the switch, also when it cannot be saved.
 - **Simulator:** starts at 0; `walk_steps` of `POST /api/_dev/parts` walks, `GET /api/sensors` tells the count.
   `tools/steps_screen_test.mjs <simulator binary> <port>`: the update, two days, a restart, the switch and the corners.
@@ -144,6 +154,15 @@ full runs. See the `web-testing-gotchas` memory.
   from the power menu, a restart and new firmware from the desktop.
 - **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log
   (`GET /api/logs`) has a line `steps: queue read in …` after a sleep with steps from more than 10 minutes ago, or when reading took 50 ms.
+
+### Steps, the app (`apps/steps/`)
+- **Host and LVGL (`tools/run_app_tests.sh steps`):** the names of the days, the scale of the bars; a full week, days on which nobody
+  counted, no step yet, numbers of seven digits, no date, a sensor that is not ready; that it follows within a second, not in the
+  dark, and is right at once with the light; the button that switches the counter on, also when that is not saved; closed from every state.
+- **Simulator (`apps/steps/tests/steps_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`, about a minute, with pictures
+  two and a half):** a week from `steps.json`, steps and midnight while it is open, a clock set back, what the file has afterwards,
+  and the button with `settings.json`.
+- **Only the watch:** the real sensor, as for the counter above.
 
 ### What the watch does around an app (`shell/watch_stage.*`)
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** `shell/tests/lvgl/watch_stage_test.cpp` has the stage under `AppHost`, with LVGL's

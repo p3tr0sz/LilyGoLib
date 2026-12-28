@@ -21,13 +21,13 @@ TEST(steps_are_written_after_ten_steps_and_at_most_twice_a_minute)
     watch.part.walk(1);
     watch.steps.poll();
     EXPECT_EQ(watch.store.times_tried, 2);
-    EXPECT_EQ(watch.store.saved.today->steps, 10u);
+    EXPECT_EQ(watch.store.saved_today(), 10u);
     watch.part.walk(100);
     watch.wait(29);
     EXPECT_EQ(watch.store.times_tried, 2);
     watch.wait(1);
     EXPECT_EQ(watch.store.times_tried, 3);
-    EXPECT_EQ(watch.store.saved.today->steps, 110u);
+    EXPECT_EQ(watch.store.saved_today(), 110u);
 }
 
 TEST(steps_go_on_after_a_restart)
@@ -67,6 +67,27 @@ TEST(steps_restart_after_the_clock_was_set_back_finds_both_days)
     EXPECT_EQ(again.steps.today(), std::optional<uint32_t>(30));
 }
 
+/* A week later, with a write for each new day and nothing more. */
+TEST(steps_restart_finds_the_whole_week)
+{
+    WalkingWatch watch;
+    watch.start();
+    for (int day = 0; day < 7; day++) {
+        watch.set_clock(SUNDAY + day * A_DAY + AN_HOUR);
+        watch.steps.today();
+        watch.wait(60);
+        watch.part.walk(10 + day);
+        watch.wait(60);
+    }
+    EXPECT_EQ(watch.store.times_tried, 14);
+    WalkingWatch again;
+    again.store.saved = watch.store.saved;
+    again.start(false);
+    again.set_clock(SUNDAY + 6 * A_DAY);
+    const LastDays week = again.steps.last_days().value();
+    for (uint32_t day = 0; day < 7; day++) EXPECT_EQ(week.steps[day], std::optional<uint32_t>(10 + day));
+}
+
 TEST(steps_save_now_writes_the_last_step_but_nothing_twice)
 {
     WalkingWatch watch;
@@ -77,7 +98,7 @@ TEST(steps_save_now_writes_the_last_step_but_nothing_twice)
     EXPECT_TRUE(watch.steps.save_now());
     EXPECT_TRUE(watch.steps.save_now());
     EXPECT_EQ(watch.store.times_tried, 1);
-    EXPECT_EQ(watch.store.saved.today->steps, 1u);
+    EXPECT_EQ(watch.store.saved_today(), 1u);
 }
 
 TEST(steps_that_could_not_be_written_are_tried_again_after_half_a_minute)
@@ -93,7 +114,7 @@ TEST(steps_that_could_not_be_written_are_tried_again_after_half_a_minute)
     watch.wait(29);
     EXPECT_EQ(watch.store.times_tried, 2);
     watch.wait(1);
-    EXPECT_EQ(watch.store.saved.today->steps, 50u);
+    EXPECT_EQ(watch.store.saved_today(), 50u);
     EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(50));
 }
 
@@ -107,8 +128,8 @@ TEST(steps_of_a_new_day_are_written_although_they_are_fewer)
     watch.set_clock(MONDAY + 60);
     watch.part.walk(30);
     watch.wait(60);
-    EXPECT_EQ(watch.store.saved.today->day, StepDays::day_of(MONDAY));
-    EXPECT_EQ(watch.store.saved.today->steps, 30u);
+    EXPECT_EQ(watch.store.saved.today()->day, StepDays::day_of(MONDAY));
+    EXPECT_EQ(watch.store.saved_today(), 30u);
 }
 
 TEST(steps_save_now_writes_late_steps_of_the_day_before_too)
@@ -119,11 +140,11 @@ TEST(steps_save_now_writes_late_steps_of_the_day_before_too)
     watch.set_clock(MONDAY + AN_HOUR);
     watch.steps.today();
     watch.wait(60);
-    EXPECT_EQ(watch.store.saved.other->steps, 1000u);
+    EXPECT_EQ(watch.store.saved_on(SUNDAY), 1000u);
     watch.part.walk_asleep(200, 2 * AN_HOUR);
     watch.wake();
     EXPECT_TRUE(watch.steps.save_now());
-    EXPECT_EQ(watch.store.saved.other->steps, 1200u);
+    EXPECT_EQ(watch.store.saved_on(SUNDAY), 1200u);
 }
 
 /* The watch wakes and is switched off, or the counter is, before the loop comes to poll(). */
@@ -137,7 +158,7 @@ TEST(steps_of_the_sleep_are_saved_when_the_end_comes_before_the_next_poll)
         watch.part.walk_asleep(3000, 60);
         watch.steps.watch_was_asleep();
         EXPECT_TRUE(only_the_counter ? watch.steps.switch_off() : watch.steps.save_now());
-        EXPECT_EQ(watch.store.saved.today->steps, 4000u);
+        EXPECT_EQ(watch.store.saved_today(), 4000u);
         watch.steps.poll();
         EXPECT_EQ(watch.part.times_read, 1);
     }
@@ -154,6 +175,6 @@ TEST(steps_save_now_does_not_say_saved_as_long_as_steps_have_no_date)
     EXPECT_EQ(watch.store.times_tried, 0);
     watch.set_clock(SUNDAY);
     EXPECT_TRUE(watch.steps.save_now());                    /* it looks at the clock itself */
-    EXPECT_EQ(watch.store.saved.today->steps, 4000u);
+    EXPECT_EQ(watch.store.saved_today(), 4000u);
 }
 #endif

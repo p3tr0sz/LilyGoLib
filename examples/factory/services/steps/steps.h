@@ -4,14 +4,23 @@
  *        the watch sleeps, as long as a person has it switched on.
  *
  * A step belongs to the date that the watch had when it was walked. So the count starts again at midnight, and a clock that
- * is set back or forth finds the count of the day it comes to, of today and one more day.
+ * is set back or forth finds the count of the day it comes to, of the last seven days.
  *
  * UI thread only, all of it.
  */
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+
+struct LastDays {
+    static constexpr size_t COUNT = 7;
+
+    int32_t today;                                      /* since the beginning of 1970, by the date on the watch */
+    std::array<std::optional<uint32_t>, COUNT> steps;   /* today is the last. Nothing: nobody counted on that day */
+};
 
 class StepCounter {
 public:
@@ -24,6 +33,9 @@ public:
 
     /* Nothing: it is switched off, or the sensor is not ready. Reads the clock of the watch. */
     virtual std::optional<uint32_t> today() = 0;
+
+    /* Also while it is switched off: what was counted before. Nothing: the watch has no date. Reads its clock. */
+    virtual std::optional<LastDays> last_days() = 0;
 
     /* From the loop, in every round: it does little unless something waits. It saves the count from time to time. */
     virtual void poll() = 0;

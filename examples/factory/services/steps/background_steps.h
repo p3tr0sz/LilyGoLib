@@ -38,6 +38,7 @@ public:
     bool switch_on() override;
     bool switch_off() override;
     std::optional<uint32_t> today() override;
+    std::optional<LastDays> last_days() override;
     void poll() override;
     void watch_was_asleep() override;
     bool save_now() override;

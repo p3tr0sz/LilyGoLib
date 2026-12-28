@@ -1,0 +1,16 @@
+/**
+ * @file  length_text.h
+ * @brief A length in the few words that fit on a round button.
+ */
+#pragma once
+
+#include <cstdint>
+
+namespace timer {
+
+typedef char LengthText[24];
+
+/* "5\nmin", with two units "1 h\n30 min", with all three "1:05:10". Nothing for 0. */
+void write_length(uint32_t seconds, LengthText &out);
+
+}   // namespace timer

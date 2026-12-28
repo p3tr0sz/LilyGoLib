@@ -6,7 +6,7 @@ Run: python3 tools/gen_watch_icons.py   (writes src/img_watch_icons.c)
 import math
 import pathlib
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 SIZE = 44           # Pixels on screen (button icons)
 APP_SIZE = 80       # App list and face icons, scaled down by the UI
@@ -98,6 +98,21 @@ def timer_icon():
     return img
 
 
+def steps_icon():
+    """The prints of two shoes, the right one a step ahead, for the Steps app."""
+    img, _ = canvas(APP_SIZE)
+    s = APP_SIZE * SS
+    for x, y, lean in ((0.30, 0.60, 8), (0.70, 0.40, -8)):
+        foot, d = canvas(APP_SIZE)
+        inner = 0.02 * s if lean > 0 else -0.02 * s                 # The ball of the foot bulges outward
+        d.ellipse(((x - 0.15) * s - inner, (y - 0.34) * s, (x + 0.15) * s - inner, (y + 0.10) * s), fill=255)
+        d.polygon([((x - 0.13) * s - inner, (y - 0.06) * s), ((x + 0.13) * s - inner, (y - 0.06) * s),
+                   ((x + 0.095) * s, (y + 0.12) * s), ((x - 0.095) * s, (y + 0.12) * s)], fill=255)
+        d.rounded_rectangle(((x - 0.10) * s, (y + 0.17) * s, (x + 0.10) * s, (y + 0.33) * s), radius=0.08 * s, fill=255)
+        img = ImageChops.lighter(img, foot.rotate(lean, center=(x * s, y * s), resample=Image.BICUBIC))
+    return img
+
+
 def c_array(name, img):
     size = img.size[0] // SS
     img = img.resize((size, size), Image.LANCZOS)
@@ -128,6 +143,7 @@ def main():
         c_array("img_watch_lap", flag_icon()),
         c_array("img_watch_stopwatch", stopwatch_icon()),
         c_array("img_watch_timer", timer_icon()),
+        c_array("img_watch_steps", steps_icon()),
     ]
     OUT.write_text("\n".join(body))
     print("wrote", OUT)

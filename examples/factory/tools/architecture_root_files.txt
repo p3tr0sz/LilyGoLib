@@ -119,7 +119,6 @@ ui_watch_face_edit.cpp
 ui_watch_pages.cpp
 ui_watch_shell.cpp
 ui_watch_shell.h
-ui_watch_timer.cpp
 ui_web.cpp
 ui_wifi_analyzer.cpp
 ui_wifi_tools.cpp

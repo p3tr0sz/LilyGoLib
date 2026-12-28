@@ -3,8 +3,8 @@
  * @license   MIT
  * @date      2026-12-26
  *
- * What the pages of Timer and Alarm share: boxes and wheels, opening and closing. Digits and round buttons are in ui_kit/.
- * What counts and rings is services/clock/. Include after ui_define.h.
+ * Boxes, wheels, opening and closing for the pages of Alarm, until that app is rewritten: they go with it then, as the apps in
+ * apps/ have all of it from ui_kit/. What rings is services/clock/. Include after ui_define.h.
  */
 #pragma once
 
@@ -13,8 +13,6 @@
 #if FACTORY_WATCH_UI && !defined(EXCLUDE_CLOCK_TOOLS)
 
 namespace watch_clock {
-
-constexpr int32_t ROUND_BTN = 96;
 
 lv_obj_t *plain_box(lv_obj_t *parent, lv_flex_flow_t flow);
 

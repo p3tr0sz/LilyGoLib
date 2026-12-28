@@ -5,6 +5,7 @@
  */
 #include "tools/host_test.h"
 
+#include "kept.h"
 #include "services/steps/step_days.h"
 
 namespace {
@@ -27,7 +28,7 @@ TEST(step_days_start_with_nothing)
 {
     StepDays days;
     EXPECT_EQ(days.today(), 0u);
-    EXPECT_FALSE(days.kept().today.has_value());
+    EXPECT_TRUE(days.kept().today() == nullptr);
     days.clock_shows(TODAY);
     EXPECT_EQ(days.today(), 0u);
 }
@@ -80,14 +81,15 @@ TEST(steps_walked_asleep_on_a_day_that_had_none_are_kept_for_it)
     }
 }
 
-TEST(steps_from_before_both_days_are_dropped)
+/* Seven and thirty days ago; the watch may have slept that long. */
+TEST(steps_from_before_the_last_seven_days_are_dropped)
 {
     StepDays days = walked_at(TODAY, 1000);
     days.clock_shows(TOMORROW + HOUR);
-    days.walked(70, 2 * 24 * HOUR);
-    EXPECT_EQ(days.today(), 0u);
-    EXPECT_EQ(days.kept().other->day, StepDays::day_of(TODAY));
-    EXPECT_EQ(days.kept().other->steps, 1000u);
+    for (const int64_t days_ago : { 7, 30 }) days.walked(70, days_ago * DAY);
+    EXPECT_TRUE(days.kept() == kept({ { StepDays::day_of(TOMORROW), 0 }, { StepDays::day_of(TODAY), 1000 } }));
+    days.walked(70, 6 * DAY);
+    EXPECT_EQ(days.kept().find(StepDays::day_of(TOMORROW) - 6)->steps, 70u);
 }
 
 TEST(clock_corrected_back_over_midnight_and_running_on_counts_every_step_once)
@@ -101,7 +103,7 @@ TEST(clock_corrected_back_over_midnight_and_running_on_counts_every_step_once)
     EXPECT_EQ(days.today(), 9006u);
     days.clock_shows(TOMORROW + MINUTE);
     EXPECT_EQ(days.today(), 40u);
-    EXPECT_EQ(days.kept().other->steps, 9006u);
+    EXPECT_EQ(days.kept().find(StepDays::day_of(TODAY))->steps, 9006u);
 }
 
 TEST(date_set_wrong_by_hand_and_right_again_finds_the_count_of_today)
@@ -139,10 +141,10 @@ TEST(steps_walked_before_the_date_is_known_belong_to_the_first_date)
     days.clock_shows(std::nullopt);
     days.walked(30, 0);
     EXPECT_EQ(days.today(), 30u);
-    EXPECT_FALSE(days.kept().today.has_value());
+    EXPECT_TRUE(days.kept().today() == nullptr);
     days.clock_shows(TODAY);
     EXPECT_EQ(days.today(), 30u);
-    EXPECT_EQ(days.kept().today->steps, 30u);
+    EXPECT_EQ(days.kept().today()->steps, 30u);
     days.clock_shows(TODAY + 1);                            /* once, not with each look */
     EXPECT_EQ(days.today(), 30u);
 }
@@ -151,7 +153,7 @@ TEST(count_of_a_restart_goes_on_when_the_date_becomes_known)
 {
     for (const int64_t later : { 0, 1 }) {
         StepDays days;
-        days.restore({ DayOfSteps{ StepDays::day_of(TODAY), 5000 }, std::nullopt });
+        days.restore(kept({ { StepDays::day_of(TODAY), 5000 } }));
         days.clock_shows(std::nullopt);
         days.walked(30, 0);
         EXPECT_EQ(days.today(), 5030u);
@@ -163,7 +165,7 @@ TEST(count_of_a_restart_goes_on_when_the_date_becomes_known)
 TEST(restored_days_are_found_again_by_their_date)
 {
     StepDays days;
-    days.restore({ DayOfSteps{ StepDays::day_of(TODAY), 5000 }, DayOfSteps{ StepDays::day_of(YESTERDAY), 700 } });
+    days.restore(kept({ { StepDays::day_of(TODAY), 5000 }, { StepDays::day_of(YESTERDAY), 700 } }));
     EXPECT_EQ(days.today(), 5000u);
     days.clock_shows(YESTERDAY + HOUR);
     EXPECT_EQ(days.today(), 700u);
