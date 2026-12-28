@@ -9,10 +9,10 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "services/storage/storage.h"
 
 #ifdef ARDUINO
 #include <SD.h>
-#include <SPI.h>
 #endif
 
 #if !defined(EXCLUDE_SD_APPS)
@@ -46,9 +46,6 @@ static lv_obj_t *result_rows[2] = {NULL};    /* Write, Read: once a test ran */
 static bool sd_mounted = false;
 static uint32_t sd_mounted_freq = 0;
 
-#define SD_MOUNT_FREQ_MAX 8
-
-#ifdef ARDUINO
 static bool sd_status_log_valid = false;
 static bool sd_last_detect_capable = false;
 static bool sd_last_inserted = false;
@@ -75,7 +72,6 @@ static void log_sd_status_change(bool detect_capable, bool inserted, bool ready,
         sd_status_log_valid = true;
     }
 }
-#endif
 
 static void set_label_text(lv_obj_t *label, const char *text)
 {
@@ -119,14 +115,10 @@ static void update_mount_progress(const char *status, uint32_t freq)
 static bool sd_storage_ready(float *out_size)
 {
     float size = 0.0f;
-#ifdef ARDUINO
 #if defined(HAS_SD_CARD_SOCKET)
-    if (hw_is_sd_insert()) {
-        size = hw_get_sd_size();
-    }
-#elif defined(USING_FATFS)
+    size = card_storage().look().bytes / (1024 * 1024) / 1024.0f;
+#elif defined(ARDUINO) && defined(USING_FATFS)
     size = hw_get_sd_size();
-#endif
 #endif
     if (out_size) *out_size = size;
     return size > 0.0f;
@@ -198,9 +190,7 @@ static void back_event_handler(lv_event_t *e)
 #endif
     sd_mounted = false;
     sd_mounted_freq = 0;
-#ifdef ARDUINO
     sd_status_log_valid = false;
-#endif
     menu_show();
 }
 
@@ -209,29 +199,21 @@ static void update_status(lv_timer_t *t)
     bool inserted = false;
     bool detect_capable = false;
     bool ready = false;
-#ifdef ARDUINO
 #if defined(HAS_SD_CARD_SOCKET)
-    detect_capable = hw_has_sd_detect_pin();
-    ready = hw_is_sd_insert();
-    inserted = detect_capable ? hw_is_sd_card_inserted() : ready;
+    const CardState card = card_storage().look();       /* unmounts a card that was taken out */
+    detect_capable = card.slot != SlotState::Unknown;
+    ready = card.is_mounted;
+    inserted = card.slot == SlotState::HasCard;
     log_sd_status_change(detect_capable, inserted, ready, sd_mounted);
     if (detect_capable && !inserted) {
-        if (ready || sd_mounted) {
-#ifdef ARDUINO
-            LILYGO_LOG_PRINTF("[SD Info] no card detected, clear cached state, ready:%u mounted:%u\n",
-                          ready ? 1 : 0, sd_mounted ? 1 : 0);
-#endif
-            hw_unmount_sd();
-            clear_sd_info();
-        }
-        ready = false;
+        if (sd_mounted) clear_sd_info();
     } else if (ready && !sd_mounted) {
         float size = 0.0f;
         if (sd_storage_ready(&size)) {
-            update_sd_info(size, sd_mounted_freq ? sd_mounted_freq : hw_get_sd_default_spi_freq());
+            update_sd_info(size, sd_mounted_freq ? sd_mounted_freq : card_storage().usual_speed_hz());
         }
     }
-#elif defined(USING_FATFS)
+#elif defined(ARDUINO) && defined(USING_FATFS)
     inserted = true; /* Flash storage always present */
     ready = true;
     if (!sd_mounted) {
@@ -240,7 +222,6 @@ static void update_status(lv_timer_t *t)
             update_sd_info(size, 0);
         }
     }
-#endif
 #endif
 
     if (status_dot) {
@@ -277,11 +258,8 @@ static void mount_btn_cb(lv_event_t *e)
     float size = 0.0f;
 
 #if defined(HAS_SD_CARD_SOCKET)
-    if (hw_has_sd_detect_pin() && !hw_is_sd_card_inserted()) {
-#ifdef ARDUINO
+    if (card_storage().look().slot == SlotState::Empty) {
         LILYGO_LOG_PRINTLN("[SD Info] mount button ignored, no card detected");
-#endif
-        hw_unmount_sd();
         clear_sd_info();
         set_label_text(mount_label, FACTORY_WATCH_UI ? "No card" : "No Card");
         set_label_text(test_status_label, "Insert SD card first");
@@ -290,29 +268,29 @@ static void mount_btn_cb(lv_event_t *e)
 #endif
 
     if (sd_storage_ready(&size)) {
-        update_sd_info(size, sd_mounted_freq ? sd_mounted_freq : hw_get_sd_default_spi_freq());
+        update_sd_info(size, sd_mounted_freq ? sd_mounted_freq : card_storage().usual_speed_hz());
         return;
     }
 
 #if defined(HAS_SD_CARD_SOCKET)
-    uint32_t freqs[SD_MOUNT_FREQ_MAX];
-    uint8_t freq_count = hw_get_sd_mount_freq_list(freqs, SD_MOUNT_FREQ_MAX);
-    for (uint8_t i = 0; i < freq_count; ++i) {
+    CardMount mount(card_storage());
+    while (mount.state() == MountState::Trying) {
+        const uint32_t freq = mount.next_speed_hz();
         char freq_buf[24];
         char status_buf[48];
-        format_spi_freq(freq_buf, sizeof(freq_buf), freqs[i]);
+        format_spi_freq(freq_buf, sizeof(freq_buf), freq);
         snprintf(status_buf, sizeof(status_buf), "Mounting %s", freq_buf);
-        update_mount_progress(status_buf, freqs[i]);
+        update_mount_progress(status_buf, freq);
 
-        if (hw_mount_sd(freqs[i]) && sd_storage_ready(&size)) {
-            update_sd_info(size, freqs[i]);
+        if (mount.step() == MountState::Mounted && sd_storage_ready(&size)) {
+            update_sd_info(size, freq);
             set_label_text(test_status_label, "Ready");
             lv_refr_now(NULL);
             return;
         }
 
         snprintf(status_buf, sizeof(status_buf), "%s failed", freq_buf);
-        update_mount_progress(status_buf, freqs[i]);
+        update_mount_progress(status_buf, freq);
     }
 
     clear_sd_info();
@@ -426,9 +404,7 @@ void ui_sdcard_enter(lv_obj_t *parent)
 {
     sd_mounted = false;
     sd_mounted_freq = 0;
-#ifdef ARDUINO
     sd_status_log_valid = false;
-#endif
 
     page_container = ui_create_main_page(parent, back_event_handler);
 

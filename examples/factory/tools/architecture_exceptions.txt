@@ -14,8 +14,8 @@
 # Old files that are too long, with their size.
 file-too-long ble_hid_helper.cpp 505
 file-too-long fido2_core.cpp 1195
-file-too-long hal_interface.cpp 5778
-file-too-long hal_interface.h 2576
+file-too-long hal_interface.cpp 5647
+file-too-long hal_interface.h 2539
 file-too-long hw_cc1101.cpp 463
 file-too-long hw_lr1121.cpp 528
 file-too-long hw_si4735.cpp 617
@@ -53,10 +53,10 @@ file-too-long ui_nucleo_tools.cpp 975
 file-too-long ui_paw_mouse.cpp 644
 file-too-long ui_radio.cpp 594
 file-too-long ui_recorder.cpp 795
-file-too-long ui_sd_manager.cpp 1044
-file-too-long ui_sdcard.cpp 569
+file-too-long ui_sd_manager.cpp 1003
+file-too-long ui_sdcard.cpp 545
 file-too-long ui_sensor_logger.cpp 403
-file-too-long ui_sys.cpp 1235
+file-too-long ui_sys.cpp 1233
 file-too-long ui_thermal.cpp 788
 file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
@@ -270,7 +270,6 @@ forbidden-include ui_paw_mouse.cpp esp_heap_caps.h
 forbidden-include ui_sd_manager.cpp SD.h
 forbidden-include ui_sd_manager.cpp esp_heap_caps.h
 forbidden-include ui_sdcard.cpp SD.h
-forbidden-include ui_sdcard.cpp SPI.h
 forbidden-include ui_sensor_logger.cpp SD.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_fft2r.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_wind_hann.h

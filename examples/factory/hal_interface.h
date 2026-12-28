@@ -948,43 +948,6 @@ void hw_radio_spectral_scan_deinit();
 */
 bool hw_is_sd_insert();
 
-/*
-* @brief Check whether this board has a physical SD card detect pin.
-* @return True if the board can detect SD card insertion without mounting.
-*/
-bool hw_has_sd_detect_pin();
-
-/*
-* @brief Check the physical SD card insertion state when a detect pin exists.
-* @return True if the SD card is physically inserted or already ready on boards without detect pin.
-*/
-bool hw_is_sd_card_inserted();
-
-/*
-* @brief Get the board default SD SPI frequency.
-* @return The default SD SPI frequency in Hz, or 0 if not supported.
-*/
-uint32_t hw_get_sd_default_spi_freq();
-
-/*
-* @brief Build the SD mount SPI frequency retry list. The board default is first.
-* @param freqs Output buffer for frequencies in Hz.
-* @param max_count Maximum number of entries in freqs.
-* @return Number of frequencies written.
-*/
-uint8_t hw_get_sd_mount_freq_list(uint32_t *freqs, uint8_t max_count);
-
-/**
- * @brief Mount the SD card.
- * @param spi_freq SD SPI frequency in Hz. Pass 0 to use the board default.
- */
-bool hw_mount_sd(uint32_t spi_freq = 0);
-
-/**
- * @brief Unmount the SD card and clear cached SD state.
- */
-void hw_unmount_sd();
-
 /**
  * @brief Get the list of music files from the SD card.
  *
