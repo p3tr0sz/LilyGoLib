@@ -275,7 +275,7 @@ void web_hw_link_cancel(void)
         fclose(s_xfer_file);
         s_xfer_file = NULL;
     }
-    if (!s_xfer.tx && s_xfer_srcpath.size()) remove(s_xfer_srcpath.c_str());   /* drop the .part */
+    if (!s_xfer.tx && s_xfer_srcpath.size()) remove((s_xfer_srcpath + ".tmp").c_str());
     s_xfer.state = "error";
     s_xfer.error = "cancelled";
 }
@@ -354,7 +354,7 @@ static void link_handle_packet(const link_rx_t &p)
         memcpy(nm, p.data + 5, n > 0 ? n : 0);
         std::string path = link_rx_path(nm);
         web_plat_io_lock();
-        s_xfer_file = fopen(path.c_str(), "wb");
+        s_xfer_file = fopen((path + ".tmp").c_str(), "wb");
         web_plat_io_unlock();
         if (!s_xfer_file) return;
         s_xfer_srcpath = path;
@@ -394,7 +394,10 @@ static void link_handle_packet(const link_rx_t &p)
     if (p.data[0] == 'E') {                         /* end */
         if (!s_xfer_active || s_xfer.tx) return;
         if (s_xfer_file) {
+            web_plat_io_lock();
             fclose(s_xfer_file);
+            rename((s_xfer_srcpath + ".tmp").c_str(), s_xfer_srcpath.c_str());
+            web_plat_io_unlock();
             s_xfer_file = NULL;
         }
         s_xfer.state = "done";
@@ -517,7 +520,7 @@ void web_hw_sim_link_peer(const char *name)
     s_link_peers.push_back(e);
 }
 
-void web_hw_sim_link_rx(const char *name, uint32_t size)
+void web_hw_sim_link_rx(const char *name, uint32_t size, bool is_slow)
 {
     const char *sd = web_plat_root_dir("sd");
     std::string dir = std::string(sd ? sd : "sim_sd") + "/data/link";
@@ -537,8 +540,8 @@ void web_hw_sim_link_rx(const char *name, uint32_t size)
     snprintf(s_xfer.peer, sizeof(s_xfer.peer), "02:00:00:00:00:10");
     snprintf(s_xfer.name, sizeof(s_xfer.name), "%s", name);
     s_xfer.size = size;
-    s_xfer.done = size;
-    s_xfer.state = "done";
+    s_xfer.done = is_slow ? 0 : size;
+    s_xfer.state = is_slow ? "receiving" : "done";
     s_xfer_active = true;
 }
 

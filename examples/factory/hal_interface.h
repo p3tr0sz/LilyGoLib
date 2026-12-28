@@ -1136,8 +1136,10 @@ void hw_set_play_stop_async();
  * @brief Shutdown the hardware.
  *
  * Devices without a PMIC enter deep sleep to emulate power off.
+ *
+ * @return On a board only false, after a moment: the power has not gone. In the simulator true when it would have.
  */
-void hw_shutdown();
+bool hw_shutdown();
 
 /**
  * @brief Hardware behavior used for the primary power-off action.
@@ -2275,6 +2277,16 @@ void hw_set_button_callback(ButtonEventCallback callback);
 #ifndef ARDUINO
 /* What the button of a watch does, for tests. */
 void hw_sim_press_button(ButtonEvent_t event);
+/* What the power chip says from now on. UI thread. */
+typedef struct {
+    uint16_t battery_mv;
+    uint16_t usb_mv;            /* 0: no USB */
+    bool is_battery_missing;    /* the chip measures battery_mv all the same */
+    bool gives_power_out;       /* at the USB port, as the pager can */
+    bool refuses_shutdown;      /* as the pager's chip does with USB in */
+} sim_battery_t;
+void hw_sim_set_battery(const sim_battery_t &battery);
+uint32_t hw_sim_shutdowns(void);        /* how often the power would have gone */
 #endif
 
 /**

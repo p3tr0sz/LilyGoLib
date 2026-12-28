@@ -583,6 +583,19 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
+  `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
+- `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
+  timer that wakes the watch for it would be the way, and costs battery.
+- `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then
+  refuses. Switching it on again at once would do nothing, as the chip refuses both while USB is in (`enableBoost()` of the driver). "OTG Output" in
+  Settings switches it on again.
+- "Still on" and "Ship mode unavailable" do not appear when a message is open already: `ui_msg_pop_up()` (`ui_msg.cpp`) shows one at a time and drops the next.
+- Older than `unit/low-battery`, read only: a watch that vanishes while it sends a file leaves the transfer at "receiving", and no next file is taken until
+  someone cancels it on the desktop (`link_handle_packet()` in `web_tools_hw2.cpp`).
+- Older than `unit/low-battery`, read only: the T-Deck has no power chip that says whether USB is in; the firmware takes more than 4200 mV
+  for USB (`T_DECK_USB_DETECT_MV` in `src/LilyGo_T_Deck.cpp`). A battery below 3300 mV on USB counts as one without it, so the low-battery
+  warning can come there.
 - **Alarms, limits that were accepted** (`services/clock/alarm_slot.h` has the reasons). With a clock that is wrong at the start or for a while,
   an alarm can ring or be told a second time, and a "Once" alarm once more the next day. One that rang late rings again when the clock is set
   back an hour soon after, as at the end of summer time. One stays silent only if a wrong saved minute and a jump of the clock, or a long
@@ -593,8 +606,11 @@ With a real card: none yet.
 - Switched off by the desktop while a message is open, the watch is dark but does not sleep until it is touched (`watch_shell_poll()`). Older than
   `unit/dark-apps`. Let a dark display without an app go on to sleep, but look at USB Disk first.
 - In "Arrange apps" the back swipe takes the finger while a row is dragged. The order is kept.
-- If `hw_shutdown()` failed, the display would stay black (read only). Not lit again on purpose: it also returns when it worked, before the
-  power is gone, and would flash "Powering off...".
+- **A swipe that starts on "Restart" or "Power off" can act as a hold** if the UI stands still for longer than the 0.8 s of the hold in the
+  middle of it. Seen in the simulator, stopped for 1.2 s during a swipe of 45 px: "Restarting..." is there (116,700 pixels differ). A
+  simulator with the code of 3549fc2 does the same, so it is older than `unit/low-battery`. It is the likely cause when
+  `tools/hold_rows_test.mjs` fails now and then at "ready for a hold after a swipe" on a busy computer (seen once, without a picture; it
+  keeps one now). On the watch a UI that stands still could restart it under a swiping finger. Gets a unit of its own.
 - The desktop's picture of the watch shows a dark app as if it were lit, so the first click after each display timeout only lights it.
 - Older than `unit/dark-apps`: leaving Settings saves the brightness that it read when it was opened, so one that the desktop set meanwhile
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).

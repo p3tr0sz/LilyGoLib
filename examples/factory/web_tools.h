@@ -96,6 +96,7 @@ bool web_parts_dev_handle(web_req_t *r);             /* web_tool_parts_dev.cpp *
 bool web_wifi_scan_dev_handle(web_req_t *r);         /* web_tool_wifi_scan_dev.cpp */
 bool web_ui_busy_dev_handle(web_req_t *r);           /* web_tool_ui_busy_dev.cpp */
 bool web_display_dev_handle(web_req_t *r);           /* web_tool_display_dev.cpp */
+bool web_battery_dev_handle(web_req_t *r);           /* web_tool_battery_dev.cpp */
 /* Simulator-only: /api/_dev/memory (web_tool_memory_dev.cpp). */
 bool web_memory_dev_handle(web_req_t *r);
 #endif
@@ -664,8 +665,9 @@ typedef struct { bool receiving; int sent; } web_hw_sim_radio_t;            /* s
 web_hw_sim_radio_t web_hw_sim_radio(void);                                  /* /api/_dev/parts, any thread */
 void web_hw_sim_send_ms(int ms);                                            /* a packet is on air for so long */
 void web_hw_sim_player_stop_ms(int ms);                                     /* music plays on for so long */
+void web_hw_sim_mic_silent_ms(int ms);                                      /* the microphone delivers nothing for so long */
 void web_hw_sim_link_peer(const char *name);                                /* /api/_dev/link {peer} */
-void web_hw_sim_link_rx(const char *name, uint32_t size);                   /* /api/_dev/link {rx} */
+void web_hw_sim_link_rx(const char *name, uint32_t size, bool is_slow);     /* /api/_dev/link {rx}; slow: piece by piece */
 void web_hw_sim_hid_available(bool on);                                     /* /api/_dev/hid */
 void web_hw_sim_sniffer_inject(int count);                                  /* /api/_dev/sniffer */
 void web_hw_sim_airspace_alert(const char *type, const char *detail);       /* /api/_dev/airspace */

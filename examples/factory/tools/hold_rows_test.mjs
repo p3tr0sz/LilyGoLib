@@ -6,6 +6,9 @@
 //
 //   node tools/hold_rows_test.mjs <simulator binary> <port> [<folder for pictures>]
 // Not in run_checks.sh: needs a simulator.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
@@ -29,6 +32,13 @@ async function openPower(watch) {
   return watch.picture('Power');
 }
 
+// It fails now and then on a busy computer (docs/app-platform-status.md, known problems), so it keeps what is there.
+async function keepPicture(watch) {
+  watch.pictures ??= mkdtempSync(join(tmpdir(), 'hold_rows.'));
+  await watch.picture('changed');
+  return join(watch.pictures, 'changed.png');
+}
+
 // Returns the screen the action ends with.
 const realHold = (row) => withFreshWatch(SIM, async (watch) => {
   const before = await openPower(watch);
@@ -42,8 +52,8 @@ const realHold = (row) => withFreshWatch(SIM, async (watch) => {
 
   await swipeOver(watch, row, 45);
   await sleep(HOLD_IS_OVER_MS);
-  checks.check(`${row.name}: ready for a hold after a swipe`, looksLike(await watch.picture(`${row.name} ready`), before),
-    'the screen changed');
+  const isReady = looksLike(await watch.picture(`${row.name} ready`), before);
+  checks.check(`${row.name}: ready for a hold after a swipe`, isReady, isReady || `the screen changed: ${await keepPicture(watch)}`);
   await watch.hold(200, row.y);
   await sleep(HINT_IS_GONE_MS);                         // which a hold cut short would show
   const acted = await watch.picture(`${row.name} held`);
