@@ -33,7 +33,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    `hw_crash_restart()`. `tools/steps_saved_at_the_end_test.mjs` tries eight ways.
 2. **All checks for both together passed** on 7725966 (`main/checks/low-battery+steps/`): LVGL 629 on both versions, API 746 on the simulator and 450 on the mock, UI 244 and 254, firmware
    for the three boards. Pictures: `monitor-3`, `sensor-0` and `settings-1` (the Steps row) differ, as expected. Firmware for the watch: `device/run/low-battery+steps-7725966.bin`.
-3. **`unit/hold-standstill` is merged,** see 6. All checks after it: `main/checks/hold-standstill/`. **In work: `unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`.
+3. **`unit/hold-standstill` is merged,** see 6. All checks after it passed on 9697584 (`main/checks/hold-standstill/`): LVGL 642 on both versions, the same three pictures differ, firmware for the three boards. For the watch:
+   `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **In work: `unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -450,6 +451,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Stopwatch and Sensor, eb7755a | 4,552,657 | 114,792 | 3,145,013 | 96,724 |
 | Milestone 4, e15cea2 | 4,561,889 | 114,808 | 3,256,469 | 96,724 |
 | Dark apps, missed alarms, last screens, 3549fc2 | 4,573,645 | 115,056 | 3,262,997 | 96,916 |
+| Low battery and steps, 7725966 | 4,637,881 | 115,304 | 3,326,449 | 97,148 |
+| Hold fix, 9697584 | 4,638,245 | 115,304 | 3,326,473 | 97,148 |
 
 ## Contract changes
 
@@ -632,6 +635,8 @@ With a real card: none yet.
   Hub, changes the pattern in Display Test, adds a step in the level pages, or opens the power menu with the side button. Nothing is switched off or deleted by it.
 - Older than `unit/hold-standstill`: if an encoder loses the focus while its button is down, the fill of a held row stays until the next press.
 - `hold_rows_test.mjs`, "a swipe during a standstill", can fail on an extremely busy Mac. It hides nothing: repeat it.
+- Found by `unit/real-cards`, older: a dropdown that gets the focus stops its page from scrolling although nobody touched it, for example after the row before it was deleted. LVGL takes memory without
+  asking when the focus moves. On a 410 px wide display the BLE list cuts an address to "c8:2b:9...". Thermal and Mic may hit an assert when they are closed without their back handler: not confirmed.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
   `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
