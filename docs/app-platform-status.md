@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power | Open. The user has to start it |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/m5-*.md`. In work: Timer, SD Card with `services/storage/`, Steps |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -39,7 +39,8 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    The second part is merged too: back swipe, its arrow and the pager's back key (b490929). Its review found nothing serious; old and new were compared with random fingers and keys on three boards, also with a second finger and with pages that come up in mid-swipe
    (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks passed on eefa980, with `unit/wiring` (`main/checks/wiring+back-swipe/`): LVGL 771 on both versions, the same three pictures differ, firmware for the three boards.
    **The last part is merged:** page and title bar (ec0fb83), so `ui_kit/`, `shell/` and the new apps take no widget, colour, font or page from the root any more. The review found one use of freed memory, fixed with tests; LVGL 804 on both versions.
-   All checks after it: `main/checks/page/`. Left: tests for a refused timer of the title bar and for a page that lost its bar first, and the comment in `title_bar_hiding.h:10`.
+   All checks after it passed on c6ad750 (`main/checks/page/`): LVGL 804 on both versions, the same three pictures differ, firmware for the three boards; for the watch `device/run/page-c6ad750.bin`, MD5 bbc1b763.
+   The last tests of the review are merged as well (d3a46b5, LVGL 807). **Correction 4 is finished.**
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -56,11 +57,11 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
    the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. **Correction 5 is merged** (`unit/wiring`, 4e0ffff, brief in `briefs/wiring.md`): `wiring/` connects the parts at the start, `shell/watch_stage.*` has the stage of the open app with tests, `RingPageParts` has 7 members instead of 11. One review, nothing serious.
-8. **M5** starts only when the user says so.
+8. **M5** was started by the user on 2026-12-28. Alarm follows Timer; then Display Test (needs change 9 first), Help and Power.
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980; `dev` stays at 243bdcc until the user says so.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` stays at 243bdcc until the user says so.
 
-**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; a "Steps" app (today, the last days, a goal): yes or no.
+**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; the free space in SD Card; a tap on the Steps or Calories corner of the watch face opens Steps. The user said yes to a small Steps app on 2026-12-28.
 
 ## Start here: the steps for the next session
 
@@ -462,6 +463,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Hold fix, 9697584 | 4,638,245 | 115,304 | 3,326,473 | 97,148 |
 | Real cards, first half, c422597 | 4,637,101 | 115,280 | 3,329,413 | 97,132 |
 | Back swipe and wiring, eefa980 | 4,640,473 | 115,336 | 3,333,989 | 97,180 |
+| Page and title bar, c6ad750 | 4,635,469 | 115,352 | 3,334,545 | 97,212 |
 
 ## Contract changes
 
@@ -654,6 +656,8 @@ With a real card: none yet.
 - Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
 - Found by `unit/wiring`: `wiring/low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
 - Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
+- Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
+  which the unmount on the Ultra does not take. The card is never read faster than 20 MHz, so the tries at 40, 25 and 20 MHz are the same.
 - Older than `unit/real-cards`, only read: an endless roller that a key turns on a scrolling page takes the value that was not confirmed (`shell/tests/lvgl/closing_busy_widgets_test.cpp:65`). If LVGL refuses the timer of
   the title bar's clock, deleting the page goes wrong (`ui_kit/title_bar.cpp:111`).
 - Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.
