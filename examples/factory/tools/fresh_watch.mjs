@@ -10,7 +10,7 @@ import { encodePng } from './png_rgb.mjs';
 
 const TOOLS = dirname(fileURLToPath(import.meta.url));
 const TITLE_HEIGHT = 57;                               // shows the clock
-const CLOCK_RUNS_ON_MS = 1500;
+const HOLD_MS = 4000, LIFTED_MS = 700;                 // five times what a hold needs, and what lifting the finger takes
 const ENDING_MS = 100;                                 // from the last connection of a simulator that ends to its end
 
 export const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -117,21 +117,21 @@ class Watch {
   tap = (x, y) => this.call('POST', '/api/input', { type: 'tap', x, y });
   swipe = (x, y, x2, y2) => this.call('POST', '/api/input', { type: 'swipe', x, y, x2, y2 });   // about 350 ms
 
-  // To the firmware the finger stops for longer than any hold: the simulator stands still, its clock does not.
-  async stopTheFinger() {
+  // Goes to one place, rests there, then goes straight to where it is lifted.
+  bentSwipe = ([x, y], [via_x, via_y], rest_ms, [x2, y2]) => this.call('POST', '/api/_dev/swipe', { x, y, via_x, via_y, rest_ms, x2, y2 });
+
+  // As when a slow card or a radio keeps it busy: the simulator stands still, its clock does not.
+  async standStill(ms) {
     this.sim.kill('SIGSTOP');
-    await sleep(CLOCK_RUNS_ON_MS);
+    await sleep(ms);
     this.sim.kill('SIGCONT');
   }
 
-  // A finger that stays down for seconds, however busy the computer is: a swipe that goes nowhere, stopped
-  // several times. One stop with the finger down is enough, and it holds for much longer than 0.8 s.
+  // A finger that stays down for seconds, then is lifted. On a busy computer, whose simulator is slow, it stays longer
+  // (web_screen.cpp), and seconds are enough even if only some of its time counts as holding.
   async hold(x, y) {
-    await this.swipe(x, y, x, y);
-    for (let i = 0; i < 3; i++) {
-      await sleep(80);
-      await this.stopTheFinger();
-    }
+    await this.bentSwipe([x, y], [x, y], HOLD_MS, [x, y]);
+    await sleep(HOLD_MS + LIFTED_MS);
   }
 
   async picture(name) {

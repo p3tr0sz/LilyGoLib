@@ -236,16 +236,18 @@ full runs. See the `web-testing-gotchas` memory.
 
 ### Press-and-hold rows (`ui_require_hold()`, `ui_kit/hold_to_confirm.*`, `hold_press.*`, `press_end.*`) and push-to-talk
 - **Host (seconds):** `tools/run_ui_kit_host_test.sh` builds every `ui_kit/tests/*_test.cpp` with its block: a
-  full hold, every way a press can end, overlapping presses, the overflow of the clock.
+  full hold, every way a press can end, overlapping presses, the overflow of the clock, slow frames and a standstill of the UI.
 - **With LVGL's own events (seconds, after a first run in each worktree that builds LVGL):** `tools/run_lvgl_host_test.sh` builds
-  `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock.
+  `ui_kit/tests/lvgl/` with LVGL alone. The test moves the finger, the button of an encoder, a key and the clock, which
+  also goes on while LVGL stands still (`hold_standstill_test.cpp`, with what the fill of a held control shows then).
   `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
   new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:
   `tools/run_lvgl_host_test.sh $LIBS/twatch_ultra/lvgl $LIBS/emulator_watch_ultra/lvgl`.
 - **Not tested by it:** the rows of the old apps with a level (`ui_create_card_level()` in `ui_watch_pages.cpp`), which
   give a hidden slider the value of the new row (`ui_kit/level_row.*`, tested). Look at Settings > Vibration after a change.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
-  several lengths, also slowly, and holds them. It starts the simulator itself, on a fresh card.
+  several lengths, also slowly and while the simulator stands still for 1.2 s, and holds them, also with the long press of the
+  desktop. It starts the simulator itself, on a fresh card.
   `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps". Both refuse a port that
   is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
@@ -259,7 +261,7 @@ full runs. See the `web-testing-gotchas` memory.
   watch, and the pager that ends giving power out. **Not tested:** the page on the other boards beyond its size, and the firmware upload and
   the desktop's own update as reasons to wait (an upload, a copy, a received file and a recording are), and that a recording keeps the power on
   until its file has its name: no test sees the moment between.
-- **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
+- **Only the watch:** how long its slowest frames are during a hold: beyond 200 ms the hold takes longer. The sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
 - **A message over a control that is held** (`ui_kit/key_holder.*`): `key_held_under_message_test.cpp`,
