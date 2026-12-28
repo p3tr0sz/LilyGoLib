@@ -110,8 +110,8 @@ void TimerScreen::show()
     else lv_timer_pause(refresh_.get());
 }
 
-/* Only when it does change: LVGL lays the page out and draws it again. Each view begins at its top, also when the other one
- * was scrolled. */
+/* Each view begins at its top, also when the other one was scrolled. Only for a change: with the light after the dark the
+ * lengths are where the person left them. */
 void TimerScreen::change_view()
 {
     const bool is_idle = session_.is_idle();

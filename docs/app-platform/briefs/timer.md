@@ -1,8 +1,7 @@
 # Inventory: Timer (`timer`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: engine and ring page
-are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Now the page is `ui_watch_timer.cpp`, on `services/clock/`;
-what it shares with the other two on the screen is in `ui_watch_clock_parts.*`.
+are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Since 2026-12-28 the app is `apps/timer/`, on `services/clock/`.
 
 ## 1. Files
 

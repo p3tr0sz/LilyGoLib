@@ -53,6 +53,14 @@ TEST(recent_length_starts_with_a_tap_and_is_the_first_afterwards)
     EXPECT_EQ(open.app.time(), "05:02");
 }
 
+TEST(recent_length_of_nearly_a_day_starts_as_long_as_it_is)
+{
+    OpenWithRecent<86399> open;
+    open.app.tap(open.app.button("23:59:59"));
+    EXPECT_EQ(open.countdown.length_s(), 86399u);
+    EXPECT_EQ(open.app.time(), "23:59:59");
+}
+
 TEST(recent_lengths_come_with_the_first_length_of_ones_own_and_stay_three)
 {
     OpenTimer open;

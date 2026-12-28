@@ -63,6 +63,33 @@ TEST(timer_shows_what_is_left_rounded_up)
     }
 }
 
+TEST(timer_ring_empties_clockwise_from_the_top)
+{
+    OpenTimer open;
+    open.app.tap(open.app.button("1\nmin"));
+    open.countdown.left = 15000;
+    open.app.run(250);
+    EXPECT_EQ(lv_arc_get_rotation(open.app.ring()), 270);
+    EXPECT_EQ(static_cast<int>(lv_arc_get_angle_start(open.app.ring())), 270);      /* the last quarter before the top */
+    EXPECT_EQ(static_cast<int>(lv_arc_get_angle_end(open.app.ring())), 360);
+}
+
+TEST(timer_ring_does_not_follow_a_finger)
+{
+    OpenTimer open;
+    open.app.tap(open.app.button("1\nmin"));
+    open.countdown.left = 30000;
+    open.app.tap(open.app.main_button());
+    lv_area_t area;
+    lv_obj_get_coords(open.app.ring(), &area);
+    ScriptedScreen &screen = ScriptedScreen::get();
+    screen.press(screen.finger, (area.x1 + area.x2) / 2, area.y1 + 6);
+    screen.slide(screen.finger, 80, 40, 200);
+    EXPECT_EQ(ring_value(open), 500);
+    screen.lift(screen.finger);
+    EXPECT_EQ(ring_value(open), 500);
+}
+
 TEST(timer_pauses_and_goes_on_with_the_same_button)
 {
     OpenTimer open;
@@ -208,10 +235,21 @@ TEST(timer_that_is_paused_or_idle_stays_unread_after_the_dark)
     }
 }
 
+TEST(timer_lengths_stay_scrolled_through_the_dark)
+{
+    OpenWithRecent<5400, 302, 3910> open;
+    lv_obj_scroll_to_y(open.app.page(), LV_COORD_MAX, LV_ANIM_OFF);
+    const int32_t left_at = lv_obj_get_scroll_y(open.app.page());
+    EXPECT_TRUE(left_at > 0);
+    open.app.power->screen_off();
+    open.app.power->screen_on();
+    EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), left_at);
+}
+
 static int s_drawn;
 static void count_drawn(lv_event_t *) { s_drawn++; }
 
-/* LVGL lays out and draws again whatever is told what it already is. */
+/* LVGL draws a label again when it is given the text that it has. */
 TEST(timer_draws_nothing_while_its_second_and_its_ring_stay_the_same)
 {
     OpenTimer open;

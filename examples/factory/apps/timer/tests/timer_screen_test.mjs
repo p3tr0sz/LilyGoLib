@@ -13,6 +13,8 @@ import { SimulatorFaults } from '../../../tools/simulator_faults.mjs';
 const [program, port, pictures = null] = process.argv.slice(2);
 const ALERT = 15;                                      // the effect of a ring (services/haptics/)
 const SETTLED_MS = 1500, MINUTE_MS = 60000;
+const RINGS_WITHIN_MS = 8000, SILENT_FOR_MS = 2000;
+const MOST_SWIPES = 8;
 const ONE_MINUTE = [90, 130];                          // on the page at its top
 const RECENT = [[90, 230], [250, 230], [410, 230]], CUSTOM = [250, 350];       // on the page at its end
 const PLAY = [250, 350], CANCEL = [175, 335], PAUSE = [325, 335], STOP = [250, 330];
@@ -54,29 +56,36 @@ async function close(watch) {
 }
 
 async function toTheEnd(watch) {
-  for (let i = 0; i < 2; i++) {
+  let last, now = await watch.picture('end of the page');
+  for (let i = 0; i < MOST_SWIPES && !(last && looksLike(now, last)); i++) {
     await watch.swipe(490, 330, 490, 130);
     await sleep(SETTLED_MS);
+    last = now;
+    now = await watch.picture('end of the page');
   }
 }
 
 let lengths;                                           // the page before any timer
 const rings = (watch) => watch.printed().split(`[haptics] effect ${ALERT}\n`).length - 1;
-async function hasRungAfter(watch, ms) {
+// With the page of the ring there, when it rings.
+async function hasRungAfter(watch, ms, wait_ms = RINGS_WITHIN_MS) {
   const before = rings(watch);
   await faults.moveClock(ms);
+  for (let waited = 0; waited < wait_ms && rings(watch) === before; waited += 250) await sleep(250);
+  if (rings(watch) === before) return false;
   await sleep(SETTLED_MS);
-  return rings(watch) > before;
+  return true;
 }
+const staysSilentAfter = async (watch, ms) => !await hasRungAfter(watch, ms, SILENT_FOR_MS);
 
 async function ringsOverItsPage(watch) {
   await open(watch);
   lengths = await watch.picture('lengths');
   await tap(watch, ONE_MINUTE);
   checks.check('a preset starts at once', !looksLike(await watch.picture('running'), lengths), 'the page is as before');
-  checks.check('...and does not ring before its end', !await hasRungAfter(watch, MINUTE_MS - 15000), 'rang');
+  checks.check('...and does not ring before its end', await staysSilentAfter(watch, MINUTE_MS - 15000), 'rang');
   await tap(watch, PAUSE);
-  checks.check('paused it does not ring', !await hasRungAfter(watch, 10 * MINUTE_MS), 'rang');
+  checks.check('paused it does not ring', await staysSilentAfter(watch, 10 * MINUTE_MS), 'rang');
   await tap(watch, PAUSE);
   checks.check('it goes on and rings', await hasRungAfter(watch, 15000), 'silent');
   await tap(watch, STOP);
