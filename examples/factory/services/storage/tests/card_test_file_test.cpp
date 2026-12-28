@@ -68,6 +68,7 @@ public:
     {
         std::array<char, 8192> text;
         FILE *file = fopen((path + "/" + name).c_str(), "rb");
+        if (!file) return "(no such file)";
         const size_t length = fread(text.data(), 1, text.size(), file);
         fclose(file);
         return std::string(text.data(), length);
