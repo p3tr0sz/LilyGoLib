@@ -10,7 +10,6 @@
 #include "ui_define.h"
 #include "ui_watch_shell.h"
 #include "wiring/app_host_wiring.h"
-#include "wiring/dark_display_wiring.h"
 #include "wiring/low_battery_wiring.h"
 #include "services/display/display.h"
 #include "services/steps/steps.h"
@@ -21,7 +20,6 @@
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
-#include "shell/app_host.h"
 #include "shell/lit_while_shown.h"
 #include "ui_kit/key_holder.h"
 #include <math.h>
