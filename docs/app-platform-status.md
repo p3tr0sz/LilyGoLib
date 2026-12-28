@@ -35,7 +35,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    for the three boards. Pictures: `monitor-3`, `sensor-0` and `settings-1` (the Steps row) differ, as expected. Firmware for the watch: `device/run/low-battery+steps-7725966.bin`.
 3. **`unit/hold-standstill` is merged,** see 6. All checks after it passed on 9697584 (`main/checks/hold-standstill/`): LVGL 642 on both versions, the same three pictures differ, firmware for the three boards. For the watch:
    `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **`unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`: the first half is merged: fonts, colours, styles, cards, rows and the signal row are in
-   `ui_kit/`, the root hands in what only the board knows (`ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks: `main/checks/real-cards-1/`.
+   `ui_kit/`, the root hands in what only the board knows (`ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks after it passed on c422597 (`main/checks/real-cards-1/`): LVGL 698 on both versions, the same three pictures differ, firmware for the three boards.
    In work: the second half, in two parts: back swipe and back key, then page and title bar.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
@@ -455,6 +455,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Dark apps, missed alarms, last screens, 3549fc2 | 4,573,645 | 115,056 | 3,262,997 | 96,916 |
 | Low battery and steps, 7725966 | 4,637,881 | 115,304 | 3,326,449 | 97,148 |
 | Hold fix, 9697584 | 4,638,245 | 115,304 | 3,326,473 | 97,148 |
+| Real cards, first half, c422597 | 4,637,101 | 115,280 | 3,329,413 | 97,132 |
 
 ## Contract changes
 
