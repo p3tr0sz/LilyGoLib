@@ -9,8 +9,8 @@
 #include <new>
 
 static const uint32_t HOLD_CONFIRM_MS = 800;
-/* A slow frame of the watch takes up to 150 ms, and then the touch is read again. Far less than the hold, so a standstill
- * of the UI never makes one out of a touch in passing. */
+/* A slow frame of the watch is taken to be up to 150 ms (to be measured there), and then the touch is read again. Far less
+ * than the hold, so a standstill of the UI never makes one out of a touch in passing. */
 static const uint32_t HOLD_LATE_MS = 200;
 /* LVGL's own times for a long press and its repeats (lv_indev.c, not public in every version). */
 static const uint32_t LONG_PRESS_MS = 400, LONG_PRESS_REPEAT_MS = 100;

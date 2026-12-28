@@ -174,9 +174,9 @@ static std::mutex s_in_lock;
 static std::deque<step_t> s_steps;
 static step_t s_cur = { 0, 0, false, 0 };
 static uint32_t s_cur_ms = 0, s_read_at = 0;        /* how long it was reported, and when last */
-/* What a standstill of the UI uses up of a step at most: less than what hold_to_confirm() counts of one, so that a press
- * of 0.9 s stays a full hold. */
-static const uint32_t STANDSTILL_USES_MS = 100;
+/* What a standstill of the UI uses up of a step at most: less than the 100 ms by which the press of "long" is longer than
+ * the hold of hold_to_confirm(), so that it stays a full hold wherever the standstill comes. */
+static const uint32_t STANDSTILL_USES_MS = 90;
 static lv_indev_t *s_indev = NULL;
 static std::string s_last_input = "{}";
 
