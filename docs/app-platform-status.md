@@ -31,8 +31,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **`unit/step-counter` is merged** (6223612): "Count steps" in Settings > Steps, on by default, counts in the background, starts again at midnight. Two reviews without a serious
    fault. `step_counter().save_now()` is called before every end that a person chooses: power off, sleep, restart, the low battery, "reboot" and new firmware from the desktop; not in
    `hw_crash_restart()`. `tools/steps_saved_at_the_end_test.mjs` tries eight ways.
-2. **All checks for both together**, with firmware for the three boards: `main/checks/low-battery+steps/`.
-3. **In work: `unit/hold-standstill`,** see 6.
+2. **All checks for both together passed** on 7725966 (`main/checks/low-battery+steps/`): LVGL 629 on both versions, API 746 on the simulator and 450 on the mock, UI 244 and 254, firmware
+   for the three boards. Pictures: `monitor-3`, `sensor-0` and `settings-1` (the Steps row) differ, as expected. Firmware for the watch: `device/run/low-battery+steps-7725966.bin`.
+3. **`unit/hold-standstill` is merged,** see 6. All checks after it: `main/checks/hold-standstill/`. **In work: `unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -43,8 +44,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    - Steps: the switch is on; 50 steps with the display on, 100 in the dark; off shows "--"; past midnight asleep; a restart; Sensor shows values after a sleep with the counter off. Read
      "steps: counting, the sensor's queue has N bytes" and "steps: queue read in ..." in `/api/logs`.
    - Battery: two nights lying on the table with the same settings, counter on and off, `percent` and `mv` from `GET /api/monitor` before and after. It decides whether "on" stays the default.
-6. **`unit/hold-standstill`: a standstill does not count as a hold.** If the UI stands still for more than 0.8 s while a finger swipes over "Restart" or "Power off", that time counts as
-   holding and the watch restarts (`ui_kit/hold_to_confirm.cpp`). Shown in the simulator by stopping it for 1.2 s; older than all units above.
+6. **`unit/hold-standstill`: a standstill does not count as a hold.** Before, a standstill of more than 0.8 s during a swipe over "Restart" or "Power off" restarted the watch. Now a gap between two
+   reports of the touch counts for 200 ms at most. One review, nothing serious. For the watch: how long its slowest frames are during a hold (above 200 ms the hold takes longer), the look of the
+   fill, a long press from the desktop's Screen app, and the encoder of the pager.
 7. **Correction 4:** the real cards, colours, fonts, pages and the signal row from `ui_tools.cpp`, `ui_theme.cpp`, `ui_signal_row.cpp`, `ui_navigation.cpp` and `ui_watch_pages.cpp` into
    `ui_kit/`. The tests with LVGL then use the real ones; pictures before and after are the same. **Correction 5:** a folder for the wiring, `WatchStage` out of `ui_main.cpp`, and the unused parts of
    the contract go (`ButtonHandler`, `AppButton`, `AppContext::installed`). Both need a brief of their own; `briefs/corrections-20261227.md` has the beginning. Both come before M5.
@@ -626,6 +628,10 @@ With a real card: none yet.
   [`next-step-ota-rollback.md`](next-step-ota-rollback.md).
 - Older than `unit/web-faults`: no roll-back after the first update from the desktop that follows a flash over USB. `boot_app0.bin`, which USB
   writes, gives the slot the state "undefined", and `can_rollback` wants "valid". Same plan, its change 6.
+- After `unit/hold-standstill`: a long press that LVGL or `Button2` measures still takes a standstill for holding. It opens the editor of the face, lifts a row of the app list, opens a profile in LoRa
+  Hub, changes the pattern in Display Test, adds a step in the level pages, or opens the power menu with the side button. Nothing is switched off or deleted by it.
+- Older than `unit/hold-standstill`: if an encoder loses the focus while its button is down, the fill of a held row stays until the next press.
+- `hold_rows_test.mjs`, "a swipe during a standstill", can fail on an extremely busy Mac. It hides nothing: repeat it.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
   `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
