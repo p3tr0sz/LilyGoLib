@@ -3,9 +3,10 @@
  * @brief The SD card: whether one is in, mounting it, how large and how fast it is, and a test of its speed.
  *
  * UI thread only, all of it. That thread has the board lock, so nobody who takes it is inside a file of the card
- * meanwhile; one that reads or writes a long file is between two of its blocks. Three do not take it and may be: the audio
- * thread, which plays from the card, and USB Disk have the lock of the SPI bus alone, and the task of BadUSB reads its
- * script without any. Reading and writing files is not here: that is stdio on "/sd".
+ * meanwhile; one that reads or writes a long file is between two of its blocks. Four do not take it and may be: the audio
+ * thread, which plays from the card, and USB Disk have the lock of the SPI bus alone; the task of BadUSB, which reads its
+ * script, and on a board with a keyboard that of the NES emulator, with the game and its settings, have none. Reading and
+ * writing files is not here: that is stdio on "/sd".
  *
  * What takes long is done in steps, so that the thread draws and hears a person between them: CardMount and SpeedTest.
  * Whoever starts one shows it first and calls step() only once it is on the display.
@@ -56,7 +57,8 @@ class SpeedTestFile {
 public:
     /* Makes the file with this block in it, and only under a name that nobody has; block gets the mark and the number of
      * the test. What an earlier test left behind when the watch lost its power is removed, if its name and its first
-     * block say that it is one. */
+     * block say that it is one. If the power went while it was made it can be empty: that one stays, as it could be
+     * somebody's, and with three of them on the card a test ends with NoFile. */
     virtual FileStep create(uint8_t *block, size_t bytes, uint32_t test) = 0;
 
     virtual bool open_to_write() = 0;                               /* at its end. false: it is not there any more */
@@ -158,8 +160,9 @@ class SpeedTest {
 public:
     static constexpr size_t BLOCK_BYTES = 4096;
     static constexpr uint32_t BLOCKS = 64;
-    static constexpr uint32_t STEP_MS = 30;         /* one step takes about that long, or one block. On a card that is
-                                                     * nearly full the driver may look for room for seconds, as read there */
+    static constexpr uint32_t STEP_MS = 30;         /* one step takes about that long, or one block, and opening the file
+                                                     * before, which takes longer the more files the root has. On a card that
+                                                     * is nearly full the driver may look for room for seconds, as read there */
 
     /* block: BLOCK_BYTES of memory for as long as the test lives. Nothing is written before the first step. */
     SpeedTest(CardStorage &card, Clock clock, uint8_t *block);
@@ -180,8 +183,8 @@ private:
     void make_file();
     void write_some();
     void read_some();
-    FileStep write_block();
-    bool read_block();
+    FileStep write_blocks();
+    bool read_blocks();
     void end(SpeedTestState state);
 
     CardStorage &card_;

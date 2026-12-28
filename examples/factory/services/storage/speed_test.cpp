@@ -52,24 +52,36 @@ void SpeedTest::make_file()
     fill(block_);
 }
 
-FileStep SpeedTest::write_block()
+/* As many blocks as a step has time for, one at least. The file is open for all of them: opening it looks through the names
+ * in the root of the card, which takes too long to do it for each. */
+FileStep SpeedTest::write_blocks()
 {
-    if (!file_.open_to_write()) return FileStep::Failed;
     ElapsedTime writing;
     writing.start(clock_());
-    const FileStep written = file_.write(block_, BLOCK_BYTES);
-    spent_ms_ += writing.elapsed(clock_());
+    uint32_t took_ms = 0;
+    FileStep written = FileStep::Ok;
+    while (written == FileStep::Ok && blocks_done_ < BLOCKS && took_ms < STEP_MS) {
+        written = file_.write(block_, BLOCK_BYTES);
+        if (written == FileStep::Ok) blocks_done_++;
+        took_ms = writing.elapsed(clock_());
+    }
+    spent_ms_ += took_ms;
     const bool is_closed = file_.close();
     return is_closed || written != FileStep::Ok ? written : FileStep::Failed;
 }
 
-bool SpeedTest::read_block()
+bool SpeedTest::read_blocks()
 {
-    if (!file_.open_to_read((1 + blocks_done_) * BLOCK_BYTES)) return false;
     ElapsedTime reading;
     reading.start(clock_());
-    const bool is_read = file_.read(block_, BLOCK_BYTES);
-    spent_ms_ += reading.elapsed(clock_());
+    uint32_t took_ms = 0;
+    bool is_read = true;
+    while (is_read && blocks_done_ < BLOCKS && took_ms < STEP_MS) {
+        is_read = file_.read(block_, BLOCK_BYTES);
+        if (is_read) blocks_done_++;
+        took_ms = reading.elapsed(clock_());
+    }
+    spent_ms_ += took_ms;
     file_.close();
     return is_read;
 }
@@ -77,14 +89,8 @@ bool SpeedTest::read_block()
 /* A card that was taken out is seen before it is asked for anything, as it would take its time not to answer. */
 void SpeedTest::write_some()
 {
-    ElapsedTime step;
-    step.start(clock_());
-    FileStep written = card_.look().is_mounted ? FileStep::Ok : FileStep::Failed;
-    while (written == FileStep::Ok && blocks_done_ < BLOCKS) {
-        written = write_block();
-        if (written == FileStep::Ok) blocks_done_++;
-        if (step.elapsed(clock_()) >= STEP_MS) break;
-    }
+    const bool is_open = card_.look().is_mounted && file_.open_to_write();
+    const FileStep written = is_open ? write_blocks() : FileStep::Failed;
     if (written != FileStep::Ok) {
         end(written == FileStep::Full ? SpeedTestState::CardFull : SpeedTestState::WriteFailed);
     } else if (blocks_done_ == BLOCKS) {
@@ -97,15 +103,8 @@ void SpeedTest::write_some()
 
 void SpeedTest::read_some()
 {
-    ElapsedTime step;
-    step.start(clock_());
-    bool is_read = card_.look().is_mounted;
-    while (is_read && blocks_done_ < BLOCKS) {
-        is_read = read_block();
-        if (is_read) blocks_done_++;
-        if (step.elapsed(clock_()) >= STEP_MS) break;
-    }
-    if (!is_read) {
+    const bool is_open = card_.look().is_mounted && file_.open_to_read((1 + blocks_done_) * BLOCK_BYTES);
+    if (!is_open || !read_blocks()) {
         end(SpeedTestState::ReadFailed);
     } else if (blocks_done_ == BLOCKS) {
         read_per_second_ = per_second(spent_ms_);

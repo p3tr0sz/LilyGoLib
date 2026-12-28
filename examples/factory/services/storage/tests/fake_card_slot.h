@@ -41,13 +41,14 @@ public:
     FileStep write(const uint8_t *, size_t) override
     {
         fake_card_ms() += write_ms;
+        if (!is_open) return FileStep::Failed;
         return ++writes == bad_write ? how_bad : FileStep::Ok;
     }
 
     bool read(uint8_t *, size_t) override
     {
         fake_card_ms() += read_ms;
-        return ++reads != bad_read;
+        return is_open && ++reads != bad_read;
     }
 
     bool close() override
@@ -82,7 +83,7 @@ private:
     bool open()
     {
         fake_card_ms() += open_ms;
-        is_open = is_there_now && ++opens != bad_open;
+        is_open = is_there_now && !is_open && ++opens != bad_open;
         return is_open;
     }
 };
@@ -115,6 +116,7 @@ public:
     void mount_at(uint32_t hz) override
     {
         tries.push_back(hz);
+        if (goes_in_a_try) is_in = goes_in_a_try = false;
         mounted_hz = is_in && hz <= works_up_to_hz ? hz : 0;
     }
     void unmount() override
@@ -125,6 +127,7 @@ public:
     }
 
     bool can_see = true, is_in = true;
+    bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
     uint32_t works_up_to_hz = UINT32_MAX, usual_hz = 4000000;
     CardKind what_kind = CardKind::Sdhc;
     uint64_t how_large = 32000000000;

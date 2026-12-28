@@ -18,13 +18,23 @@ namespace {
 
 constexpr uint32_t ALL_BYTES = SpeedTest::BLOCKS * SpeedTest::BLOCK_BYTES;
 
+constexpr uint32_t WRITE_MS = 10, READ_MS = 5;
+
+constexpr uint32_t steps_for(uint32_t block_ms)
+{
+    const uint32_t blocks = (SpeedTest::STEP_MS + block_ms - 1) / block_ms;         /* in one step */
+    return (SpeedTest::BLOCKS + blocks - 1) / blocks;
+}
+constexpr uint32_t STEPS_TO_WRITE = steps_for(WRITE_MS), STEPS_TO_READ = steps_for(READ_MS);
+static_assert(STEPS_TO_WRITE == 22 && STEPS_TO_READ == 11, "3 and 6 blocks in a step");
+
 struct Watch {
     Watch()
     {
         fake_card_ms() = 1000;
         slot.mounted_hz = 4000000;
-        slot.file.write_ms = 10;
-        slot.file.read_ms = 5;
+        slot.file.write_ms = WRITE_MS;
+        slot.file.read_ms = READ_MS;
     }
 
     SpeedTestState run()
@@ -58,11 +68,34 @@ TEST(speed_test_measures_both_halves_and_removes_its_file)
     EXPECT_EQ(watch.slot.file.reads, SpeedTest::BLOCKS);
     EXPECT_EQ(*watch.test.written_per_second(), ALL_BYTES * 1000u / 640);
     EXPECT_EQ(*watch.test.read_per_second(), ALL_BYTES * 1000u / 320);
-    EXPECT_EQ(watch.slot.file.read_from.front(), SpeedTest::BLOCK_BYTES);           /* not the one with the mark */
-    EXPECT_EQ(watch.slot.file.read_from.back(), ALL_BYTES);
     EXPECT_FALSE(watch.slot.file.is_there_now);
     EXPECT_EQ(watch.slot.file.removes, 1u);
     EXPECT_EQ(watch.test.percent(), 100);
+}
+
+/* Opening looks through the root of the card, which can have a thousand files. */
+TEST(speed_test_opens_its_file_once_in_a_step_however_long_that_takes)
+{
+    for (const uint32_t open_ms : { 0u, SpeedTest::STEP_MS * 5 }) {
+        Watch watch;
+        watch.slot.file.open_ms = open_ms;
+        uint32_t steps = 1;
+        while (watch.test.step() != SpeedTestState::Done && steps < 1000) steps++;
+        EXPECT_EQ(steps, 1 + STEPS_TO_WRITE + STEPS_TO_READ);
+        EXPECT_EQ(watch.slot.file.opens, STEPS_TO_WRITE + STEPS_TO_READ);
+        EXPECT_EQ(watch.slot.file.closes, watch.slot.file.opens);
+    }
+}
+
+TEST(speed_test_reads_each_block_once_but_not_the_one_with_the_mark)
+{
+    Watch watch;
+    watch.run();
+    const uint32_t blocks = SpeedTest::STEP_MS / READ_MS;
+    EXPECT_EQ(watch.slot.file.read_from.size(), size_t{ STEPS_TO_READ });
+    for (uint32_t step = 0; step < watch.slot.file.read_from.size(); step++) {
+        EXPECT_EQ(watch.slot.file.read_from[step], (1 + step * blocks) * SpeedTest::BLOCK_BYTES);
+    }
 }
 
 TEST(speed_test_does_nothing_before_its_first_step_nor_after_its_end)
@@ -153,12 +186,12 @@ TEST(speed_test_says_which_half_failed)
     EXPECT_FALSE(writing.slot.file.is_there_now);
 
     Watch closing;
-    closing.slot.file.bad_close = SpeedTest::BLOCKS;
+    closing.slot.file.bad_close = STEPS_TO_WRITE;
     EXPECT_TRUE(closing.run() == SpeedTestState::WriteFailed);
     EXPECT_FALSE(has_a_result(closing.test));
 
     Watch opening;
-    opening.slot.file.bad_open = SpeedTest::BLOCKS + 1;
+    opening.slot.file.bad_open = STEPS_TO_WRITE + 1;
     EXPECT_TRUE(opening.run() == SpeedTestState::ReadFailed);
     EXPECT_EQ(opening.slot.file.reads, 0u);
 
