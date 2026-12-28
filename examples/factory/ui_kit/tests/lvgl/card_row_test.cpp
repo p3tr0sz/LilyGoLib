@@ -103,6 +103,18 @@ TEST(icon_that_says_nothing_is_left_out_on_the_watch_only)
     EXPECT_STREQ(lv_label_get_text(lv_obj_get_child(row, 0)), LV_SYMBOL_SETTINGS);
 }
 
+TEST(dropdown_of_a_small_screen_has_the_line_below_the_title)
+{
+    for (const Board board : { Board::S3, Board::Pager }) {
+        CardOnPage on(board);
+        lv_obj_t *const row = ui_create_card_dropdown(on.card, LV_SYMBOL_WIFI, "Channel", "1\n6", 0, nullptr);
+        const lv_area_t dropdown = on.place_of(ui_row_control(row)), place = on.place_of(row);
+        EXPECT_TRUE(dropdown.y1 > on.place_of(lv_obj_get_child(row, 1)).y2);
+        EXPECT_EQ(dropdown.x1 - place.x1, lv_obj_get_style_pad_left(row, LV_PART_MAIN));
+        EXPECT_EQ(place.x2 - dropdown.x2, lv_obj_get_style_pad_right(row, LV_PART_MAIN));
+    }
+}
+
 TEST(title_that_is_too_long_ends_in_dots_and_leaves_room_for_the_control)
 {
     for (const Board board : ALL_BOARDS) {
@@ -140,6 +152,7 @@ TEST(value_that_fits_stands_right_of_its_title_and_a_long_one_below_it)
     on.screen.run(50);
     EXPECT_EQ(on.place_of(value).y1, on.place_of(title).y1);
     EXPECT_EQ(lv_obj_get_style_text_align(value, LV_PART_MAIN), LV_TEXT_ALIGN_RIGHT);
+    EXPECT_TRUE(lv_color_eq(ink_on(value), UI_COLOR_TEXT_PRIMARY));
     lv_label_set_text(value, "A network with a very long name of its own");
     on.screen.run(50);
     EXPECT_TRUE(on.place_of(value).y1 > on.place_of(title).y2);
@@ -164,5 +177,22 @@ TEST(row_is_in_the_group_only_without_a_control_that_takes_the_focus)
     EXPECT_TRUE(lv_obj_get_group(switched) == nullptr);
     EXPECT_TRUE(lv_obj_get_group(ui_row_control(switched)) == on.screen.group);
     EXPECT_TRUE(lv_obj_get_group(ui_create_card_info(on.card, nullptr, "Info", "value")) == on.screen.group);
+}
+
+TEST(row_of_the_pager_has_a_line_around_it_while_it_has_the_focus)
+{
+    CardOnPage on(Board::Pager);
+    lv_obj_t *const row = ui_create_card_info(on.card, nullptr, "Info", "value");
+    lv_obj_t *const other = ui_create_card_info(on.card, nullptr, "Other", "value");
+    const auto line_around = [&on](lv_obj_t *of) {
+        on.screen.run(500);
+        return lv_obj_get_style_border_width(of, LV_PART_MAIN);
+    };
+    lv_group_focus_obj(row);
+    EXPECT_TRUE(line_around(row) == 1 && line_around(other) == 0);
+    EXPECT_TRUE(lv_color_eq(lv_obj_get_style_border_color(row, LV_PART_MAIN), UI_COLOR_ACCENT));
+    EXPECT_EQ(lv_obj_get_style_border_opa(row, LV_PART_MAIN), LV_OPA_60);
+    lv_group_focus_obj(other);
+    EXPECT_TRUE(line_around(row) == 0 && line_around(other) == 1);
 }
 #endif /* LVGL_HOST_TEST */

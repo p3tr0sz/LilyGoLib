@@ -5,6 +5,7 @@
  */
 #include "app_page.h"
 #include "card_on_page.h"
+#include "felt.h"
 #include "tools/host_test.h"
 #include "ui_kit/fonts.h"
 #include "ui_kit/picker_page.h"
@@ -50,6 +51,9 @@ TEST(dropdown_row_of_the_watch_shows_the_choice_and_an_arrow_before_its_hidden_c
     ChoosingApp app;
     lv_obj_t *const row = app.add_dropdown("1\n6\n11", 2);
     EXPECT_EQ(value_in(row), "11");
+    for (const int32_t from_the_end : { -3, -2 }) {
+        EXPECT_TRUE(lv_color_eq(ink_on(lv_obj_get_child(row, from_the_end)), UI_COLOR_TEXT_SECONDARY));
+    }
     EXPECT_STREQ(lv_label_get_text(lv_obj_get_child(row, -2)), LV_SYMBOL_RIGHT);
     EXPECT_TRUE(lv_obj_has_flag(ui_row_control(row), LV_OBJ_FLAG_HIDDEN));
     EXPECT_TRUE(lv_obj_get_group(ui_row_control(row)) == nullptr);
@@ -76,7 +80,9 @@ TEST(tapped_choice_is_told_once_and_its_page_goes)
     EXPECT_EQ(app.pages_over(), 1u);
     EXPECT_TRUE(find_text(app.page_on_top(), "Channel") != nullptr);
     EXPECT_TRUE(app.is_marked("6") && !app.is_marked("1") && !app.is_marked("11"));
+    const Felt felt;
     app.tap(app.choice("11"));
+    EXPECT_EQ(Felt::taps(), 1);
     EXPECT_TRUE(app.is_marked("11") && !app.is_marked("6"));
     EXPECT_TRUE(chosen_in(row) == 2 && value_in(row) == "11" && s_told == 1);
     app.screen.run(200 + SLIDE_MS);

@@ -4,6 +4,7 @@
  * @brief The controls of a card's rows, worked with a finger and with an encoder: what the app hears.
  */
 #include "card_on_page.h"
+#include "felt.h"
 #include "tools/host_test.h"
 #include "ui_kit/theme.h"
 
@@ -19,16 +20,17 @@ bool is_on(lv_obj_t *row) { return lv_obj_has_state(ui_row_control(row), LV_STAT
 TEST(switch_row_of_the_watch_turns_wherever_it_is_tapped)
 {
     CardOnPage on;
+    const Felt felt;
     s_told = 0;
     lv_obj_t *const row = ui_create_card_switch(on.card, LV_SYMBOL_BELL, "Vibrate", true, told_cb);
     EXPECT_TRUE(is_on(row));
     on.tap(lv_obj_get_child(row, 1));
-    EXPECT_TRUE(!is_on(row) && s_told == 1);
+    EXPECT_TRUE(!is_on(row) && s_told == 1 && Felt::taps() == 1);
     on.tap(ui_row_control(row));
-    EXPECT_TRUE(is_on(row) && s_told == 2);
+    EXPECT_TRUE(is_on(row) && s_told == 2 && Felt::taps() == 2);
     lv_obj_add_state(ui_row_control(row), LV_STATE_DISABLED);
     on.tap(row);
-    EXPECT_TRUE(is_on(row) && s_told == 2);
+    EXPECT_TRUE(is_on(row) && s_told == 2 && Felt::taps() == 2);
 }
 
 TEST(switch_row_of_a_small_screen_turns_only_on_its_switch)
@@ -50,6 +52,11 @@ TEST(row_of_the_watch_lights_up_under_the_finger)
     on.press(row);
     EXPECT_EQ(lv_obj_get_style_bg_opa(row, LV_PART_MAIN), LV_OPA_COVER);
     EXPECT_TRUE(lv_color_eq(lv_obj_get_style_bg_color(row, LV_PART_MAIN), UI_COLOR_CARD_FOCUS));
+    /* Wider than the row, up to 4 px from the edges of the card. */
+    on.screen.run(500);
+    const int32_t wider = lv_obj_get_style_transform_width(row, LV_PART_MAIN);
+    EXPECT_EQ(on.place_of(row).x1 - wider, on.place_of(on.card).x1 + 4);
+    EXPECT_EQ(on.place_of(row).x2 + wider, on.place_of(on.card).x2 - 4);
     on.screen.lift(on.screen.finger);
 }
 
@@ -102,6 +109,16 @@ TEST(page_stands_still_while_a_slider_is_turned)
     lv_group_focus_obj(other);
     EXPECT_TRUE(lv_obj_has_flag(on.page, LV_OBJ_FLAG_SCROLLABLE));
     EXPECT_FALSE(lv_group_get_editing(on.screen.group));
+}
+
+TEST(finger_on_a_slider_of_the_watch_leaves_the_page_free_to_scroll)
+{
+    CardOnPage on;
+    lv_obj_t *const row = ui_create_card_item(on.card, nullptr, "Volume", lv_slider_create(on.card));
+    on.press(ui_row_control(row));
+    on.screen.run(100);
+    EXPECT_TRUE(lv_obj_has_flag(on.page, LV_OBJ_FLAG_SCROLLABLE));
+    on.screen.lift(on.screen.finger);
 }
 
 TEST(page_scrolls_again_after_a_slider_or_a_dropdown_that_was_deleted_in_use)
