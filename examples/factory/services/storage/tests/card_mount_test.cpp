@@ -107,6 +107,22 @@ TEST(card_mount_ends_when_the_card_is_taken_out_between_two_steps)
     EXPECT_FALSE(watch.card.look().has_failed);
 }
 
+/* Before anybody has looked at the slot while it was empty. */
+TEST(card_mount_that_ends_without_a_card_has_not_failed_for_the_next_one)
+{
+    for (const bool goes_during_a_try : { false, true }) {
+        Watch watch;
+        watch.slot.works_up_to_hz = 0;
+        watch.slot.goes_in_a_try = goes_during_a_try;
+        CardMount mount(watch.card);
+        if (!goes_during_a_try) watch.slot.is_in = false;
+        EXPECT_TRUE(mount.step() == MountState::NoCard);
+        watch.slot.is_in = true;
+        watch.slot.works_up_to_hz = UINT32_MAX;
+        EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+    }
+}
+
 TEST(card_mount_ends_when_somebody_else_mounted_the_card_between_two_steps)
 {
     Watch watch;

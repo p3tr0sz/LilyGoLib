@@ -190,11 +190,14 @@ TEST(card_test_file_does_not_go_on_in_the_file_of_another_card)
         Card card;
         card.create(1);
         card.folder.put(FIRST, one.text);
+        const int next_number = next_file_number();
         const bool is_open = card.file.open_to_write() || card.file.open_to_read(0);
         if (is_open) printf("  it opened %s\n", one.what);
         EXPECT_FALSE(is_open);
         EXPECT_TRUE(card.append(9) == FileStep::Failed);
+        EXPECT_EQ(next_file_number(), next_number);                 /* it is closed again */
         card.file.remove();
+        EXPECT_EQ(next_file_number(), next_number);
         EXPECT_FALSE(card.file.is_there());
         EXPECT_TRUE(card.folder.text_of(FIRST) == one.text);
     }
