@@ -261,7 +261,8 @@ full runs. See the `web-testing-gotchas` memory.
   watch, and the pager that ends giving power out. **Not tested:** the page on the other boards beyond its size, and the firmware upload and
   the desktop's own update as reasons to wait (an upload, a copy, a received file and a recording are), and that a recording keeps the power on
   until its file has its name: no test sees the moment between.
-- **Only the watch:** how long its slowest frames are during a hold: beyond 200 ms the hold takes longer. The sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
+- **Only the watch:** how long its slowest frames are during a hold: beyond 200 ms the hold takes longer.
+- **Only the watch:** the sound of the Walkie. Its talk button is `ui_kit/while_held.*`, which the test with LVGL's
   own events covers. What the Walkie itself does at the start and the end of the press is not tested: the simulator
   has no Walkie. While the page scrolls under the finger, talking goes on until the finger is lifted.
 - **A message over a control that is held** (`ui_kit/key_holder.*`): `key_held_under_message_test.cpp`,
