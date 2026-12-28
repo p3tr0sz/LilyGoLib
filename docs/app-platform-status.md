@@ -34,7 +34,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 2. **All checks for both together passed** on 7725966 (`main/checks/low-battery+steps/`): LVGL 629 on both versions, API 746 on the simulator and 450 on the mock, UI 244 and 254, firmware
    for the three boards. Pictures: `monitor-3`, `sensor-0` and `settings-1` (the Steps row) differ, as expected. Firmware for the watch: `device/run/low-battery+steps-7725966.bin`.
 3. **`unit/hold-standstill` is merged,** see 6. All checks after it passed on 9697584 (`main/checks/hold-standstill/`): LVGL 642 on both versions, the same three pictures differ, firmware for the three boards. For the watch:
-   `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **In work: `unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`.
+   `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **`unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`: the first half is merged: fonts, colours, styles, cards, rows and the signal row are in
+   `ui_kit/`, the root hands in what only the board knows (`ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks: `main/checks/real-cards-1/`.
+   In work: the second half, in two parts: back swipe and back key, then page and title bar.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -637,6 +639,7 @@ With a real card: none yet.
 - `hold_rows_test.mjs`, "a swipe during a standstill", can fail on an extremely busy Mac. It hides nothing: repeat it.
 - Found by `unit/real-cards`, older: a dropdown that gets the focus stops its page from scrolling although nobody touched it, for example after the row before it was deleted. LVGL takes memory without
   asking when the focus moves. On a 410 px wide display the BLE list cuts an address to "c8:2b:9...". Thermal and Mic may hit an assert when they are closed without their back handler: not confirmed.
+- Older than `unit/real-cards`: a text in a row is cut after 24 bytes, so it can end in half an accented letter (`ui_kit/value_row.cpp`).
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
   `web_core.cpp:1285`). Fix: no wait for this job, and create `s_ui_timer` in `web_server_init()`. For a small unit of its own.
