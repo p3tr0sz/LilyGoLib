@@ -4,7 +4,7 @@
  *
  * The first is today by the clock of the watch, then come the others, those the watch was at last before older ones. When
  * there is no room, one goes that is none of the last seven, the one the watch was at longest ago. The one more is for a
- * wrong date: none of the seven is lost by steps there. Steps on a second one near it, or right after it, can cost the oldest.
+ * wrong date: none of the seven is lost by it. Several wrong dates in a row can cost an older day, three in rare cases today.
  */
 #pragma once
 

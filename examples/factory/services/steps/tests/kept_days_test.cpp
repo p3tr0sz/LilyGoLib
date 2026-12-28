@@ -120,6 +120,84 @@ TEST(kept_days_with_steps_on_many_wrong_dates_keep_the_newest_and_today)
     EXPECT_TRUE(shown(days, TODAY) == (Counts{ -1, -1, 3, 4, 5, 6, 7 }));
 }
 
+/* The days before today that the bits of `worn` say, yesterday first; each has 100 steps and its age. */
+static KeptDays days_worn(unsigned worn)
+{
+    KeptDays days;
+    for (int ago = 9; ago >= 1; ago--) {
+        if (worn >> (ago - 1) & 1) visit(days, TODAY - ago, 100 + ago);
+    }
+    visit(days, TODAY, 100);
+    return days;
+}
+
+static constexpr unsigned EVERY_WAY_TO_WEAR_IT = 1 << 9;
+
+TEST(kept_days_no_single_wrong_date_costs_any_of_the_seven_whatever_days_were_worn)
+{
+    std::vector<int32_t> wrong_dates = { TODAY - 400, TODAY + 400 };
+    for (int32_t off = 1; off <= 14; off++) wrong_dates.insert(wrong_dates.end(), { TODAY - off, TODAY + off });
+    int lost = 0;
+    for (unsigned worn = 0; worn < EVERY_WAY_TO_WEAR_IT; worn++) {
+        const Counts before = shown(days_worn(worn), TODAY);
+        for (const int32_t wrong : wrong_dates) {
+            for (const uint32_t steps : { 0, 40 }) {
+                KeptDays days = days_worn(worn);
+                visit(days, wrong, steps);
+                days.turn_to(TODAY);
+                const Counts after = shown(days, TODAY);
+                for (int i = 0; i < 7; i++) lost += before[i] >= 0 && after[i] < before[i];
+            }
+        }
+    }
+    EXPECT_EQ(lost, 0);
+}
+
+TEST(kept_days_no_two_wrong_dates_in_a_row_cost_today_whatever_days_were_worn)
+{
+    int lost = 0;
+    for (unsigned worn = 0; worn < EVERY_WAY_TO_WEAR_IT; worn++) {
+        const KeptDays before = days_worn(worn);
+        for (int32_t first = -9; first <= 9; first++) {
+            for (int32_t second = -9; second <= 9; second++) {
+                if (first == 0 || second == 0) continue;
+                KeptDays days = before;
+                visit(days, TODAY + first, worn % 2 * 40);
+                visit(days, TODAY + second, worn / 2 % 2 * 40);
+                days.turn_to(TODAY);
+                lost += days.today()->steps != 100;
+            }
+        }
+    }
+    EXPECT_EQ(lost, 0);
+}
+
+/* Eight days are kept, all but the day before yesterday were worn. */
+static KeptDays days_without_the_day_before_yesterday()
+{
+    KeptDays days;
+    for (const int32_t ago : { 8, 7, 6, 5, 4, 3, 1, 0 }) visit(days, TODAY - ago, 100 + ago);
+    return days;
+}
+
+/* The visited day shows 0 from then on: the clock goes on from it, as from a day without a step. */
+TEST(kept_days_a_wrong_date_on_a_day_nobody_counted_loses_none_of_the_seven)
+{
+    KeptDays days = days_without_the_day_before_yesterday();
+    days.turn_to(TODAY - 2);
+    days.turn_to(TODAY);
+    EXPECT_TRUE(shown(days, TODAY) == (Counts{ 106, 105, 104, 103, 0, 101, 100 }));
+}
+
+TEST(kept_days_two_wrong_dates_in_a_row_without_a_step_keep_today)
+{
+    KeptDays days = days_without_the_day_before_yesterday();
+    days.turn_to(TODAY - 2);
+    days.turn_to(TODAY - 1);
+    days.turn_to(TODAY);
+    EXPECT_EQ(days.today()->steps, 100u);
+}
+
 TEST(kept_days_late_steps_go_to_their_own_day)
 {
     KeptDays days = days_up_to(TODAY, 3);

@@ -58,19 +58,21 @@ bool KeptDays::append(const DayOfSteps &day)
     return true;
 }
 
-/* For a day that is not there yet, seen from `today`, which may be a wrong date: so if possible one goes that was not shown on
- * the day before that either. One that is not shown today is always there: besides the new day only six are. */
+/* For a day that is not there yet, seen from `today`. That may be a wrong date, and so may the day the watch comes from: so
+ * if possible one goes that is shown on neither. If there is none, the oldest date goes. The day the watch comes from and the one
+ * before it always stay, as after a wrong date the second is the right one. */
 void KeptDays::make_room(int32_t today)
 {
+    constexpr size_t FIRST_THAT_MAY_GO = 2;
     if (count_ < MOST) return;
     const int32_t was_today = days_[0].day;
-    size_t place = MOST - 1;
-    while (place > 0 && (is_shown(days_[place].day, today) || is_shown(days_[place].day, was_today))) place--;
-    if (place == 0) {
-        place = MOST - 1;
-        while (place > 0 && is_shown(days_[place].day, today)) place--;
+    for (size_t place = MOST - 1; place >= FIRST_THAT_MAY_GO; place--) {
+        if (is_shown(days_[place].day, today) || is_shown(days_[place].day, was_today)) continue;
+        remove(place);
+        return;
     }
-    remove(place);
+    const auto is_before = [](const DayOfSteps &a, const DayOfSteps &b) { return a.day < b.day; };
+    remove(std::min_element(days_.begin() + FIRST_THAT_MAY_GO, days_.end(), is_before) - days_.begin());
 }
 
 void KeptDays::insert(size_t place, const DayOfSteps &day)
