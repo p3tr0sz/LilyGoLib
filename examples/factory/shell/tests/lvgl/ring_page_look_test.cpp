@@ -6,6 +6,7 @@
 #include "ringing_watch.h"
 
 #include "ui_kit/fonts.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 #include "ui_kit/theme.h"
 
 namespace {
@@ -17,19 +18,17 @@ class BoardWithFonts {
 public:
     BoardWithFonts()
     {
-        UiFonts fonts = ALL_THE_SAME;
+        UiFonts fonts = { LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
+                          LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT };
         fonts.symbol = &SYMBOL_FONT;
         fonts.clock = &CLOCK_FONT;
         ui_set_fonts(fonts);
     }
-    ~BoardWithFonts() { ui_set_fonts(ALL_THE_SAME); }
     BoardWithFonts(const BoardWithFonts &) = delete;
     BoardWithFonts &operator=(const BoardWithFonts &) = delete;
 
 private:
-    static constexpr UiFonts ALL_THE_SAME = { LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
-                                              LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
-                                              LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT };
+    const OnBoard ultra_afterwards_{ Board::Ultra };
 };
 
 lv_obj_t *label_saying(lv_obj_t *parent, const char *text)
