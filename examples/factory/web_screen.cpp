@@ -173,7 +173,10 @@ struct step_t {
 static std::mutex s_in_lock;
 static std::deque<step_t> s_steps;
 static step_t s_cur = { 0, 0, false, 0 };
-static uint32_t s_cur_since = 0;
+static uint32_t s_cur_ms = 0, s_read_at = 0;        /* how long it was reported, and when last */
+/* What a standstill of the UI uses up of a step at most: less than what hold_to_confirm() counts of one, so that a press
+ * of 0.9 s stays a full hold. */
+static const uint32_t STANDSTILL_USES_MS = 100;
 static lv_indev_t *s_indev = NULL;
 static std::string s_last_input = "{}";
 
@@ -182,10 +185,12 @@ static void web_indev_read(lv_indev_t *indev, lv_indev_data_t *data)
     LV_UNUSED(indev);
     std::lock_guard<std::mutex> lk(s_in_lock);
     uint32_t now = lv_tick_get();
-    if (lv_tick_diff(now, s_cur_since) >= s_cur.hold_ms && !s_steps.empty()) {
+    s_cur_ms += LV_MIN(lv_tick_diff(now, s_read_at), STANDSTILL_USES_MS);
+    s_read_at = now;
+    if (s_cur_ms >= s_cur.hold_ms && !s_steps.empty()) {
         s_cur = s_steps.front();
         s_steps.pop_front();
-        s_cur_since = now;
+        s_cur_ms = 0;
     }
     data->point.x = s_cur.x;
     data->point.y = s_cur.y;
