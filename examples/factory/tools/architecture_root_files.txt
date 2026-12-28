@@ -153,6 +153,7 @@ web_log_sd.cpp
 web_log_sd.h
 web_provision.cpp
 web_provision.h
+web_reboot.cpp          for web_core.cpp and web_tool_term.cpp, beside the transport it calls; it goes with them
 web_requests.cpp
 web_requests.h
 web_rescue.h

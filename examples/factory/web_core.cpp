@@ -1212,7 +1212,7 @@ void web_api_handle(web_req_t *r)
     if (is(r, "PATCH", "/api/settings")) return handle_settings_patch(r);
     if (is(r, "POST", "/api/system/reboot")) {
         web_resp_ok(r);
-        web_ui_run([] { web_plat_reboot(); }, 500);
+        web_ui_run([] { web_reboot(); }, 500);
         return;
     }
     if (is(r, "GET", "/api/sd")) {
