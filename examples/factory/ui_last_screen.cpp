@@ -1,6 +1,7 @@
 #include "ui_last_screen.h"
 
 #include "ui_define.h"       /* gives lv_font_montserrat_18 the size for the display of the board */
+#include "services/steps/steps.h"
 
 /* On the top layer, or a message that is open would hide it. */
 lv_obj_t *ui_show_last_screen(const char *text, const lv_image_dsc_t &picture)
@@ -42,10 +43,21 @@ bool ui_switch_off(const lv_image_dsc_t &picture)
     if (!hw_can_shutdown()) return false;
     const hw_power_off_mode_t mode = hw_get_power_off_mode();
     lv_obj_t *const last = ui_show_last_screen(switching_off_text(mode), picture);
+    step_counter().save_now();
     lv_delay_ms(mode == HW_POWER_OFF_SHUTDOWN ? 1000 : 600);
     if (hw_shutdown()) return true;
     lv_obj_delete(last);
     return false;
+}
+
+void ui_restart()
+{
+    ui_show_last_screen("Restarting...");
+    step_counter().save_now();
+    lv_delay_ms(300);
+#ifdef ARDUINO
+    ESP.restart();
+#endif
 }
 
 void ui_say_not_switched_off()

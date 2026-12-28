@@ -22,6 +22,7 @@
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
+#include "services/steps/steps.h"
 #include "services/wifi/wifi_resource.h"
 #if defined(LILYGO_USB_FIDO_HID)
 #include "fido2_device.h"
@@ -258,7 +259,7 @@ void loop()
     hw_wifi_poll();
     wifi_station_keep(millis());
     wifi_retry(millis());
-    hw_steps_poll();
+    step_counter().poll();
     memory_tracking::poll(millis());
     board_lock_give();
 #if defined(LILYGO_DISP_PERF)

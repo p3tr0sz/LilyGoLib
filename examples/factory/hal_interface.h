@@ -1308,9 +1308,11 @@ typedef enum {
 } hw_haptic_t;
 void hw_haptic(hw_haptic_t kind);
 
-/* For services/haptics/hal/ only: they write settings.json and change nothing else. false: not written. */
+/* For the hal/ of services/haptics/ and services/steps/ only: they write settings.json and change nothing else. false: not
+ * written. */
 bool hw_save_haptic_effect(uint8_t effect);
 bool hw_save_watch_haptics(bool on);
+bool hw_save_count_steps(bool on);
 
 /**
  * @brief Disable hardware feedback.
@@ -1470,15 +1472,6 @@ bool hw_get_watch_haptics(void);
 void hw_set_watch_haptics(bool on);
 /* Puts `seconds` first; an equal entry further down moves up instead of repeating. */
 bool hw_add_watch_timer_recent(uint32_t seconds);
-
-/* Pedometer: the BHI260AP step counter on boards with USING_BHI260_SENSOR,
- * a fixed count on desktop. It runs only while enabled, to save power. */
-void hw_set_step_counter_enabled(bool enabled);
-/* Steps since midnight; false while no pedometer is available. */
-bool hw_get_step_count(uint32_t &steps);
-/* Persists today's step count (steps.json) so it survives a reboot; call from the
- * main loop. Writes only when the count changed meaningfully, and is throttled. */
-void hw_steps_poll(void);
 
 /**
  * @brief Get the display timeout in milliseconds.

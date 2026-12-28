@@ -12,6 +12,7 @@
 #include "ui_watch_shell.h"
 #include "core/app/app_past_names.h"
 #include "ui_kit/press_end.h"
+#include "services/steps/steps.h"
 
 #if FACTORY_WATCH_UI
 
@@ -334,15 +335,15 @@ static void face_slot_update(face_slot_t *slot, const monitor_params_t &params,
         break;
     case WATCH_SLOT_STEPS:
     case WATCH_SLOT_CALORIES: {
-        uint32_t steps = 0;
-        if (!hw_get_step_count(steps)) {
+        const std::optional<uint32_t> steps = step_counter().today();
+        if (!steps) {
             ui_label_set_text_if_changed(slot->value, "--");
         } else if (slot->type == WATCH_SLOT_STEPS) {
             /* Number only — the round chip is narrow and the track icon says "steps". */
-            ui_label_set_text_fmt_if_changed(slot->value, "%" LV_PRIu32, steps);
+            ui_label_set_text_fmt_if_changed(slot->value, "%" LV_PRIu32, *steps);
         } else {
             ui_label_set_text_fmt_if_changed(slot->value, "%" LV_PRIu32,
-                                             steps * FACE_KCAL_PER_100_STEPS / 100);
+                                             *steps * FACE_KCAL_PER_100_STEPS / 100);
         }
         break;
     }
@@ -365,14 +366,9 @@ static void face_slot_recolor(face_slot_t *slot)
 static void face_slots_create(void)
 {
     ui_styles_init();
-    bool pedometer = false;
     for (uint32_t i = 0; i < WATCH_FACE_SLOT_COUNT; i++) {
         face_slot_create(&face_ui.slots[i], i);
-        pedometer = pedometer || face_ui.slots[i].type == WATCH_SLOT_STEPS ||
-                    face_ui.slots[i].type == WATCH_SLOT_CALORIES;
     }
-    /* Count steps only while the face shows them, to save power. */
-    hw_set_step_counter_enabled(pedometer);
     face_ui.accent = ui_active_accent;
 }
 

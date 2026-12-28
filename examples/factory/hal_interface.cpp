@@ -18,6 +18,7 @@
 #include "services/haptics/haptics.h"
 #include "services/motion/motion.h"
 #include "services/motion/rotation.h"
+#include "services/steps/steps.h"
 #include "services/wifi/wifi_station.h"
 #include <math.h>
 #include <time.h>
@@ -63,10 +64,11 @@ typedef struct {
     uint8_t watch_timer_recent[WATCH_TIMER_RECENT_COUNT][3]; // seconds (little endian), newest first
     uint8_t watch_keyboard_accents;                     // Language index; 0 = none
     uint8_t watch_haptics_off;                          // 0 = vibration on (old saves)
+    uint8_t watch_steps_off;                            // 0 = counts steps (old saves)
     // Keep the blob size stable when adding small persisted settings later.
-    uint8_t reserved[11];
+    uint8_t reserved[10];
 } app_settings_storage_t;
-static_assert(offsetof(app_settings_storage_t, reserved) + 11 ==
+static_assert(offsetof(app_settings_storage_t, reserved) + 10 ==
               offsetof(app_settings_storage_t, watch_lock_mode) + 59,
               "Watch settings must fit in the old spare bytes");
 
@@ -404,6 +406,7 @@ static void apply_app_settings(const app_settings_storage_t &settings)
     audio_jack_mode = clamp_audio_jack_mode(settings.audio_jack_mode);
     mic_input_source = clamp_mic_input_source(settings.mic_input_source);
     start_haptics({ settings.haptic_effect, !settings.watch_haptics_off });
+    start_step_counter(!settings.watch_steps_off);
     touch_guide_dismissed = settings.touch_guide_dismissed != 0;
     keyboard_navigation_enabled = settings.keyboard_navigation_mode != KEYBOARD_NAV_DISABLED;
 }
@@ -597,6 +600,7 @@ static void app_settings_to_json(const app_settings_storage_t &s, std::string &o
     json_num(out, "watch_lock_mode", s.watch_lock_mode, false);
     json_num(out, "keyboard_accents", s.watch_keyboard_accents);
     out += s.watch_haptics_off ? ",\"haptics\":false" : ",\"haptics\":true";
+    out += s.watch_steps_off ? ",\"count_steps\":false" : ",\"count_steps\":true";
     out += ",\n\"face_slots\":[";
     for (int i = 0; i < WATCH_FACE_SLOT_COUNT; i++) {
         const uint8_t *b = s.watch_face_slots[i];
@@ -657,6 +661,7 @@ static void app_settings_from_json(const std::string &j, app_settings_storage_t 
         s.keyboard_navigation_mode = v ? KEYBOARD_NAV_ENABLED : KEYBOARD_NAV_DISABLED;
     }
     if (cfg_json_num(j, "haptics", &v)) s.watch_haptics_off = v ? 0 : 1;
+    if (cfg_json_num(j, "count_steps", &v)) s.watch_steps_off = v ? 0 : 1;
     if (cfg_json_num(j, "keyboard_layout", &v)) {
         keyboard_layout = (uint8_t)v == KEYBOARD_LAYOUT_AZERTY ? KEYBOARD_LAYOUT_AZERTY : KEYBOARD_LAYOUT_QWERTY;
         keyboard_layout_loaded = true;
@@ -2605,6 +2610,12 @@ void hw_set_watch_haptics(bool on)
 bool hw_save_watch_haptics(bool on)
 {
     app_settings.watch_haptics_off = on ? 0 : 1;
+    return save_app_settings();
+}
+
+bool hw_save_count_steps(bool on)
+{
+    app_settings.watch_steps_off = on ? 0 : 1;
     return save_app_settings();
 }
 
@@ -4735,174 +4746,6 @@ void hw_imu_switch_off()
 #endif
 }
 
-/* ── Pedometer ── */
-#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
-#define STEPS_FILE "steps.json"
-/* Persist once the running total has moved at least this far from the saved value, */
-#define STEP_SAVE_THRESHOLD 10
-/* and no more often than this (flash/SD writes are expensive). */
-#define STEP_SAVE_INTERVAL_MS 30000
-
-static bool step_counter_wanted = false;
-static bool step_counter_configured = false;
-static bool step_counter_have_raw = false;
-static uint32_t step_counter_last_raw = 0;
-static uint32_t step_count_today = 0;
-static int step_count_day = -1;     /* tm_yday that step_count_today belongs to */
-static int step_count_year = -1;    /* tm_year, so a reboot a year later doesn't match */
-static bool step_count_persist_loaded = false;
-static uint32_t step_count_saved_value = 0;
-static int step_count_saved_day = -1;
-static int step_count_saved_year = -1;
-
-static void step_count_save(void)
-{
-    char json[96];
-    snprintf(json, sizeof(json), "{\"year\":%d,\"day\":%d,\"steps\":%lu}\n",
-             step_count_year, step_count_day, (unsigned long)step_count_today);
-    if (hw_config_write(STEPS_FILE, json)) {
-        step_count_saved_value = step_count_today;
-        step_count_saved_day = step_count_day;
-        step_count_saved_year = step_count_year;
-    }
-}
-
-/* Restore today's total from steps.json the first time steps are touched after boot.
- * The sensor resets to 0 on boot, so the restored value becomes the base the fresh
- * session deltas add onto; a saved count from another day is ignored (new day = 0). */
-static void step_count_load_once(void)
-{
-    if (step_count_persist_loaded) return;
-    step_count_persist_loaded = true;
-
-    struct tm timeinfo = {};
-    hw_get_date_time(timeinfo);
-    step_count_day = timeinfo.tm_yday;
-    step_count_year = timeinfo.tm_year;
-
-    std::string json;
-    double y = 0, d = 0, s = 0;
-    if (hw_config_read(STEPS_FILE, json) && cfg_json_num(json, "year", &y) &&
-            cfg_json_num(json, "day", &d) && cfg_json_num(json, "steps", &s) &&
-            (int)y == step_count_year && (int)d == step_count_day) {
-        step_count_today = (uint32_t)s;
-    }
-    step_count_saved_value = step_count_today;
-    step_count_saved_day = step_count_day;
-    step_count_saved_year = step_count_year;
-}
-
-static void step_count_roll_day(void)
-{
-    step_count_load_once();
-    struct tm timeinfo = {};
-    hw_get_date_time(timeinfo);
-    if (timeinfo.tm_yday != step_count_day || timeinfo.tm_year != step_count_year) {
-        step_count_day = timeinfo.tm_yday;
-        step_count_year = timeinfo.tm_year;
-        step_count_today = 0;
-    }
-}
-
-static void step_counter_data_process(uint8_t sensor_id, const uint8_t *data, uint32_t size,
-                                      uint64_t *timestamp, void *user_data)
-{
-    (void)sensor_id;
-    (void)size;
-    (void)timestamp;
-    (void)user_data;
-
-    uint32_t raw = bhy2_parse_step_counter(data);
-    step_count_roll_day();
-    /* The sensor counts from its own reset, so add only the difference. */
-    if (step_counter_have_raw) {
-        step_count_today += raw >= step_counter_last_raw ? raw - step_counter_last_raw : raw;
-    }
-    step_counter_last_raw = raw;
-    step_counter_have_raw = true;
-}
-
-/* The BHI260AP comes online after a deferred init, so this is retried on each read. */
-static void step_counter_apply(void)
-{
-    if (step_counter_wanted == step_counter_configured ||
-            !(hw_get_device_online() & HW_BHI260AP_ONLINE)) {
-        return;
-    }
-    if (step_counter_wanted) {
-        // On-change sensor: it reports only when the count changes.
-        bool ok = instance.sensor.configure(BoschSensorID::STEP_COUNTER, 1.0f, 0);
-        ok = instance.sensor.onResultEvent(BoschSensorID::STEP_COUNTER,
-                                           step_counter_data_process) && ok;
-        if (!ok) {
-            instance.sensor.configure(BoschSensorID::STEP_COUNTER, 0, 0);
-            instance.sensor.removeResultEvent(BoschSensorID::STEP_COUNTER, step_counter_data_process);
-            step_counter_wanted = false;    /* Retry only when asked again */
-            LILYGO_LOG_E("BHI260 step counter enable failed");
-            return;
-        }
-        step_counter_have_raw = false;
-        step_counter_configured = true;
-        LILYGO_LOG_I("BHI260 step counter enabled");
-    } else {
-        instance.sensor.configure(BoschSensorID::STEP_COUNTER, 0, 0);
-        instance.sensor.removeResultEvent(BoschSensorID::STEP_COUNTER, step_counter_data_process);
-        step_counter_configured = false;
-        LILYGO_LOG_I("BHI260 step counter disabled");
-    }
-}
-#endif
-
-void hw_set_step_counter_enabled(bool enabled)
-{
-#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
-    step_counter_wanted = enabled;
-    step_counter_apply();
-#else
-    (void)enabled;
-#endif
-}
-
-bool hw_get_step_count(uint32_t &steps)
-{
-#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
-    step_counter_apply();
-    if (!step_counter_configured) return false;
-    step_count_roll_day();
-    steps = step_count_today;
-    return true;
-#elif defined(ARDUINO)
-    steps = 0;
-    return false;
-#else
-    steps = 6420;   /* Desktop: fixed value for repeatable screenshots */
-    return true;
-#endif
-}
-
-/* Persist today's step total so it survives a reboot. Called from the main loop;
- * writes steps.json only when the count has moved meaningfully (or the day rolled),
- * and not more than once per STEP_SAVE_INTERVAL_MS. */
-void hw_steps_poll(void)
-{
-#if defined(ARDUINO) && defined(USING_BHI260_SENSOR)
-    if (!step_count_persist_loaded) return;     /* Nothing read since boot yet */
-
-    bool day_changed = step_count_day != step_count_saved_day ||
-                       step_count_year != step_count_saved_year;
-    uint32_t delta = step_count_today >= step_count_saved_value
-                     ? step_count_today - step_count_saved_value
-                     : step_count_saved_value - step_count_today;
-    if (!day_changed && delta < STEP_SAVE_THRESHOLD) return;
-
-    static uint32_t last_save_ms = 0;
-    uint32_t now = millis();
-    if (last_save_ms != 0 && now - last_save_ms < STEP_SAVE_INTERVAL_MS) return;
-    last_save_ms = now;
-    step_count_save();
-#endif
-}
-
 void hw_set_keyboard_read_callback(void(*read)(int state, char &c))
 {
 #if defined(ARDUINO) && (defined(USING_INPUT_DEV_KEYBOARD) || defined(USING_TDECK_KEYBOARD))
@@ -5130,13 +4973,7 @@ void hw_low_power_loop(uint32_t wake_after_ms)
     (void)wake_after_ms;
     instance.lightSleep();
 #endif
-#if defined(USING_BHI260_SENSOR)
-    /* The sensor interrupt doesn't wake the watch. Read what the step counter
-     * queued during sleep, or its interrupt line stays high and no new edge comes. */
-    if (step_counter_configured) {
-        instance.sensor.update();
-    }
-#endif
+    step_counter().watch_was_asleep();
     ui_watchdog_fed_ms = millis();
     ui_watchdog_paused = false;
 #endif

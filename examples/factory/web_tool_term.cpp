@@ -204,7 +204,7 @@ int term_exec(std::string &cwd, const std::string &line, std::string &out)
     }
     else if (cmd == "reboot") {
         out_line(out, "Rebooting…");
-        web_ui_run([] { web_plat_reboot(); });
+        web_ui_run([] { web_reboot(); });
     }
     else if (cmd == "clear") { /* front-ends handle this; ignore if it slips through */ }
     else { out_line(out, cmd + ": command not found (try help)"); return 127; }

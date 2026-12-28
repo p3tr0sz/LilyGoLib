@@ -8,6 +8,7 @@
  */
 #include "ui_define.h"
 #include "ui_last_screen.h"
+#include "services/steps/steps.h"
 
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *power_status_label = NULL;
@@ -134,6 +135,7 @@ static void sleep_event_cb(lv_event_t *e)
     LV_UNUSED(e);
     hw_feedback();
     lv_obj_t *const last = ui_show_last_screen("Entering deep sleep...");
+    step_counter().save_now();
     lv_delay_ms(500);
     hw_sleep();
     lv_obj_delete(last);
@@ -143,11 +145,7 @@ static void restart_event_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     hw_feedback();
-    ui_show_last_screen("Restarting...");
-    lv_delay_ms(300);
-#ifdef ARDUINO
-    ESP.restart();
-#endif
+    ui_restart();
 }
 
 static void back_event_handler(lv_event_t *e)

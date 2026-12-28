@@ -19,6 +19,7 @@
 #include "services/bluetooth/bluetooth_resource.h"
 #include "services/background_scans/background_scans.h"
 #include "services/bluetooth_scan/scan_and_wait.h"
+#include "services/steps/steps.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -167,9 +168,6 @@ void web_hw_imu_read(web_hw_imu_t *out)
     out->ay = p.accel_y;
     out->az = p.accel_z;
     out->seq = p.accel_sequence;
-    uint32_t steps = 0;
-    out->has_steps = hw_get_step_count(steps);
-    out->steps = steps;
 #else
     float t = lv_tick_get() / 1000.0f;
     out->roll = 12.0f * sinf(t * 0.7f);
@@ -180,9 +178,10 @@ void web_hw_imu_read(web_hw_imu_t *out)
     out->ay = 9.81f * sinf(out->roll * (float)M_PI / 180.0f);
     out->az = sqrtf(fmaxf(0.0f, 96.2f - out->ax * out->ax - out->ay * out->ay));
     out->seq = lv_tick_get() / 20;                  /* 50 samples a second */
-    out->has_steps = true;
-    out->steps = 1200 + lv_tick_get() / 1500;
 #endif
+    const std::optional<uint32_t> steps = step_counter().today();
+    out->has_steps = steps.has_value();
+    out->steps = steps.value_or(0);
 }
 
 /* ---------------------------------------------------------------- GNSS */
