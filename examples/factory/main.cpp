@@ -22,7 +22,7 @@
 
 #include "hal_interface.h"
 #include "core/lifecycle/boot_marks.h"
-#include "memory_wiring.h"
+#include "wiring/memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include "services/steps/steps.h"

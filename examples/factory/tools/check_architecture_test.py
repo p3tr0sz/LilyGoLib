@@ -15,7 +15,12 @@ FILES = {
     "core/time/clock.h": "",
     "ui_kit/card.h": "",
     "services/radio/radio.h": "",
+    "services/radio/channels.h": "",
     "services/radio/esp/driver.h": "",
+    "services/radio/hal/driver.h": "",
+    "services/radio/sim/driver.h": "",
+    "services/radio/tests/fake_radio.h": "",
+    "wiring/radio_wiring.h": "",
     "apps/qr/domain/code.h": "",
     "apps/qr/ui/screen.h": "",
     "apps/qr/infrastructure/file.h": "",
@@ -171,6 +176,33 @@ class ArchitectureRules(unittest.TestCase):
                          ["services/radio/esp/driver.h"])
         self.assertEqual(self.refused("tools/radio_host/radio_host_test.cpp", '"services/radio/esp/driver.h"'), [])
 
+    def test_wiring_reaches_the_parts_the_old_root_and_the_inside_of_services(self):
+        self.assertEqual(self.refused("wiring/radio_wiring.cpp", '"radio_wiring.h"', "<optional>", "<lvgl.h>", "<LilyGoLog.h>",
+                                      '"core/time/clock.h"', '"ui_kit/card.h"', '"shell/app_host.h"', '"services/radio/radio.h"',
+                                      '"services/radio/channels.h"', '"web_tools.h"', '"hal_interface.h"'), [])
+
+    def test_wiring_reaches_no_driver_no_app_and_no_hardware(self):
+        refused = ("services/radio/esp/driver.h", "services/radio/hal/driver.h", "services/radio/sim/driver.h",
+                   "services/radio/tests/fake_radio.h", "apps/qr/domain/code.h", "apps/qr/ui/screen.h", "WiFi.h", "sys/stat.h")
+        self.assertEqual(self.refused("wiring/radio_wiring.cpp", *(f'"{header}"' for header in refused)), list(refused))
+
+    def test_the_inside_of_a_service_is_open_to_wiring_alone(self):
+        header = "services/radio/channels.h"
+        for name in ("ui_radio.cpp", "shell/app_host.cpp", "ui_kit/card.cpp", "core/app/order.cpp", "services/scan/scan.cpp",
+                     "apps/qr/qr_app.cpp", "apps/qr/ui/screen.cpp", "apps/scan/application/scanner.cpp",
+                     "apps/qr/infrastructure/file.cpp", "apps/qr/web/routes.cpp"):
+            self.assertEqual(self.refused(name, f'"{header}"'), [header], name)
+
+    def test_only_the_old_root_starts_what_is_in_wiring(self):
+        header = "wiring/radio_wiring.h"
+        for name in ("ui_main.cpp", "factory.ino", "web_tools.cpp"):
+            self.assertEqual(self.refused(name, f'"{header}"'), [], name)
+        for name in ("core/app/order.cpp", "services/radio/radio.cpp", "ui_kit/card.cpp", "shell/app_host.cpp",
+                     "shell/tests/app_host_test.cpp", "apps/app_list.cpp", "apps/qr/qr_app.cpp", "apps/qr/domain/code.cpp",
+                     "apps/scan/application/scanner.cpp", "apps/qr/infrastructure/file.cpp", "apps/qr/ui/screen.cpp",
+                     "apps/qr/web/routes.cpp", "apps/qr/tests/code_test.cpp", "apps/qr/tests/lvgl/screen_test.cpp"):
+            self.assertEqual(self.refused(name, f'"{header}"'), [header], name)
+
     def test_only_tests_include_what_is_in_a_tests_folder(self):
         header = "ui_kit/tests/lvgl/scripted_screen.h"
         for name in ("ui_kit/card.cpp", "shell/app_host.cpp", "ui_radio.cpp", "apps/qr/ui/screen.cpp", "services/radio/radio.cpp"):
@@ -182,6 +214,7 @@ class ArchitectureRules(unittest.TestCase):
         said = lambda header: next(checker.check_includes("web_core.cpp", f'#include "{header}"\n'))
         self.assertIn("services/radio/radio.h", said("services/radio/esp/driver.h"))
         self.assertIn("web/ headers", said("apps/qr/ui/screen.h"))
+        self.assertIn("handed to it", next(checker.check_includes("shell/app_host.cpp", '#include "wiring/radio_wiring.h"\n')))
 
     def test_our_headers_are_ours_in_angle_brackets_too(self):
         self.assertEqual(self.refused("apps/qr/application/a.cpp", "<core/time/clock.h>", "<services/radio/radio.h>"), [])

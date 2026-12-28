@@ -135,6 +135,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log
   (`GET /api/logs`) has a line `steps: queue read in …` after a sleep with steps from more than 10 minutes ago, or when reading took 50 ms.
 
+### What the watch does around an app (`shell/watch_stage.*`)
+- **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** `shell/tests/lvgl/watch_stage_test.cpp` has the stage under `AppHost`, with LVGL's
+  tiles, groups and timers: the order in which everything is asked for when an app opens, closes, is refused or throws; which tile is seen, whose
+  keys are heard and which timers rest; a dark display, a locked screen, another app that opens while the open one closes, another thread.
+- **In no test:** `wiring/app_host_wiring.cpp`, which hands the stage the display, the theme, the messages and the launcher of the board. A wrong
+  one shows in the simulators, in every script that opens an app.
+
 ### The display that goes dark over an app (`shell/dark_*`, `shell/lit_while_shown.*`, `services/display/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who keeps the display lit, in any order; the order of what happens when it goes dark
   and when it is lit: the app is told and drawn before the backlight comes; a touch, a message, a level chosen in the dark, two at once.
@@ -248,7 +255,7 @@ full runs. See the `web-testing-gotchas` memory.
   `found_rows_test.cpp`, `card_layout_test.cpp` and `theme_test.cpp` in the same folder, each on the size of the watch and of the small
   boards. The tests of `shell/` and of the apps run with them as well. **Not tested:** the fonts of the watch, in whose place are LVGL's
   own, so where a text ends in dots may differ by a few letters; the page for typing (`ui_open_text_page()`), and a card as a picture.
-  `ui_kit_wiring.cpp`, which gives `ui_kit/` the fonts, the keys, the back key and the pages of the board, is **in no test**: `board_of_test.cpp`
+  `wiring/ui_kit_wiring.cpp`, which gives `ui_kit/` the fonts, the keys, the back key and the pages of the board, is **in no test**: `board_of_test.cpp`
   gives its own. A wrong font or a missing page shows in the pictures of the simulators (`tools/app_screenshots.mjs`; run the S3 and
   the pager too, as each board has fonts of its own). That the keys go on and off with a field shows only on the pager itself.
 - **Going back with a finger or a key** (`ui_kit/back_swipe.*`, `follow_finger.*`, `swipe_bubble.*`, `back_key.*`, `way_back.cpp`):

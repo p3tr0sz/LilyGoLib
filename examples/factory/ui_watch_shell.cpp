@@ -13,11 +13,12 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "ring_wiring.h"
-#include "dark_display_wiring.h"
+#include "wiring/ring_wiring.h"
+#include "wiring/dark_display_wiring.h"
 #include "web_server.h"
 #include "services/display/display.h"
 #include "shell/app_host.h"
+#include "shell/sim_black_screen.h"
 
 #if FACTORY_WATCH_UI
 
@@ -339,9 +340,8 @@ static void screen_wake(uint8_t brightness)
 /* Desktop has no light sleep, so show the "off" screen until a click. */
 static uint8_t screen_off_brightness;
 
-static void screen_off_overlay_cb(lv_event_t *e)
+static void screen_off_overlay_cb(lv_event_t *)
 {
-    LV_UNUSED(e);
     lv_obj_delete_async(screen_off_overlay);
     screen_off_overlay = NULL;
     screen_wake(screen_off_brightness);

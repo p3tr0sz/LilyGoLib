@@ -44,9 +44,8 @@ Paths are relative to `examples/factory`. Read at commit 9d3868c. Nothing was bu
 - web: none.
 
 Missing:
-- **The list of apps.** An app may not include `shell/app_catalog.h`, and `AppContext` has only `memory` and `closer`
-  (`core/app/app_description.h`). `core/app/app_registry.h` may be included, but nobody hands the app the registry.
-  Proposal: a small service with the list of installed apps, or a `const AppRegistry &` in AppContext.
+- **The list of apps** is there since: `AppContext::installed` (`core/app/app_description.h`), a `const AppRegistry &`. An app may not
+  include `shell/app_catalog.h`. This app is the first to need it.
 - **Plain light boxes.** `ui_create_card` is dark, so to keep today's look the app makes plain `lv_obj`s itself.
 - The nested scroller: on a TitledPage the page scrolls already. Keeping the inner container keeps the
   picture (its border and pad are visible); check the page's height is fixed, or `flex_grow` gives 0.

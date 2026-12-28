@@ -4,7 +4,6 @@
 #include "ui_kit/page.h"
 
 #include <new>
-#include <stdio.h>
 #include <utility>
 
 /* The page's back callback carries no user data; only one app is open at a time. */
@@ -78,15 +77,7 @@ void AppHost::build(lv_obj_t *area)
     page_ = make_page(area);
     instance_ = app_->create({ memory_.buffers(), *this, installed_ });
     if (!instance_.screen) throw std::bad_alloc();
-    if (instance_.buttons) log_unheard_buttons();
     instance_.screen->build(page_ ? page_ : area);
-}
-
-void AppHost::log_unheard_buttons()
-{
-    char reason[64];
-    snprintf(reason, sizeof(reason), "not passed on to '%s' yet", app_->name);
-    stage_.log_refused("handle_button", reason);
 }
 
 void AppHost::close()

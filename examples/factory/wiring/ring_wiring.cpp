@@ -17,7 +17,6 @@
 #include <new>
 
 LV_FONT_DECLARE(font_alibaba_24);
-LV_FONT_DECLARE(font_alibaba_100);
 
 namespace {
 
@@ -57,9 +56,8 @@ void take_notice_back(const char *id)
  * is open would delete them again. */
 RingPage &ring_page()
 {
-    static RingPage &page = *new RingPage({ clock_service().ringing, haptics(), watch_shell_wake, ui_toast, notify,
-                                            take_notice_back, ui_create_card_action, &lv_font_montserrat_32, &font_alibaba_24,
-                                            &font_alibaba_100, UI_SCREEN_MARGIN });
+    static RingPage &page = *new RingPage({ clock_service().ringing, haptics(), watch_shell_wake, notify, take_notice_back,
+                                            &font_alibaba_24, UI_SCREEN_MARGIN });
     return page;
 }
 

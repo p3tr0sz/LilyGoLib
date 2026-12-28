@@ -1,6 +1,9 @@
 #include "ring_page.h"
 
+#include "ui_kit/fonts.h"
+#include "ui_kit/pills.h"
 #include "ui_kit/theme.h"
+#include "ui_kit/toast.h"
 
 #include <cstdio>
 
@@ -132,13 +135,13 @@ void RingPage::add_head(const Ring &ring)
     lv_obj_t *head = add_column(page_, 6);
     lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    add_label(head, LV_SYMBOL_BELL, parts_.bell_font, UI_COLOR_ACCENT);
+    add_label(head, LV_SYMBOL_BELL, ui_symbol_font(), UI_COLOR_ACCENT);
     add_label(head, ring.kind == RingKind::Alarm ? "Alarm" : "Timer done", parts_.title_font, UI_COLOR_TEXT_SECONDARY);
 }
 
 void RingPage::add_digits(const Ring &ring)
 {
-    add_label(page_, digits_of(ring).text, parts_.digits_font, UI_COLOR_TEXT_PRIMARY);
+    add_label(page_, digits_of(ring).text, ui_clock_font(), UI_COLOR_TEXT_PRIMARY);
 }
 
 void RingPage::add_buttons(const Ring &ring)
@@ -147,12 +150,9 @@ void RingPage::add_buttons(const Ring &ring)
     lv_obj_set_size(box, LV_PCT(100), LV_SIZE_CONTENT);
     if (ring.kind == RingKind::Alarm) {
         static_assert(Ringing::SNOOZE_MIN == 9, "the texts below say so");
-        lv_obj_t *snooze = lv_obj_get_child(parts_.create_pill(box, nullptr, "Snooze 9 min", nullptr), -1);
-        make_secondary(snooze);
-        lv_obj_add_event_cb(snooze, snooze_cb, LV_EVENT_CLICKED, this);
+        make_secondary(ui_create_action_pill(box, "Snooze 9 min", snooze_cb, this));
     }
-    lv_obj_t *stop = lv_obj_get_child(parts_.create_pill(box, nullptr, "Stop", nullptr), -1);
-    lv_obj_add_event_cb(stop, stop_cb, LV_EVENT_CLICKED, this);
+    ui_create_action_pill(box, "Stop", stop_cb, this);
 }
 
 void RingPage::alert()
@@ -205,5 +205,5 @@ void RingPage::snooze_cb(lv_event_t *event)
     RingPage &self = *static_cast<RingPage *>(lv_event_get_user_data(event));
     const bool is_snoozed = self.parts_.ringing.snooze();
     self.close();
-    if (is_snoozed) self.parts_.toast("Snoozed for 9 min");
+    if (is_snoozed) ui_toast("Snoozed for 9 min");
 }

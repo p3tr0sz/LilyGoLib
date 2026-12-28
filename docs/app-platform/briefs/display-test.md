@@ -62,8 +62,8 @@ Other boards (`:355-401`):
 - web: none.
 
 Missing:
-- **Buttons.** `ButtonHandler` is not called by the shell yet, and `AppButton` has only Power and Crown: no BOOT
-  button, and no difference between click and long press (`core/app/app_instance.h`). This app needs both.
+- **Buttons.** The contract has none yet. The agreed form is in the plan under "Behaviour" and in `contract-review.md`, change 9: Power
+  and BOOT, and click, double click and long press. This app needs it, so that unit comes first.
 - **Keep the screen on**, counted: today's flag is not counted (see faults). A resource in the
   description, or an object that gives it back when destroyed.
 - **Keys and encoder** need the page's group from the shell; the app may not make its own default group.

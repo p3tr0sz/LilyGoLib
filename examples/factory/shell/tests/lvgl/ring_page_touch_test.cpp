@@ -106,7 +106,7 @@ TEST(ring_page_closes_without_asking_for_memory)
         else lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
         EXPECT_EQ(shortage.refused(), 0);
         EXPECT_EQ(lv_obj_get_child_count(lv_layer_top()), 0u);
-        EXPECT_EQ(s_told.toasts.size(), end == End::Snooze ? 1u : 0u);
+        EXPECT_EQ(watch.alarms().snoozed().has_value(), end == End::Snooze);        /* also where nothing can say so */
     }
 }
 #endif /* LVGL_HOST_TEST */

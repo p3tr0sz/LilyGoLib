@@ -13,7 +13,7 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "dark_display_wiring.h"
+#include "wiring/dark_display_wiring.h"
 #include "apps/app_list.h"
 #include "core/app/app_arranging.h"
 #include "ui_kit/press_end.h"

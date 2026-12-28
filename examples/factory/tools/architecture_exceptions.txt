@@ -39,7 +39,7 @@ file-too-long ui_ir_universal.cpp 556
 file-too-long ui_keyboard.cpp 745
 file-too-long ui_lora_hub.cpp 2822
 file-too-long ui_lorawan.cpp 1659
-file-too-long ui_main.cpp 1931
+file-too-long ui_main.cpp 1764
 file-too-long ui_max30102.cpp 523
 file-too-long ui_microphone.cpp 466
 file-too-long ui_monitor.cpp 532
@@ -58,7 +58,7 @@ file-too-long ui_sdcard.cpp 569
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1235
 file-too-long ui_thermal.cpp 788
-file-too-long ui_tools.cpp 928
+file-too-long ui_tools.cpp 770
 file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
 file-too-long ui_watch_face.cpp 456
@@ -352,7 +352,6 @@ forbidden-include ble_hid_helper.cpp services/bluetooth/esp/ble_guard.h
 forbidden-include hal_interface.cpp services/audio/esp/audio_worker.h
 forbidden-include hal_interface.cpp services/motion/rotation.h
 forbidden-include hal_interface.cpp services/wifi/wifi_station.h
-forbidden-include low_battery_wiring.h services/power/low_battery.h
 forbidden-include pause_messages.cpp services/web_desktop/pause_messages.h
 forbidden-include sim_lvgl_memory.cpp services/memory/sim/sim_ram.h
 forbidden-include sim_lvgl_memory.cpp services/memory/sim_psram_blocks.h

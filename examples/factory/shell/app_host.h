@@ -22,7 +22,7 @@ typedef struct _lv_event_t lv_event_t;
 
 class AppHost final : public AppCloser {
 public:
-    /* `installed`: what an app gets to see of the others. */
+    /* `installed`: what an app gets to see of the others, as Help will. */
     AppHost(AppStage &stage, AppHeap &heap, const AppRegistry &installed, Clock clock = milliseconds_since_start)
         : stage_(stage), memory_(heap), installed_(installed), clock_(clock) {}
     AppHost(const AppHost &) = delete;
@@ -56,7 +56,6 @@ private:
     bool take_memory(const AppDescription &app);
     lv_obj_t *make_page(lv_obj_t *area);
     void build(lv_obj_t *area);
-    void log_unheard_buttons();
     void back();
     ClosingTime destroy_app();
     void leave();
