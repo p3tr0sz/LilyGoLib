@@ -5,6 +5,7 @@
  *        in between.
  */
 #include "app_page.h"
+#include "board_of_test.h"
 #include "core/memory/tests/allocation_control.h"
 #include "tools/host_test.h"
 #include "ui_kit/sub_page.h"
@@ -29,17 +30,12 @@ void count_focus_of_all(const AppPage &app, std::vector<lv_obj_t *> &heard)
 
 bool is_reached(const AppPage &app, lv_obj_t *widget) { return lv_obj_get_group(widget) == app.screen.group; }
 
-struct BoardWithoutTouch {
-    BoardWithoutTouch() { s_has_touch = false; }
-    ~BoardWithoutTouch() { s_has_touch = true; }
-};
-
 }   // namespace
 
 /* Without touch the back button is shown, and it is the first one LVGL gives the focus to. */
 TEST(only_the_widget_that_had_the_focus_hears_that_it_has_it_again)
 {
-    const BoardWithoutTouch pager;
+    const OnBoard pager(Board::Pager);
     std::vector<lv_obj_t *> heard;
     AppPage app;
     SubPage page;

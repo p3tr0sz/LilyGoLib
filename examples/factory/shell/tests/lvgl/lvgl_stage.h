@@ -5,7 +5,7 @@
 #pragma once
 
 #include "shell/app_stage.h"
-#include "ui_kit/tests/lvgl/plain_page.h"
+#include "ui_kit/tests/lvgl/back_button.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
 class LvglStage final : public AppStage {
@@ -33,7 +33,6 @@ public:
     lv_obj_t *tile;
     lv_group_t *launcher_group;
     lv_obj_t *launcher_icon;            /* below the tile, focused whenever no app is open */
-    bool has_touch = true;              /* false: an encoder is all there is to go back with */
     int icon_taps = 0;
     int refusals = 0;
     int stopped = 0;

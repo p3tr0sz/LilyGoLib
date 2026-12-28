@@ -181,12 +181,14 @@ TEST(font_is_the_one_that_the_board_gave_for_it)
 {
     ScriptedScreen::get();
     const UiFonts fonts{ &lv_font_montserrat_12, &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_18,
-                         &lv_font_montserrat_20, &lv_font_montserrat_22, &lv_font_montserrat_24, &lv_font_montserrat_28 };
+                         &lv_font_montserrat_20, &lv_font_montserrat_22, &lv_font_montserrat_24, &lv_font_montserrat_28,
+                         &lv_font_montserrat_32 };
     const OnBoard ultra_afterwards(Board::Ultra);
     ui_set_fonts(fonts);
     EXPECT_TRUE(ui_caption_font() == fonts.caption && ui_body_font() == fonts.body);
     EXPECT_TRUE(ui_message_title_font() == fonts.message_title && ui_message_font() == fonts.message);
     EXPECT_TRUE(ui_button_font() == fonts.button && ui_symbol_font() == fonts.symbol);
     EXPECT_TRUE(ui_number_font() == fonts.number && ui_clock_font() == fonts.clock);
+    EXPECT_TRUE(ui_swipe_arrow_font() == fonts.swipe_arrow);
 }
 #endif

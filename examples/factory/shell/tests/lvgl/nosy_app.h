@@ -152,11 +152,10 @@ private:
 /* An open app that is closed by the test, which then checks what every close has to leave behind. */
 class OpenApp {
 public:
-    explicit OpenApp(NosyScript script = NosyScript(), AppFrame frame = AppFrame::TitledPage, bool has_touch = true)
+    explicit OpenApp(NosyScript script = NosyScript(), AppFrame frame = AppFrame::TitledPage)
     {
         s_script = script;
         s_heard = Heard();
-        stage.has_touch = has_touch;
         description.create = create_nosy;
         description.frame = frame;
         host.open(description);

@@ -27,6 +27,7 @@ static inline uint32_t millis(void) { return lv_tick_get(); }
 #include "hal_interface.h"
 #include "core/lifecycle/app_resource.h"
 #include "shell/old_app_adapter.h"      /* app_t */
+#include "ui_kit/back_swipe.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/control_guards.h"
 #include "ui_kit/fonts.h"
@@ -271,14 +272,6 @@ lv_obj_t *create_menu(lv_obj_t *parent, lv_event_cb_t event_cb);
 lv_obj_t *create_radius_button(lv_obj_t *parent, const void *image, lv_event_cb_t event_cb, void* user_data);
 
 /* ── New card-style UI components ── */
-void ui_enable_edge_swipe_back(lv_obj_t *root, lv_obj_t *back_target,
-                               lv_event_code_t back_event = LV_EVENT_CLICKED);
-/* Innermost object containing obj that has swipe-back (an app page or pushed page), or NULL. */
-lv_obj_t *ui_swipe_back_root(lv_obj_t *obj);
-/* Swipe-back normally ignores swipes that start on sliders, text fields and button
- * matrices. An object with this flag (and its children) lets them through; it must
- * then act on release, not press (e.g. LV_BUTTONMATRIX_CTRL_CLICK_TRIG). */
-#define UI_FLAG_SWIPE_BACK_OK   LV_OBJ_FLAG_USER_2
 /* The name in the open app's description: for its page and for messages titled with its name, so that both
  * always match the app list. "" when no app is open. */
 const char *ui_app_title(void);

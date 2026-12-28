@@ -43,7 +43,6 @@ bool LvglStage::run_soon(void (*job)(void *), void *user_data)
 
 void LvglStage::before_build(const AppDescription &)
 {
-    s_has_touch = has_touch;
     ui_set_default_group(screen.group);
 }
 

@@ -5,6 +5,7 @@
  *        the memory it takes and gives back.
  */
 #include "ringing_watch.h"
+#include "ui_kit/tests/lvgl/swiped_page.h"
 
 namespace {
 
@@ -39,6 +40,24 @@ TEST(ring_page_that_opens_under_a_finger_is_not_answered_by_it)
     EXPECT_TRUE(watch.shown() != "");
     EXPECT_TRUE(watch.rings());
     EXPECT_FALSE(watch.alarms().snoozed().has_value());
+}
+
+TEST(ring_page_keeps_a_swipe_from_the_page_below)
+{
+    RingingWatch watch;
+    SwipedPage below(watch.stage.tile);
+    watch.countdown().start(1);
+    watch.run(1000);
+    EXPECT_TRUE(watch.shown() != "");
+    watch.stage.screen.press(watch.stage.screen.finger, 5, 480);
+    watch.stage.screen.slide(watch.stage.screen.finger, 150, 0, 100);
+    watch.stage.screen.run(40);
+    EXPECT_EQ(below.x(), 0);
+    watch.lift_finger();
+    EXPECT_EQ(below.times_back, 0);
+    watch.tap("Stop");
+    below.swipe(5, 150);
+    EXPECT_EQ(below.times_back, 1);
 }
 
 TEST(ring_page_leaves_the_focus_where_it_was)

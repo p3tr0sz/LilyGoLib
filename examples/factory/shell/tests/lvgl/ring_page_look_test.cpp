@@ -27,8 +27,9 @@ public:
     BoardWithFonts &operator=(const BoardWithFonts &) = delete;
 
 private:
-    static constexpr UiFonts ALL_THE_SAME = { LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
-                                              LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT };
+    static constexpr UiFonts ALL_THE_SAME = { LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
+                                              LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT,
+                                              LV_FONT_DEFAULT, LV_FONT_DEFAULT, LV_FONT_DEFAULT };
 };
 
 lv_obj_t *label_saying(lv_obj_t *parent, const char *text)

@@ -45,7 +45,6 @@ file-too-long ui_microphone.cpp 466
 file-too-long ui_monitor.cpp 532
 file-too-long ui_music_eyes.cpp 764
 file-too-long ui_music_player.cpp 750
-file-too-long ui_navigation.cpp 540
 file-too-long ui_nes.cpp 1336
 file-too-long ui_nfc.cpp 697
 file-too-long ui_nfc_emulation.cpp 1104
@@ -59,7 +58,7 @@ file-too-long ui_sdcard.cpp 569
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1235
 file-too-long ui_thermal.cpp 788
-file-too-long ui_tools.cpp 928
+file-too-long ui_tools.cpp 770
 file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
 file-too-long ui_watch_face.cpp 456

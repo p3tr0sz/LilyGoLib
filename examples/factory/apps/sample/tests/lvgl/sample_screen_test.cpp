@@ -8,7 +8,7 @@
 #include "core/app/tests/fake_app_memory.h"
 #include "tools/host_test.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
-#include "ui_kit/tests/lvgl/plain_page.h"
+#include "ui_kit/tests/lvgl/back_button.h"
 
 #include <stdio.h>
 #include <string>
@@ -48,8 +48,6 @@ public:
 };
 
 constexpr uint32_t WHILE_IT_SLIDES_MS = 50, UNTIL_IT_HAS_GONE_MS = 500;
-
-void go_back() { lv_obj_send_event(s_back_button, LV_EVENT_CLICKED, nullptr); }
 
 }   // namespace
 

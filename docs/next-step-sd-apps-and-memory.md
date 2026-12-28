@@ -167,7 +167,7 @@ The build has no run-time type information, so the shell cannot ask an object wh
   means handled inside, for example a mode that was left. Otherwise the shell closes the app. This is the same on a
   titled page and on the whole screen, and for the back key or encoder of a board without touch. An app never
   detects the swipe or calls `menu_show()`.
-- Sliders, text fields and lists keep their own drags, by the rules already in `ui_navigation.cpp`.
+- Sliders, text fields and lists keep their own drags, by the rules already in `ui_kit/swipe_path.cpp`.
 - **Theme:** apps use the shared colours, styles and cards. `ThemeListener` is only for what an app draws itself.
 - **No shared behaviour in these classes** and no deeper inheritance. Common parts are components.
 - The instance exists only while the app is open, so no state stays behind in static variables.
@@ -301,8 +301,8 @@ describes the part.
 | Buttons: `ButtonHandler` with `AppButton` and `ButtonPress`, and `AppInstance::buttons` (9) | No app hears of a button. Needed before Display Test, which waits for it. The form is agreed, see "Behaviour" |
 | Ending the watch through the shell (9) | Power waits for it |
 | Opening another app by id | No app can, and none needs it. Not planned |
-| The code of `ui_kit/` for pages | Only the header is there. The code is in `ui_tools.cpp` and `ui_navigation.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. To be moved before milestone 5 |
-| Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp`, `ui_navigation.cpp` and `ui_tools.cpp` |
+| The page with the title bar in `ui_kit/` | Only its header is there. The code is in `ui_tools.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. The ways back from it, the swipe and the back key, are in `ui_kit/`. To be moved before milestone 5 |
+| Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp` and `ui_tools.cpp` |
 
 **Callbacks and memory.** LVGL knows no exceptions, so a callback that makes widgets does it in `SubPage::open()` or
 `ui_try_build()`: both ask first whether LVGL has the room, catch `std::bad_alloc`, remove what was half built and say so in a

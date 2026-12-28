@@ -26,18 +26,18 @@ struct Delete {
         else ui_act_on_hold(app.button);
         app.screen.run(50);
     }
-    ~Delete()
-    {
-        ui_set_feedback(nullptr);
-        s_pages_move = false;
-    }
+    ~Delete() { ui_set_feedback(nullptr); }
 
-    void hold(ScriptedInput &input, uint32_t ms)
+    void press(ScriptedInput &input)
     {
         lv_area_t area;
         lv_obj_get_coords(app.button, &area);
         lv_group_focus_obj(app.button);
         app.screen.press(input, (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+    }
+    void hold(ScriptedInput &input, uint32_t ms)
+    {
+        press(input);
         app.screen.run(ms);
         app.screen.lift(input);
     }
@@ -69,8 +69,13 @@ TEST(control_to_be_held_acts_and_is_felt_once_with_a_finger_and_with_an_encoder)
 TEST(control_to_be_held_does_nothing_while_its_page_moves_with_the_finger)
 {
     Delete button("Hold to delete");
-    s_pages_move = true;
-    button.hold(button.app.screen.finger, 1500);
+    ScriptedInput &finger = button.app.screen.finger;
+    button.press(finger);
+    button.app.screen.slide(finger, 15, 0, 50);
+    button.app.screen.run(40);
+    EXPECT_TRUE(ui_swipe_back_is_moving(button.app.button));
+    button.app.screen.run(1500);
+    button.app.screen.lift(finger);
     EXPECT_EQ(s_actions, 0);
     EXPECT_EQ(s_felt, 0);
 }

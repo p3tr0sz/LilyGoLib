@@ -62,7 +62,7 @@ TEST(sub_page_is_not_closed_by_the_back_button_of_the_last_one)
     AppPage app;
     Replaced replaced;
     replaced.page.open(app.button, "First", add_label);
-    lv_obj_t *old_back = s_back_button;
+    lv_obj_t *old_back = last_back_button();
     replaced.page.close();
     replaced.page.open(app.button, "Second", add_label);
     lv_obj_send_event(old_back, LV_EVENT_CLICKED, nullptr);
