@@ -302,7 +302,6 @@ describes the part.
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
 | Button events, ending the watch through the shell (9) | Display Test and Power wait for their part |
 | Opening another app by id | No app can, and none needs it. Not planned |
-| The page with the title bar in `ui_kit/` | Only its header is there. The code is in `ui_tools.cpp` in the root; the LVGL tests use a stand-in (`ui_kit/tests/lvgl/plain_page.cpp`), so only simulator runs show a change of the real one. The ways back from it, the swipe and the back key, are in `ui_kit/`. To be moved before milestone 5 |
 | Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp` and `ui_tools.cpp` |
 | A folder for what connects the parts at the start | `ring_wiring.cpp`, `dark_display_wiring.cpp`, `memory_wiring.cpp` and `WatchStage` in `ui_main.cpp` are in the root, without unit tests |
 
@@ -369,7 +368,7 @@ list link the description without LVGL and hardware. Everything else needs a rea
 | `infrastructure/` | it needs something from outside that no service offers |
 | `web/` | it has routes |
 
-The test in `tests/lvgl/` runs with the real cards, rows, colours and styles of `ui_kit/`. It is the T-Watch Ultra unless
+The test in `tests/lvgl/` runs with the real page, cards, rows, colours and styles of `ui_kit/`. It is the T-Watch Ultra unless
 the test says `OnBoard` or `MadeFor` (`ui_kit/tests/lvgl/board_of_test.h`). A long text ends in dots there too, so a test
 looks for it with `find_text()` or `whole_text()`, and a row's control is `ui_row_control()`. A function that is still
 outside `ui_kit/` does not link. The agent of the app asks the coordinator for it, as for every change in `ui_kit/`.

@@ -60,6 +60,7 @@ public:
     void build(lv_obj_t *content) override
     {
         root = content;
+        lv_obj_set_layout(root, LV_LAYOUT_NONE);        /* the widgets have places of their own */
         label = lv_label_create(root);
         button = lv_button_create(root);
         lv_obj_set_size(button, 200, 150);

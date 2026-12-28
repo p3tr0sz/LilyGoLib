@@ -80,12 +80,12 @@ void play(How how, What what, Then then, bool is_sliding)
         EXPECT_TRUE(again.open(lowest->page.content(), "Again", add_button));
         app.screen.run(SLIDE_MS);
         EXPECT_TRUE(again.content() && ui_exists(again.content()));
-        EXPECT_EQ(lv_obj_get_child_count(ui_page_of(lowest->page.content())), 3u);         /* bar, content, that page */
+        EXPECT_EQ(lv_obj_get_child_count(ui_page_of(lowest->page.content())), 4u);         /* bar, line, content, that page */
         lower.reset();
         upper.reset();
     }
     app.screen.run(2 * SLIDE_MS);
-    EXPECT_EQ(lv_obj_get_child_count(ui_page_of(lowest->page.content())), 2u);
+    EXPECT_EQ(lv_obj_get_child_count(ui_page_of(lowest->page.content())), 3u);
     lowest->page.close();
     EXPECT_TRUE(lv_group_get_focused(app.screen.group) == app.other_button);
     app.screen.run(2 * SLIDE_MS);

@@ -39,14 +39,14 @@ TEST(closing_with_a_field_being_edited)
 TEST(closing_with_a_finger_on_a_button)
 {
     OpenApp open;
-    open.stage.screen.press(open.stage.screen.finger, 60, 60);
+    open.stage.screen.press(open.stage.screen.finger, 60, 100);
     EXPECT_EQ(s_heard.while_alive(LV_EVENT_PRESSED) > 0, true);
     open.close();
     EXPECT_TRUE(s_heard.while_alive(LV_EVENT_INDEV_RESET) > 0);
     open.stage.screen.lift(open.stage.screen.finger);
     open.expect_silence();
     EXPECT_EQ(open.stage.icon_taps, 0);
-    open.stage.screen.press(open.stage.screen.finger, 60, 60);
+    open.stage.screen.press(open.stage.screen.finger, 60, 100);
     open.stage.screen.lift(open.stage.screen.finger);
     EXPECT_EQ(open.stage.icon_taps, 1);
 }
@@ -177,7 +177,7 @@ static void close_while_held(ScriptedInput &input)
     script.on_build = [] { while_held(s_app->button, COUNTED_HOLD); };
     OpenApp open(script);
     lv_group_focus_obj(s_app->button);
-    open.stage.screen.press(input, 60, 60);
+    open.stage.screen.press(input, 60, 100);
     EXPECT_EQ(s_holds_ended_alive, 0);
     open.close();
     open.stage.screen.lift(input);

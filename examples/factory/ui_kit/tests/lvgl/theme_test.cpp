@@ -180,15 +180,16 @@ TEST(second_lines_are_lighter_on_the_watch)
 TEST(font_is_the_one_that_the_board_gave_for_it)
 {
     ScriptedScreen::get();
-    const UiFonts fonts{ &lv_font_montserrat_12, &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_18,
-                         &lv_font_montserrat_20, &lv_font_montserrat_22, &lv_font_montserrat_24, &lv_font_montserrat_28,
-                         &lv_font_montserrat_32 };
+    static const lv_font_t font[12] = {};           /* nothing is drawn with them */
+    const UiFonts fonts{ &font[0], &font[1], &font[2], &font[3], &font[4], &font[5],
+                         &font[6], &font[7], &font[8], &font[9], &font[10], &font[11] };
     const OnBoard ultra_afterwards(Board::Ultra);
     ui_set_fonts(fonts);
     EXPECT_TRUE(ui_caption_font() == fonts.caption && ui_body_font() == fonts.body);
     EXPECT_TRUE(ui_message_title_font() == fonts.message_title && ui_message_font() == fonts.message);
     EXPECT_TRUE(ui_button_font() == fonts.button && ui_symbol_font() == fonts.symbol);
     EXPECT_TRUE(ui_number_font() == fonts.number && ui_clock_font() == fonts.clock);
-    EXPECT_TRUE(ui_swipe_arrow_font() == fonts.swipe_arrow);
+    EXPECT_TRUE(ui_swipe_arrow_font() == fonts.swipe_arrow && ui_back_arrow_font() == fonts.back_arrow);
+    EXPECT_TRUE(ui_title_font() == fonts.title && ui_title_time_font() == fonts.title_time);
 }
 #endif

@@ -16,14 +16,18 @@ static UiFonts fonts_of(Board board)
     fonts.symbol = &lv_font_montserrat_32;
     fonts.number = fonts.clock = &lv_font_montserrat_48;
     fonts.swipe_arrow = &lv_font_montserrat_22;
+    fonts.back_arrow = &lv_font_montserrat_16;
     if (board == Board::S3 || board == Board::Pager) {
         fonts.caption = &lv_font_montserrat_12;
         fonts.body = board == Board::S3 ? &lv_font_montserrat_12 : &lv_font_montserrat_16;
         fonts.message_title = &lv_font_montserrat_18;
         fonts.message = &lv_font_montserrat_14;
+        fonts.title = fonts.title_time = &lv_font_montserrat_12;
     } else {
         fonts.caption = &lv_font_montserrat_22;
         fonts.body = fonts.message_title = fonts.message = &lv_font_montserrat_28;
+        fonts.title = &lv_font_montserrat_24;
+        fonts.title_time = &lv_font_montserrat_20;
     }
     return fonts;
 }

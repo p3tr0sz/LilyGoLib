@@ -579,10 +579,11 @@ Items 2–6 of the previous next-steps list.
 **Shared helpers:**
 - **Size tokens** in `ui_define.h`:
   - `UI_FONT_TINY / CAPTION / SMALL / BODY`
-  - `UI_APP_NAV_H`, `UI_APP_PAD_HOR`; the height of a row is `row_height` in `ui_kit/card_sizes.h`
+  - The height of a row is `row_height` in `ui_kit/card_sizes.h`; the sizes of the title bar and the margins of a page are in
+    `ui_kit/title_bar.cpp` and `ui_kit/app_page.cpp`
   - On other boards each font token is the exact font it replaces, so swapping a hard-coded font for a token changes nothing there.
-- **`ui_tools.cpp`, on the watch:**
-  - App page: 44 px header with the time on the right.
+- **`ui_kit/`, on the watch:**
+  - App page: 56 px title bar with the time on the right (`title_bar.cpp`).
   - Rows: 76 px with centred content. A title takes up to about half the row.
   - Controls: sliders on their own full-width line; bigger switches, dropdowns and buttons.
 - **Power menu** (`ui_main.cpp`): full screen with three large rows. Swipe right cancels.

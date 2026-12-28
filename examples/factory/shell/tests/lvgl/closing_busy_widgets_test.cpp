@@ -62,6 +62,9 @@ static void close_with_a_turned_roller(lv_roller_mode_t mode)
     static lv_obj_t *roller;
     static uint32_t selected_at_the_end;
     OpenApp open;
+    /* Or the key, which the roller passes on, scrolls the page. That changes the look of what is on it, and an endless
+     * roller then takes what it shows for confirmed. */
+    lv_obj_remove_flag(s_app->root, LV_OBJ_FLAG_SCROLLABLE);
     roller = lv_roller_create(s_app->root);
     lv_roller_set_options(roller, "one\ntwo\nthree\nfour\nfive", mode);
     lv_roller_set_selected(roller, 1, LV_ANIM_OFF);
