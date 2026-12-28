@@ -1,4 +1,4 @@
-/* A fill sweeps across the control while it is held; it only shows the time. HoldPress decides, from
+/* A fill sweeps across the control while it is held; it only shows what HoldPress has counted. HoldPress decides, from
  * LVGL's reports that the control is still pressed. */
 #include "hold_to_confirm.h"
 
@@ -9,6 +9,11 @@
 #include <new>
 
 static const uint32_t HOLD_CONFIRM_MS = 800;
+/* A slow frame of the watch is taken to be up to 150 ms (to be measured there), and then the touch is read again. Far less
+ * than the hold, so a standstill of the UI never makes one out of a touch in passing. */
+static const uint32_t HOLD_LATE_MS = 200;
+/* LVGL's own times for a long press and its repeats (lv_indev.c, not public in every version). */
+static const uint32_t LONG_PRESS_MS = 400, LONG_PRESS_REPEAT_MS = 100;
 /* Twice the 10 px at which LVGL starts to scroll and a page starts to follow a back swipe: a resting finger
  * has to stay below those anyway. On the T-Watch Ultra (315 px per inch) it is 1.6 mm. */
 static const int32_t HOLD_REACH_PX = 20;
@@ -24,9 +29,13 @@ struct HoldState {
     HoldPress press;
 };
 
-static void hold_fill_set_width(void *obj, int32_t w)
+/* The animation only says that a frame passes. Its own time would go on through a standstill of the UI, which does not
+ * count as holding. */
+static void hold_fill_show_held(lv_anim_t *frames, int32_t)
 {
-    lv_obj_set_width((lv_obj_t *)obj, w);
+    const HoldState *state = (const HoldState *)lv_anim_get_user_data(frames);
+    const uint32_t held_ms = LV_MIN(state->press.held_ms(lv_tick_get()), HOLD_CONFIRM_MS);
+    lv_obj_set_width(state->fill, lv_obj_get_width(state->obj) * (int32_t)held_ms / (int32_t)HOLD_CONFIRM_MS);
 }
 
 static void hold_fill_remove(HoldState *state)
@@ -41,7 +50,6 @@ static void hold_fill_start(HoldState *state)
     lv_obj_t *obj = state->obj;
     hold_fill_remove(state);
     if (!memory_has_room_for(HeapToAsk::kPsram, HOLD_ROOM)) return;     /* the hold counts without it */
-    lv_obj_update_layout(obj);
     int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
     state->fill = lv_obj_create(obj);
     lv_obj_remove_style_all(state->fill);
@@ -55,13 +63,15 @@ static void hold_fill_start(HoldState *state)
     lv_obj_set_size(state->fill, 0, lv_obj_get_height(obj));
     lv_obj_set_style_clip_corner(obj, true, 0);
 
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, state->fill);
-    lv_anim_set_values(&a, 0, lv_obj_get_width(obj));
-    lv_anim_set_duration(&a, HOLD_CONFIRM_MS);
-    lv_anim_set_exec_cb(&a, hold_fill_set_width);
-    lv_anim_start(&a);
+    lv_anim_t frames;
+    lv_anim_init(&frames);
+    lv_anim_set_var(&frames, state->fill);
+    lv_anim_set_user_data(&frames, state);
+    lv_anim_set_values(&frames, 0, HOLD_CONFIRM_MS);        /* LVGL calls back only when the value has changed */
+    lv_anim_set_duration(&frames, HOLD_CONFIRM_MS);
+    lv_anim_set_repeat_count(&frames, LV_ANIM_REPEAT_INFINITE);
+    lv_anim_set_custom_exec_cb(&frames, hold_fill_show_held);
+    lv_anim_start(&frames);
 }
 
 static void hold_cancel(HoldState *state)
@@ -91,14 +101,22 @@ static TouchPoint hold_touch_point(const HoldState *state)
     return { point.x - area.x1, point.y - area.y1 };
 }
 
-static void hold_still_down(HoldState *state)
+/* An encoder says nothing of a button held down until LVGL takes it for a long press. Touch and keys report all the time. */
+static uint32_t hold_next_report_ms(lv_event_code_t code)
+{
+    lv_indev_t *indev = lv_indev_active();
+    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_ENCODER) return 0;
+    return code == LV_EVENT_PRESSED ? LONG_PRESS_MS : LONG_PRESS_REPEAT_MS;
+}
+
+static void hold_still_down(HoldState *state, lv_event_code_t code)
 {
     lv_obj_t *obj = state->obj;
     if (hold_finger_moves_the_page(state)) {
         hold_cancel(state);
         return;
     }
-    if (!state->press.still_down(lv_tick_get(), hold_touch_point(state))) {
+    if (!state->press.still_down(lv_tick_get(), hold_touch_point(state), hold_next_report_ms(code))) {
         if (!state->press.holding()) hold_fill_remove(state);
         return;
     }
@@ -136,12 +154,14 @@ static void hold_event_cb(lv_event_t *e)
         break;
     case LV_EVENT_PRESSED:
         if (lv_obj_has_state(obj, LV_STATE_DISABLED)) break;
+        lv_obj_update_layout(obj);          /* where the finger is on it, and how large the fill is */
+        state->press.press(lv_tick_get(), hold_touch_point(state), hold_next_report_ms(code));
         hold_fill_start(state);
-        state->press.press(lv_tick_get(), hold_touch_point(state));
         break;
     case LV_EVENT_PRESSING:
-    case LV_EVENT_LONG_PRESSED_REPEAT:      /* All an encoder reports of a button held down */
-        hold_still_down(state);
+    case LV_EVENT_LONG_PRESSED:             /* This and its repeats are all an encoder reports of a button held down */
+    case LV_EVENT_LONG_PRESSED_REPEAT:
+        hold_still_down(state, code);
         break;
     case LV_EVENT_STATE_CHANGED:
         /* LVGL reports nothing more about a control that is disabled while pressed. */
@@ -171,11 +191,11 @@ void hold_to_confirm(lv_obj_t *obj, const char *hint, const HoldSurroundings &su
     if (!obj) return;
     void *memory = memory_has_room_for(HeapToAsk::kPsram, HOLD_ROOM) ? lv_malloc(sizeof(HoldState)) : nullptr;
     if (!memory) return hold_refuse(obj);
-    HoldState *state = new (memory) HoldState{ obj, NULL, hint, &surroundings, HoldPress(HOLD_CONFIRM_MS, HOLD_REACH_PX) };
+    HoldState *state = new (memory) HoldState{ obj, NULL, hint, &surroundings, HoldPress({ HOLD_CONFIRM_MS, HOLD_LATE_MS, HOLD_REACH_PX }) };
     lv_obj_add_event_cb(obj, hold_event_cb,
                         (lv_event_code_t)(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), state);
     static const lv_event_code_t CODES[] = {
-        LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED,
+        LV_EVENT_PRESSED, LV_EVENT_PRESSING, LV_EVENT_LONG_PRESSED, LV_EVENT_LONG_PRESSED_REPEAT, LV_EVENT_RELEASED,
         LV_EVENT_PRESS_LOST, LV_EVENT_INDEV_RESET, LV_EVENT_STATE_CHANGED, LV_EVENT_DELETE,
     };
     for (lv_event_code_t code : CODES) lv_obj_add_event_cb(obj, hold_event_cb, code, state);
