@@ -1,8 +1,8 @@
 # Inventory: Alarm (`alarm`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: engine, ring page and
-wake-up are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Now the pages are `ui_watch_alarm.cpp`, on `services/clock/`;
-what they share with the other two apps on the screen is in `ui_watch_clock_parts.*`.
+wake-up are described there. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3. Since 2026-12-28 the app is `apps/alarm/`,
+on `services/clock/`.
 
 ## 1. Files
 
