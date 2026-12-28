@@ -536,8 +536,6 @@ bool web_transport_stop(StopTimes &times)
 /* ---------------------------------------------------------------- platform (simulator) */
 
 static std::string s_sd_dir, s_flash_dir;
-static bool s_sd_present = true;
-static bool s_sd_mounted = false;
 
 static const std::string &dir_for(std::string &cache, const char *env, const char *fallback)
 {
@@ -571,46 +569,6 @@ void web_plat_random(uint8_t *buf, size_t n)
         if (k == n) return;
     }
     for (size_t i = 0; i < n; i++) buf[i] = (uint8_t)rand();
-}
-
-/* The simulator's card slot (F3, /api/_dev/sd). */
-void web_sim_set_sd_present(bool present)
-{
-    s_sd_present = present;
-}
-
-void web_sim_toggle_sd(void)
-{
-    s_sd_present = !s_sd_present;
-    web_plat_log("[web] simulator SD card %s", s_sd_present ? "inserted" : "removed");
-}
-
-void web_plat_sd_info(web_sd_info_t *out, bool with_space)
-{
-    memset(out, 0, sizeof(*out));
-    out->present = s_sd_present;
-    out->mounted = s_sd_mounted;
-    if (s_sd_present) out->card = "SDHC";
-    if (s_sd_mounted && with_space) {
-        struct statvfs v;
-        if (statvfs(web_plat_root_dir("sd"), &v) == 0) {
-            out->total = (uint64_t)v.f_blocks * v.f_frsize;
-            out->free = (uint64_t)v.f_bavail * v.f_frsize;
-        }
-    }
-}
-
-bool web_plat_sd_mount(void)
-{
-    if (!s_sd_present) return false;
-    web_plat_root_dir("sd");
-    s_sd_mounted = true;
-    return true;
-}
-
-void web_plat_sd_unmount(void)
-{
-    s_sd_mounted = false;
 }
 
 void web_plat_dev_info(web_dev_info_t *out)

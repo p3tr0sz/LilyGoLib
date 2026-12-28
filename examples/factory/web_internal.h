@@ -78,20 +78,6 @@ const char *web_plat_root_dir(const char *root);
 void web_plat_random(uint8_t *buf, size_t n);
 
 typedef struct {
-    bool present;
-    bool mounted;
-    uint64_t total;
-    uint64_t free;
-    const char *card;           /* "SDHC", "SDSC", ... or NULL */
-    const char *error;          /* NULL or an error code */
-} web_sd_info_t;
-
-/* UI thread only. with_space reads total/free, which can be slow on a large card: only on demand. */
-void web_plat_sd_info(web_sd_info_t *out, bool with_space);
-bool web_plat_sd_mount(void);
-void web_plat_sd_unmount(void);
-
-typedef struct {
     int percent;
     bool charging;
     int mv;

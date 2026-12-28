@@ -10,6 +10,7 @@
 #if FACTORY_WEB
 
 #include "ui_define.h"          /* the watch's theme: ui_active_accent, ui_theme_presets */
+#include "services/storage/storage.h"
 #include "services/wifi/wifi_resource.h"
 #include "core/lifecycle/ui_job_queue.h"
 
@@ -67,8 +68,11 @@ static uint32_t s_idle_off_s = 600;
 
 /* Snapshots refreshed on the UI thread by the monitor timer; read by request handlers. */
 static web_dev_info_t s_dev;
-static web_sd_info_t s_sd;
-static bool s_sd_user_unmounted = false;
+struct web_sd_t {
+    CardState card;
+    CardSpace space;            /* 0 until somebody asked for it */
+};
+static web_sd_t s_sd = {};
 static bool s_card_seen = false;        /* the desktop check has seen this card mounted */
 static bool s_have_snapshot = false;
 
@@ -123,21 +127,32 @@ static void ui_timer_cb(lv_timer_t *t)
 
 /* ---------------------------------------------------------------- helpers */
 
-static std::string sd_json(const web_sd_info_t &sd)
+static bool has_card(const web_sd_t &sd)
 {
+    return sd.card.slot == SlotState::HasCard;
+}
+
+static std::string sd_json(void)
+{
+    static const char *const KINDS[] = { "unknown", "MMC", "SDSC", "SDHC" };        /* as CardKind */
+    web_sd_t sd;
+    {
+        std::lock_guard<std::recursive_mutex> lk(s_lock);
+        sd = s_sd;
+    }
     std::string j = "{\"present\":";
-    j += sd.present ? "true" : "false";
+    j += has_card(sd) ? "true" : "false";
     j += ",\"mounted\":";
-    j += sd.mounted ? "true" : "false";
+    j += sd.card.is_mounted ? "true" : "false";
     j += ",\"fs\":";
-    j += sd.mounted ? "\"FAT32\"" : "null";
+    j += sd.card.is_mounted ? "\"FAT32\"" : "null";
     j += ",\"card\":";
-    if (sd.card) web_json_str(j, sd.card); else j += "null";
+    if (has_card(sd)) web_json_str(j, KINDS[(int)sd.card.kind]); else j += "null";
     char b[64];
-    snprintf(b, sizeof(b), ",\"total\":%llu,\"free\":%llu", (unsigned long long)sd.total, (unsigned long long)sd.free);
+    snprintf(b, sizeof(b), ",\"total\":%llu,\"free\":%llu", (unsigned long long)sd.space.total, (unsigned long long)sd.space.free);
     j += b;
     j += ",\"error\":";
-    if (sd.error) web_json_str(j, sd.error); else j += "null";
+    j += has_card(sd) && sd.card.has_failed ? "\"mount_failed\"" : "null";
     j += "}";
     return j;
 }
@@ -165,8 +180,7 @@ static bool s_quick_start = false;    /* web_server_start_quick() is in progress
 
 static void read_sd_snapshot(void)
 {
-    web_sd_info_t sd;
-    web_plat_sd_info(&sd, true);
+    const web_sd_t sd = { card_storage().look(), card_storage().space().value_or(CardSpace{}) };
     std::lock_guard<std::recursive_mutex> lk(s_lock);
     s_sd = sd;
 }
@@ -496,7 +510,7 @@ static void handle_device(web_req_t *r)
 {
     bool paired = is_paired(r);
     web_dev_info_t d;
-    web_sd_info_t sd;
+    web_sd_t sd;
     {
         std::lock_guard<std::recursive_mutex> lk(s_lock);
         d = s_dev;
@@ -516,7 +530,7 @@ static void handle_device(web_req_t *r)
     j += ",\"theme\":" + theme_json(theme);
     if (!paired) {
         j += ",\"sd\":{\"present\":";
-        j += sd.present ? "true" : "false";
+        j += has_card(sd) ? "true" : "false";
         j += "}}";
         web_resp_json(r, 200, j);
         return;
@@ -524,9 +538,9 @@ static void handle_device(web_req_t *r)
     snprintf(b, sizeof(b), ",\"uptime_s\":%u", (unsigned)(now_ms() / 1000));
     j += b;
     j += ",\"sd\":{\"present\":";
-    j += sd.present ? "true" : "false";
+    j += has_card(sd) ? "true" : "false";
     j += ",\"mounted\":";
-    j += sd.mounted ? "true" : "false";
+    j += sd.card.is_mounted ? "true" : "false";
     snprintf(b, sizeof(b), "},\"flash\":{\"total\":%llu,\"free\":%llu}",
              (unsigned long long)d.flash_total, (unsigned long long)d.flash_free);
     j += b;
@@ -711,38 +725,36 @@ static void handle_settings_patch(web_req_t *r)
 
 static void publish_sd(void)
 {
-    web_sd_info_t sd;
-    {
-        std::lock_guard<std::recursive_mutex> lk(s_lock);
-        sd = s_sd;
-    }
-    web_events_publish("sd.changed", sd_json(sd).c_str());
+    web_events_publish("sd.changed", sd_json().c_str());
+}
+
+/* Says so when it finds a change: the monitor compares with what is kept here, and would see none any more. */
+static void refresh_sd(void)
+{
+    const CardState before = s_sd.card;
+    read_sd_snapshot();
+    if (!(s_sd.card == before)) publish_sd();
 }
 
 bool web_fs_sd_mounted(void)
 {
     std::lock_guard<std::recursive_mutex> lk(s_lock);
-    return s_sd.mounted;
+    return s_sd.card.is_mounted;
 }
 
 static void handle_sd_mount(web_req_t *r, bool mount)
 {
     bool ok = true;
     web_ui_call([&] {
+        CardStorage &card = card_storage();
         if (mount) {
-            web_sd_info_t sd;
-            web_plat_sd_info(&sd, false);
-            ok = sd.present && (sd.mounted || web_plat_sd_mount());
+            ok = card.look().slot == SlotState::HasCard && mount_card(card);
             if (ok) s_card_seen = false;
         } else {
-            web_plat_sd_unmount();
+            card.unmount();
         }
         read_sd_snapshot();
     }, 10000);
-    {
-        std::lock_guard<std::recursive_mutex> lk(s_lock);
-        s_sd_user_unmounted = !mount;
-    }
     publish_sd();
     if (!ok) {
         web_resp_error(r, 503, "sd_missing", "no card, or it could not be mounted");
@@ -874,23 +886,7 @@ static void monitor_timer_cb(lv_timer_t *t)
 
     web_dev_info_t d;
     web_plat_dev_info(&d);
-    web_sd_info_t sd;
-    web_plat_sd_info(&sd, false);
-
-    /* Card detection: mount on insert, unmount on removal. */
-    bool user_unmounted;
-    {
-        std::lock_guard<std::recursive_mutex> lk(s_lock);
-        if (!sd.present) s_sd_user_unmounted = false;
-        user_unmounted = s_sd_user_unmounted;
-    }
-    if (sd.present && !sd.mounted && !user_unmounted && !sd.error) {
-        web_plat_sd_mount();
-        web_plat_sd_info(&sd, false);
-    } else if (!sd.present && sd.mounted) {
-        web_plat_sd_unmount();
-        web_plat_sd_info(&sd, false);
-    }
+    const CardState card = card_storage().keep_mounted();
 
     web_theme_t theme = { ui_active_accent, ui_active_accent_dim, ui_active_card_bg, ui_active_track };
     bool theme_changed;
@@ -906,23 +902,19 @@ static void monitor_timer_cb(lv_timer_t *t)
         std::lock_guard<std::recursive_mutex> lk(s_lock);
         first = !s_have_snapshot;
         battery_changed = first || d.percent != s_dev.percent || d.charging != s_dev.charging;
-        sd_changed = first || sd.present != s_sd.present || sd.mounted != s_sd.mounted ||
-                     (sd.error != s_sd.error && (!sd.error || !s_sd.error || strcmp(sd.error, s_sd.error)));
+        sd_changed = first || !(card == s_sd.card);
         net_changed = first || strcmp(d.ip, s_dev.ip) || strcmp(d.ssid, s_dev.ssid) || strcmp(d.mode, s_dev.mode);
         s_dev = d;
-        if (!sd_changed) {
-            sd.total = s_sd.total;           /* space is read only on demand or on a change */
-            sd.free = s_sd.free;
-        }
-        s_sd = sd;
+        s_sd.card = card;
+        if (sd_changed) s_sd.space = {};    /* read only on demand or on a change */
         s_have_snapshot = true;
     }
     /* A quick start leaves the card's space unread: it is a full FAT scan (~10 s on a
      * large card) on the UI thread. The desktop's own SD requests read it on demand. */
     if (sd_changed && !(first && s_quick_start)) read_sd_snapshot();
     /* A card was mounted (or the server just started with one): the watch makes sure its desktop is there. */
-    if (s_running && sd.mounted && !s_card_seen) web_desktop_card_mounted();
-    s_card_seen = sd.mounted;
+    if (s_running && card.is_mounted && !s_card_seen) web_desktop_card_mounted();
+    s_card_seen = card.is_mounted;
     if (first) return;
     char b[160];
     if (battery_changed) {
@@ -1071,7 +1063,22 @@ static void handle_static(web_req_t *r)
 /* ---------------------------------------------------------------- router */
 
 #ifndef ARDUINO
-extern void web_sim_set_sd_present(bool present);
+/* What the body does not say is as on a card that is in and good. */
+static SimulatedCard sim_card_from(const std::string &body)
+{
+    SimulatedCard card;
+    web_json_get_bool(body, "present", &card.is_in);
+    web_json_get_bool(body, "can_be_read", &card.can_be_read);
+    const struct { const char *key; uint32_t &value; } NUMBERS[] = {
+        { "works_up_to_hz", card.works_up_to_hz }, { "try_ms", card.try_ms },
+        { "block_ms", card.block_ms }, { "room_blocks", card.room_blocks },
+    };
+    double number;
+    for (const auto &one : NUMBERS) {
+        if (web_json_get_num(body, one.key, &number)) one.value = (uint32_t)number;
+    }
+    return card;
+}
 #endif
 
 static bool is(const web_req_t *r, const char *method, const char *path)
@@ -1178,23 +1185,20 @@ void web_api_handle(web_req_t *r)
     }
     if (is(r, "POST", "/api/_dev/sd")) {
         std::string body;
-        bool present = true;
+        bool unseen = false;            /* the watch has to find out by itself, as when a person does it */
         web_read_body(r, body, 256);
-        web_json_get_bool(body, "present", &present);
+        web_json_get_bool(body, "unseen", &unseen);
         web_ui_call([&] {
-            web_sim_set_sd_present(present);
-            if (present) web_plat_sd_mount(); else web_plat_sd_unmount();
+            if (unseen) { simulated_card() = sim_card_from(body); return; }
+            simulated_card().is_in = false;
+            card_storage().look();
+            simulated_card() = sim_card_from(body);
+            mount_card(card_storage());
             read_sd_snapshot();
             s_card_seen = false;        /* the monitor checks the desktop on this card */
         });
-        publish_sd();
-        web_sd_info_t sd;
-        {
-            std::lock_guard<std::recursive_mutex> lk(s_lock);
-            sd = s_sd;
-        }
-        web_resp_json(r, 200, sd_json(sd));
-        return;
+        if (!unseen) publish_sd();
+        return web_resp_json(r, 200, sd_json());
     }
 #endif
 
@@ -1216,14 +1220,8 @@ void web_api_handle(web_req_t *r)
         return;
     }
     if (is(r, "GET", "/api/sd")) {
-        web_ui_run([] { read_sd_snapshot(); });
-        web_sd_info_t sd;
-        {
-            std::lock_guard<std::recursive_mutex> lk(s_lock);
-            sd = s_sd;
-        }
-        web_resp_json(r, 200, sd_json(sd));
-        return;
+        web_ui_run([] { refresh_sd(); });
+        return web_resp_json(r, 200, sd_json());
     }
     if (is(r, "POST", "/api/sd/mount")) return handle_sd_mount(r, true);
     if (is(r, "POST", "/api/sd/unmount")) return handle_sd_mount(r, false);

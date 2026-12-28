@@ -16,6 +16,7 @@ import { testParts } from './web_api_test_parts.mjs';
 import { testPauses } from './web_api_test_pauses.mjs';
 import { testQuietApp } from './web_api_test_quiet_app.mjs';
 import { testScanEnds } from './web_api_test_scans.mjs';
+import { testSdCard } from './web_api_test_sd_card.mjs';
 import { testWifiApps } from './web_api_test_wifi_apps.mjs';
 import { testServerStop } from './web_api_test_server_stop.mjs';
 import { blocksAtRest } from './left_behind.mjs';
@@ -1677,18 +1678,7 @@ if (DEV && (await call('POST', '/api/_dev/network', {})).status === 400) {
   console.log('network link: /api/_dev/network absent (mock) — skipped');
 }
 
-// ---- SD removal (mock only) ----
-if (args.includes('--dev-pin') && ROOT === '/sd') {
-  console.log('sd removal (mock)');
-  await call('POST', '/api/_dev/sd', { present: false });
-  r = await call('GET', `/api/files?path=${q('/sd')}`);
-  check('no card: 503 sd_missing', r.status === 503 && r.json?.error === 'sd_missing', r.json);
-  r = await call('GET', `/api/files?path=${q('/flash')}`);
-  check('flash still works without a card', r.status === 200, r.status);
-  await call('POST', '/api/_dev/sd', { present: true });
-  r = await call('GET', '/api/sd');
-  check('card back', r.json?.mounted === true, r.json);
-}
+if (DEV && ROOT === '/sd') await testSdCard({ base: BASE, cookie, call, check, waitFor, isMock: IS_MOCK });
 
 // ---- pairing window (simulator and mock: the hook stands in for leaving the watch's Web page)
 if (DEV) {
