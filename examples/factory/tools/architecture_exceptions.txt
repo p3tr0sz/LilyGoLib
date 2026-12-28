@@ -353,7 +353,6 @@ forbidden-include ble_hid_helper.cpp services/bluetooth/esp/ble_guard.h
 forbidden-include hal_interface.cpp services/audio/esp/audio_worker.h
 forbidden-include hal_interface.cpp services/motion/rotation.h
 forbidden-include hal_interface.cpp services/wifi/wifi_station.h
-forbidden-include low_battery_wiring.h services/power/low_battery.h
 forbidden-include pause_messages.cpp services/web_desktop/pause_messages.h
 forbidden-include sim_lvgl_memory.cpp services/memory/sim/sim_ram.h
 forbidden-include sim_lvgl_memory.cpp services/memory/sim_psram_blocks.h

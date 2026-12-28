@@ -9,8 +9,8 @@
 #include <LilyGoLog.h>
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "dark_display_wiring.h"
-#include "low_battery_wiring.h"
+#include "wiring/dark_display_wiring.h"
+#include "wiring/low_battery_wiring.h"
 #include "services/display/display.h"
 #include "services/steps/steps.h"
 #include "core/lifecycle/open_app_lease.h"

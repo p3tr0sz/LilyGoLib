@@ -7,7 +7,7 @@
 
 #if FACTORY_WEB && !defined(ARDUINO)
 
-#include "low_battery_wiring.h"
+#include "wiring/low_battery_wiring.h"
 
 static bool read_number(const std::string &body, const char *key, double most, uint32_t &value)
 {

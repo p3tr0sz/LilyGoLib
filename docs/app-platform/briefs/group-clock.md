@@ -46,7 +46,7 @@ line numbers with `WC` are those of commit 0cacce3.
 - Interfaces for the milliseconds, the RTC and the store; `hal/clock_hal.cpp` has them on `milliseconds_since_start()` (`core/time/clock.h`), `hw_get_date_time()` and settings.json, whose form did not change.
 - Tests: `services/clock/tests/`, on a watch whose time the test moves (`fake_clock_parts.h`). An app's own tests write a fake of the interface it uses.
 
-**The ring page is `shell/ring_page.*`**, connected in `ring_wiring.cpp`. It lies on LVGL's top layer over every app, asks the service each 250 ms, wakes the
+**The ring page is `shell/ring_page.*`**, connected in `wiring/ring_wiring.cpp`. It lies on LVGL's top layer over every app, asks the service each 250 ms, wakes the
 display, and vibrates each 1.2 s. A ring nobody answered in 60 s leaves the notice "Missed alarm" or "Missed timer".
 
 **`services/haptics/`**: `play(kind)`, the chosen tap effect, on or off, muted. `hw_feedback()` and `hw_haptic()` stay as calls into it. Users: these apps, the ring page, hold-to-confirm, `/api/notify`, Settings.

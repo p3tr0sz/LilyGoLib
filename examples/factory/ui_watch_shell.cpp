@@ -13,8 +13,8 @@
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
-#include "ring_wiring.h"
-#include "dark_display_wiring.h"
+#include "wiring/ring_wiring.h"
+#include "wiring/dark_display_wiring.h"
 #include "web_server.h"
 #include "services/display/display.h"
 #include "shell/app_host.h"

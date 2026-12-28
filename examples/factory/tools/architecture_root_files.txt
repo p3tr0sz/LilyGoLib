@@ -9,8 +9,6 @@ ble_hid_helper.cpp
 ble_hid_helper.h
 capture_store.cpp
 capture_store.h
-dark_display_wiring.cpp
-dark_display_wiring.h
 display_speed.cpp
 display_speed.h
 event_define.h
@@ -38,16 +36,10 @@ hw_radio_log.h
 hw_si4735.cpp
 hw_sx1262.cpp
 hw_sx1280.cpp
-low_battery_wiring.cpp  starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
-low_battery_wiring.h    starts and polls the low-battery warning, as ring_wiring does for the ring page, until the shell has a folder for its wiring
 main.cpp
-memory_wiring.cpp
-memory_wiring.h
 pause_messages.cpp
 perf_sampler.cpp
 psram_static.h
-ring_wiring.cpp
-ring_wiring.h
 screen_web_server.cpp
 screen_web_server.h
 sim_lvgl_memory.cpp
