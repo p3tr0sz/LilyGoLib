@@ -525,7 +525,7 @@ Items 2–6 of the previous next-steps list.
 - **Text floor:** 20 px Montserrat draws at 22 px too.
 - **Screen off inside apps:** after the display timeout an open app keeps running with the backlight off. There's no light sleep, so music, recording, scans and timers carry on. The next touch or button lights it again in the same app, and that touch presses nothing. Until 2026-12-27 this did not happen: the timer that looks for it was paused in apps. What holds a `ScreenStaysOn` (`services/display/`) stays lit: QR Code, Authenticator, Compass (on boards with a magnetometer), Music Eyes, Display Test, LED Strip, PN532, USB Disk while a computer has the card, the code of Web desktop and of WiFi's "Set up from phone" until somebody is connected, the power menu, the question of a Wi-Fi tag, and every message box that did before. The timeout starts when the last of them is gone. The simulator shows a black screen; click it.
 - **Lock clock:** no breathing glows on the watch.
-- **Pages follow the finger** (10.1, `ui_navigation.cpp`): a sideways drag moves the page with the finger instead of showing the bubble. Letting go past the threshold slides it out and goes back; short of it, it slides back. While the page follows, the long press is suspended and the 1 s swipe limit doesn't apply, so a slow or paused swipe still works and doesn't lift an app list row. Pushed pages show the page below. An app's top page shows black behind it, because the list or face is on another tile.
+- **Pages follow the finger** (10.1, `ui_kit/follow_finger.cpp`): a sideways drag moves the page with the finger instead of showing the bubble. Letting go past the threshold slides it out and goes back; short of it, it slides back. While the page follows, the long press is suspended and the 1 s swipe limit doesn't apply, so a slow or paused swipe still works and doesn't lift an app list row. Pushed pages show the page below. An app's top page shows black behind it, because the list or face is on another tile.
 - **Apps outside the simulator**, from the audit:
   - **NFC Card:** one scrolling list instead of two columns. A headline state ("Waiting for phone"), "Share link / text / Wi-Fi" pills, or one "Stop" while sharing, and a plain card-type picker. The simulator shows an "NFC Card" page saying it needs the watch, instead of a black screen.
   - **Player:** 64/82 px round controls, track rows as menu rows with a speaker icon on the current one, title in the body font, a volume level row, and "No music on SD".
@@ -598,7 +598,7 @@ Items 2–6 of the previous next-steps list.
   - On other boards it is the dropdown.
 - **`ui_create_menu_row()`:** a pill row with an icon disc, title and chevron, styled like the app list.
 
-**Navigation:** pages can be stacked now, so a back swipe goes only to the innermost page under the finger (`ui_swipe_back_root()` in `ui_navigation.cpp`).
+**Navigation:** pages can be stacked now, so a back swipe goes only to the innermost page under the finger (`ui_swipe_back_root()` in `ui_kit/back_swipe.h`).
 
 **Settings (`ui_sys.cpp`) on the watch:**
 - Settings opens on a list. On the Ultra it shows Display, Power, Devices and About. Sound, Sensors and Input appear only on boards that have those settings.

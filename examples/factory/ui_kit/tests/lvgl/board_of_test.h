@@ -30,6 +30,9 @@ template <Board BOARD> class MadeFor {
     const OnBoard board_{ BOARD };
 };
 
+/* The setting of a board with a back key, which is on when an OnBoard begins. */
+void set_backspace_back(bool goes_back);
+
 /* Those of the keyboard, for typing. Where a board has none, as if it had: an app switches them all the same. */
 bool are_keys_on();
 

@@ -2,7 +2,7 @@
 
 #include "keyboard.h"
 
-static BoardInput s_input = { true, [] { return false; }, [] {}, [] {} };
+static BoardInput s_input = { true, [] { return false; }, [] {}, [] {}, nullptr };
 
 void ui_set_board_input(const BoardInput &input) { s_input = input; }
 const BoardInput &ui_board_input() { return s_input; }

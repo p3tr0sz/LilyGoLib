@@ -45,7 +45,6 @@ file-too-long ui_microphone.cpp 466
 file-too-long ui_monitor.cpp 532
 file-too-long ui_music_eyes.cpp 764
 file-too-long ui_music_player.cpp 750
-file-too-long ui_navigation.cpp 540
 file-too-long ui_nes.cpp 1336
 file-too-long ui_nfc.cpp 697
 file-too-long ui_nfc_emulation.cpp 1104

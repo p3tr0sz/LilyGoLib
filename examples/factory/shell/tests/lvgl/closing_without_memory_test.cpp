@@ -8,13 +8,11 @@
 
 #include <new>
 
-static void press_page_back() { lv_obj_send_event(s_back_button, LV_EVENT_CLICKED, nullptr); }
-
 TEST(closing_without_memory_by_the_back_button)
 {
     OpenApp open;
     lv_group_focus_obj(s_app->field);
-    open.close_by(press_page_back);
+    open.close_by(go_back);
 }
 
 TEST(closing_without_memory_at_once)

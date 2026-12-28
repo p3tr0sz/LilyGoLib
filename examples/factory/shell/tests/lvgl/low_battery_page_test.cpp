@@ -9,6 +9,7 @@
 #include "shell/low_battery_page.h"
 #include "ui_kit/tests/lvgl/board_of_test.h"
 #include "ui_kit/tests/lvgl/held_control.h"
+#include "ui_kit/tests/lvgl/swiped_page.h"
 #include "ui_kit/try_build.h"
 
 namespace {
@@ -40,6 +41,7 @@ struct WarnedWatch : AppBelow {
     }
 
     std::string shown() { return texts_in(lv_layer_top()); }
+    lv_obj_t *page_of_app() { return AppPage::page(); }
     lv_obj_t *not_now() { return button_saying(lv_layer_top(), "Not now"); }
 
     CountingHaptics haptics;
@@ -128,7 +130,7 @@ TEST(low_battery_page_lets_no_tap_through_to_the_app_below)
     int taps = 0;
     lv_obj_t *const below = lv_button_create(lv_screen_active());
     lv_obj_set_size(below, 400, 120);
-    lv_obj_add_event_cb(below, [](lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); }, LV_EVENT_CLICKED, &taps);
+    count(below, LV_EVENT_CLICKED, taps);
     watch.screen.run(50);
     watch.tap(below);
     EXPECT_EQ(taps, 1);                         /* a finger does reach it without the page */
@@ -336,6 +338,24 @@ TEST(low_battery_page_never_lets_lvgl_run_out_whatever_is_left)
     EXPECT_TRUE(was_opened);
     EXPECT_TRUE(watch.is_the_encoder_here());
     watch.screen.run(5000);                     /* until "Not enough memory" is gone: the next test has the same top layer */
+}
+
+TEST(low_battery_page_keeps_a_swipe_from_the_page_below)
+{
+    WarnedWatch watch;
+    int times_back = 0;
+    count(last_back_button(), LV_EVENT_CLICKED, times_back);
+    for (const bool is_warned : { true, false }) {
+        if (is_warned) watch.page.open();
+        else watch.page.close();
+        watch.screen.press(watch.screen.finger, 5, 450);
+        watch.screen.slide(watch.screen.finger, 150, 0, 100);
+        watch.screen.run(40);
+        EXPECT_EQ(lv_obj_get_x(watch.page_of_app()) > 0, !is_warned);
+        watch.screen.lift(watch.screen.finger);
+        watch.screen.run(300);
+        EXPECT_EQ(times_back, is_warned ? 0 : 1);
+    }
 }
 
 TEST(low_battery_page_leaves_no_memory_behind_after_twenty_warnings)

@@ -22,6 +22,11 @@ static UiFonts fonts_of_the_board()
     fonts.symbol = &lv_font_montserrat_32;
     fonts.number = &lv_font_montserrat_48;
     fonts.clock = &font_alibaba_100;
+#if FACTORY_HAS_TOUCH_INPUT && !FACTORY_WATCH_UI
+    fonts.swipe_arrow = &lv_font_montserrat_22;
+#else
+    fonts.swipe_arrow = LV_FONT_DEFAULT;        /* never seen, and no other font in the firmware for it */
+#endif
     return fonts;
 }
 
@@ -56,7 +61,12 @@ static BoardInput input_of_the_board()
 #else
     const bool has_touch = false;
 #endif
-    return { has_touch, hw_has_keyboard, turn_keys_on, turn_keys_off };
+#if defined(ARDUINO_T_LORA_PAGER)
+    bool (*const is_backspace_back)() = hw_get_keyboard_navigation_enabled;
+#else
+    bool (*const is_backspace_back)() = nullptr;
+#endif
+    return { has_touch, hw_has_keyboard, turn_keys_on, turn_keys_off, is_backspace_back };
 }
 
 void ui_kit_connect()

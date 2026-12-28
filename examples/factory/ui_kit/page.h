@@ -25,8 +25,7 @@ void ui_release_app_page(lv_obj_t *content);
  * itself is hidden. For what makes a page; an app gets a page that has it. */
 void ui_enable_page_back(lv_obj_t *page, lv_obj_t *back_btn);
 
-/* The page that holds `object` is moving with the finger in a back swipe. As ui_enable_page_back(), from whoever knows the
- * board. */
+/* The page that holds `object` is moving with the finger in a back swipe. */
 bool ui_swipe_back_is_moving(lv_obj_t *object);
 
 /* For the apps that are not rewritten yet; the others have SubPage (sub_page.h), which also asks for memory and says when

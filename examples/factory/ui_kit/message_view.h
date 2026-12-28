@@ -23,6 +23,5 @@ uint32_t ui_messages_shown();
 /* The one with this number. */
 lv_obj_t *ui_message_button(lv_obj_t *box, size_t number);
 
-/* Implemented where the swipe and the keys of the board are known (ui_tools.cpp): going back from the message clicks
- * `button`. */
+/* Every way back this board has clicks `button` of the message: the swipe, or the back key. */
 void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button);

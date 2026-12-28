@@ -8,11 +8,13 @@
 
 struct BoardInput {
     bool has_touch;
-    /* The keys of a board that may have some. They are off while nobody types, unless Backspace is the way back. All three
-     * are given. */
+    /* The keys of a board that may have some. They are off while nobody types, unless Backspace is the way back. These
+     * three are given. */
     bool (*has_keys)();
     void (*turn_keys_on)();
     void (*turn_keys_off)();
+    /* Whether Backspace goes back, as the person has set it. nullptr on a board where it never does. */
+    bool (*is_backspace_back)();
 };
 
 /* For the start of the firmware, before the first widget. Until then: touch, and no keys. */

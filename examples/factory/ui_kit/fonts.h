@@ -19,12 +19,14 @@ const lv_font_t *ui_button_font();
 const lv_font_t *ui_symbol_font();
 /* The one number a card is about. */
 const lv_font_t *ui_number_font();
+/* The arrow under a finger that swipes back, on a small screen with touch. */
+const lv_font_t *ui_swipe_arrow_font();
 /* Digits and the colon only: the time that fills the screen of the watch. */
 const lv_font_t *ui_clock_font();
 
 /* What each of these returns. */
 struct UiFonts {
-    const lv_font_t *caption, *body, *message_title, *message, *button, *symbol, *number, *clock;
+    const lv_font_t *caption, *body, *message_title, *message, *button, *symbol, *number, *clock, *swipe_arrow;
 };
 
 /* For the start of the firmware, before the first widget: only it knows which fonts are in it. LVGL's own font until then. */

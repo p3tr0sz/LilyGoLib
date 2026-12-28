@@ -11,6 +11,7 @@ struct ScriptedInput {
     lv_point_t point;
     bool down;
     int16_t turned;     /* steps of an encoder, for the next time LVGL reads it */
+    uint32_t key = LV_KEY_ENTER;        /* the one that press() presses, on a keyboard */
 };
 
 class ScriptedScreen {
