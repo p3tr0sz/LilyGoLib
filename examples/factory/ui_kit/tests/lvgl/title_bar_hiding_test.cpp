@@ -173,6 +173,17 @@ TEST(hiding_turned_on_again_takes_the_new_time)
     EXPECT_EQ(timers(), before);
 }
 
+TEST(hiding_turned_on_while_it_is_on_begins_its_time_anew)
+{
+    HidingPage page;
+    page.screen.run(AFTER_MS - 200);
+    ui_app_page_enable_nav_auto_hide(page.content, AFTER_MS);
+    page.screen.run(AFTER_MS - 200);
+    EXPECT_FALSE(page.is_hidden());
+    page.screen.run(250);
+    EXPECT_TRUE(page.is_hidden());
+}
+
 TEST(only_a_page_with_a_title_bar_hides_it)
 {
     ScriptedScreen::get();
@@ -194,11 +205,13 @@ TEST(page_deleted_with_its_title_bar_shown_or_hidden_leaves_nothing)
     ScriptedScreen::get();
     const int before = timers();
     for (const uint32_t after_ms : { 0u, AFTER_MS - 100, AFTER_MS + 50 }) {
+        const size_t held = lvgl_blocks();
         HidingPage page;
         page.screen.run(after_ms);
         page.close();
         EXPECT_EQ(timers(), before);
         page.screen.run(2 * AFTER_MS);
+        EXPECT_EQ(lvgl_blocks(), held);
     }
 }
 
@@ -248,17 +261,20 @@ TEST(hiding_turned_on_or_off_while_its_page_is_being_deleted_does_nothing)
     }
 }
 
-/* The title bar goes before the content, which may scroll then: LVGL looks for another widget to focus. */
+/* The bar and the line go before the content, which may scroll then: LVGL looks for another widget to focus. */
 TEST(content_that_scrolls_while_its_page_is_being_deleted_starts_nothing)
 {
     ScriptedScreen::get();
     const int before = timers();
-    HidingPage page;
-    lv_obj_add_event_cb(page.bar, [](lv_event_t *event) {
-        lv_obj_send_event(static_cast<lv_obj_t *>(lv_event_get_user_data(event)), LV_EVENT_SCROLL, nullptr);
-    }, LV_EVENT_DELETE, page.content);
-    page.close();
-    EXPECT_EQ(timers(), before);
+    for (const bool bar_went_first : { false, true }) {
+        HidingPage page;
+        if (bar_went_first) lv_obj_delete(page.bar);
+        lv_obj_add_event_cb(page.line, [](lv_event_t *event) {
+            lv_obj_send_event(static_cast<lv_obj_t *>(lv_event_get_user_data(event)), LV_EVENT_SCROLL, nullptr);
+        }, LV_EVENT_DELETE, page.content);
+        page.close();
+        EXPECT_EQ(timers(), before);
+    }
 }
 
 TEST(title_bar_goes_and_comes_on_a_page_that_is_hidden_or_covered)
@@ -309,5 +325,28 @@ TEST(title_bar_stays_when_there_is_no_memory_for_hiding_it)
     EXPECT_EQ(lvgl_blocks(), held);
     page.screen.run(AFTER_MS + 100);
     EXPECT_FALSE(lv_obj_has_flag(page.bar, LV_OBJ_FLAG_HIDDEN));
+}
+
+/* There is memory for everything but the timer. What remembers the page may be as large as a timer and is asked for first, so
+ * either is refused in one of the rounds. */
+TEST(hiding_that_gets_no_timer_leaves_nothing_on_the_page)
+{
+    for (const int granted_before : { 0, 1 }) {
+        TitledPage page;
+        const int before = timers();
+        const size_t held = lvgl_blocks();
+        {
+            LvglShortage shortage;
+            shortage.allow(64 * 1024);
+            shortage.refuse_one_like(lv_timer_get_next(nullptr), granted_before);
+            ui_app_page_enable_nav_auto_hide(page.content, AFTER_MS);
+            if (!shortage.refused()) {          /* only a timer is that large, and it was refused in the round before */
+                EXPECT_EQ(granted_before, 1);
+                continue;
+            }
+        }
+        EXPECT_EQ(timers(), before);
+        EXPECT_EQ(lvgl_blocks(), held);
+    }
 }
 #endif /* LVGL_HOST_TEST */

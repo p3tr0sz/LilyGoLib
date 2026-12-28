@@ -109,6 +109,14 @@ TEST(theme_of_an_app_changes_the_accent_only)
     OneOfEach().expect_colors({ 0xFF8A3D, 0xB2602A, OCEAN.card_bg, OCEAN.track });
 }
 
+TEST(back_arrow_of_an_open_page_takes_the_new_accent)
+{
+    AppPage app;
+    const ThemeChange ocean;
+    lv_obj_t *const arrow = lv_obj_get_child(back_button_of(app.page()), 0);
+    EXPECT_EQ(rgb(lv_obj_get_style_text_color(arrow, LV_PART_MAIN)), OCEAN.accent);
+}
+
 TEST(card_stands_out_and_lies_flat_again)
 {
     AppPage app;
