@@ -31,8 +31,8 @@ PARAMETER = re.compile(rf"\s*(?!(?:new|sizeof|not)\b)(?:(?:{BUILT_IN_TYPE}\b\s*)
                        r".*\(\s*\*\s*\w*\s*\)\s*\(.*)", re.S)
 A_CALCULATION = re.compile(r"\s[*&]+\s")
 
-# lv_label_create(), lv_obj_set_style_bg_color(), ui_create_card(). A timer or a group is no widget.
-DRAWS = re.compile(r"\b(lv_(?!timer_|group_|display_|indev_)\w+_create|lv_obj_(?:set|add)_style\w*|ui_create_\w+)\s*\(")
+# lv_label_create(), lv_obj_set_style_bg_color(), lv_style_set_bg_color(), ui_create_card(). A timer or a group is no widget.
+DRAWS = re.compile(r"\b(lv_(?!timer_|group_|display_|indev_)\w+_create|lv_obj_(?:set|add)_style\w*|lv_style_(?:init|set)\w*|ui_create_\w+)\s*\(")
 
 INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
 SAYS_THAT_IT_CHECKS = re.compile(r"expect|assert|check|verif|fail|closes_properly", re.I)

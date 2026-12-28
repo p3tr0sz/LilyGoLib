@@ -97,6 +97,8 @@ class NothingIsDrawnInWiring(unittest.TestCase):
         self.assertEqual(self.drawn("lv_obj_t *a = lv_label_create(b); lv_obj_create(c);"), ["lv_label_create():", "lv_obj_create():"])
         self.assertEqual(self.drawn("lv_obj_set_style_bg_color(a, b, 0); lv_obj_add_style(a, &c, 0);"),
                          ["lv_obj_add_style():", "lv_obj_set_style_bg_color():"])
+        self.assertEqual(self.drawn("static lv_style_t c; lv_style_init(&c); lv_style_set_bg_color(&c, b);"),
+                         ["lv_style_init():", "lv_style_set_bg_color():"])
         self.assertEqual(self.drawn("ui_create_card(page);"), ["ui_create_card():"])
 
     def test_what_connects(self):
