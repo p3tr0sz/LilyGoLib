@@ -1,5 +1,5 @@
 """What check_architecture.py asks of the code of every layer, not only of an app: no way around the include rules, no
-task of its own, no clock in logic, and tests that check something.
+task of its own, no clock in logic, nothing drawn in wiring/, and tests that check something.
 
 Limits: these are patterns, not a compiler. A function that is declared by hand is seen where the compiler can take it for
 nothing else: at file level, or anywhere with `extern`. Not seen: one that is declared in a header, or behind a macro
@@ -9,13 +9,12 @@ import re
 from pathlib import Path
 
 from architecture_app_contract import reads_a_clock
-from architecture_layers import layer_of
+from architecture_layers import NEEDS_THE_WATCH, layer_of
 from architecture_statics import file_level
 from cpp_text import A_TEST, with_empty_strings, without_disabled_lines, without_templates
 
 OWN_TASK = re.compile(r"\bstd::(?:thread|async|jthread)\b(?!\s*::)|\b(?:xTaskCreate\w*|pthread_create)\s*\(")
 TASKS_ARE_MADE_IN = "services/background_task/"
-NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
 
 DIRECTIVE = re.compile(r"^[ \t]*#(?:.*\\\n)*.*$", re.M)
 ATTRIBUTE = re.compile(r"\[\[.*?\]\]|__attribute__\s*\(\(.*?\)\)", re.S)
@@ -31,6 +30,9 @@ PARAMETER = re.compile(rf"\s*(?!(?:new|sizeof|not)\b)(?:(?:{BUILT_IN_TYPE}\b\s*)
                        r"(?:\w+\s+)*[\w:]+(?:\s+[*&]+|[*&]+\s*|\s+)(?:const\s+)?\w*\s*|"
                        r".*\(\s*\*\s*\w*\s*\)\s*\(.*)", re.S)
 A_CALCULATION = re.compile(r"\s[*&]+\s")
+
+# lv_label_create(), lv_obj_set_style_bg_color(), ui_create_card(). A timer or a group is no widget.
+DRAWS = re.compile(r"\b(lv_(?!timer_|group_|display_|indev_)\w+_create|lv_obj_(?:set|add)_style\w*|ui_create_\w+)\s*\(")
 
 INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
 SAYS_THAT_IT_CHECKS = re.compile(r"expect|assert|check|verif|fail|closes_properly", re.I)
@@ -80,6 +82,13 @@ def check_clock(name, code):
     is_logic = layer == "services" and not NEEDS_THE_WATCH.intersection(Path(name).parts)
     if (is_logic or layer == "core" and not name.startswith("core/time/")) and reads_a_clock(code):
         yield f"reads-a-clock {name}: let it be handed a Clock of core/time/clock.h"
+
+
+def check_wiring(name, code):
+    """wiring/ has no tests, so nothing may be in it that needs one. Logic is not seen here: a person looks for that."""
+    if layer_of(name).kind == "wiring":
+        for function in sorted(set(DRAWS.findall(code))):
+            yield f"draws-in-wiring {name} {function}(): wiring/ only connects; a widget is made in shell/ or ui_kit/, with a test"
 
 
 def check_test_file(name, code):

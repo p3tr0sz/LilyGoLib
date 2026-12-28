@@ -190,6 +190,7 @@ def findings(known, listed):
             continue
         yield from code_rules.check_declared_functions(name, text)
         yield from code_rules.check_clock(name, code)
+        yield from code_rules.check_wiring(name, code)
         yield from check_name(name)
         yield from check_has_test(name)
         yield from check_functions(name, code)

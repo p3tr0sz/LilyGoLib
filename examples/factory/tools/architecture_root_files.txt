@@ -1,8 +1,8 @@
 # The files of the old root folder, examples/factory/ itself (check_architecture.py). One in a line, sorted.
 #
 # A name alone was there on 2026-12-27, when this list was made, and is left as it is until its app or part is rewritten.
-# No name alone is added. A file that is not here is refused: new code goes into the new folders. If one can only be here,
-# as start-up wiring until that has its own folder, add a line in its place: the name, spaces, the reason. Such a file may keep
+# No name alone is added. A file that is not here is refused: new code goes into the new folders, and what connects the parts at
+# the start into wiring/. If one can only be here, add a line in its place: the name, spaces, the reason. Such a file may keep
 # static objects, but its functions and its name follow the rules of new code.
 # A file that is deleted or moved takes its line with it.
 ble_hid_helper.cpp

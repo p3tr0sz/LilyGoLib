@@ -89,6 +89,24 @@ class TasksAndClocks(unittest.TestCase):
         self.assertEqual(list(rules.check_clock("services/clock/whole_clock.h", code)), [])
 
 
+class NothingIsDrawnInWiring(unittest.TestCase):
+    def drawn(self, code, name="wiring/lamp_wiring.cpp"):
+        return [finding.split()[2] for finding in rules.check_wiring(name, code)]
+
+    def test_a_widget_or_a_style(self):
+        self.assertEqual(self.drawn("lv_obj_t *a = lv_label_create(b); lv_obj_create(c);"), ["lv_label_create():", "lv_obj_create():"])
+        self.assertEqual(self.drawn("lv_obj_set_style_bg_color(a, b, 0); lv_obj_add_style(a, &c, 0);"),
+                         ["lv_obj_add_style():", "lv_obj_set_style_bg_color():"])
+        self.assertEqual(self.drawn("ui_create_card(page);"), ["ui_create_card():"])
+
+    def test_what_connects(self):
+        self.assertEqual(self.drawn("lv_timer_create(poll_cb, 250, nullptr); lv_group_create(); LampParts parts{ ui_create_card };"), [])
+
+    def test_the_folders_that_draw(self):
+        for name in ("shell/lamp_page.cpp", "ui_kit/lamp.cpp", "ui_lamp.cpp", "apps/lamp/ui/screen.cpp"):
+            self.assertEqual(self.drawn("lv_label_create(a);", name), [], name)
+
+
 class TestsThatCheckNothing(unittest.TestCase):
     def test_one_without_a_check(self):
         for code in ("TEST(nothing) {}", "TEST(checks_a) { open(); }", "#include <cassert>\nTEST(nothing) {}",

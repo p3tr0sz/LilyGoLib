@@ -216,7 +216,15 @@ class OldRootFolder(WholeRun):
     def test_a_new_file_follows_the_rules_of_new_code(self):
         self.write("ui_utils.cpp", self.LONG_FUNCTION + "static int s_count;\n")
         self.assertEqual(self.rules("ui_utils.cpp"), ["changeable-static", "function-too-long", "new-root-file", "vague-name"])
-        self.assertIn("apps/<id>/ui/", self.refused())
+        said = self.refused()
+        self.assertIn("apps/<id>/ui/", said)
+        self.assertIn("at the start to wiring/", said)
+
+    def test_a_file_that_connects_is_new_in_wiring_and_not_here(self):
+        self.write("wiring/lamp_wiring.cpp", "static Lamp s_lamp;\nvoid lamp_start() { s_lamp.start(); }\n")
+        self.passes()
+        self.write("wiring/lamp_wiring.cpp", "void lamp_start() { lv_label_create(page); }\n" + self.LONG_FUNCTION)
+        self.assertEqual(self.rules("wiring/lamp_wiring.cpp"), ["draws-in-wiring", "function-too-long"])
 
     def test_a_header_and_a_file_in_a_new_folder_are_new_too(self):
         for name in ("ui_new.h", "drivers/lamp.cpp"):

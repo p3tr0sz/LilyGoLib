@@ -332,6 +332,7 @@ examples/factory/
     time/               clock, elapsed time, waits that do not jump
   shell/                launcher, navigation, status bar, notices, opening and closing apps
   ui_kit/               theme, cards, lists, loader: shared widgets with no app knowledge
+  wiring/               one file for each part that the firmware starts: makes it, hands it what it needs, polls it
   services/<context>/   what several apps share: connectivity, radio, audio, storage, location, power, time
     <context>.h         the public interface, the only header others may include; also names the resource of its part
     esp/  sim/  hal/    watch version, simulator version, version for both on hal_interface.h
@@ -401,9 +402,14 @@ The C++ library is open to all.
 | `services/` | `core/`, public headers of other services, hardware libraries | Any app, the shell, LVGL |
 | `shell/` | `core/`, `ui_kit/`, services | The inside of any app |
 | `ui_kit/` | `core/`, LVGL | Services, hardware libraries, the shell, any app |
+| `wiring/` | `core/`, `shell/`, `ui_kit/`, LVGL, the old root folder, and every header of a service outside its `esp/`, `hal/` and `sim/`, also an inner one | Any app, hardware libraries |
 | `core/` | Itself | Everything else |
-| `tests/` of these four | `core/`, `services/`, `ui_kit/`, `shell/`, `tools/`, the operating system | Any app, hardware libraries |
+| `tests/` of `services/`, `shell/`, `ui_kit/` and `core/` | `core/`, `services/`, `ui_kit/`, `shell/`, `tools/`, the operating system | Any app, hardware libraries |
 
+- **`wiring/` only connects.** A part of `shell/`, `ui_kit/` or `services/` does not know who else is there: what it needs is handed to it, and the
+  file of the part in `wiring/` does that. So nothing may be there that needs a test: no rule, no calculation, no widget and no style (the check
+  refuses those two). Only the old root folder, where the firmware starts, includes `wiring/`; what `core/`, `services/`, `ui_kit/`, `shell/` or
+  an app needs from there is one more thing to hand in. Objects that live as long as the watch may be static here.
 - **An app never includes another app.** To open one, it asks the shell by id. Logic moves to a service only when a second
   app really needs it, or when it has to go on while the app is closed.
 - **Each context has its own words.** A "scan" in Bluetooth and in Wi-Fi are different types; no shared `Scan`.
@@ -474,7 +480,7 @@ static object, a task, an LVGL timer or a list of resources of its own, a clock 
 app's namespace, a folder that is not named as the id, and an app with a screen that no test closes
 (`tools/architecture_app_contract.py`); everywhere a timed wait that follows the time of day. Since 2026-12-27 it also refuses a new file in the old root folder without a reason, a long old file
 that grows, an include of an app's or a service's inside from the root, a function of another file declared by hand, a task outside
-`services/background_task/`, a clock in the logic of a service, an include of `tests/` in production code, and a test file that checks nothing. What no script
+`services/background_task/`, a clock in the logic of a service, an include of `tests/` in production code, a test file that checks nothing, and a widget or a style in `wiring/`. What no script
 can judge is a list for reviewers in [`agent-rules.md`](app-platform/agent-rules.md). Today's violations go into a
 list that may only get shorter. It runs with the host tests, before every merge. `tools/run_app_tests.sh <id>` builds
 one app's domain and application with fakes, without the rest of the firmware, and its screens with LVGL: **if an app

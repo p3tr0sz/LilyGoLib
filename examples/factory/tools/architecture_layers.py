@@ -27,6 +27,7 @@ OPERATING_SYSTEM_FOLDERS = ("sys/", "netinet/", "arpa/")
 OLD_HARDWARE_LAYER = {"hal_interface.h", "hw_config.h", "hw_radio_log.h"}
 WEB_SERVER_HEADERS = {"web_tools.h", "web_server.h"}
 LOG_MACROS = "LilyGoLog.h"
+NEEDS_THE_WATCH = {"esp", "sim", "hal"}      # folders of a service that no host test builds
 # Inner headers of services that the old code may include, because what they declare is in no public header yet
 # ("Not built yet" in the plan).
 NOT_PUBLIC_YET = {"services/bluetooth/bluetooth_resource.h", "services/board/board_lock.h", "services/nfc/nfc_resource.h",
@@ -35,7 +36,7 @@ NOT_PUBLIC_YET = {"services/bluetooth/bluetooth_resource.h", "services/board/boa
 
 def layer_of(name):
     parts = PurePosixPath(name).parts
-    if parts[0] in ("core", "shell", "ui_kit", "services") and len(parts) > 1:
+    if parts[0] in ("core", "shell", "ui_kit", "services", "wiring") and len(parts) > 1:
         if "tests" in parts:
             return Layer("tests", None)
         return Layer(parts[0], None, parts[1] if parts[0] == "services" and len(parts) > 2 else None)
@@ -108,7 +109,14 @@ def what_instead(include):
         return f": others include only services/{inside[0]}/{inside[0]}.h, so what is missing is added there"
     if folder == "apps" and len(inside) > 1:
         return ": the inside of an app is its own; the old code may include its web/ headers and apps/app_list.h"
+    if folder == "wiring":
+        return ": only the start of the firmware knows wiring/; what a part needs is handed to it from there"
     return ""
+
+
+def is_plain_service_header(path):
+    """Any header of a service, also an inner one, but none that drives the hardware."""
+    return path.startswith("services/") and not NEEDS_THE_WATCH.intersection(PurePosixPath(path).parts)
 
 
 def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
@@ -126,6 +134,16 @@ def rule(kinds, folders=(), own=(), service_interfaces=False, headers=()):
     return allowed
 
 
+def allowed_in_wiring(layer, include):
+    """It makes the parts and hands them what they need: of services also what is in no public header, and what the old root
+    folder still has, such as the display, the messages and the pages."""
+    if include.kind != "project":
+        return include.kind in {"standard", "lvgl", "old_hardware", "log"}
+    is_in_old_root = "/" not in include.path
+    return (include.path.startswith(("core/", "ui_kit/", "shell/", "wiring/"))
+            or is_plain_service_header(include.path) or is_in_old_root)
+
+
 HARDWARE = {"standard", "system", "hardware", "old_hardware", "log"}
 SCREEN = {"kinds": {"standard", "lvgl"}, "folders": ("core/app/", "core/time/", "ui_kit/"),
           "own": ("domain/", "application/", "ui/")}
@@ -136,6 +154,7 @@ ALLOWED = {
     "services": rule(HARDWARE, folders=("core/",), service_interfaces=True),
     "ui_kit": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/")),
     "shell": rule({"standard", "lvgl"}, folders=("core/", "ui_kit/", "shell/"), service_interfaces=True),
+    "wiring": allowed_in_wiring,
     "app_list": rule({"standard"}, folders=("core/app/",)),
     "app_description": rule({"standard", "lvgl"}, folders=("core/",), own=("",), service_interfaces=True),
     "app_domain": rule({"standard"}, own=("domain/",)),
