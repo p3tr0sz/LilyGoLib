@@ -118,6 +118,9 @@ full runs. See the `web-testing-gotchas` memory.
   remembered; every button in every state; the wheels, with nothing picked and with a preset; the recent lengths up to a fourth, one that is
   not saved and new ones without memory; that nothing is refreshed while the timer stands or in the dark, and that the page is right at
   once with the light; opened over a timer in every state, and closed from each, also with the wheels open.
+- **Simulator (`apps/timer/tests/timer_screen_test.mjs <simulator binary> <port>`):** it rings over its page and while the app is closed; the
+  order of the recent lengths in `settings.json` on flash and card, a file that cannot be written and a damaged one; a restart. macOS only.
+  `app_screenshots.mjs` has only the idle page without recent lengths.
 - **Only the watch:** the vibrations, and that it rings out of light sleep.
 
 ### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
