@@ -39,7 +39,7 @@ file-too-long ui_ir_universal.cpp 556
 file-too-long ui_keyboard.cpp 745
 file-too-long ui_lora_hub.cpp 2822
 file-too-long ui_lorawan.cpp 1659
-file-too-long ui_main.cpp 1931
+file-too-long ui_main.cpp 1764
 file-too-long ui_max30102.cpp 523
 file-too-long ui_microphone.cpp 466
 file-too-long ui_monitor.cpp 532
