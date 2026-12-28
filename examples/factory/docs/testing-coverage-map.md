@@ -243,8 +243,11 @@ full runs. See the `web-testing-gotchas` memory.
   `run_checks.sh` does not run it, as LVGL is not in this repository. Run it after a change in `ui_kit/` and with a
   new LVGL, on the version of the watch and that of the simulator, with `LIBS=<LilyGoLib-PlatformIO>/.pio/libdeps`:
   `tools/run_lvgl_host_test.sh $LIBS/twatch_ultra/lvgl $LIBS/emulator_watch_ultra/lvgl`.
-- **Not tested by it:** the rows of the old apps with a level (`ui_create_card_level()` in `ui_watch_pages.cpp`), which
-  give a hidden slider the value of the new row (`ui_kit/level_row.*`, tested). Look at Settings > Vibration after a change.
+- **Cards and their rows** (`ui_kit/card*.cpp`, `control_rows.cpp`, `info_row.cpp`, `value_row.*`, `picker_page.*`, `slider_row.*`,
+  `signal_row.cpp`, `menu_row.cpp`): `card_row_test.cpp`, `control_rows_test.cpp`, `value_row_test.cpp`, `slider_row_test.cpp`,
+  `found_rows_test.cpp`, `card_layout_test.cpp` and `theme_test.cpp` in the same folder, each on the size of the watch and of the small
+  boards. The tests of `shell/` and of the apps run with them as well. **Not tested:** the fonts of the watch, in whose place are LVGL's
+  own, so where a text ends in dots may differ by a few letters; the page for typing (`ui_open_text_page()`), and a card as a picture.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly and while the simulator stands still for 1.2 s, and holds them, also with the long press of the
   desktop. It starts the simulator itself, on a fresh card.

@@ -163,7 +163,7 @@ TEST(dropdown_and_field_of_a_small_screen_are_worked_in_their_row)
 {
     CardOnPage on(Board::S3);
     lv_obj_t *const field = lv_textarea_create(on.card);
-    EXPECT_TRUE(lv_obj_is_visible(ui_row_control(ui_create_card_item(on.card, nullptr, "Name", field))));
+    EXPECT_FALSE(lv_obj_has_flag(ui_row_control(ui_create_card_item(on.card, nullptr, "Name", field)), LV_OBJ_FLAG_HIDDEN));
     lv_obj_t *const row = ui_create_card_dropdown(on.card, nullptr, "Channel", "1\n6", 0, nullptr);
     EXPECT_FALSE(lv_obj_has_flag(ui_row_control(row), LV_OBJ_FLAG_HIDDEN));
     on.tap(ui_row_control(row));

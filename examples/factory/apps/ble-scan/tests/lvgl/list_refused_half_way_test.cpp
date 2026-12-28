@@ -80,12 +80,13 @@ TEST(ble_watch_rows_open_their_own_device_after_the_note_below_new_ones_was_refu
     hear_two(watch);
     lv_obj_t *const fan = watch.row_of("Fan"), *const lock = watch.row_of("Lock");
     {
-        RefusedInRows shortage(watch.box(), 2 + 24, watch.text("Nearby"), 4);     /* after those of the last row */
+        /* Each row has a line under it. Its name, its detail and its signal come after that. */
+        RefusedInRows shortage(watch.box(), 2 * (2 + 24), watch.text("Nearby"), 3);
         hear_others_in_front(watch);
         run_one_drawing(watch);
         EXPECT_EQ(shortage.refused(), 1);
     }
-    EXPECT_EQ(lv_obj_get_child_count(watch.box()), 2u);
+    EXPECT_EQ(rows_of(watch.box()).size(), 2u);
     EXPECT_TRUE(watch.lists("Fan") && watch.row_of("Fan") == fan);
     EXPECT_TRUE(watch.lists("Lock") && watch.row_of("Lock") == lock);
     EXPECT_TRUE(find_text(lv_layer_top(), "Not enough memory") != nullptr);
