@@ -2,15 +2,6 @@
 
 #include "core/lifecycle/lifecycle_log.h"
 
-namespace {
-
-bool is_same(const std::optional<DayOfSteps> &a, const std::optional<DayOfSteps> &b)
-{
-    return a.has_value() == b.has_value() && (!a || (a->day == b->day && a->steps == b->steps));
-}
-
-}   // namespace
-
 void BackgroundSteps::start(bool is_on)
 {
     if (!parts_.can_count) return;
@@ -68,6 +59,15 @@ std::optional<uint32_t> BackgroundSteps::today()
     return days_.today();
 }
 
+std::optional<LastDays> BackgroundSteps::last_days()
+{
+    if (!parts_.can_count) return std::nullopt;
+    const std::optional<int64_t> now = parts_.time_of_day();
+    if (is_counting_) days_.clock_shows(now);
+    if (!now) return std::nullopt;
+    return days_.kept().last_days(StepDays::day_of(*now));
+}
+
 void BackgroundSteps::steps_reported(const StepReport &report)
 {
     const uint32_t steps = chip_total_.new_steps(report.total);
@@ -120,10 +120,10 @@ void BackgroundSteps::poll()
 
 bool BackgroundSteps::is_worth_saving() const
 {
-    const KeptDays &now = days_.kept();
-    if (!now.today) return false;
-    if (!saved_.today || saved_.today->day != now.today->day) return true;
-    return now.today->steps >= saved_.today->steps + SAVE_AFTER_STEPS;
+    const DayOfSteps *const now = days_.kept().today(), *const saved = saved_.today();
+    if (!now) return false;
+    if (!saved || saved->day != now->day) return true;
+    return now->steps >= saved->steps + SAVE_AFTER_STEPS;
 }
 
 void BackgroundSteps::save_from_time_to_time()
@@ -144,7 +144,7 @@ bool BackgroundSteps::save_now()
 bool BackgroundSteps::write()
 {
     const KeptDays &now = days_.kept();
-    if (is_same(now.today, saved_.today) && is_same(now.other, saved_.other)) return true;
+    if (now == saved_) return true;
     if (!parts_.store.save_days(now)) return false;
     saved_ = now;
     return true;

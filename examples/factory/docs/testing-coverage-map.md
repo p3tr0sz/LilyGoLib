@@ -125,8 +125,8 @@ full runs. See the `web-testing-gotchas` memory.
 
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
-- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, restarts, damaged files and those of
-  older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
+- **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, which of the last seven days are kept,
+  also in 2,000 random lives with wrong dates against a diary, restarts, damaged files and those of older firmware, the switch, a sensor that refuses or starts again, the queue after a sleep, and when the count is written.
 - **Real LVGL:** `shell/tests/lvgl/steps_settings_test.cpp`: the switch, also when it cannot be saved.
 - **Simulator:** starts at 0; `walk_steps` of `POST /api/_dev/parts` walks, `GET /api/sensors` tells the count.
   `tools/steps_screen_test.mjs <simulator binary> <port>`: the update, two days, a restart, the switch and the corners.
