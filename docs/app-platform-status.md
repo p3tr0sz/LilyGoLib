@@ -37,7 +37,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    `device/run/hold-standstill-9697584.bin`, MD5 dc9496e3; it has all three units. **`unit/real-cards`** (correction 4), brief in `briefs/real-cards.md`: the first half is merged: fonts, colours, styles, cards, rows and the signal row are in
    `ui_kit/`, the root hands in what only the board knows (`wiring/ui_kit_wiring.cpp`). One review, nothing serious: old and new rows were compared on five boards. All checks after it passed on c422597 (`main/checks/real-cards-1/`): LVGL 698 on both versions, the same three pictures differ, firmware for the three boards.
    The second part is merged too: back swipe, its arrow and the pager's back key (b490929). Its review found nothing serious; old and new were compared with random fingers and keys on three boards, also with a second finger and with pages that come up in mid-swipe
-   (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks run after `unit/wiring` is merged (`main/checks/wiring+back-swipe/`). In work: the last part, page and title bar (b24e459, in review).
+   (`review-tests/back-swipe/`, the better player). LVGL 751 on both versions. All checks passed on eefa980, with `unit/wiring` (`main/checks/wiring+back-swipe/`): LVGL 771 on both versions, the same three pictures differ, firmware for the three boards.
+   **The last part is merged:** page and title bar (ec0fb83), so `ui_kit/`, `shell/` and the new apps take no widget, colour, font or page from the root any more. The review found one use of freed memory, fixed with tests; LVGL 804 on both versions.
+   All checks after it: `main/checks/page/`. Left: tests for a refused timer of the title bar and for a page that lost its bar first, and the comment in `title_bar_hiding.h:10`.
 4. **After each merge:** `check_architecture.py --write-exceptions` in a commit of its own, `git rev-parse HEAD > ~/Development/app-platform-build/checks_base.txt` (what is agreed up to there), then
    `drop_unit.sh <name>`. After both: `merge_checks.sh <name> twatch_ultra twatchs3 tlora_pager`, about an hour. Expected picture differences: `monitor-3`, `sensor-0`, and Settings with
    the new Steps row.
@@ -56,7 +58,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    the contract go (`ButtonHandler`, `AppButton`; `AppContext::installed` stays, because Help needs it). The user asked on 2026-12-28 for the clean-up before M5. **Correction 5 is merged** (`unit/wiring`, 4e0ffff, brief in `briefs/wiring.md`): `wiring/` connects the parts at the start, `shell/watch_stage.*` has the stage of the open app with tests, `RingPageParts` has 7 members instead of 11. One review, nothing serious.
 8. **M5** starts only when the user says so.
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980; `dev` stays at 243bdcc until the user says so.
 
 **Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; a "Steps" app (today, the last days, a goal): yes or no.
 
@@ -459,6 +461,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Low battery and steps, 7725966 | 4,637,881 | 115,304 | 3,326,449 | 97,148 |
 | Hold fix, 9697584 | 4,638,245 | 115,304 | 3,326,473 | 97,148 |
 | Real cards, first half, c422597 | 4,637,101 | 115,280 | 3,329,413 | 97,132 |
+| Back swipe and wiring, eefa980 | 4,640,473 | 115,336 | 3,333,989 | 97,180 |
 
 ## Contract changes
 
@@ -651,6 +654,8 @@ With a real card: none yet.
 - Older than `unit/real-cards`: scrolling does not bring a hidden title bar back, although the code means it to; LVGL sends the scroll event without the finger. A touch at the top edge or a key does.
 - Found by `unit/wiring`: `wiring/low_battery_wiring.cpp` still decides things (what counts as "meanwhile", when to warn or switch off), without a unit test. For a small unit of its own: the decisions into `services/power/`.
 - Older than `unit/wiring`: if the very first app after the start throws, the launcher wipes in over itself.
+- Older than `unit/real-cards`, only read: an endless roller that a key turns on a scrolling page takes the value that was not confirmed (`shell/tests/lvgl/closing_busy_widgets_test.cpp:65`). If LVGL refuses the timer of
+  the title bar's clock, deleting the page goes wrong (`ui_kit/title_bar.cpp:111`).
 - Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.
 - `reboot` in the Terminal of the watch itself (older than `unit/step-counter`, only read): `web_ui_run()` is called on the UI thread, so the screen stands still for 3 s; and if the
   web desktop was not started since the start, nothing runs the job, and the watch restarts only when somebody switches the desktop on (`ui_terminal.cpp:54`, `web_tool_term.cpp:207`,
