@@ -52,7 +52,6 @@ ui_cc1101_tool.cpp
 ui_clock_tools.cpp
 ui_compass.cpp
 ui_define.h
-ui_display_test.cpp
 ui_gnss.cpp
 ui_help.cpp
 ui_i2c_scanner.cpp

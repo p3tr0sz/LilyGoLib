@@ -113,6 +113,15 @@ full runs. See the `web-testing-gotchas` memory.
   before the app; the simulator quits with that page open.
 - **Not tested:** the T-Watch S3 and the pager, which have the same screen; it was looked at in their simulators.
 
+### Display Test, the app (`apps/display-test/`)
+- **Host and LVGL (`tools/run_app_tests.sh display-test`):** all 13 pictures at every point of every size of display, as numbers and as LVGL draws
+  them; both screens by finger, encoder, keys and button; how long the name shows, also around the dark; the display stays lit;
+  closed from every state, and when the screen could not be built.
+- **Simulator (`apps/display-test/tests/display_test_screen_test.mjs <simulator binary> <port>`):** the app in the shell: the button, a message
+  over it that leaves the display lit, every way out, 20 rounds without a timer left. It does not quit the simulator with the app open: that ends in an
+  abort for every app that has a timer (Stopwatch, Steps, Sensor, Timer, Display Test), an older fault of the simulator alone.
+- **Only the watch:** the colors of the panel, and how a click and a long press of the real button feel.
+
 ### Stopwatch, the app (`apps/stopwatch/`)
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
   100 hours and beyond 49 days; 30 laps, one too many, and one without memory for its row; that nothing is refreshed while the
@@ -384,7 +393,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).

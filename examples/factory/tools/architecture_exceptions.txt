@@ -30,7 +30,6 @@ file-too-long ui_bad_usb.cpp 588
 file-too-long ui_cc1101_tool.cpp 736
 file-too-long ui_clock_tools.cpp 540
 file-too-long ui_compass.cpp 726
-file-too-long ui_display_test.cpp 419
 file-too-long ui_gnss.cpp 1164
 file-too-long ui_i2s_test.cpp 608
 file-too-long ui_ina219.cpp 677

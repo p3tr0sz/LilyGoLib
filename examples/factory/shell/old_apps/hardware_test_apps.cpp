@@ -6,24 +6,15 @@
 
 #include "services/board/board.h"
 
-LV_IMG_DECLARE(img_test);
 LV_IMG_DECLARE(img_scan);
 LV_IMG_DECLARE(img_keyboard);
 LV_IMG_DECLARE(img_track);
 LV_IMG_DECLARE(img_led);
 
-extern const AppDescription display_test_app,
-    i2c_scan_app,
+extern const AppDescription i2c_scan_app,
     keyboard_app,
     trackball_app,
     led_strip_app;
-
-extern app_t ui_factory_main;
-static constexpr OldAppCode display_test_code = built_in<ui_factory_main>();
-constexpr AppDescription display_test_app = old_app(
-    "display-test", "Display Test",
-    "Test the screen: colour fills, gradients and touch points.",
-    AppCategory::Tools, &img_test, display_test_code);
 
 extern app_t ui_i2c_scanner_main;
 static constexpr OldAppCode i2c_scan_code = built_in<ui_i2c_scanner_main>();
