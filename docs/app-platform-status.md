@@ -76,7 +76,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    Pictures: `help-0` differs and `help-1` to `help-10` are new, as expected. **For the watch:** the corners by finger, scrolling through Help.
    **Merged: `unit/sensor-signal`** (069fda2): the watch counted no steps; the cause is under "Known problems". One review: the pager did not compile, repaired; nothing else serious. LVGL 918 on both versions, 34 planted faults noticed,
    firmware for the three boards: Ultra 4,666,697 / 115,088, pager 3,350,353 / 97,404, S3 2,978,477 / 79,432. Seen on the watch with a throwaway build of the repair (2026-12-29, 21:45): the sensor answers, the first report comes after 20 ms,
-   the signal line goes low. **Not seen yet:** steps while walking, Sensor after a light sleep. For SensorLib's makers: `bhy2_get_fifo_ctrl()` needs 20 bytes where it and the data sheet have 16; on `BHY2_E_BUFFER` the driver should empty the status channel.
+   the signal line goes low. The user walked with that build the same evening: "step sensor works great" (no number noted). **Not seen yet:** a walk in the dark counted against a known number, Sensor after a light sleep. For SensorLib's makers: `bhy2_get_fifo_ctrl()` needs 20 bytes where it and the data sheet have 16; on `BHY2_E_BUFFER` the driver should empty the status channel.
    **Open question to the user:** shall picking days switch a "Once" alarm that has rung on again, as picking a time does? Until then it stays off, as before.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, with `feat/app-platform` at the same commit.
@@ -592,7 +592,7 @@ On the watch:
 - `unit/clock` and Stopwatch: it runs on through sleep and a closed app, and shows the right time at once when the display comes back.
 - `unit/motion-sensor`: "--" only for a moment, the ball follows the watch without delay, the numbers stay in place while it is tilted, and
   Sensor works again after light sleep with the step counter off.
-- `unit/sensor-signal`: steps while walking, with the display on and in the dark; the pager, on which nothing of it was run.
+- `unit/sensor-signal`: the user saw it count while walking on 2026-12-29. Open: a known number of steps in the dark, Sensor after a light sleep, and the pager, on which nothing of it was run.
 - `unit/vibration`: one vibration when the bar is let go, none while it moves; the effect survives a restart; "Play" vibrates with vibration off.
 - `unit/ui-parts-2`, on a board with an encoder and with a real radio: push-to-talk of Walkie Talkie stops when a message comes up.
 - `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
