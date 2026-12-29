@@ -29,7 +29,7 @@ TEST(sd_card_page_goes_on_with_a_mount_in_the_dark)
     const std::string before = open.app.value("Card");
     open.app.power->screen_off();
     open.app.run(ENOUGH_MS);
-    EXPECT_EQ(open.card.tries.size(), 6u);
+    EXPECT_EQ(open.card.tries.size(), 4u);
     EXPECT_EQ(open.card.mounts_under_way, 0);               /* or the web server could not mount until the light is back */
     EXPECT_EQ(open.app.value("Card"), before);
     open.app.power->screen_on();

@@ -11,7 +11,8 @@ struct MountSpeeds {
     size_t count = 0;
 };
 
-/* First the usual one of the board, then from fast to slow; none twice. usual_hz 0: no speed at all. */
+/* First the usual one of the board, then from fast to slow, each by the clock that the bus really gives; none twice.
+ * usual_hz 0: no speed at all. */
 MountSpeeds mount_speeds(uint32_t usual_hz);
 
 /* Only the slowest of these. */

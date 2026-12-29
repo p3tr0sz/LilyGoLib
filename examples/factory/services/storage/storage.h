@@ -134,7 +134,7 @@ enum class MountEffort : uint8_t {
  * display is on the same bus nothing is drawn meanwhile, whichever thread it is. */
 class CardMount {
 public:
-    static constexpr size_t MOST_SPEEDS = 7;
+    static constexpr size_t MOST_SPEEDS = 5;
 
     explicit CardMount(CardStorage &card, MountEffort effort = MountEffort::EverySpeed);
     ~CardMount();
@@ -159,7 +159,7 @@ private:
     MountState state_ = MountState::Trying;
 };
 
-/* All steps in one go: about 4 s with a card that does not answer. true: it is mounted. */
+/* All steps in one go. A guess, as above: 2.4 s with a card that does not answer. true: it is mounted. */
 bool mount_card(CardStorage &card, MountEffort effort = MountEffort::EverySpeed);
 
 enum class SpeedTestState : uint8_t { Writing, Reading, Done, NoFile, CardFull, WriteFailed, ReadFailed };
