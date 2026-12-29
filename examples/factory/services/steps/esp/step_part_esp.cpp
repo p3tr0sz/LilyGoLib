@@ -5,6 +5,9 @@
  * LilyGoLib prepares the chip in a task of its own and reads its queue in instance.loop() when it interrupts. When the queue
  * is full the chip throws the oldest events away. No step is lost by that, as each event has the whole count, but the steps
  * of lost events then have the time of the next one.
+ *
+ * Do not ask the chip for parameters here. bhy2_get_fifo_ctrl() has room for 16 of the 20 bytes of the answer, so the driver
+ * leaves the answer in the chip, which then holds its signal line high for ever: no edge, no interrupt, no step.
  */
 #ifdef ARDUINO
 
@@ -39,9 +42,7 @@ public:
             switch_off();
             return false;
         }
-        char line[64];
-        snprintf(line, sizeof(line), "steps: counting, the sensor's queue has %u bytes", queue_size());
-        lifecycle_log(line);
+        lifecycle_log("steps: counting");
         return true;
     }
 
@@ -87,12 +88,6 @@ private:
         snprintf(line, sizeof(line), "steps: queue read in %u ms, %u step events, the oldest %u s old%s", unsigned(took_ms),
                  unsigned(reports_), unsigned(oldest_s_), has_time ? "" : ", but the sensor did not tell its time");
         lifecycle_log(line);
-    }
-
-    static unsigned queue_size()
-    {
-        uint32_t sizes[4] = {};             /* watermark and size of the queue that wakes, then of the other one */
-        return bhy2_get_fifo_ctrl(sizes, instance.sensor.getDev()) == BHY2_OK ? sizes[3] : 0;
     }
 
     static void count_changed(uint8_t, const uint8_t *data, uint32_t, uint64_t *ticks, void *user_data)
