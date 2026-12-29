@@ -1,0 +1,29 @@
+/**
+ * @file  card_slot.h
+ * @brief The slot of this board and what is in it: esp/ and sim/ implement it. UI thread only.
+ */
+#pragma once
+
+#include "storage.h"
+
+class CardSlot {
+public:
+    virtual bool can_see_card() const = 0;          /* false: no pin of this board says whether one is in */
+    virtual bool has_card() = 0;                    /* asked only where it can see it */
+
+    virtual bool is_mounted() = 0;
+    virtual CardKind kind() = 0;                    /* this and all below only of a mounted card */
+    virtual uint64_t bytes() = 0;
+    virtual std::optional<CardSpace> space() = 0;
+    virtual std::optional<uint32_t> bus_speed_hz() = 0;
+    virtual SpeedTestFile &speed_test_file() = 0;
+
+    virtual uint32_t usual_speed_hz() const = 0;    /* 0: this board has no slot */
+    virtual void mount_at(uint32_t hz) = 0;         /* is_mounted() says how it went. An old mount goes first */
+    virtual void unmount() = 0;                     /* also when nothing is mounted */
+
+protected:
+    ~CardSlot() = default;
+};
+
+CardSlot &card_slot();

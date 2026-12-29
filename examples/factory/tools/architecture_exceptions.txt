@@ -14,15 +14,15 @@
 # Old files that are too long, with their size.
 file-too-long ble_hid_helper.cpp 505
 file-too-long fido2_core.cpp 1195
-file-too-long hal_interface.cpp 5778
-file-too-long hal_interface.h 2576
+file-too-long hal_interface.cpp 5647
+file-too-long hal_interface.h 2539
 file-too-long hw_cc1101.cpp 463
 file-too-long hw_lr1121.cpp 528
 file-too-long hw_si4735.cpp 617
 file-too-long hw_sx1262.cpp 481
 file-too-long hw_sx1280.cpp 416
 file-too-long tools/fido2_host_test.cpp 531
-file-too-long tools/web_api_test.mjs 1709
+file-too-long tools/web_api_test.mjs 1699
 file-too-long tools/web_mock_device.mjs 2743
 file-too-long tools/web_ui_test.mjs 978
 file-too-long ui_app_list.cpp 702
@@ -53,10 +53,10 @@ file-too-long ui_nucleo_tools.cpp 975
 file-too-long ui_paw_mouse.cpp 644
 file-too-long ui_radio.cpp 594
 file-too-long ui_recorder.cpp 795
-file-too-long ui_sd_manager.cpp 1044
-file-too-long ui_sdcard.cpp 569
+file-too-long ui_sd_manager.cpp 1003
+file-too-long ui_sdcard.cpp 545
 file-too-long ui_sensor_logger.cpp 403
-file-too-long ui_sys.cpp 1235
+file-too-long ui_sys.cpp 1233
 file-too-long ui_thermal.cpp 788
 file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
@@ -69,7 +69,7 @@ file-too-long ui_wireless.cpp 1348
 file-too-long ui_ws2812.cpp 2432
 file-too-long ui_xiaomi_lightbar.cpp 416
 file-too-long web/js/shell.js 595
-file-too-long web_core.cpp 1447
+file-too-long web_core.cpp 1445
 file-too-long web_desktop.cpp 755
 file-too-long web_fs.cpp 638
 file-too-long web_provision.cpp 511
@@ -84,8 +84,8 @@ file-too-long web_tool_sniffer.cpp 749
 file-too-long web_tools.h 678
 file-too-long web_tools_hw.cpp 781
 file-too-long web_tools_hw2.cpp 697
-file-too-long web_transport_esp.cpp 768
-file-too-long web_transport_posix.cpp 843
+file-too-long web_transport_esp.cpp 722
+file-too-long web_transport_posix.cpp 801
 
 # Old code that includes hardware libraries, and inner headers of services that other services use.
 forbidden-include ble_hid_helper.cpp Arduino.h
@@ -270,7 +270,6 @@ forbidden-include ui_paw_mouse.cpp esp_heap_caps.h
 forbidden-include ui_sd_manager.cpp SD.h
 forbidden-include ui_sd_manager.cpp esp_heap_caps.h
 forbidden-include ui_sdcard.cpp SD.h
-forbidden-include ui_sdcard.cpp SPI.h
 forbidden-include ui_sensor_logger.cpp SD.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_fft2r.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_wind_hann.h
@@ -333,7 +332,6 @@ forbidden-include web_transport_esp.cpp ESPmDNS.h
 forbidden-include web_transport_esp.cpp FFat.h
 forbidden-include web_transport_esp.cpp HTTPClient.h
 forbidden-include web_transport_esp.cpp LilyGoLib_Version.h
-forbidden-include web_transport_esp.cpp SD.h
 forbidden-include web_transport_esp.cpp WiFi.h
 forbidden-include web_transport_esp.cpp WiFiClientSecure.h
 forbidden-include web_transport_esp.cpp esp32s3/rom/miniz.h

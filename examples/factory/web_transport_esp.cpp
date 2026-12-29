@@ -22,7 +22,6 @@
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
-#include <SD.h>
 #include <FFat.h>
 #include <esp_http_server.h>
 #include <esp_random.h>
@@ -452,8 +451,6 @@ bool web_transport_stop(StopTimes &times)
 
 /* ---------------------------------------------------------------- platform (watch) */
 
-static bool s_mount_failed = false;
-
 const char *web_plat_root_dir(const char *root)
 {
     if (!strcmp(root, "sd")) return "/sd";
@@ -464,49 +461,6 @@ const char *web_plat_root_dir(const char *root)
 void web_plat_random(uint8_t *buf, size_t n)
 {
     esp_fill_random(buf, n);
-}
-
-void web_plat_sd_info(web_sd_info_t *out, bool with_space)
-{
-    memset(out, 0, sizeof(*out));
-    out->mounted = hw_is_sd_insert();
-    out->present = hw_has_sd_detect_pin() ? hw_is_sd_card_inserted() : out->mounted;
-    if (!out->present) s_mount_failed = false;
-    if (out->mounted) {
-        if (with_space) {
-            out->total = SD.totalBytes();
-            out->free = out->total - SD.usedBytes();
-        }
-        switch (SD.cardType()) {
-        case CARD_MMC: out->card = "MMC"; break;
-        case CARD_SD: out->card = "SDSC"; break;
-        case CARD_SDHC: out->card = "SDHC"; break;
-        default: out->card = "unknown"; break;
-        }
-    } else if (out->present) {
-        out->card = "unknown";
-    }
-    if (out->present && !out->mounted && s_mount_failed) out->error = "mount_failed";
-}
-
-bool web_plat_sd_mount(void)
-{
-    if (hw_is_sd_insert()) return true;
-    uint32_t freqs[8];
-    uint8_t n = hw_get_sd_mount_freq_list(freqs, 8);
-    for (uint8_t i = 0; i < n; i++) {
-        if (hw_mount_sd(freqs[i]) && hw_is_sd_insert()) {
-            s_mount_failed = false;
-            return true;
-        }
-    }
-    s_mount_failed = true;
-    return false;
-}
-
-void web_plat_sd_unmount(void)
-{
-    hw_unmount_sd();
 }
 
 void web_plat_dev_info(web_dev_info_t *out)
