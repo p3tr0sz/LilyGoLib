@@ -106,11 +106,12 @@ TEST(help_never_lets_lvgl_run_out_whatever_is_left)
 }
 
 /* Another task took the memory between the question and the card. Each label in turn, and what is as large as one. Not with
- * the simulator's LVGL 9.5: it ends the program itself instead of returning nullptr. */
+ * LVGL 9.5: a parent's list of children is at one time as large as a label, and 9.5 writes to it without looking whether it
+ * got it (lv_obj_class_create_obj()). 9.6 looks. */
 TEST(help_leaves_no_half_card_when_a_label_is_refused)
 {
     if (lv_version_minor() < 6) {
-        printf("       skipped with LVGL 9.%d: a refused label\n", lv_version_minor());
+        printf("       skipped with LVGL 9.%d: a refused list of children\n", lv_version_minor());
         return;
     }
     Installed installed(APPS);
