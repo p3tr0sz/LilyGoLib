@@ -124,16 +124,29 @@ TEST(alarm_repeat_takes_each_day_by_itself_and_finds_the_preset)
     EXPECT_EQ(preset_shown(open.app), "Once");
 }
 
-TEST(alarm_repeat_shows_on_the_page_and_in_the_list_and_leaves_the_switch)
+TEST(alarm_that_rang_once_comes_on_with_its_first_day_and_stays_on_with_the_next)
 {
     OpenAlarm open({ Alarm{ 7, 30, 0, false } });
     open.app.open_row(0);
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Friday"));
+    EXPECT_FALSE(open.app.toast() == "");
+    open.app.tap(open.app.row_with(open.app.second_page(), "Monday"));
     open.app.back();
-    EXPECT_EQ(open.app.value("Repeat"), "Fri  " LV_SYMBOL_RIGHT);
+    EXPECT_TRUE(open.app.is_switch_on());
+    EXPECT_TRUE(open.app.list() == Words{ "07:30 Mon Fri On" });
+}
+
+TEST(alarm_repeat_shows_on_the_page_and_in_the_list_and_leaves_the_switch)
+{
+    OpenAlarm open({ Alarm{ 7, 30, 0b0000010, false } });
+    open.app.open_row(0);
+    open.app.open_repeat();
+    open.app.tap(open.app.row_with(open.app.second_page(), "Friday"));
+    open.app.back();
+    EXPECT_EQ(open.app.value("Repeat"), "Mon Fri  " LV_SYMBOL_RIGHT);
     EXPECT_FALSE(open.app.is_switch_on());
-    EXPECT_TRUE(open.app.list() == Words{ "07:30 Fri Off" });
+    EXPECT_TRUE(open.app.list() == Words{ "07:30 Mon Fri Off" });
 }
 
 TEST(alarm_bin_needs_a_hold)

@@ -93,14 +93,40 @@ TEST(editing_the_switch_changes_nothing_else_and_says_when_it_rings_only_if_it_d
 
 TEST(editing_the_days_leaves_the_switch_and_says_nothing)
 {
-    for (const bool is_on : { false, true }) {
+    static const struct { uint8_t before; bool is_on; uint8_t after; } CASES[] = {
+        { 0, true, WEEKDAYS }, { WEEKENDS, true, WEEKDAYS }, { WEEKENDS, false, WEEKDAYS },
+        { WEEKENDS, true, 0 }, { WEEKENDS, false, 0 }, { 0, true, 0 }, { 0, false, 0 },
+    };
+    for (const auto &one : CASES) {
         Bench b;
-        b.alarms.slots[0] = Alarm{ 9, 0, 0, is_on };
-        const Change change = b.editing.set_days(0, WEEKDAYS);
-        EXPECT_TRUE(b.holds(0, { 9, 0, WEEKDAYS, is_on }));
+        b.alarms.slots[0] = Alarm{ 9, 0, one.before, one.is_on };
+        const Change change = b.editing.set_days(0, one.after);
+        EXPECT_TRUE(b.holds(0, { 9, 0, one.after, one.is_on }));
         EXPECT_TRUE(change.is_saved);
         EXPECT_FALSE(change.rings_in_s.has_value());
     }
+}
+
+TEST(editing_the_days_of_a_once_alarm_that_is_off_switches_it_on_and_says_when_it_rings)
+{
+    Bench b;
+    b.alarms.slots[0] = Alarm{ 9, 0, 0, false };
+    const Change change = b.editing.set_days(0, WEEKDAYS);
+    EXPECT_TRUE(b.holds(0, { 9, 0, WEEKDAYS, true }));
+    EXPECT_TRUE(change.is_saved);
+    EXPECT_TRUE(change.rings_in_s == b.alarms.rings_in_s(0));
+    EXPECT_TRUE(change.rings_in_s.has_value());
+    b.editing.set_days(0, 0);
+    EXPECT_TRUE(b.holds(0, { 9, 0, 0, true }));
+}
+
+TEST(editing_the_days_switches_a_once_alarm_on_also_when_it_was_not_saved)
+{
+    Bench b;
+    b.alarms.slots[0] = Alarm{ 9, 0, 0, false };
+    b.alarms.can_save = false;
+    EXPECT_FALSE(b.editing.set_days(0, WEEKDAYS).is_saved);
+    EXPECT_TRUE(b.holds(0, { 9, 0, WEEKDAYS, true }));
 }
 
 TEST(editing_says_that_a_change_was_not_saved_and_it_holds_all_the_same)
