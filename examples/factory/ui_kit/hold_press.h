@@ -43,6 +43,8 @@ public:
 
     /* The hold goes on: the action still comes if the finger stays. */
     bool holding() const { return state_ == State::Holding; }
+    /* Where the finger came down. */
+    TouchPoint down_at() const { return down_at_; }
     /* What would count if a report came now, for a picture of the hold. After the hold it stays as it was. */
     uint32_t held_ms(uint32_t now) const;
 

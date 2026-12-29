@@ -4,6 +4,7 @@
 
 #include "core/memory/memory_room.h"
 #include "hold_press.h"
+#include "on_top.h"
 #include "press_end.h"
 
 #include <new>
@@ -101,6 +102,26 @@ static TouchPoint hold_touch_point(const HoldState *state)
     return { point.x - area.x1, point.y - area.y1 };
 }
 
+/* Nobody confirms what is hidden, or lies under a message that came since: LVGL goes on reporting the finger to the control.
+ * For a finger the place where it came down counts, as it may have slipped over the edge. A cover that takes the keys ends
+ * their press itself (key_holder.h). */
+static bool hold_control_is_in_sight(const HoldState *state)
+{
+    lv_obj_update_layout(state->obj);
+    if (!lv_obj_is_visible(state->obj)) return false;
+    lv_indev_t *indev = lv_indev_active();
+    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) return true;
+    lv_area_t area;
+    lv_obj_get_coords(state->obj, &area);
+    const TouchPoint down_at = state->press.down_at();
+    return ui_is_on_top_at(state->obj, { area.x1 + down_at.x, area.y1 + down_at.y });
+}
+
+static bool hold_is_void(const HoldState *state)
+{
+    return hold_finger_moves_the_page(state) || !hold_control_is_in_sight(state);
+}
+
 /* An encoder says nothing of a button held down until LVGL takes it for a long press. Touch and keys report all the time. */
 static uint32_t hold_next_report_ms(lv_event_code_t code)
 {
@@ -112,7 +133,7 @@ static uint32_t hold_next_report_ms(lv_event_code_t code)
 static void hold_still_down(HoldState *state, lv_event_code_t code)
 {
     lv_obj_t *obj = state->obj;
-    if (hold_finger_moves_the_page(state)) {
+    if (hold_is_void(state)) {
         hold_cancel(state);
         return;
     }
@@ -135,8 +156,8 @@ static void hold_event_cb(lv_event_t *e)
 
     switch (press_end(code)) {
     case PressEnd::Lifted:
-        /* A quick scroll may start after the last report that the finger is down. */
-        if (hold_finger_moves_the_page(state)) state->press.cancel();
+        /* A quick scroll or a message may start after the last report that the finger is down. */
+        if (hold_is_void(state)) state->press.cancel();
         hold_fill_remove(state);
         if (state->press.release()) state->surroundings->show_hint(state->hint);
         return;
