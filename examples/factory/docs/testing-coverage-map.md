@@ -166,6 +166,13 @@ full runs. See the `web-testing-gotchas` memory.
   and the button with `settings.json`.
 - **Only the watch:** the real sensor, as for the counter above.
 
+### Help, the app (`apps/help/`)
+- **LVGL (`tools/run_app_tests.sh help`):** each app of the registry once, in its order, with its own words, also long ones and as many as a
+  registry holds; not an app that the watch has not; the cards follow the theme; a finger gets to the last one; closed from every state. With any
+  amount of memory, and with each label refused in turn, there are only whole cards and words that say when some are missing.
+- **Simulator (`apps/help/tests/help_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`, a minute and a half):** the real
+  list to its end, back, and the page without room for a card.
+
 ### What the watch does around an app (`shell/watch_stage.*`)
 - **With LVGL's own events (`tools/run_lvgl_host_test.sh`):** `shell/tests/lvgl/watch_stage_test.cpp` has the stage under `AppHost`, with LVGL's
   tiles, groups and timers: the order in which everything is asked for when an app opens, closes, is refused or throws; which tile is seen, whose
@@ -368,7 +375,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
 
 Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
-`usb_disk`, `theme`, `help`, `watch_face` / `watch_face_edit` / `watch_pages`,
+`usb_disk`, `theme`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).
 
 ---

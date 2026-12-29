@@ -17,8 +17,7 @@ extern const AppDescription settings_app,
     terminal_app,
     scripts_app,
     automation_app,
-    authenticator_app,
-    help_app;
+    authenticator_app;
 
 extern app_t ui_sys_main;
 static constexpr OldAppCode settings_code = built_in<ui_sys_main>();
@@ -84,14 +83,3 @@ constexpr AppDescription authenticator_app = old_app(
     "authenticator", "Authenticator",
     "RFC 6238 two-factor codes. Secrets stay on the watch.",
     AppCategory::Tools, &img_configuration, authenticator_code);
-
-#if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
-static constexpr OldAppCode help_code = LEFT_OUT;
-#else
-extern app_t ui_help_main;
-static constexpr OldAppCode help_code = built_in<ui_help_main>();
-#endif
-constexpr AppDescription help_app = old_app(
-    "help", "Help",
-    "What each app does — this screen.",
-    AppCategory::Tools, &img_tools, help_code);

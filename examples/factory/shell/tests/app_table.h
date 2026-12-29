@@ -144,7 +144,7 @@ inline const std::vector<Row> TABLE = {
       "img_wireless", "ui_wardrive_main",
       "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV. Passive." },
     { "help", "Help", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Help" },
-      "img_tools", "ui_help_main",
+      "img_tools", nullptr,
       "What each app does — this screen." },
     { "wifi-sniffer", "WiFi Sniffer", Category::Security, SIM | WATCH, NOTHING, Holds::WiFi, { "WiFi Sniffer" },
       "img_wireless", "ui_sniffer_main",
