@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and step 1 of SD Card (`services/storage/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). In work: step 2 of SD Card (its page) and Display Test with the buttons of change 9 (both reviewed, last checks). Power comes last |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). In work: Display Test with the buttons of change 9 (reviewed, last checks). Power comes last |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -77,6 +77,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **Merged: `unit/sensor-signal`** (069fda2): the watch counted no steps; the cause is under "Known problems". One review: the pager did not compile, repaired; nothing else serious. LVGL 918 on both versions, 34 planted faults noticed,
    firmware for the three boards: Ultra 4,666,697 / 115,088, pager 3,350,353 / 97,404, S3 2,978,477 / 79,432. Seen on the watch with a throwaway build of the repair (2026-12-29, 21:45): the sensor answers, the first report comes after 20 ms,
    the signal line goes low. The user walked with that build the same evening: "step sensor works great" (no number noted). **Not seen yet:** a walk in the dark counted against a known number, Sensor after a light sleep with the step counter off. Sensor still follows a tilt after a minute with the display dark (the user, same evening). For SensorLib's makers: `bhy2_get_fifo_ctrl()` needs 20 bytes where it and the data sheet have 16; on `BHY2_E_BUFFER` the driver should empty the status channel.
+   **Merged: `unit/m5-sd-card`, step 2** (d9e9797): SD Card in `apps/sd-card/`; `ui_sdcard.cpp` is gone. New for a person: free space, one button that mounts, tests or stops, a bar for progress, what went wrong; a card that is out is
+   seen after about a second, and one fault of the bus no longer takes a card in use for gone. Three reviews; the serious fault (the desktop's test route took a card out after one look) is repaired. LVGL 960 on both versions, scene 27, API 768,
+   UI 244; Ultra 4,665,337 / 114,976, pager 3,349,469 / 97,300, S3 2,983,029 / 79,504. Pictures: `sd-card-0` to `sd-card-2`. Accepted: a quick back swipe while a dead card is tried is often missed (about 2.4 s, a guess).
    **Merged: `unit/alarm-days`**, decided by the user on 2026-12-29: a "Once" alarm that is off comes on when it gets days, and it is said when it rings. The watch cannot tell "has rung" from "switched off by hand". One review, nothing serious.
    **Open question to the user, small:** once an alarm is on, a further change of its days says nothing, so after "Friday" and then "Monday" the first message is out of date, and a day that is taken away again leaves the alarm on without a word. Say after each change when it rings?
 
@@ -616,6 +619,7 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- For the next release: `web_desktop_pin.h` is older than `web/`, so the watch refuses the desktop's ZIP that it downloads (`web_desktop_test`: 4 of 24 fail; `merge_checks.sh` does not run it). `web_build.py --rescue` and a new build first.
 - Older than `unit/m5-help`, read in the code: a sideways swipe on the watch face that begins on a corner opens the corner's app, as `face_touch_cb()` in `ui_watch_face.cpp` takes only a vertical movement for a drag.
 - Simulators with LVGL 9.5 only: `lv_obj_class_create_obj()` crashes when the parent's list of children gets no memory. The watch has 9.6. One test of Help is skipped on 9.5 for it.
 - Help's words about Monitor name memory on every board, but the S3 and the pager show none there.
