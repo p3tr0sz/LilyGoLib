@@ -111,6 +111,25 @@ TEST(storage_waits_from_the_end_of_one_read_to_the_start_of_the_next)
     EXPECT_FALSE(watch.card.look().is_mounted);
 }
 
+TEST(storage_begins_again_with_a_doubt_that_nobody_followed_up)
+{
+    Watch watch;
+    mount_card(watch.card);
+    for (const uint32_t later_ms : { 5001, 60000, 3600000 }) {
+        watch.slot.failed_reads = 1;
+        EXPECT_TRUE(watch.card.look().is_mounted);
+        fake_card_ms() += later_ms;
+        watch.slot.failed_reads = 1;                /* the page was closed meanwhile, and the web server was off */
+        EXPECT_TRUE(watch.card.look().is_mounted);
+        EXPECT_TRUE(watch.card.look().is_mounted);
+    }
+    EXPECT_EQ(watch.slot.unmounts, 0);
+    watch.slot.is_in = false;
+    EXPECT_TRUE(watch.card.look().is_mounted);
+    fake_card_ms() += 5000;
+    EXPECT_FALSE(watch.card.look().is_mounted);
+}
+
 TEST(storage_notices_within_a_second_that_a_card_was_taken_out_when_it_is_looked_at_twice_a_second)
 {
     for (uint32_t since_look_ms = 0; since_look_ms < 500; since_look_ms += 50) {

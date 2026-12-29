@@ -114,6 +114,7 @@ public:
     std::optional<CardSpace> space() override
     {
         const uint64_t total = SD.totalBytes();
+        if (total == 0) return std::nullopt;            /* the table could not be read */
         return CardSpace{ total, total - SD.usedBytes() };
     }
 

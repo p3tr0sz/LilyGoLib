@@ -116,9 +116,17 @@ SimulatedCard &simulated_card()
     return card;
 }
 
-CardSlot &card_slot()
+static SimulatedSlot &simulated_slot()
 {
     static SimulatedSlot slot;
     return slot;
 }
+
+void take_out_simulated_card()
+{
+    simulated_card().is_in = false;
+    simulated_slot().unmount();
+}
+
+CardSlot &card_slot() { return simulated_slot(); }
 #endif

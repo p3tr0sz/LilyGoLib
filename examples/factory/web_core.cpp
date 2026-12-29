@@ -180,7 +180,7 @@ static void read_sd_snapshot(void)
 {
     const web_sd_t sd = { card_storage().look(), card_storage().space().value_or(CardSpace{}) };
     std::lock_guard<std::recursive_mutex> lk(s_lock);
-    s_sd = sd;
+    s_sd = { sd.card, card_storage().may_be_gone() ? s_sd.space : sd.space };
 }
 
 /* ---------------------------------------------------------------- persistence (<flash>/.web/) */
@@ -1190,7 +1190,7 @@ void web_api_handle(web_req_t *r)
         web_json_get_bool(body, "unseen", &unseen);
         web_ui_call([&] {
             if (unseen) { simulated_card() = sim_card_from(body); return; }
-            simulated_card().is_in = false;
+            take_out_simulated_card();
             card_storage().look();
             simulated_card() = sim_card_from(body);
             mount_card(card_storage());

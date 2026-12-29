@@ -4,13 +4,11 @@
  * nothing is lost by it. */
 bool SharedCard::is_mounted_card_gone(uint32_t read_began_ms)
 {
-    if (may_be_gone_) {
-        may_be_gone_ = since_first_doubt_.elapsed(read_began_ms) < SURE_AFTER_MS;
-        return !may_be_gone_;
-    }
-    since_first_doubt_.start(clock_());
-    may_be_gone_ = true;
-    return false;
+    const uint32_t since_ms = since_first_doubt_.elapsed(read_began_ms);
+    const bool is_in_doubt = may_be_gone_ && since_ms <= DOUBT_LASTS_MS;
+    if (!is_in_doubt) since_first_doubt_.start(clock_());
+    may_be_gone_ = !is_in_doubt || since_ms < SURE_AFTER_MS;
+    return !may_be_gone_;
 }
 
 CardState SharedCard::look()

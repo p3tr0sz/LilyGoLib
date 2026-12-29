@@ -37,6 +37,9 @@ private:
      * given up after 50 ms when the bus does not answer, and one fault can last for several reads. */
     static constexpr uint32_t SURE_AFTER_MS = 500;
 
+    /* When nobody has looked for longer than this, two bad reads have nothing to do with each other. */
+    static constexpr uint32_t DOUBT_LASTS_MS = 5000;
+
     bool is_mounted_card_gone(uint32_t read_began_ms);
     bool can_use_card();
 

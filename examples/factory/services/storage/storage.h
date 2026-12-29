@@ -78,7 +78,7 @@ protected:
 class CardStorage {
 public:
     /* Quick, twice a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.5 s
-     * apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
+     * and at most 5 s apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
     virtual CardState look() = 0;
 
     /* The last look() saw an empty slot and still calls the card mounted. Until the next one leave it alone: a card that is
@@ -223,4 +223,8 @@ struct SimulatedCard {
 };
 
 SimulatedCard &simulated_card();
+
+/* The next look() says that there is no card. As when a person takes it out while the watch looks away for long enough: with
+ * is_in alone it takes two looks half a second apart. */
+void take_out_simulated_card();
 #endif
