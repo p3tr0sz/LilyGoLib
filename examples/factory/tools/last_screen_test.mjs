@@ -96,7 +96,7 @@ await withFreshWatch(SIM, async (watch) => {
   await sleep(OPENS_MS);
   const before = await watch.picture('Power before the sleep');
   for (const time of [1, 2]) {
-    await watch.tap(200, 210);
+    await holdAt(200, 210)(watch);
     await sleep(EVERY_TIMER_HAS_RUN_MS);
     checks.check(`sleep ${time} failed: Power is there again`, looksLike(await watch.picture(`after sleep ${time}`), before),
       'another screen');

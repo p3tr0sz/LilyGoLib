@@ -4,9 +4,9 @@
 //
 //   node tools/low_battery_test.mjs <simulator binary> <port> [<folder for pictures> [<scene>...]]
 // Not in run_checks.sh: needs a simulator.
-import { request } from 'node:http';
 import { Checks, looksLike, sleep } from './fresh_watch.mjs';
 import { FACE_SLOT, FACE_SLOT_APP, onFreshWatch, onWatchThatHas } from './dark_watch.mjs';
+import { slowUpload } from './slow_upload.mjs';
 
 const [program, port, pictures = null, ...only] = process.argv.slice(2);
 const SIM = { program, port, pictures };
@@ -234,22 +234,10 @@ async function liesOverAMessage() {
   });
 }
 
-// Sends half of a file, and the rest when it is told to.
-function slowUpload(watch, cookie) {
-  const half = Buffer.alloc(1000, 'a');
-  const upload = request(`${watch.base}/api/files/content?path=/sd/slow.txt`, { method: 'PUT', headers: { cookie, 'content-length': 2000 } });
-  const answered = new Promise((done, failed) => {
-    upload.on('response', (answer) => { answer.resume(); done(answer.statusCode); });
-    upload.on('error', failed);
-  });
-  upload.write(half);
-  return { finish: () => { upload.end(half); return answered; } };
-}
-
 async function waitsForAFile() {
   await onWatch(async (dark, watch) => {
     const low = new LowWatch(watch);
-    const upload = slowUpload(watch, watch.cookie());
+    const upload = slowUpload(watch);
     await sleep(300);
     await low.begin(LOW, 0, { countdown_ms: 2000 });
     await low.expectWarning('while a file is written');

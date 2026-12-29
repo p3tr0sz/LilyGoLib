@@ -634,8 +634,8 @@ With a real card: none yet.
   reaches the app below as a long press, as the half second after a cover is over by then. The repair: the shell drops a long press that began under a
   cover. For the first app with buttons that is used on such a board.
 - Simulator only: it aborts when it is quit while an app that owns a timer is open (Stopwatch, Display Test).
-- Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
-  `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
+- "Power off", "Sleep" and "Restart" during a recording, an upload or an update lost it: since `unit/m5-power` the watch asks first. Not asked: "reboot" and a new firmware from the desktop, the capture of WiFi Sniffer, the
+  five seconds of Recorder on the watch, and a download by the browser.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
 - `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then
@@ -676,8 +676,6 @@ With a real card: none yet.
   long sleep that can be most of the steps, and those from before midnight can land on the next day. A possible repair: repeat `update()`, with a limit, while the line rises again.
 - Older than `unit/sensor-signal`, found by its reviewer, read only: `devices_probe |= ...` runs in two tasks without a lock (the late start of a part has a task of its own), so one of two flags set at the same moment can get lost,
   and that part then counts as missing until the restart.
-- Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
-  and acts.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
@@ -785,9 +783,8 @@ With a real card: none yet.
   should send the message too. Read in the code, not tried. To fix in the rewrite of LoRa Hub.
 - Walkie keeps sending while the page scrolls under the finger, until it is lifted: LVGL reports no end of the press then.
   To fix in the rewrite of Walkie.
-- Press-and-hold rows, older than `unit/hold`: without memory for its state the row loses its protection, so a plain tap
-  acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
-  an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
+- Press-and-hold rows, older than `unit/hold`: with an encoder, in the simulator only, the fill stays when the focus moves away. For a small
+  unit of its own.
 - A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
   shown (`ui_msg.cpp`). For a small unit of its own.
 - The beep of Presence claims no speaker (decided). While Recorder plays or Walkie Talkie talks it disturbs the sound, and

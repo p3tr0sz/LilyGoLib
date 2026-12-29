@@ -370,6 +370,13 @@ full runs. See the `web-testing-gotchas` memory.
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
   power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the
   simulator (libgmalloc). It lies over an open message. A power-off that is refused and a deep sleep that fails lead back to Power.
+- **Leaving the watch** (Power, the power menu and the low battery): `shell/leaving_watch.*` and `last_screen.*` in
+  `shell/tests/lvgl/leaving_watch_test.cpp` and `leaving_question_test.cpp`, with LVGL's own events over a power chip that the test scripts:
+  the question when something runs, work that starts or ends while it is open or under the last screen, a chip that refuses, ship mode with
+  USB in, no memory. The words are in `shell/tests/leaving_texts_test.cpp`, what counts as running in `services/power/tests/running_work_test.cpp`, the pages of
+  the app for each kind of board in `apps/power/tests/lvgl/`. That a hold ends when its control is hidden or covered: `ui_kit/tests/lvgl/hold_out_of_sight_test.cpp`.
+  **Simulator:** `apps/power/tests/power_screen_test.mjs <simulator binary> <port>` with a real upload and a recording of the desktop, from Power and from the menu.
+  **Not tested:** that Track Log and Wardrive count as recordings (the simulator has no fix for the first), and every end of a real watch.
 - **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
   (`run_checks.sh`); what is believed of the power chip is `battery_reading.*` and how long a file from another watch keeps the power on
   is `power_while_growing.*`, both there too; the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>

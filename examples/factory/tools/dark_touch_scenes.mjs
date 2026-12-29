@@ -119,7 +119,7 @@ async function deepSleepThatFails(dark, watch) {
   await watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
   await sleep(500);
   await watch.picture('power menu');
-  await dark.tap(...SLEEP_BUTTON);
+  await watch.hold(...SLEEP_BUTTON);
   await watch.picture('after sleep');
   await dark.expectLit('it could not sleep');
   await dark.tap(...START_BUTTON);
