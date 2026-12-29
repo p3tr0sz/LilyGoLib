@@ -715,10 +715,14 @@ With a real card: none yet.
     the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
   - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends. The same holds for an upload
     that is between two of its blocks.
-  - USB Disk: if the card is changed for another one of the same size, the computer can write blocks of the old one, which it kept, to the new one.
+  - USB Disk: if the card is changed for another one, of whatever size, the computer can write blocks of the old one, which it kept, to the new one. `USB_MSC.cpp` takes the size once, when USB Disk starts, and never compares it.
   - `sdcard_uninit()` of the Arduino library uses `card->spi` once more after it has freed the card (`sd_diskio.cpp:724`), in every unmount.
   - Music stays open, the web server is off, and the card is taken out and put in again: songs fail until Music is opened again.
   - `isCardReady()` of the board library says no when the bus is busy for 100 ms: the player then skips a song, and USB Disk says that there is no card.
+  - When a card could not be mounted only because the bus was busy, the pages do not say so: SD Card says "Mount failed" or "Not mounted", the old file page "No SD card detected", and the desktop `sd_missing`. Trying again helps.
+  - Mounting from the service first tries the lock of the bus and gives it back, then the board library takes it (`BoardSlot::mount_at()`). If another task takes it between the two and keeps it for over 100 ms, the card still counts
+    as failed until it is taken out or somebody mounts it.
+  - Music and the radio list wait for a busy bus for a second at most, and are then without the songs and stations of the card; only the log says why. A LoRaWAN join keeps the bus for longer.
   - Deep sleep could hang during a song from the card, as `hw_sleep()` deleted the player's task inside a transfer. It ends the song first now, but only for 300 ms: a player that hangs in a read of a bad card for longer is still
     deleted there.
 - Found by the reviews of `unit/m5-sd-card`, older: light sleep and the lists of music and radio, if the card is not mounted, mount it past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
