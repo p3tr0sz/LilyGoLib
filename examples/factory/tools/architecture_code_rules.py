@@ -34,6 +34,20 @@ A_CALCULATION = re.compile(r"\s[*&]+\s")
 # lv_label_create(), lv_obj_set_style_bg_color(), lv_style_set_bg_color(), ui_create_card(). A timer or a group is no widget.
 DRAWS = re.compile(r"\b(lv_(?!timer_|group_|display_|indev_)\w+_create|lv_obj_(?:set|add)_style\w*|lv_style_(?:init|set)\w*|ui_create_\w+)\s*\(")
 
+# The functions of the BHI260AP's driver (SensorLib 0.5.1) that fetch an answer from its status channel: all that lead to
+# bhy2_hif_get_status_fifo() or bhy2_hif_wait_status_ready(), without the reading of the queue. The others read a register,
+# send something or stay on the watch. A name is enough: it may go through a pointer or a macro.
+# SensorLib's getConfigure(), getPhySensorInfo() and getSensorInfo() ask too and are not refused. They have room for 12, 20 and
+# 28 bytes, which is what the data sheet says (tables 75, 69 and 74). Nobody measured their answers, and nobody here uses them.
+ASKS_THE_SENSOR = re.compile(
+    r"\b(?:bhi3_(?:\w+_)?get_\w+|"
+    r"bhy2_(?:klio|swim|head_tracker)_(?:get|read|similarity)_\w+|"
+    r"bhy2_(?:hif_)?(?:get_(?:parameter|sensor_info|phys_sensor_info|sensor_ctrl|bsx_state|status_fifo(?:_async)?|post_mortem(?:_data)?|"
+    r"fifo_ctrl|fifo_wmark_\w+|virt_sensor_cfg|virt_sensor_list|orientation_matrix|sic_matrix|calibration_profile)|"
+    r"set_fifo_wmark_\w+|perform_self_test|perform_foc|do_self_test|do_foc|soft_passthrough_transfer|exec_soft_passthrough|"
+    r"erase_flash|upload_firmware_to_flash(?:_partly)?|upload_to_flash(?:_partly)?|wait_status_ready|read_status|"
+    r"update_virtual_sensor_list))\b")
+
 INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
 SAYS_THAT_IT_CHECKS = re.compile(r"expect|assert|check|verif|fail|closes_properly", re.I)
 
@@ -74,6 +88,15 @@ def check_declared_functions(name, text):
 def check_tasks(name, code):
     if not is_test(name) and not name.startswith(TASKS_ARE_MADE_IN) and OWN_TASK.search(code):
         yield f"own-task {name}: use BackgroundTask of {TASKS_ARE_MADE_IN}"
+
+
+def check_sensor_driver(name, code):
+    """bhy2_get_fifo_ctrl() has room for 16 bytes, its answer has 20: it stayed in the chip and held the signal line high for good."""
+    if not is_test(name):
+        for function in sorted(set(ASKS_THE_SENSOR.findall(code))):
+            yield (f"asks-the-sensor {name} {function}: an answer that the driver leaves in the chip silences the sensor. "
+                   "Do without it, or measure on the watch how long the answer is (the data sheet says 16 bytes where the chip "
+                   "sends 20) and allow it in tools/architecture_code_rules.py")
 
 
 def check_clock(name, code):

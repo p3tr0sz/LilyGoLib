@@ -5,6 +5,10 @@
  * LilyGoLib prepares the chip in a task of its own and reads its queue in instance.loop() when it interrupts. When the queue
  * is full the chip throws the oldest events away. No step is lost by that, as each event has the whole count, but the steps
  * of lost events then have the time of the next one.
+ *
+ * Do not ask the chip for parameters here. The answer to bhy2_get_fifo_ctrl() has 20 bytes and the function room for 16, so
+ * the driver takes only the header and gives up. The answer stays in the chip, which then holds its signal line high for ever:
+ * no edge, no interrupt, no step.
  */
 #ifdef ARDUINO
 
@@ -39,9 +43,7 @@ public:
             switch_off();
             return false;
         }
-        char line[64];
-        snprintf(line, sizeof(line), "steps: counting, the sensor's queue has %u bytes", queue_size());
-        lifecycle_log(line);
+        lifecycle_log("steps: counting");
         return true;
     }
 
@@ -58,9 +60,10 @@ public:
         uint64_t now = 0;
         if (bhy2_hif_req_and_get_hw_timestamp(&now, &instance.sensor.getDev()->hif) == BHY2_OK) now_ticks_ = now;
         const bool is_read = instance.sensor.update();
-        if (is_read) log_if_worth_it(millis() - start_ms);
+        if (!is_read) return false;             /* with now_ticks_ kept */
+        log_if_worth_it(millis() - start_ms);
         now_ticks_.reset();
-        return is_read;
+        return true;
     }
 
 private:
@@ -89,12 +92,6 @@ private:
         lifecycle_log(line);
     }
 
-    static unsigned queue_size()
-    {
-        uint32_t sizes[4] = {};             /* watermark and size of the queue that wakes, then of the other one */
-        return bhy2_get_fifo_ctrl(sizes, instance.sensor.getDev()) == BHY2_OK ? sizes[3] : 0;
-    }
-
     static void count_changed(uint8_t, const uint8_t *data, uint32_t, uint64_t *ticks, void *user_data)
     {
         BoardSteps &self = *static_cast<BoardSteps *>(user_data);
@@ -105,7 +102,9 @@ private:
     }
 
     StepListener *listener_ = nullptr;
-    std::optional<uint64_t> now_ticks_;     /* only while the queue is read after a sleep: otherwise events do not wait */
+    /* The sensor's time after a sleep, kept until read_queue() has worked: when it fails, the loop may read what waits. Only if
+     * the sensor told its time. What came after it, and what is read without it, counts as of now. */
+    std::optional<uint64_t> now_ticks_;
     uint32_t reports_ = 0, oldest_s_ = 0;
     bool is_missing_time_in_log_ = false;
 };

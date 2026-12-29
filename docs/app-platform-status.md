@@ -49,7 +49,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    - Low battery without an empty battery: a throwaway build with `LOW_BELOW_MV` 4250 and `GOOD_ABOVE_MV` 4300. Unplug: after about 30 s the page and one vibration. "Not now": it comes back
      after 5 minutes. Plug in: it goes. An alarm over it: "Stop" can be reached. Let it count down: the watch is off. Then the normal build again.
    - Steps: the switch is on; 50 steps with the display on, 100 in the dark; off shows "--"; past midnight asleep; a restart; Sensor shows values after a sleep with the counter off. Read
-     "steps: counting, the sensor's queue has N bytes" and "steps: queue read in ..." in `/api/logs`.
+     "steps: counting", "steps: the first report came after N ms, total 0" and "steps: queue read in ..." in `/api/logs`. Without the second line the sensor is silent.
    - Battery: two nights lying on the table with the same settings, counter on and off, `percent` and `mv` from `GET /api/monitor` before and after. It decides whether "on" stays the default.
 6. **`unit/hold-standstill`: a standstill does not count as a hold.** Before, a standstill of more than 0.8 s during a swipe over "Restart" or "Power off" restarted the watch. Now a gap between two
    reports of the touch counts for 200 ms at most. One review, nothing serious. For the watch: how long its slowest frames are during a hold (above 200 ms the hold takes longer), the look of the
@@ -588,7 +588,8 @@ On the watch:
   server; on the watch the memory it gives back and the return with little memory are not measured.
 - `unit/clock` and Stopwatch: it runs on through sleep and a closed app, and shows the right time at once when the display comes back.
 - `unit/motion-sensor`: "--" only for a moment, the ball follows the watch without delay, the numbers stay in place while it is tilted, and
-  Sensor works again after light sleep with the step counter off ("Known problems").
+  Sensor works again after light sleep with the step counter off.
+- `unit/sensor-signal`: steps while walking, with the display on and in the dark; the pager, on which nothing of it was run.
 - `unit/vibration`: one vibration when the bar is let go, none while it moves; the effect survives a restart; "Play" vibrates with vibration off.
 - `unit/ui-parts-2`, on a board with an encoder and with a real radio: push-to-talk of Walkie Talkie stops when a message comes up.
 - `unit/clock`: how far the sleep timer of the watch is off over a night and over a weekend. It wakes the watch for an alarm. When it
@@ -650,9 +651,15 @@ With a real card: none yet.
   is lost (`hw_set_user_setting()` in the back handler of `ui_sys.cpp`).
 - Older than `unit/dark-apps`, read only: a fade of the display holds the lock of the board for up to 1.3 s, so the desktop's recorder may miss
   about a second of sound.
-- After light sleep the BHI260 is read only if the step counter is on (`hal_interface.cpp:5072-5078`). If only the motion sensor was on, its
-  interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
-  strip. Older than `unit/motion-sensor`.
+- **The watch counted no steps until `unit/sensor-signal`** (2026-12-29, the user walked and Steps showed 0). For a line in the log the step counter asked the BHI260AP for the size of its queue with `bhy2_get_fifo_ctrl()`. Bosch's
+  function has room for 16 bytes, the answer has 20: the driver reads its header, gives up and leaves the answer in the chip, which then holds its signal line high for good. The boards listened to the rising edge only,
+  so nothing was read any more; read in the code only: Sensor and the others that use the motion sensor were silent then too. Proven on the watch: without that call alone the line goes low after the first signal. Now the call is gone and `check_architecture.py` refuses such calls. Answers no longer
+  raise the line: seen on the watch, one that is read comes in 2 ms and the line stays low; not known is whether that helps against an answer left in the chip. A line that stays high is read again after 20 ms, later every 500 ms, and told once in `/api/logs`. This also covers a light sleep with only the motion sensor on. Still to try: "Open checks".
+- Older than `unit/sensor-signal`, found by its reviewer, read only: after a sleep the first transfer from the BHI260AP can hold only a part of its queue. `BoardSteps::read_queue()` gives the age of the steps only
+  to that first part, so the steps of the rest count as of now, not as of when they were walked. The total is right, but after a
+  long sleep that can be most of the steps, and those from before midnight can land on the next day. A possible repair: repeat `update()`, with a limit, while the line rises again.
+- Older than `unit/sensor-signal`, found by its reviewer, read only: `devices_probe |= ...` runs in two tasks without a lock (the late start of a part has a task of its own), so one of two flags set at the same moment can get lost,
+  and that part then counts as missing until the restart.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
   and acts.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line

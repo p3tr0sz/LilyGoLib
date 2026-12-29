@@ -1242,18 +1242,16 @@ bool LilyGoUltra::initSensor()
         LILYGO_LOG_E("Failed to find BHI260AP!");
     } else {
         LILYGO_LOG_D("Initializing BHI260AP succeeded");
-        devices_probe |= HW_BHI260AP_ONLINE;
 
         // sensor.setRemapAxes(SensorBHI260AP::TOP_LAYER_RIGHT_CORNER); // Initial test version
         sensor.setRemapAxes(SensorRemap::TOP_LAYER_BOTTOM_RIGHT_CORNER);
-
-        pinMode(SENSOR_INT, INPUT);
-        attachInterrupt(SENSOR_INT, []() {
+        sensorSignal.begin([]() {
             setGroupBitsFromISR(_event, HW_IRQ_SENSOR);
-        }, RISING);
-
+        });
     }
     Wire.setClock(400000UL);
+    // Last: a task of its own may run this, and others use the sensor as soon as they see the flag.
+    if (res) devices_probe |= HW_BHI260AP_ONLINE;
     return res;
 }
 
@@ -1348,14 +1346,8 @@ void LilyGoUltra::loop()
 
     if (bits & HW_IRQ_SENSOR) {
         clearEventBits(HW_IRQ_SENSOR);
-        if (!sensor.update()) {
-            static uint32_t last_bhi_update_error = 0;
-            uint32_t now = millis();
-            if (last_bhi_update_error == 0 || now - last_bhi_update_error > 2000) {
-                last_bhi_update_error = now;
-                LILYGO_LOG_W("BHI260 update failed: %s", sensor.getError());
-            }
-        }
+    }
+    if (sensorSignal.poll(bits & HW_IRQ_SENSOR)) {
         PF_LAP(pf_sensor);
 #if defined(LILYGO_DISP_PERF)
         pf_sensor_n++;

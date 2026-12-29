@@ -2,6 +2,8 @@
 
 #include "core/lifecycle/lifecycle_log.h"
 
+#include <cstdio>
+
 void BackgroundSteps::start(bool is_on)
 {
     if (!parts_.can_count) return;
@@ -45,7 +47,9 @@ void BackgroundSteps::count_if_possible()
     if (since_refusal_ && since_refusal_->elapsed(parts_.clock()) < TRY_AGAIN_MS) return;
     since_refusal_.reset();
     is_counting_ = parts_.part.switch_on(*this);
-    if (!is_counting_) {
+    if (is_counting_) {
+        until_first_report_.emplace().start(parts_.clock());
+    } else {
         since_refusal_.emplace().start(parts_.clock());
         if (!is_refusal_in_log_) lifecycle_log("steps: the sensor refuses to count");
     }
@@ -68,8 +72,20 @@ std::optional<LastDays> BackgroundSteps::last_days()
     return days_.kept().last_days(StepDays::day_of(*now));
 }
 
+/* The sensor tells its count as soon as it is switched on. Without this line in the log it is silent, whoever walks. */
+void BackgroundSteps::log_first_report(uint32_t total)
+{
+    if (!until_first_report_) return;
+    char line[80];
+    snprintf(line, sizeof(line), "steps: the first report came after %u ms, total %u",
+             unsigned(until_first_report_->elapsed(parts_.clock())), unsigned(total));
+    lifecycle_log(line);
+    until_first_report_.reset();
+}
+
 void BackgroundSteps::steps_reported(const StepReport &report)
 {
+    log_first_report(report.total);
     const uint32_t steps = chip_total_.new_steps(report.total);
     if (steps == 0) return;
     if (!is_reading_queue_) days_.clock_shows(parts_.time_of_day());

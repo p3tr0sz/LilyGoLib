@@ -302,6 +302,12 @@ class ArchitectureRules(unittest.TestCase):
         with mock.patch.object(checker, "source_files", return_value=files):
             self.assertEqual([finding.split()[1] for finding in checker.findings(Known(""), dict.fromkeys(["ui_gnss.cpp", "ui_radio.cpp"], ""))], ["ui_gnss.cpp"])
 
+    def test_nobody_asks_the_sensor(self):
+        files = [("hal_interface.cpp", "int a = bhy2_get_fifo_ctrl(b, c);\n"), ("services/steps/esp/part.cpp", "int a = bhy2_get_fifo_ctrl(b, c);\n")]
+        with mock.patch.object(checker, "source_files", return_value=files):
+            asked = [finding for finding in checker.findings(Known(""), {"hal_interface.cpp": ""}) if finding.startswith("asks-the-sensor")]
+        self.assertEqual([finding.split()[1] for finding in asked], [name for name, _ in files])
+
     def test_vague_names(self):
         self.assertEqual(len(list(checker.check_name("core/app/app_utils.h"))), 1)
         self.assertEqual(list(checker.check_name("core/app/app_registry.h")), [])

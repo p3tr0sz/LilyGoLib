@@ -182,6 +182,7 @@ def findings(known, listed):
         yield from check_lvgl(name, code)
         yield from contract.check_timed_wait(name, code)
         yield from code_rules.check_tasks(name, code)
+        yield from code_rules.check_sensor_driver(name, code)
         yield from code_rules.check_test_file(name, code)
         layer = layer_of(name)
         if layer.kind == "legacy":
