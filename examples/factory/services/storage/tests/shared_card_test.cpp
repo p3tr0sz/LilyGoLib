@@ -81,19 +81,51 @@ TEST(storage_does_not_unmount_a_card_when_the_pin_could_not_be_read_once)
     EXPECT_EQ(watch.slot.unmounts, 1);
 }
 
-/* The web server, a page and a speed test look one right after the other, and the bus can be out of order for all of them. */
+/* The web server, a page and a speed test look one right after the other, and the bus is out of order for all of them. */
 TEST(storage_does_not_believe_two_reads_of_the_pin_that_one_fault_can_have_spoiled)
+{
+    for (const uint32_t fault_ms : { 1, 100, 200, 400 }) {
+        for (const uint32_t between_ms : { 1, 24, 100, 300 }) {
+            Watch watch;
+            mount_card(watch.card);
+            const uint32_t from_ms = fake_card_ms();
+            watch.slot.break_bus_for(fault_ms);
+            while (fake_card_ms() - from_ms < 2000) {
+                EXPECT_TRUE(watch.card.look().is_mounted);
+                fake_card_ms() += between_ms;
+            }
+            EXPECT_EQ(watch.slot.unmounts, 0);
+        }
+    }
+}
+
+/* One look on each side of the half second: it counts from the end of the first read to the start of the second. */
+TEST(storage_waits_from_the_end_of_one_read_to_the_start_of_the_next)
 {
     Watch watch;
     mount_card(watch.card);
-    watch.slot.failed_reads = 4;
-    for (int i = 0; i < 4; i++) {
-        EXPECT_TRUE(watch.card.look().is_mounted);
-        fake_card_ms() += 24;
-    }
-    a_second_goes_by();
+    watch.slot.break_bus_for(10000);
     EXPECT_TRUE(watch.card.look().is_mounted);
-    EXPECT_EQ(watch.slot.unmounts, 0);
+    fake_card_ms() += 499;
+    EXPECT_TRUE(watch.card.look().is_mounted);      /* took 100 ms, but began too early */
+    EXPECT_FALSE(watch.card.look().is_mounted);
+}
+
+TEST(storage_notices_within_a_second_that_a_card_was_taken_out_when_it_is_looked_at_twice_a_second)
+{
+    for (uint32_t since_look_ms = 0; since_look_ms < 500; since_look_ms += 50) {
+        Watch watch;
+        mount_card(watch.card);
+        watch.card.look();
+        fake_card_ms() += since_look_ms;
+        watch.slot.is_in = false;
+        const uint32_t out_ms = fake_card_ms();
+        fake_card_ms() += 500 - since_look_ms;
+        EXPECT_TRUE(watch.card.look().is_mounted);
+        fake_card_ms() += 500;
+        EXPECT_FALSE(watch.card.look().is_mounted);
+        EXPECT_TRUE(fake_card_ms() - out_ms <= 1000);
+    }
 }
 
 TEST(storage_asks_nothing_of_a_card_that_may_be_gone)

@@ -77,7 +77,7 @@ protected:
 
 class CardStorage {
 public:
-    /* Quick, once a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.1 s
+    /* Quick, twice a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.5 s
      * apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
     virtual CardState look() = 0;
 

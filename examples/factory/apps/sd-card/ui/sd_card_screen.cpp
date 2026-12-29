@@ -6,7 +6,7 @@
 
 namespace sd_card {
 
-static constexpr uint32_t LOOK_MS = 1000;
+static constexpr uint32_t LOOK_MS = 500;           /* two looks see that a card is gone: within a second */
 /* Longer than LVGL waits until it draws again: between two steps it does. */
 static constexpr uint32_t BETWEEN_STEPS_MS = LV_DEF_REFR_PERIOD + 9;
 

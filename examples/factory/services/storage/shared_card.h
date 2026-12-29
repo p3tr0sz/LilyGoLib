@@ -33,10 +33,11 @@ private:
 
     bool can_read_sectors();
 
-    /* Between two reads of the pin that must agree: a bus that does not answer is given up after 50 ms. */
-    static constexpr uint32_t SURE_AFTER_MS = 100;
+    /* From the end of one read of the pin to the start of the next that must agree with it. One read is two transfers, each
+     * given up after 50 ms when the bus does not answer, and one fault can last for several reads. */
+    static constexpr uint32_t SURE_AFTER_MS = 500;
 
-    bool is_mounted_card_gone();
+    bool is_mounted_card_gone(uint32_t read_began_ms);
     bool can_use_card();
 
     CardSlot &slot_;

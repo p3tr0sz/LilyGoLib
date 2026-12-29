@@ -48,7 +48,7 @@ public:
     CardWork(const CardWork &) = delete;
     CardWork &operator=(const CardWork &) = delete;
 
-    void look();                            /* once a second, and before it is shown after a while */
+    void look();                            /* twice a second, and before it is shown after a while */
     void read_details_again();              /* with the next step */
 
     void start_mount();                     /* both do nothing while something is going on */

@@ -98,8 +98,20 @@ public:
     bool has_card() override
     {
         if (!can_see) asked_blindly = true;
+        if (fault_ms_ > fake_card_ms() - fault_since_ms_) {
+            fake_card_ms() += FAILED_READ_MS;
+            return false;
+        }
         if (failed_reads > 0 && failed_reads--) return false;
         return is_in;
+    }
+
+    /* From now on; until then each read of the pin says that there is no card, and takes its time. */
+    static constexpr uint32_t FAILED_READ_MS = 100;
+    void break_bus_for(uint32_t ms)
+    {
+        fault_since_ms_ = fake_card_ms();
+        fault_ms_ = ms;
     }
 
     bool is_mounted() override { return mounted_hz > 0; }
@@ -154,4 +166,5 @@ public:
 
 private:
     SpeedTestFile &file_in_use_;
+    uint32_t fault_since_ms_ = 0, fault_ms_ = 0;
 };

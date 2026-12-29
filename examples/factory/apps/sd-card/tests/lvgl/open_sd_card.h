@@ -131,6 +131,6 @@ struct OpenOnPager : MadeFor<Board::Pager>, OpenSdCard {
 
 /* Long enough for a mount or a test to come to its end, however many steps it takes. */
 constexpr uint32_t ENOUGH_MS = 6000;
-constexpr uint32_t LOOK_MS = 1000;
+constexpr uint32_t LOOK_MS = 500;
 
 }   // namespace sd_card

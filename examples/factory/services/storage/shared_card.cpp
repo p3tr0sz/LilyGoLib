@@ -1,23 +1,28 @@
 #include "shared_card.h"
 
-/* The slot was just seen empty. One that has no mounted card is believed at once: nothing is lost by it. */
-bool SharedCard::is_mounted_card_gone()
+/* The slot was just seen empty, in a read that began at read_began_ms. One that has no mounted card is believed at once:
+ * nothing is lost by it. */
+bool SharedCard::is_mounted_card_gone(uint32_t read_began_ms)
 {
-    const uint32_t now_ms = clock_();
-    if (!may_be_gone_) since_first_doubt_.start(now_ms);
-    may_be_gone_ = since_first_doubt_.elapsed(now_ms) < SURE_AFTER_MS;
-    return !may_be_gone_;
+    if (may_be_gone_) {
+        may_be_gone_ = since_first_doubt_.elapsed(read_began_ms) < SURE_AFTER_MS;
+        return !may_be_gone_;
+    }
+    since_first_doubt_.start(clock_());
+    may_be_gone_ = true;
+    return false;
 }
 
 CardState SharedCard::look()
 {
     CardState state;
     state.is_mounted = slot_.is_mounted();
+    const uint32_t read_began_ms = clock_();
     const bool looks_empty = slot_.can_see_card() && !slot_.has_card();
     if (!looks_empty || !state.is_mounted) may_be_gone_ = false;
     if (!slot_.can_see_card()) {
         state.slot = state.is_mounted ? SlotState::HasCard : SlotState::Unknown;
-    } else if (!looks_empty || (state.is_mounted && !is_mounted_card_gone())) {
+    } else if (!looks_empty || (state.is_mounted && !is_mounted_card_gone(read_began_ms))) {
         state.slot = SlotState::HasCard;
     } else {
         slot_.speed_test_file().forget();
