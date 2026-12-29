@@ -94,14 +94,23 @@ class QuestionsToTheSensor(unittest.TestCase):
         return [finding.split()[2] for finding in rules.check_sensor_driver(name, code)]
 
     def test_what_makes_the_sensor_answer(self):
-        self.assertEqual(self.asked("return bhy2_get_fifo_ctrl(sizes, sensor.getDev()) == BHY2_OK;"), ["bhy2_get_fifo_ctrl():"])
-        for function in ("bhy2_hif_get_parameter", "bhy2_get_sensor_info", "bhy2_hif_get_hw_timestamps", "bhy2_klio_get_state"):
+        self.assertEqual(self.asked("return bhy2_get_fifo_ctrl(sizes, sensor.getDev()) == BHY2_OK;"), ["bhy2_get_fifo_ctrl:"])
+        for function in ("bhy2_hif_get_parameter", "bhy2_get_sensor_info", "bhy2_set_fifo_wmark_wkup", "bhy2_klio_get_state",
+                         "bhy2_perform_foc", "bhy2_hif_erase_flash", "bhi3_multi_tap_get_config", "bhi3_get_acc_foc"):
             for name in ("services/steps/esp/step_part_esp.cpp", "hal_interface.cpp", "apps/steps/ui/screen.cpp"):
-                self.assertEqual(self.asked(f"void f() {{ {function} (a, b); }}", name), [f"{function}():"], name)
+                self.assertEqual(self.asked(f"void f() {{ {function} (a, b); }}", name), [f"{function}:"], name)
+
+    def test_that_is_seen_however_it_is_written(self):
+        for code in ("auto *ask = &bhy2_get_fifo_ctrl; ask(sizes, dev);", "(bhy2_get_fifo_ctrl)(sizes, dev);",
+                     "#define ASK bhy2_get_fifo_ctrl\nASK(sizes, dev);", "Question ask{ bhy2_get_fifo_ctrl };"):
+            self.assertEqual(self.asked(code), ["bhy2_get_fifo_ctrl:"], code)
 
     def test_what_leaves_nothing_behind(self):
         for code in ("bhy2_parse_step_counter(data);", "bhy2_parse_quaternion(data, &raw);",
-                     "bhy2_hif_req_and_get_hw_timestamp(&now, hif);", "struct bhy2_data_xyz xyz; use(xyz);"):
+                     "bhy2_hif_req_and_get_hw_timestamp(&now, hif);", "struct bhy2_data_xyz xyz; use(xyz);",
+                     "bhy2_is_sensor_available(52, dev);", "bhy2_get_interrupt_status(&status, dev);", "struct bhy2_sensor_info info;",
+                     "bhy2_register_fifo_parse_callback(52, f, this, dev);", "bhy2_set_virt_sensor_cfg(52, 1, 0, dev);",
+                     "bhi3_multi_tap_parse_data(data, &taps);", "union bhy2_soft_passthrough_conf conf;"):
             self.assertEqual(self.asked(code), [], code)
         self.assertEqual(self.asked("bhy2_get_fifo_ctrl(a, b);", "services/steps/tests/a_test.cpp"), [])
 
