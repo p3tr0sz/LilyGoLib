@@ -101,7 +101,7 @@ static constexpr OldAppCode max30102_code = built_in<ui_max30102_main>(ui_max301
 #endif
 constexpr AppDescription max30102_app = old_app(
     "max30102", "MAX30102",
-    "Heart-rate and SpO2 readings from the MAX30102 sensor.",
+    "Raw infrared and red light readings from the MAX30102 sensor.",
     AppCategory::Sensors, &img_monitoring, max30102_code);
 
 /* Boards with nothing that measures rotation keep the old screen; for the others the app is in apps/motion-sensor/. */

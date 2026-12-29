@@ -23,21 +23,21 @@ extern app_t ui_sys_main;
 static constexpr OldAppCode settings_code = built_in<ui_sys_main>();
 constexpr AppDescription settings_app = old_app(
     "settings", "Settings",
-    "Time, theme, Wi-Fi, brightness and the web-desktop PIN.",
+    "Time, theme, brightness and the web-desktop PIN.",
     AppCategory::Tools, &img_configuration, settings_code);
 
 extern app_t ui_monitor_main;
 static constexpr OldAppCode monitor_code = built_in<ui_monitor_main>();
 constexpr AppDescription monitor_app = old_app(
     "monitor", "Monitor",
-    "Live battery, memory, CPU and uptime, with the log stream.",
+    "Live battery, charging and memory figures.",
     AppCategory::Tools, &img_monitoring, monitor_code);
 
 extern app_t ui_power_main;
 static constexpr OldAppCode power_code = built_in<ui_power_main>();
 constexpr AppDescription power_app = old_app(
     "power", "Power",
-    "Battery charge, voltage and power-management details.",
+    "Power off, sleep or restart the watch.",
     AppCategory::Tools, &img_power, power_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
@@ -59,7 +59,7 @@ static constexpr OldAppCode scripts_code = built_in<ui_script_main>();
 #endif
 constexpr AppDescription scripts_app = old_app(
     "scripts", "Scripts",
-    "Edit and run small sh-like .scr scripts on the watch.",
+    "Run small sh-like .scr scripts that you wrote on the web desktop.",
     AppCategory::Tools, &img_tools, scripts_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
@@ -70,7 +70,7 @@ static constexpr OldAppCode automation_code = built_in<ui_automation_main>();
 #endif
 constexpr AppDescription automation_app = old_app(
     "automation", "Automation",
-    "Build trigger-condition-action rules that run with nothing connected.",
+    "Switch trigger-condition-action rules on and off; they run with nothing connected.",
     AppCategory::Tools, &img_tools, automation_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB

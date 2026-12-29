@@ -96,5 +96,5 @@ static constexpr OldAppCode nfc_card_code = built_in<ui_nfc_emulation_main>(null
 #endif
 constexpr AppDescription nfc_card_app = old_app(
     "nfc-card", "NFC Card",
-    "Store scanned NFC cards and present a saved UID in listen mode.",
+    "Share a link, text, Wi-Fi or a saved NFC tag with a phone held to the watch.",
     AppCategory::NFC, &img_nfc, nfc_card_code);

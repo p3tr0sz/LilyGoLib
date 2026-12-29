@@ -99,5 +99,5 @@ static constexpr OldAppCode walkie_talkie_code = built_in<ui_walkie_main>(nullpt
 #endif
 constexpr AppDescription walkie_talkie_app = old_app(
     "walkie-talkie", "Walkie Talkie",
-    "Push-to-talk voice between two watches over LoRa.",
+    "Push-to-talk voice between two watches over ESP-NOW.",
     AppCategory::RF, &img_walkie, walkie_talkie_code);

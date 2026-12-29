@@ -30,5 +30,5 @@ static constexpr OldAppCode clock_tools_code = built_in<ui_clock_tools_main>();
 #endif
 constexpr AppDescription clock_tools_app = old_app(
     "clock-tools", "Clock Tools",
-    "Stopwatch, timer and alarm in one place.",
+    "Set the date, time and time zone, or get the time over Wi-Fi.",
     AppCategory::Clock, &img_clock, clock_tools_code);

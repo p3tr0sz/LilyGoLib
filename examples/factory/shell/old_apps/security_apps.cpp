@@ -44,7 +44,7 @@ static constexpr OldAppCode airspace_code = built_in<ui_airspace_main>(nullptr, 
 #endif
 constexpr AppDescription airspace_app = old_app(
     "airspace", "Airspace",
-    "Survey the Wi-Fi channels around you: who is on air and how busy each is.",
+    "Listen for Wi-Fi attacks nearby: deauth and beacon floods, and fake twins of a network.",
     AppCategory::Security, &img_scan, airspace_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
@@ -55,7 +55,7 @@ static constexpr OldAppCode sentinel_code = built_in<ui_sentinel_main>(nullptr, 
 #endif
 constexpr AppDescription sentinel_app = old_app(
     "sentinel", "Sentinel",
-    "Watch for nearby Bluetooth devices and flag ones that appear or linger.",
+    "Listen for Bluetooth trackers nearby and flag those that stay around.",
     AppCategory::Security, &img_bluetooth, sentinel_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
