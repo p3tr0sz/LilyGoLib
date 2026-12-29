@@ -96,7 +96,7 @@ inline const std::vector<Row> TABLE = {
       "img_watch_timer", nullptr,
       "A countdown timer with an alert when it ends." },
     { "alarm", "Alarm", Category::Clock, SIM | WATCH, NOTHING, Holds::None, { "Alarm", "Clock Tools" },
-      "img_clock", "ui_alarm_main",
+      "img_clock", nullptr,
       "Set alarms that wake the watch at a chosen time." },
     { "clock-tools", "Clock Tools", Category::Clock, PAGER, NOTHING, Holds::None, {},
       "img_clock", "ui_clock_tools_main",
