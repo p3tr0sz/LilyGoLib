@@ -12,7 +12,7 @@ namespace {
 struct BarSizes {
     int32_t height, above_edge;             /* of the row, in its padding */
 };
-constexpr BarSizes ON_WATCH{ 8, 10 }, ON_SMALL_SCREEN{ 4, 1 };
+constexpr BarSizes ON_WATCH{ 8, 10 }, ON_SMALL_SCREEN{ 4, 2 };
 
 lv_obj_t *add_bar(lv_obj_t *row)
 {
