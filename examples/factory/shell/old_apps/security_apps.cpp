@@ -66,7 +66,7 @@ static constexpr OldAppCode presence_code = built_in<ui_presence_main>(nullptr, 
 #endif
 constexpr AppDescription presence_app = old_app(
     "presence", "Presence",
-    "Detect motion and nearby peers from Wi-Fi CSI; a privacy-respecting room sensor.",
+    "Detect motion in a room from Wi-Fi CSI, and find nearby watches over ESP-NOW.",
     AppCategory::Security, &img_wireless, presence_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
@@ -77,7 +77,7 @@ static constexpr OldAppCode fido2_key_code = built_in<ui_fido2_main>();
 #endif
 constexpr AppDescription fido2_key_app = old_app(
     "fido2-key", "FIDO2 Key",
-    "Use the watch as a FIDO2/WebAuthn security key.",
+    "Use the watch as a FIDO2 security key. Needs the FIDO firmware.",
     AppCategory::Security, &img_usb, fido2_key_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
