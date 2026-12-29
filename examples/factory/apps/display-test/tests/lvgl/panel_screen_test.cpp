@@ -83,6 +83,11 @@ TEST(display_test_encoder_goes_round_the_buttons_and_the_way_back)
     open.turn(2);
     EXPECT_TRUE(lv_group_get_focused(open.screen.group) == next);
     EXPECT_EQ(open.words(), "01/13  Black");
+    open.press_key('h');
+    open.press_key('h');
+    open.turn(5);                               /* and not over the picture, which had the keys meanwhile */
+    EXPECT_TRUE(lv_group_get_focused(open.screen.group) == next);
+    EXPECT_EQ(open.words(), "01/13  Black");
 }
 
 TEST(display_test_encoder_steps_while_the_panel_is_hidden)
