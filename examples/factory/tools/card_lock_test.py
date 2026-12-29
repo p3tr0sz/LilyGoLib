@@ -120,8 +120,8 @@ class ThePlayerLeavesTheMountAlone(unittest.TestCase):
     HAL = code_of(FACTORY / "hal_interface.cpp")
 
     def test_only_two_lists_of_the_ui_thread_mount_the_card(self):
-        self.assertEqual(who_mounts_past_the_service(self.HAL), {"mount_sd_if_needed"})
-        self.assertEqual(functions_with(self.HAL, "mount_sd_if_needed"), ["hw_sd_list", "hw_get_network_audio_streams"])
+        self.assertEqual(who_mounts_past_the_service(self.HAL), {"lock_mounted_sd"})
+        self.assertEqual(functions_with(self.HAL, "lock_mounted_sd"), ["hw_sd_list", "hw_get_network_audio_streams"])
         self.assertIn("isCardReady", dict(functions(self.HAL))["play_local_audio_stream"])
 
     def test_that_a_mount_of_the_player_is_seen(self):
@@ -169,11 +169,15 @@ class ThePlayerReadsWithTheLock(unittest.TestCase):
 
 
 def mounts_only_if_needed(code):
-    return re.search(r"if \(!hw_is_sd_insert\(\)\) return instance\.installSD\(\);\s*"
-                     r"if \(!instance\.lockSPI\(pdMS_TO_TICKS\(100\)\)\) return true;\s*uint8_t sector\[512\];\s*"
-                     r"const bool answers = SD\.readRAW\(sector, 0\);\s*instance\.unlockSPI\(\);\s*"
-                     r"return answers \|\| instance\.installSD\(\);",
-                     dict(functions(code))["mount_sd_if_needed"]) is not None
+    """And waits for the bus for a second at most, as the UI thread stands still."""
+    bodies = dict(functions(code))
+    lists = bodies["hw_sd_list"] + bodies["hw_get_network_audio_streams"]
+    return "lockSPI(" not in lists.replace("unlockSPI(", "") and re.search(
+        r"bool is_mounted = hw_is_sd_insert\(\) \|\| instance\.installSD\(\);\s*"
+        r"if \(is_mounted && instance\.lockSPI\(pdMS_TO_TICKS\(1000\)\)\) {\s*uint8_t sector\[512\];\s*"
+        r"if \(SD\.readRAW\(sector, 0\)\) return true;\s*instance\.unlockSPI\(\);\s*is_mounted = instance\.installSD\(\);\s*"
+        r"if \(is_mounted && instance\.lockSPI\(pdMS_TO_TICKS\(100\)\)\) return true;\s*}",
+        bodies["lock_mounted_sd"]) is not None
 
 
 class AListOfMusicLeavesAMountedCardAlone(unittest.TestCase):
@@ -184,13 +188,49 @@ class AListOfMusicLeavesAMountedCardAlone(unittest.TestCase):
     def test_unless_it_does_not_answer(self):
         self.assertTrue(mounts_only_if_needed(self.HAL))
 
-    def test_that_a_needless_mount_is_seen(self):
-        for right, wrong in (("if (!hw_is_sd_insert()) return instance", "return instance"),
-                             ("return answers || instance", "return instance"),
-                             ("pdMS_TO_TICKS(100))) return true;", "pdMS_TO_TICKS(100))) return false;")):
+    def test_that_a_needless_mount_or_an_endless_wait_is_seen(self):
+        for right, wrong in (("hw_is_sd_insert() || instance.installSD()", "instance.installSD()"),
+                             ("if (SD.readRAW(sector, 0)) return true;", ""),
+                             ("lockSPI(pdMS_TO_TICKS(1000))", "lockSPI()"),
+                             ("if (!lock_mounted_sd()) return false;", "instance.lockSPI();"),
+                             ("if (lock_mounted_sd()) {", "if (lock_mounted_sd() && instance.lockSPI()) {")):
             with self.subTest(wrong):
                 self.assertIn(right, self.HAL)
                 self.assertFalse(mounts_only_if_needed(self.HAL.replace(right, wrong, 1)))
+
+
+def takes_a_busy_bus_for_an_answer(hal, slot):
+    """What of these two says something about the card although it never had the bus."""
+    if not re.fullmatch(r"{\s*#if[^\n]*\s*return SD\.sectorSize\(\) != 0;\s*#else\s*return false;\s*#endif\s*}",
+                        dict(functions(hal))["hw_is_sd_insert"]):
+        yield "hw_is_sd_insert()"
+    if "bool is_mounted() override { return hw_is_sd_insert(); }" not in slot:
+        yield "is_mounted()"
+    mount = slot[slot.index("bool mount_at(uint32_t hz) override"):]
+    if "if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return false;" not in mount[:mount.index("instance.installSD(hz)")]:
+        yield "mount_at()"
+
+
+class ABusyBusSaysNothingAboutTheCard(unittest.TestCase):
+    HAL = code_of(FACTORY / "hal_interface.cpp")
+    SLOT = code_of(FACTORY / "services" / "storage" / "esp" / "card_slot_esp.cpp")
+
+    def test_in_the_slot_of_the_watch(self):
+        self.assertEqual(list(takes_a_busy_bus_for_an_answer(self.HAL, self.SLOT)), [])
+
+    def test_that_a_wrong_answer_is_seen(self):
+        size = "return SD.sectorSize() != 0;"
+        self.assertEqual(self.HAL.count(size), 1)
+        waits = self.HAL.replace(size, "if (!instance.lockSPI(100)) return false; const bool is_in = SD.sectorSize() != 0; "
+                                       "instance.unlockSPI(); return is_in;")
+        self.assertEqual(list(takes_a_busy_bus_for_an_answer(waits, self.SLOT)), ["hw_is_sd_insert()"])
+        ready = self.SLOT.replace("override { return hw_is_sd_insert(); }", "override { return instance.isCardReady(); }")
+        self.assertEqual(list(takes_a_busy_bus_for_an_answer(self.HAL, ready)), ["is_mounted()"])
+        mount = self.SLOT.index("bool mount_at(uint32_t hz) override")
+        for wrong in ("", "if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return true;"):
+            silent = self.SLOT[:mount] + self.SLOT[mount:].replace(
+                "if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return false;", wrong, 1)
+            self.assertEqual(list(takes_a_busy_bus_for_an_answer(self.HAL, silent)), ["mount_at()"])
 
 
 def ends_the_song_before_its_task(code):
