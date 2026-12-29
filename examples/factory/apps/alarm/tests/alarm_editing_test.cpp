@@ -20,7 +20,8 @@ struct Bench {
     bool holds(size_t slot, const Alarm &expected) { return alarms.slots[slot] && is_same(*alarms.slots[slot], expected); }
 };
 
-constexpr uint32_t RINGS_IN_S = 8 * 3600 + 12 * 60;     /* as FakeAlarms says */
+/* As FakeAlarms counts: from 10:09 on, and a minute more for each slot. */
+constexpr uint32_t in_s(uint32_t hours, uint32_t minutes) { return (hours * 60 + minutes) * 60; }
 
 }   // namespace
 
@@ -30,7 +31,7 @@ TEST(editing_adds_an_alarm_that_is_on_and_rings_once)
     const Change change = b.editing.add(6, 45);
     EXPECT_TRUE(b.holds(0, { 6, 45, 0, true }));
     EXPECT_TRUE(change.is_saved);
-    EXPECT_TRUE(change.rings_in_s == RINGS_IN_S);
+    EXPECT_TRUE(change.rings_in_s == in_s(20, 36));
     EXPECT_FALSE(change.ended_snooze);
 }
 
@@ -48,7 +49,7 @@ TEST(editing_adds_in_the_first_free_slot_and_no_fifth)
     for (uint8_t slot = 0; slot < 4; slot++) EXPECT_TRUE(b.holds(slot, { uint8_t(slot + 1), 0, 0, true }));
     b.editing.remove(1);
     EXPECT_TRUE(b.editing.has_room());
-    b.editing.add(5, 0);
+    EXPECT_TRUE(b.editing.add(5, 0).rings_in_s == in_s(18, 52));
     EXPECT_TRUE(b.holds(1, { 5, 0, 0, true }));
     EXPECT_TRUE(b.holds(2, { 3, 0, 0, true }));
 }
@@ -76,7 +77,7 @@ TEST(editing_the_time_switches_the_alarm_on_and_keeps_its_days)
         const Change change = b.editing.set_time(2, 10, 1);
         EXPECT_TRUE(b.holds(2, { 10, 1, WEEKENDS, true }));
         EXPECT_TRUE(change.is_saved);
-        EXPECT_TRUE(change.rings_in_s == RINGS_IN_S);
+        EXPECT_TRUE(change.rings_in_s == in_s(23, 54));
     }
 }
 
@@ -84,7 +85,7 @@ TEST(editing_the_switch_changes_nothing_else_and_says_when_it_rings_only_if_it_d
 {
     Bench b;
     b.alarms.slots[0] = Alarm{ 9, 0, WEEKENDS, false };
-    EXPECT_TRUE(b.editing.switch_to(0, true).rings_in_s == RINGS_IN_S);
+    EXPECT_TRUE(b.editing.switch_to(0, true).rings_in_s == in_s(22, 51));
     EXPECT_TRUE(b.holds(0, { 9, 0, WEEKENDS, true }));
     EXPECT_FALSE(b.editing.switch_to(0, false).rings_in_s.has_value());
     EXPECT_TRUE(b.holds(0, { 9, 0, WEEKENDS, false }));

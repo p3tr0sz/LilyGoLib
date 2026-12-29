@@ -119,7 +119,7 @@ TEST(snooze_goes_on_when_its_alarm_is_switched_on_again)
     SnoozedOnItsPage open;
     EXPECT_FALSE(open.app.is_switch_on());
     open.app.tap_switch();
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 21 h 22 min");
     EXPECT_TRUE(open.is_snoozed());
 }
 
@@ -127,7 +127,7 @@ TEST(snooze_goes_on_when_the_same_time_or_the_same_days_are_confirmed)
 {
     SnoozedOnItsPage once;
     once.app.pick_time(7, 30);
-    EXPECT_EQ(once.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(once.app.toast(), "Rings in 21 h 22 min");
     EXPECT_TRUE(once.app.is_switch_on());
     EXPECT_TRUE(once.is_snoozed());
     once.app.run(OpenApp::TOAST_MS);
@@ -141,7 +141,7 @@ TEST(snooze_ends_with_another_time_and_both_are_said)
 {
     SnoozedOnItsPage open;
     open.app.pick_time(8, 0);
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min\n" + CANCELLED);
+    EXPECT_EQ(open.app.toast(), "Rings in 21 h 52 min\n" + CANCELLED);
     EXPECT_TRUE(open.is_over());
 }
 
@@ -195,7 +195,7 @@ TEST(snooze_goes_on_when_another_alarm_is_changed_or_deleted)
     open.app.back();
     open.app.open_row(0);
     open.app.pick_time(7, 30);
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 21 h 21 min");
     EXPECT_TRUE(open.is_snoozed());
     open.app.run(OpenApp::TOAST_MS);
     open.app.hold(open.app.bin());

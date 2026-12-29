@@ -29,7 +29,7 @@ TEST(alarm_switch_saves_at_once_and_says_when_it_rings)
     open.app.tap_switch();
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 7, 30, WEEKDAYS, true }));
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 21 h 21 min");
     EXPECT_TRUE(open.app.list() == Words{ "07:30 Weekdays On" });
     open.app.run(OpenApp::TOAST_MS);
     open.app.tap_switch();
@@ -50,7 +50,7 @@ TEST(alarm_time_begins_at_the_one_it_has_and_switches_it_on_for_all_to_see)
     EXPECT_TRUE(open.app.second_page() == nullptr);
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_EQ(open.app.value("Time"), "23:59  " LV_SYMBOL_RIGHT);
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 13 h 50 min");
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 23, 59, WEEKENDS, true }));
     EXPECT_TRUE(open.app.list() == Words{ "23:59 Weekends On" });
 }

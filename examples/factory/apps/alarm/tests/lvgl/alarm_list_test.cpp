@@ -50,7 +50,7 @@ TEST(alarm_that_is_new_begins_now_and_is_on_once_it_is_confirmed)
     EXPECT_EQ(open.app.wheels(page), "10:9");
     open.app.pick(page, 6, 45);
     EXPECT_TRUE(open.app.alarm_page() == nullptr);
-    EXPECT_EQ(open.app.toast(), "Rings in 8 h 12 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 20 h 36 min");
     EXPECT_TRUE(open.app.list() == Words{ "06:45 Once On" });
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 6, 45, 0, true }));
 }
@@ -78,7 +78,7 @@ TEST(alarm_that_is_new_and_not_saved_says_so_and_is_in_the_list)
 TEST(alarm_that_is_new_says_nothing_when_nobody_knows_when_it_rings)
 {
     OpenAlarm open;
-    open.alarms.rings_in.reset();
+    open.alarms.knows_the_time = false;
     open.app.tap_and_wait(open.app.plus());
     open.app.pick(open.app.alarm_page(), 6, 45);
     EXPECT_EQ(open.app.toast(), "");

@@ -29,9 +29,12 @@ public:
         slots[slot].reset();
         return can_save;
     }
+    /* As if it were 10:09, whatever the days are, and a minute more for each slot: a mixed-up one or an old time shows. */
     std::optional<uint32_t> rings_in_s(size_t slot) override
     {
-        return slots[slot] && slots[slot]->is_on ? rings_in : std::nullopt;
+        if (!knows_the_time || !slots[slot] || !slots[slot]->is_on) return std::nullopt;
+        const int minutes = slots[slot]->hour * 60 + slots[slot]->minute - (10 * 60 + 9);
+        return static_cast<uint32_t>((minutes > 0 ? minutes : minutes + 24 * 60) + static_cast<int>(slot)) * 60;
     }
     std::optional<Snooze> snoozed() const override { return snooze; }
     void cancel_snooze() override { snooze.reset(); }
@@ -48,7 +51,7 @@ public:
 
     std::array<std::optional<Alarm>, SLOTS> slots;
     std::optional<Snooze> snooze;
-    std::optional<uint32_t> rings_in = 8 * 3600 + 12 * 60;      /* of any alarm that is on; nothing: the watch does not know the time */
+    bool knows_the_time = true;
     bool can_save = true;
     int writes = 0;
     mutable int times_read = 0;
