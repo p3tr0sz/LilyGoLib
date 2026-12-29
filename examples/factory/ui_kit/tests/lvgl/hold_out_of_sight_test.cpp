@@ -87,8 +87,9 @@ TEST(control_covered_or_hidden_right_before_the_hold_is_full_does_not_act)
         page.screen.run(ALMOST_MS);
         EXPECT_EQ(0, actions);
         MessageBox message;
-        if (is_covered) EXPECT_TRUE(message.open("Rain soon", "", { "OK" }));
+        if (is_covered) message.open("Rain soon", "", { "OK" });
         else lv_obj_add_flag(page.root, LV_OBJ_FLAG_HIDDEN);
+        EXPECT_EQ(is_covered, message.is_open());
         expect_nothing_comes(page, &ScriptedScreen::finger);
     }
 }
@@ -103,7 +104,7 @@ TEST(control_under_another_page_of_the_same_screen_does_not_act)
     lv_obj_delete(other_page);
 }
 
-TEST(control_covered_only_until_the_finger_is_lifted_shows_no_hint)
+TEST(control_covered_right_before_the_finger_is_lifted_shows_no_hint)
 {
     PageWithHold page;
     press_control(page, &ScriptedScreen::finger);

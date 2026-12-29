@@ -242,7 +242,7 @@ static bool finish_file(FILE *f, const std::string &host, uint32_t bytes, bool k
 /* arg: the file to write, or NULL when it could not be created. */
 static void recorder_task(void *arg)
 {
-    const PowerStaysOn until_saved;
+    const PowerStaysOn until_saved(RunningWork::Recording);
     FILE *f = (FILE *)arg;
     std::string host, path;
     uint32_t max_samples;

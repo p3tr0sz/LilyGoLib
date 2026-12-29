@@ -8,6 +8,7 @@
  *            the browser shows); the watch keeps the catalogue.
  */
 #include "web_tools.h"
+#include "services/power/power.h"
 #include "services/wifi/background_wifi_scan.h"
 
 #if FACTORY_WEB
@@ -20,6 +21,7 @@
 #include <time.h>
 #include <algorithm>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -41,7 +43,7 @@ struct wd_obs {
 };
 
 static std::mutex s_mx;
-static bool s_running = false;
+static std::optional<WorkInProgress> s_running;      /* the session; its networks are only in RAM until they are exported */
 static bool s_scanning = false;
 static long long s_started = 0;
 static long long s_ts = 0;              /* epoch of the last completed scan */
@@ -239,7 +241,7 @@ static void get_status(web_req_t *r)
 static void post_start(web_req_t *r)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    s_running = true;
+    s_running.emplace(RunningWork::Recording);
     s_started = tools_epoch();
     s_obs.clear();
     s_ts = 0;
@@ -249,7 +251,7 @@ static void post_start(web_req_t *r)
 static void post_stop(web_req_t *r)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    s_running = false;
+    s_running.reset();
     web_resp_json(r, 200, status_json_locked(false));
 }
 
@@ -320,7 +322,7 @@ static void post_export(web_req_t *r)
 void wardrive_counts(bool *running, bool *scanning, int *count, int *with_fix, long long *last_ts)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    if (running)  *running  = s_running;
+    if (running)  *running  = s_running.has_value();
     if (scanning) *scanning = s_scanning;
     if (count)    *count    = (int)s_obs.size();
     if (with_fix) *with_fix = count_with_fix_locked();
@@ -330,7 +332,7 @@ void wardrive_counts(bool *running, bool *scanning, int *count, int *with_fix, l
 void wardrive_start(void)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    s_running = true;
+    s_running.emplace(RunningWork::Recording);
     s_started = tools_epoch();
     s_obs.clear();
     s_ts = 0;
@@ -339,7 +341,7 @@ void wardrive_start(void)
 void wardrive_stop(void)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    s_running = false;
+    s_running.reset();
 }
 
 /* Start one scan on its own task. false when a scan is already running or no session is active. */
@@ -389,7 +391,7 @@ static bool wardrive_handle(web_req_t *r)
 static void wardrive_tool_stop(void)
 {
     std::lock_guard<std::mutex> lk(s_mx);
-    s_running = false;
+    s_running.reset();
 }
 
 static const char *const WARDRIVE_CAPS[] = { "wardrive", NULL };

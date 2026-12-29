@@ -610,7 +610,7 @@ static bool download_pinned(void)
 
 static void job(void *arg)
 {
-    const PowerStaysOn until_written;
+    const PowerStaysOn until_written(RunningWork::Update);
     char source[12];
     snprintf(source, sizeof(source), "%s", (const char *)arg);
     free(arg);

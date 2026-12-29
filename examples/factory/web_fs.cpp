@@ -127,7 +127,7 @@ static bool remove_tree(const std::string &path)
 
 static bool copy_tree(const std::string &from, const std::string &to)
 {
-    const PowerStaysOn until_written;
+    const PowerStaysOn until_written(RunningWork::Transfer);
     struct stat st;
     if (!stat_path(from, &st)) return false;
     if (S_ISDIR(st.st_mode)) {
@@ -338,7 +338,7 @@ static bool body_to_file(web_req_t *r, FILE *f, long long *written)
 
 static void handle_write(web_req_t *r, const char *api_path, const std::string &host)
 {
-    const PowerStaysOn until_written;
+    const PowerStaysOn until_written(RunningWork::Transfer);
     struct stat st;
     bool exists = stat_path(host, &st);
     if (exists && S_ISDIR(st.st_mode)) {
