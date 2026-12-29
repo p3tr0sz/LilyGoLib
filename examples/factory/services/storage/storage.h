@@ -115,7 +115,8 @@ public:
     /* Only for CardMount and SpeedTest. keep_mounted() mounts nothing between begin_mount() and end_mount(). */
     virtual uint32_t usual_speed_hz() const = 0;    /* of this board; 0: it has no slot */
     virtual void begin_mount() = 0;
-    virtual void mount_at(uint32_t hz) = 0;         /* nothing if it is mounted already, at whatever speed */
+    virtual bool mount_at(uint32_t hz) = 0;         /* nothing if it is mounted already, at whatever speed. false: another
+                                                     * task kept the bus, so this says nothing about the card */
     virtual void end_mount(bool has_failed) = 0;
     virtual SpeedTestFile &speed_test_file() = 0;
 
@@ -123,7 +124,7 @@ protected:
     ~CardStorage() = default;
 };
 
-enum class MountState : uint8_t { Trying, Mounted, Failed, NoCard };
+enum class MountState : uint8_t { Trying, Mounted, Failed, NoCard };     /* Failed also when another task keeps the bus */
 
 enum class MountEffort : uint8_t {
     EverySpeed,
@@ -227,7 +228,7 @@ struct SimulatedCard {
     uint32_t room_blocks = UINT32_MAX;              /* for a SpeedTest, then it is full */
     bool can_be_read = true;                        /* by a SpeedTest */
     bool has_free_count = true;                     /* stored, for space_if_known() */
-    bool is_in_use = false;                         /* another task keeps the bus, so it cannot be unmounted */
+    bool is_in_use = false;                         /* another task keeps the bus, so it is neither mounted nor unmounted */
 };
 
 SimulatedCard &simulated_card();

@@ -21,7 +21,8 @@ public:
     virtual SpeedTestFile &speed_test_file() = 0;
 
     virtual uint32_t usual_speed_hz() const = 0;    /* 0: this board has no slot */
-    virtual void mount_at(uint32_t hz) = 0;         /* is_mounted() says how it went. An old mount goes first */
+    virtual bool mount_at(uint32_t hz) = 0;         /* is_mounted() says how it went. An old mount goes first. false: not
+                                                     * tried, as somebody has the bus */
     virtual bool unmount() = 0;                     /* also when nothing is mounted. false: somebody has the bus, and it stays */
 
 protected:

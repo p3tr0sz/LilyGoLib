@@ -584,7 +584,7 @@ void LilyGoUltra::checkPowerStatus()
  * @brief   Hang on SD card
  * @retval Returns true if successful, otherwise false
  */
-bool LilyGoUltra::installSD(uint32_t spi_freq)
+bool LilyGoUltra::installSD(uint32_t spi_freq, TickType_t xTicksToWait)
 {
 #ifdef EXPANDS_SD_DET
     io.pinMode(EXPANDS_SD_DET, INPUT);
@@ -597,20 +597,22 @@ bool LilyGoUltra::installSD(uint32_t spi_freq)
     if (spi_freq == 0) {
         spi_freq = LILYGO_WATCH_ULTRA_SD_SPI_FREQ;
     }
-    if (!uninstallSD()) {
+    if (!lockSPI(xTicksToWait)) {
+        LILYGO_LOG_W("SD not mounted: music, USB Disk or the radio has the SPI bus");
         return false;
     }
+    SD.end();
     // Set mount point to /fs
-    if (!SD.begin(SD_CS, SPI, spi_freq, "/sd")) {
+    const bool is_mounted = SD.begin(SD_CS, SPI, spi_freq, "/sd") && SD.cardType() != CARD_NONE;
+    unlockSPI();
+    if (!is_mounted) {
         LILYGO_LOG_E("Failed to detect SD Card!!");
+        devices_probe &= (~HW_SD_ONLINE);
         return false;
     }
-    if (SD.cardType() != CARD_NONE) {
-        LILYGO_LOG_I("SD Card Size: %llu MB\n", SD.cardSize() / (1024 * 1024));
-        devices_probe |= HW_SD_ONLINE;
-        return true;
-    }
-    return false;
+    LILYGO_LOG_I("SD Card Size: %llu MB\n", SD.cardSize() / (1024 * 1024));
+    devices_probe |= HW_SD_ONLINE;
+    return true;
 }
 
 bool LilyGoUltra::uninstallSD(TickType_t xTicksToWait)
@@ -848,7 +850,7 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
     powerControl(POWER_GPS, true);
     powerControl(POWER_NFC, true);
     powerControl(POWER_SD_CARD, true);
-    installSD();
+    installSD(0, SD_SLEEP_WAIT);
 
     pmic.getIrq()->disable(AXP2101Irq::IRQ_ALL_MASK);
     pmic.getIrq()->enable(

@@ -30,16 +30,18 @@ uint32_t CardMount::next_speed_hz() const
     return state_ == MountState::Trying ? speeds_[tried_] : 0;
 }
 
-/* Between two steps the card may have been taken out, or somebody else may have mounted it. */
+/* Between two steps the card may have been taken out, or somebody else may have mounted it. While another task keeps the bus
+ * there is no point in the other speeds, and the card has not failed: whoever wants it asks again later. */
 MountState CardMount::step()
 {
     if (state_ != MountState::Trying) return state_;
     state_ = state_with(card_.look());
+    bool is_bus_free = true;
     if (state_ == MountState::Trying) {
-        card_.mount_at(speeds_[tried_++]);
-        state_ = state_with(card_.look());
+        is_bus_free = card_.mount_at(speeds_[tried_++]);
+        state_ = is_bus_free ? state_with(card_.look()) : MountState::Failed;
     }
-    if (state_ != MountState::Trying) card_.end_mount(state_ == MountState::Failed);
+    if (state_ != MountState::Trying) card_.end_mount(state_ == MountState::Failed && is_bus_free);
     return state_;
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The card is unmounted only with the lock of the SPI bus, and nobody waits for that lock without an end.
+"""The card is mounted and unmounted only with the lock of the SPI bus, and nobody waits for that lock without an end.
 
 The board library does not compile on the computer, so its text is read. An unmount frees what a read of another task uses."""
 import re
@@ -13,6 +13,10 @@ LIBRARY = FACTORY.parents[1] / "src"
 BOARDS = ("LilyGoWatchUltra", "LilyGo_LoRa_Pager")          # LilyGo_T_Deck.cpp is built by nobody here
 FUNCTION = re.compile(r"^\w[^;{}()]*?(\w+)\([^;{}]*\)\s*{", re.M)
 SLEEPS = {"sleep", "lightSleep"}
+TAKES_THE_LOCK = r"if \(!lockSPI\(xTicksToWait\)\) {\s*(?:LILYGO_LOG_W\([^;]*;\s*)?return false;\s*}\s*"
+UNMOUNTS = TAKES_THE_LOCK + r"SD\.end\(\);\s*unlockSPI\(\);"
+MOUNTS = TAKES_THE_LOCK + (r"SD\.end\(\);\s*const bool is_mounted = SD\.begin\([^;]*\) && SD\.cardType\(\) != CARD_NONE;\s*"
+                           r"unlockSPI\(\);\s*if \(!is_mounted\) {")
 
 
 def code_of(path):
@@ -32,16 +36,18 @@ def functions_with(code, call):
 def faults_of_board(code):
     bodies = dict(functions(code))
     unmount, mount = bodies["uninstallSD"], bodies["installSD"]
-    if functions_with(code, r"SD\.end") != ["uninstallSD"] or code.count("SD.end(") != 1:
-        yield "SD.end() stands somewhere else than once in uninstallSD()"
-    if not re.search(r"if \(!lockSPI\(xTicksToWait\)\) {\s*(?:LILYGO_LOG_W\([^;]*;\s*)?return false;\s*}\s*SD\.end\(\);\s*unlockSPI\(\);", unmount):
+    if sorted(functions_with(code, r"SD\.end")) != ["installSD", "uninstallSD"] or code.count("SD.end(") != 2:
+        yield "SD.end() stands somewhere else than once in uninstallSD() and once in installSD()"
+    if functions_with(code, r"SD\.begin") != ["installSD"]:
+        yield "SD.begin() stands somewhere else than once in installSD()"
+    if not re.search(UNMOUNTS, unmount):
         yield "SD.end() is not between the lock, with the caller's limit, and its return"
-    if not re.search(r"if \(!uninstallSD\(\)\) {\s*return false;\s*}\s*if \(!SD\.begin\(", mount):
-        yield "installSD() mounts although the old mount may still be there"
+    if not re.search(MOUNTS, mount):
+        yield "installSD() does not have the lock, with the caller's limit, from the old mount to the end of the new one"
     for name, body in functions(code):
-        if "uninstallSD(SD_SLEEP_WAIT)" in body and name not in SLEEPS:
+        if "SD_SLEEP_WAIT" in body and name not in SLEEPS:
             yield f"{name}() waits as long as a sleep may"
-        if name in SLEEPS and re.search(r"\buninstallSD\((?!SD_SLEEP_WAIT\))", body):
+        if name in SLEEPS and re.search(r"\buninstallSD\((?!SD_SLEEP_WAIT\))|\binstallSD\((?!0, SD_SLEEP_WAIT\))", body):
             yield f"{name}() does not say how long it waits"
     if "SD_SLEEP_WAIT = pdMS_TO_TICKS(1000);" not in code:
         yield "a sleep waits for something else than a second"
@@ -52,19 +58,26 @@ class TheBoardUnmountsWithTheLock(unittest.TestCase):
         for board in BOARDS:
             with self.subTest(board):
                 self.assertEqual(list(faults_of_board(code_of(LIBRARY / f"{board}.cpp"))), [])
-                self.assertIn("bool uninstallSD(TickType_t xTicksToWait = pdMS_TO_TICKS(100));", code_of(LIBRARY / f"{board}.h"))
+                header = code_of(LIBRARY / f"{board}.h")
+                self.assertIn("bool uninstallSD(TickType_t xTicksToWait = pdMS_TO_TICKS(100));", header)
+                self.assertIn("bool installSD(uint32_t spi_freq = 0, TickType_t xTicksToWait = pdMS_TO_TICKS(100));", header)
 
     def test_that_a_fault_is_seen(self):
         for board in BOARDS:
             code = code_of(LIBRARY / f"{board}.cpp")
+            mounting = "    if (!lockSPI(xTicksToWait)) {"                 # the first of the two
+            unmounting = "        if (!lockSPI(xTicksToWait)) {"
             for right, wrong in (
-                    ("if (!uninstallSD()) {", "SD.end(); if (false) {"),
-                    ("if (!uninstallSD()) {", "if (false) {"),
-                    ("lockSPI(xTicksToWait)", "lockSPI()"),
-                    ("lockSPI(xTicksToWait)", "lockSPI(portMAX_DELAY)"),
+                    (mounting, "    if (false) {"),
+                    (mounting, "    if (!lockSPI()) {"),
+                    (mounting, "    if (!lockSPI(SD_SLEEP_WAIT)) {"),
+                    (unmounting, "        if (false) {"),
+                    (unmounting, "        if (!lockSPI(portMAX_DELAY)) {"),
+                    ("    SD.end();\n", "    SD.end();\n    unlockSPI();\n"),
+                    ("    SD.end();\n", ""),
                     ("        SD.end();\n        unlockSPI();", "        unlockSPI();\n        SD.end();"),
                     ("uninstallSD(SD_SLEEP_WAIT)", "uninstallSD(portMAX_DELAY)"),
-                    ("if (!uninstallSD()) {", "if (!uninstallSD(SD_SLEEP_WAIT)) {"),
+                    ("installSD(0, SD_SLEEP_WAIT)", "installSD()"),
                     ("pdMS_TO_TICKS(1000)", "portMAX_DELAY")):
                 with self.subTest(board, wrong=wrong):
                     self.assertIn(right, code)

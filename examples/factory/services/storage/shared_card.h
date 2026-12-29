@@ -25,7 +25,7 @@ public:
 
     uint32_t usual_speed_hz() const override { return slot_.usual_speed_hz(); }
     void begin_mount() override { mounts_under_way_++; }
-    void mount_at(uint32_t hz) override;
+    bool mount_at(uint32_t hz) override;
     void end_mount(bool has_failed) override;
     SpeedTestFile &speed_test_file() override { return slot_.speed_test_file(); }
 

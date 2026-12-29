@@ -153,14 +153,17 @@ public:
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
 
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
         if (hw_get_device_online() & HW_SD_UNAVAILABLE) {
             LILYGO_LOG_PRINTLN("[SD] mount skipped, unavailable with detected hardware");
-            return;
+            return true;
         }
+        if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return false;
+        instance.unlockSPI();                   /* installSD() takes it itself, and does not say which of the two failed */
         const bool is_mounted = instance.installSD(hz);
         LILYGO_LOG_PRINTF("[SD] mount %s, freq:%lu\n", is_mounted ? "success" : "failed", (unsigned long)hz);
+        return true;
     }
 
     bool unmount() override
@@ -193,7 +196,7 @@ public:
     std::optional<uint32_t> bus_speed_hz() override { return std::nullopt; }
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
-    void mount_at(uint32_t) override {}
+    bool mount_at(uint32_t) override { return true; }
     bool unmount() override { return true; }
 
 private:

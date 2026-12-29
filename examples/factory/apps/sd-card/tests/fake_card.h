@@ -113,11 +113,12 @@ public:
     CardState keep_mounted() override { return look(); }
     uint32_t usual_speed_hz() const override { return 4000000; }
     void begin_mount() override { mounts_under_way++; }
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
         if (before_a_try) before_a_try(hz);
         tries.push_back(hz);
         mounted_hz = is_in && hz <= works_up_to_hz ? hz : 0;
+        return true;
     }
     void end_mount(bool is_failure) override
     {

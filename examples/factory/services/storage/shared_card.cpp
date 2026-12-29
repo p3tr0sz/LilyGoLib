@@ -94,9 +94,9 @@ CardState SharedCard::keep_mounted()
     return look();
 }
 
-void SharedCard::mount_at(uint32_t hz)
+bool SharedCard::mount_at(uint32_t hz)
 {
-    if (!slot_.is_mounted()) slot_.mount_at(hz);
+    return slot_.is_mounted() || slot_.mount_at(hz);
 }
 
 /* One that was left, or had success, says nothing about the card here: look() sees a mounted one. */

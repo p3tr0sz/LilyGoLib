@@ -95,11 +95,13 @@ public:
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
 
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
+        if (simulated_card().is_in_use) return false;
         take(simulated_card().try_ms);
         mounted_hz_ = simulated_card().is_in && hz <= simulated_card().works_up_to_hz ? hz : 0;
         if (mounted_hz_ > 0) mkdir(folder_of_card(), 0775);
+        return true;
     }
 
     bool unmount() override

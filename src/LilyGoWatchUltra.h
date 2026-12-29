@@ -413,12 +413,14 @@ public:
     /**
      * @brief Install the SD card.
      *
-     * This function attempts to install the SD card. It returns 'true' if the installation is successful, and
-     * 'false' otherwise.
+     * This function attempts to install the SD card. It has the SPI lock from the end of the old mount to the end of the
+     * new one, as another task may ask the card for something meanwhile.
      *
-     * @return bool True if SD card installation is successful, false otherwise.
+     * @param xTicksToWait Time to wait for the lock, see uninstallSD().
+     * @return bool True if SD card installation is successful. False otherwise, also if another task kept the lock: then
+     *              everything is as it was.
      */
-    bool installSD(uint32_t spi_freq = 0);
+    bool installSD(uint32_t spi_freq = 0, TickType_t xTicksToWait = pdMS_TO_TICKS(100));
 
     /**
      * @brief Uninstall the SD card.

@@ -147,11 +147,13 @@ public:
     SpeedTestFile &speed_test_file() override { return file_in_use_; }
 
     uint32_t usual_speed_hz() const override { return usual_hz; }
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
+        if (is_bus_busy) return false;
         tries.push_back(hz);
         if (goes_in_a_try) is_in = goes_in_a_try = false;
         mounted_hz = is_in && hz <= works_up_to_hz ? hz : 0;
+        return true;
     }
     bool unmount() override
     {
