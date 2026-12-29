@@ -34,6 +34,9 @@ A_CALCULATION = re.compile(r"\s[*&]+\s")
 # lv_label_create(), lv_obj_set_style_bg_color(), lv_style_set_bg_color(), ui_create_card(). A timer or a group is no widget.
 DRAWS = re.compile(r"\b(lv_(?!timer_|group_|display_|indev_)\w+_create|lv_obj_(?:set|add)_style\w*|lv_style_(?:init|set)\w*|ui_create_\w+)\s*\(")
 
+# Which functions of the BHI260AP's driver may be used. What is not in here asks the chip for an answer.
+ASKS_THE_SENSOR = re.compile(r"\bbhy2_(?!parse_\w+\b|hif_req_and_get_hw_timestamp\b)[a-z]\w*(?=\s*\()")
+
 INCLUDE_LINE = re.compile(r"^[ \t]*#[ \t]*include\b.*$", re.M)
 SAYS_THAT_IT_CHECKS = re.compile(r"expect|assert|check|verif|fail|closes_properly", re.I)
 
@@ -74,6 +77,15 @@ def check_declared_functions(name, text):
 def check_tasks(name, code):
     if not is_test(name) and not name.startswith(TASKS_ARE_MADE_IN) and OWN_TASK.search(code):
         yield f"own-task {name}: use BackgroundTask of {TASKS_ARE_MADE_IN}"
+
+
+def check_sensor_driver(name, code):
+    """bhy2_get_fifo_ctrl() took 16 of 20 bytes of an answer. The rest held the signal line high for good, so no step came."""
+    if not is_test(name):
+        for function in sorted(set(ASKS_THE_SENSOR.findall(code))):
+            yield (f"asks-the-sensor {name} {function}(): an answer that the driver does not read to its end silences the sensor. "
+                   "Compare its buffer with the length in the data sheet, try it on the watch, then allow it in "
+                   "tools/architecture_code_rules.py")
 
 
 def check_clock(name, code):

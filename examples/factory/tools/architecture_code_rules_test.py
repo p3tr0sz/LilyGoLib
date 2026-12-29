@@ -89,6 +89,23 @@ class TasksAndClocks(unittest.TestCase):
         self.assertEqual(list(rules.check_clock("services/clock/whole_clock.h", code)), [])
 
 
+class QuestionsToTheSensor(unittest.TestCase):
+    def asked(self, code, name="services/steps/esp/step_part_esp.cpp"):
+        return [finding.split()[2] for finding in rules.check_sensor_driver(name, code)]
+
+    def test_what_makes_the_sensor_answer(self):
+        self.assertEqual(self.asked("return bhy2_get_fifo_ctrl(sizes, sensor.getDev()) == BHY2_OK;"), ["bhy2_get_fifo_ctrl():"])
+        for function in ("bhy2_hif_get_parameter", "bhy2_get_sensor_info", "bhy2_hif_get_hw_timestamps", "bhy2_klio_get_state"):
+            for name in ("services/steps/esp/step_part_esp.cpp", "hal_interface.cpp", "apps/steps/ui/screen.cpp"):
+                self.assertEqual(self.asked(f"void f() {{ {function} (a, b); }}", name), [f"{function}():"], name)
+
+    def test_what_leaves_nothing_behind(self):
+        for code in ("bhy2_parse_step_counter(data);", "bhy2_parse_quaternion(data, &raw);",
+                     "bhy2_hif_req_and_get_hw_timestamp(&now, hif);", "struct bhy2_data_xyz xyz; use(xyz);"):
+            self.assertEqual(self.asked(code), [], code)
+        self.assertEqual(self.asked("bhy2_get_fifo_ctrl(a, b);", "services/steps/tests/a_test.cpp"), [])
+
+
 class NothingIsDrawnInWiring(unittest.TestCase):
     def drawn(self, code, name="wiring/lamp_wiring.cpp"):
         return [finding.split()[2] for finding in rules.check_wiring(name, code)]
