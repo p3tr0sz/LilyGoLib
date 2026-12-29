@@ -12,7 +12,7 @@ notepad	Notepad	A plain-text editor over the file API. Open, edit and save any t
 screen	Screen	Mirror the watch screen in the browser and tap, hold or swipe on it from here.
 notify	Notify	Send a notification to the watch and see the ones it is holding.
 monitor	Monitor	Live battery, memory, CPU and uptime, with the watch log stream.
-sensors	Sensors	Read the motion sensor (IMU): orientation and movement from the watch.
+sensors	Sensors	Read the motion sensor (IMU): orientation and movement from the watch, with today's steps.
 gnss	GNSS	The GNSS fix: position, altitude, speed and satellites, plotted in the browser.
 wardrive	Wardrive	Log nearby Wi-Fi access points with the GPS position as you move, then export a WiGLE CSV.
 lora	LoRa	Send and receive LoRa packets and set the radio parameters.

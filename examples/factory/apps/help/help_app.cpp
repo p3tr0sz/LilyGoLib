@@ -1,7 +1,7 @@
 /**
  * @file  help_app.cpp
- * @brief What every app of this watch does, from their own descriptions, so nothing is written twice and no card is needed. The
- *        "?" of the web desktop has words of its own (web/help.txt).
+ * @brief What every app of this watch does, from their own descriptions, so nothing is written twice and it works without an SD card.
+ *        The "?" of the web desktop has words of its own (web/help.txt).
  */
 #include "core/app/app_code.h"
 #include "services/board/board.h"
