@@ -682,7 +682,8 @@ With a real card: none yet.
   task that uses up the memory after the shell has asked for its room. Every app with a card; for a small unit of its own. The colour of a pressed round button or pill stays that of the old accent when the theme changes
   while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
 - Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
-  which the unmount on the Ultra does not take.
+  which the unmount on the Ultra does not take (`src/LilyGoWatchUltra.cpp:611`). Since the loop follows up a slot that looked empty (`CardStorage::poll()`), one look is enough to get there when the card is pulled out while music
+  plays from it. The cure, the bus lock around the unmount as on the pager, is a small unit of its own.
   The same can happen when the card goes while USB Disk, BadUSB or NES reads it.
 - Found by the reviews of `unit/m5-sd-card`, older: light sleep and music mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
   (about 2.4 s with a dead card, a guess until a watch has measured it); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no
