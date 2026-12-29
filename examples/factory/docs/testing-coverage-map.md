@@ -74,6 +74,14 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 
+### Buttons of an open app (`services/buttons/`, `core/app/button_queue.h`, `shell/app_host.*`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the order of the presses, a full queue, a reader and a writer also under the thread sanitizer;
+  what an app does not hear: presses from before it was open, while it closes, in the dark, and a long press of Power.
+- **LVGL (`tools/run_lvgl_host_test.sh`):** a real app gets a press; the press that lights a dark display does not reach it, whichever of
+  the look at the display and the queue comes first; no timer runs for buttons.
+- **Simulator:** `POST /api/_dev/button`; `tools/dark_app_test.mjs` presses it over Display Test, lit and dark.
+- **Only the watch:** what the hardware takes for a click, a double click and a long press.
+
 ### Memory tracking and notifications (`core/memory/`, `services/memory/`, `services/notifications/`, `apps/monitor/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of failed allocations and the notification list, both
   also under the thread sanitizer; whose a failure is when apps open, close or are refused; what each app leaves behind;
