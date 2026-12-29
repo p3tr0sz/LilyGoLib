@@ -107,6 +107,22 @@ TEST(alarm_pages_without_memory_do_not_open_and_say_so)
     EXPECT_TRUE(is_same(*open.alarms.slots[1], { 5, 6, WEEKENDS, true }));
 }
 
+/* An encoder may still click a row below the page. */
+TEST(alarm_page_that_stays_as_another_gets_no_memory_keeps_its_alarm)
+{
+    Opened open;
+    open.app.open_row(1);
+    {
+        LvglShortage enough_for_a_message;
+        enough_for_a_message.allow(16 * 1024);
+        lv_obj_send_event(open.app.row(0), LV_EVENT_CLICKED, nullptr);
+    }
+    open.app.run(OpenApp::TOAST_MS);
+    open.app.hold(open.app.bin());
+    EXPECT_TRUE(open.alarms.slots[0].has_value());
+    EXPECT_FALSE(open.alarms.slots[1].has_value());
+}
+
 TEST(alarm_pages_stay_within_the_room_they_ask_for)
 {
     Opened open;

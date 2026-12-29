@@ -14,8 +14,11 @@ namespace alarms {
 
 void AlarmPage::open(lv_obj_t *from, size_t slot)
 {
-    slot_ = slot;
-    if (editing_.read(slot)) page_.open(from, "Alarm", [this](lv_obj_t *content) { build(content); });
+    if (!editing_.read(slot)) return;
+    page_.open(from, "Alarm", [this, slot](lv_obj_t *content) {
+        slot_ = slot;               /* not before: a page that stays, as there is no memory for this one, keeps its alarm */
+        build(content);
+    });
 }
 
 void AlarmPage::build(lv_obj_t *content)
