@@ -68,7 +68,7 @@ The watch keeps its desktop on the card up to date by itself (`web-roadmap.md`, 
 |---|---|---|
 | `GET /api/sd` | paired | `{present, mounted, fs:"FAT32", card:"SDHC", total, free, error}`. `error` is `null` or a code such as `not_fat32`, `mount_failed`, `io_error` |
 | `POST /api/sd/unmount` | paired | `{ok}`, safe to remove. A later insert mounts again. `503 busy`: the watch is using the card right now, for example for music; it stays mounted and is not safe to remove, try again |
-| `POST /api/sd/mount` | paired | `{ok}` or `503 sd_missing` |
+| `POST /api/sd/mount` | paired | `{ok}` or `503 sd_missing`, also when the watch is using the bus of the card right now |
 
 Insert, removal, mount and unmount publish `sd.changed` with the same object as `GET /api/sd`.
 

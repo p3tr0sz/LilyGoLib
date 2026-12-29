@@ -5,9 +5,9 @@
  * UI thread only, all of it. That thread has the board lock, so nobody who takes it is inside a file of the card
  * meanwhile; one that reads or writes a long file is between two of its blocks. The audio thread, which plays from the
  * card, and USB Disk do not take it. They have the lock of the SPI bus, and an unmount waits for that one, up to 100 ms.
- * Two have no lock at all, and an unmount can hit them inside a read: the task of BadUSB, which reads its script, and on a
- * board with a keyboard that of the NES emulator, with the game and its settings. Reading and writing files is not here:
- * that is stdio on "/sd".
+ * Some have neither, and an unmount can hit them inside a read or a write: several tools of the web server, the task of
+ * BadUSB, which reads its script, and on a board with a keyboard that of the NES emulator, with the game and its settings.
+ * docs/app-platform-status.md has the list. Reading and writing files is not here: that is stdio on "/sd".
  *
  * What takes long is done in steps, so that the thread draws and hears a person between them: CardMount and SpeedTest.
  * Whoever starts one shows it first and calls step() only once it is on the display.
