@@ -707,14 +707,14 @@ With a real card: none yet.
 - Repaired by `unit/card-lock`, only read, not seen on a watch: an unmount hit a read of the music player or of USB Disk. Unmounting and mounting take the lock of the SPI bus now, waiting 100 ms at most and a second around a sleep. If
   the lock does not come, a mounted card stays mounted: the loop tries again, the desktop says "busy", and light sleep leaves the card its power. A card that could not be mounted for that reason does not count as failed.
   **For the watch:** pull the card out during a song; light sleep and deep sleep during a song; open Music during a song from the card, and after the card was out and in again.
+- Repaired by `unit/web-card-lock`, only read, not seen on a watch: an unmount could hit the server's task inside a file. Terminal, Scripts, Automation, TOTP, Wardrive and the log of Evil Portal used the card with no lock at all, and four
+  functions of `web_core.cpp`, `web_desktop.cpp` and `web_fs.cpp` closed a file without one. Each access has the board lock now, most of them through `services/locked_files/`, and `tools/web_card_lock_test.py` finds a new one without it. A script, rule, account or CSV that did
+  not fit on the card is now an error; before, the answer was "ok".
 - Found by `unit/card-lock` and its review, older, only read:
-  - **Several tools of the web server read and write the card with neither the board lock nor the lock of the SPI bus**, so an unmount can hit them inside an access: `web_tool_totp.cpp`, `web_tool_term.cpp`, `web_tool_script.cpp`,
-    `web_tool_automation.cpp`, `web_tool_wardrive.cpp` and `web_tool_evilportal.cpp`; and `web_core.cpp`, `web_desktop.cpp` and `web_tool_sniffer.cpp` close a file without a lock. The cure is `web_plat_io_lock()` around each, in
-    the unit `web-card-lock`, which first looks at each place.
   - BadUSB and NES read the card without any lock, so an unmount can still hit them inside a read. No build of ours has the USB keyboard of BadUSB, and none was found to have the emulator (nofrendo). BadUSB needs the lock of
     the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
-  - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends. The same holds for an upload
-    that is between two of its blocks.
+  - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends. The same holds for every
+    file of the web server that is open between two of its blocks: an upload, a download, a page of the desktop, the ZIP of the desktop, a recording, a capture of the sniffer and a file from another watch.
   - USB Disk: if the card is changed for another one, of whatever size, the computer can write blocks of the old one, which it kept, to the new one. `USB_MSC.cpp` takes the size once, when USB Disk starts, and never compares it.
   - `sdcard_uninit()` of the Arduino library uses `card->spi` once more after it has freed the card (`sd_diskio.cpp:724`), in every unmount.
   - Music stays open, the web server is off, and the card is taken out and put in again: songs fail until Music is opened again.
@@ -824,9 +824,6 @@ With a real card: none yet.
   (Deauth Flood, Beacon Spam, Evil Portal).
 - QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
   it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
-- Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
-  `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
-  display or the radio on the shared bus. Read in the code only.
 - Some answers of the web server say "ok" although nothing happened, older than `unit/exclusive-mode`: `web_ui_call()`
   gives up when the UI task is busy for 3 to 10 s, and its `false` is ignored. `handle_sd_mount()` in `web_core.cpp`
   then answers "ok" and publishes a card that was not mounted; 38 calls in the web files ignore
