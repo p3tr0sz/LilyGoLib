@@ -711,7 +711,8 @@ With a real card: none yet.
     the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
   - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends.
   - Opening Music or the radio list mounts the card again (`hw_sd_list()`, `hw_get_network_audio_streams()`), which ends a song from the card and an upload to it.
-  - Deep sleep during a song from the card can hang: `hw_sleep()` deletes the player's task wherever it is, also inside a transfer, and `SPI.end()` then waits for its lock without an end. Stopping the song first would cure it.
+  - Deep sleep could hang during a song from the card, as `hw_sleep()` deleted the player's task inside a transfer. It ends the song first now, but only for 300 ms: a player that hangs in a read of a bad card for longer is still
+    deleted there.
 - Found by the reviews of `unit/m5-sd-card`, older: light sleep and the lists of music and radio mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
   (about 2.4 s with a dead card, a guess until a watch has measured it); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no
   valid stored count.

@@ -96,6 +96,24 @@ class ThePlayerLeavesTheMountAlone(unittest.TestCase):
         self.assertIn("play_local_audio_stream", who_mounts_past_the_service(again))
 
 
+def ends_the_song_before_its_task(code):
+    return re.search(r"if \(playerEvent\) {\s*hw_set_play_stop_async\(\);\s*hw_set_play_stop\(\);\s*}\s*audio_worker_stop\(\);",
+                     dict(functions(code))["hw_sleep"]) is not None
+
+
+class DeepSleepEndsTheSongFirst(unittest.TestCase):
+    HAL = code_of(FACTORY / "hal_interface.cpp")
+
+    def test_before_it_deletes_the_players_task(self):
+        self.assertTrue(ends_the_song_before_its_task(self.HAL))
+        self.assertEqual(functions_with(self.HAL, "audio_worker_stop"), ["hw_sleep"])
+
+    def test_that_a_missing_stop_is_seen(self):
+        for call in ("hw_set_play_stop();", "hw_set_play_stop_async();"):
+            start = self.HAL.index("void hw_sleep()")
+            self.assertFalse(ends_the_song_before_its_task(self.HAL[:start] + self.HAL[start:].replace(call, "", 1)))
+
+
 ASKS_THE_DRIVER = re.compile(r"\b(?:disk_(?:read|write)\(sd_pdrv|SD\.(?:read|write)RAW\()")
 
 

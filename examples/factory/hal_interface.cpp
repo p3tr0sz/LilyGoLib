@@ -4026,7 +4026,12 @@ bool hw_adapter_is_connected()
 void hw_sleep()
 {
 #ifdef ARDUINO
-    audio_worker_stop();                    /* deletes the player task wherever it is, as before */
+    /* First, or the task could be deleted inside a read of the card, and SPI.end() waits for its lock without an end. */
+    if (playerEvent) {
+        hw_set_play_stop_async();
+        hw_set_play_stop();
+    }
+    audio_worker_stop();                    /* deletes the task, wherever it is if it did not end in those 300 ms */
     if (playerEvent) xEventGroupClearBits(playerEvent, PLAYER_RUNNING | PLAYER_PLAY | PLAYER_END);
     {
         AudioInputIf *in = instance.getAudioInput();
