@@ -15,6 +15,7 @@ public:
     virtual CardKind kind() = 0;                    /* this and all below only of a mounted card */
     virtual uint64_t bytes() = 0;
     virtual std::optional<CardSpace> space() = 0;
+    virtual std::optional<CardSpace> space_if_known() = 0;
     virtual std::optional<uint32_t> bus_speed_hz() = 0;
     virtual SpeedTestFile &speed_test_file() = 0;
 

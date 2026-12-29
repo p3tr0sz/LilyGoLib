@@ -20,6 +20,7 @@ namespace {
 constexpr uint32_t USUAL_SPEED_HZ = 4000000;            /* as the watch */
 constexpr uint32_t FASTEST_CLOCK_HZ = 20000000;         /* what the watch makes of all above */
 constexpr uint64_t CARD_BYTES = uint64_t{ 30436 } * 1024 * 1024;
+constexpr CardSpace STORED_SPACE{ CARD_BYTES, uint64_t{ 12700 } * 1024 * 1024 };
 
 const char *folder_of_card()
 {
@@ -80,6 +81,13 @@ public:
         struct statvfs disk;
         if (statvfs(folder_of_card(), &disk) != 0) return std::nullopt;
         return CardSpace{ uint64_t{ disk.f_blocks } * disk.f_frsize, uint64_t{ disk.f_bavail } * disk.f_frsize };
+    }
+
+    /* Not of the computer's disk as above: a picture of the app is the same tomorrow. */
+    std::optional<CardSpace> space_if_known() override
+    {
+        if (!simulated_card().has_free_count) return std::nullopt;
+        return STORED_SPACE;
     }
 
     std::optional<uint32_t> bus_speed_hz() override { return std::min(mounted_hz_, FASTEST_CLOCK_HZ); }

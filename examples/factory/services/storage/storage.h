@@ -84,9 +84,13 @@ public:
      * rounds down. It reads one sector for that. Nothing: not mounted, a SpeedTest is on, or it cannot be told now. */
     virtual std::optional<uint32_t> bus_speed_hz() = 0;
 
-    /* The first time after mounting it reads the whole table of a large card, which can take 10 s: only when somebody
-     * asked for it. */
+    /* On a card that has no count of its free clusters stored, or a wrong one, the first time after mounting it reads the
+     * whole table, which can take 10 s with a large one: only when somebody asked for it. */
     virtual std::optional<CardSpace> space() = 0;
+
+    /* The same when it can be had soon: from the count that is stored on the card, or from the table of a small one. Reads a
+     * few sectors for that. Nothing: only space() could tell, not mounted, or a SpeedTest is on. */
+    virtual std::optional<CardSpace> space_if_known() = 0;
 
     /* A person wants it: keep_mounted() leaves the card alone from now on, until it is taken out or somebody mounts it. A
      * file that is open on the card is lost for whoever has it. */
@@ -209,6 +213,7 @@ struct SimulatedCard {
     uint32_t block_ms = 0;                          /* what one block of a SpeedTest takes */
     uint32_t room_blocks = UINT32_MAX;              /* for a SpeedTest, then it is full */
     bool can_be_read = true;                        /* by a SpeedTest */
+    bool has_free_count = true;                     /* stored, for space_if_known() */
 };
 
 SimulatedCard &simulated_card();

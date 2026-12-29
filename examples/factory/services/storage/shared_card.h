@@ -15,6 +15,7 @@ public:
     CardState look() override;
     std::optional<uint32_t> bus_speed_hz() override;
     std::optional<CardSpace> space() override;
+    std::optional<CardSpace> space_if_known() override;
     void unmount() override;
     CardState keep_mounted() override;
 
@@ -26,6 +27,8 @@ public:
 
 private:
     enum class WhyNot : uint8_t { NotTried, ByPerson, Failed };
+
+    bool can_read_sectors();
 
     CardSlot &slot_;
     WhyNot why_not_mounted_ = WhyNot::NotTried;     /* of the card that is in now */

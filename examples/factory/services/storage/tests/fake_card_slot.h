@@ -104,7 +104,17 @@ public:
     bool is_mounted() override { return mounted_hz > 0; }
     CardKind kind() override { return what_kind; }
     uint64_t bytes() override { return how_large; }
-    std::optional<CardSpace> space() override { return CardSpace{ how_large, how_large / 4 }; }
+    std::optional<CardSpace> space() override
+    {
+        counts++;
+        return CardSpace{ how_large, how_large / 4 };
+    }
+    std::optional<CardSpace> space_if_known() override
+    {
+        sectors_read++;
+        if (!has_free_count) return std::nullopt;
+        return CardSpace{ how_large, how_large / 4 };
+    }
     std::optional<uint32_t> bus_speed_hz() override
     {
         sectors_read++;
@@ -129,13 +139,14 @@ public:
     bool can_see = true, is_in = true;
     bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
     uint32_t works_up_to_hz = UINT32_MAX, usual_hz = 4000000;
+    bool has_free_count = true;
     CardKind what_kind = CardKind::Sdhc;
     uint64_t how_large = 32000000000;
     uint32_t mounted_hz = 0;
     FakeTestFile file;
 
     Speeds tries;
-    int unmounts = 0, sectors_read = 0;
+    int unmounts = 0, sectors_read = 0, counts = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
 

@@ -22,15 +22,25 @@ CardState SharedCard::look()
     return state;
 }
 
+/* During a SpeedTest it would count as time of the test. */
+bool SharedCard::can_read_sectors()
+{
+    return !slot_.speed_test_file().is_there() && look().is_mounted;
+}
+
 std::optional<uint32_t> SharedCard::bus_speed_hz()
 {
-    if (slot_.speed_test_file().is_there() || !look().is_mounted) return std::nullopt;
-    return slot_.bus_speed_hz();
+    return can_read_sectors() ? slot_.bus_speed_hz() : std::nullopt;
 }
 
 std::optional<CardSpace> SharedCard::space()
 {
     return look().is_mounted ? slot_.space() : std::nullopt;
+}
+
+std::optional<CardSpace> SharedCard::space_if_known()
+{
+    return can_read_sectors() ? slot_.space_if_known() : std::nullopt;
 }
 
 /* A card that failed stays one that failed: there was nothing to unmount. */

@@ -84,6 +84,22 @@ TEST(storage_does_not_read_a_sector_during_a_speed_test)
     EXPECT_TRUE(watch.card.bus_speed_hz().has_value());
 }
 
+TEST(storage_tells_the_free_space_without_counting_if_it_is_known)
+{
+    Watch watch;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.sectors_read, 0);
+    mount_card(watch.card);
+    EXPECT_EQ(watch.card.space_if_known()->free, 8000000000u);
+    watch.slot.file.is_there_now = true;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.sectors_read, 1);
+    watch.slot.file.is_there_now = false;
+    watch.slot.has_free_count = false;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.counts, 0);
+}
+
 TEST(storage_removes_the_file_of_a_speed_test_before_it_unmounts)
 {
     Watch by_person;

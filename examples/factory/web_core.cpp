@@ -1069,13 +1069,13 @@ static SimulatedCard sim_card_from(const std::string &body)
     SimulatedCard card;
     web_json_get_bool(body, "present", &card.is_in);
     web_json_get_bool(body, "can_be_read", &card.can_be_read);
+    web_json_get_bool(body, "has_free_count", &card.has_free_count);
     const struct { const char *key; uint32_t &value; } NUMBERS[] = {
         { "works_up_to_hz", card.works_up_to_hz }, { "try_ms", card.try_ms },
         { "block_ms", card.block_ms }, { "room_blocks", card.room_blocks },
     };
-    double number;
     for (const auto &one : NUMBERS) {
-        if (web_json_get_num(body, one.key, &number)) one.value = (uint32_t)number;
+        if (double number; web_json_get_num(body, one.key, &number)) one.value = (uint32_t)number;
     }
     return card;
 }
