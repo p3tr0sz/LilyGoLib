@@ -1053,7 +1053,9 @@ static void handle_static(web_req_t *r)
             if (n == 0 || !r->write(r, buf.get(), n)) break;
         }
     }
+    web_plat_io_lock();
     fclose(f);
+    web_plat_io_unlock();
     r->end(r);
 }
 

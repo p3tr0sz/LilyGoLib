@@ -346,7 +346,9 @@ static bool file_sha256(const std::string &path, char out[65], long long *size)
         sha256_update(&s, buf.get(), n);
         *size += (long long)n;
     }
+    web_plat_io_lock();
     fclose(f);
+    web_plat_io_unlock();
     sha256_hex(&s, out);
     return true;
 }
@@ -439,6 +441,16 @@ static bool install_zip(const std::string &zip_path)
     return ok;
 }
 
+/* With the lock, on each way out. */
+struct ClosedAtTheEnd {
+    FILE *const file;
+    ~ClosedAtTheEnd()
+    {
+        const LockedFiles::Held held(web_files);
+        fclose(file);
+    }
+};
+
 static bool install_zip_steps(const std::string &zip_path)
 {
     set_state(D_UNPACKING);
@@ -448,10 +460,11 @@ static bool install_zip_steps(const std::string &zip_path)
     if (f && fseek(f, 0, SEEK_END) == 0) size = ftell(f);
     web_plat_io_unlock();
     if (!f) { set_state(D_ERROR, "could not open the ZIP"); return false; }
+    const ClosedAtTheEnd closed{ f };
 
     std::vector<zentry_t> entries;
     std::string err;
-    if (!zip_directory(f, size, entries, err)) { fclose(f); set_state(D_ERROR, err.c_str()); return false; }
+    if (!zip_directory(f, size, entries, err)) { set_state(D_ERROR, err.c_str()); return false; }
 
     /* Where the desktop is inside: web/ at the top, or under a folder (Finder wraps ZIPs in one). */
     std::string prefix;
@@ -465,7 +478,7 @@ static bool install_zip_steps(const std::string &zip_path)
             break;
         }
     }
-    if (!found) { fclose(f); set_state(D_ERROR, "no web/manifest.json in the ZIP"); return false; }
+    if (!found) { set_state(D_ERROR, "no web/manifest.json in the ZIP"); return false; }
     std::string card_root = prefix.substr(0, prefix.size() - 4);
 
     long long total = 0, done = 0;
@@ -474,7 +487,7 @@ static bool install_zip_steps(const std::string &zip_path)
     }
     std::string stage = sd_path("/web.new");
     remove_tree(stage);
-    if (!mkdirs(stage)) { fclose(f); set_state(D_ERROR, "could not write to the card"); return false; }
+    if (!mkdirs(stage)) { set_state(D_ERROR, "could not write to the card"); return false; }
 
     for (auto &e : entries) {
         bool in_web = e.name.compare(0, prefix.size(), prefix) == 0;
@@ -486,26 +499,24 @@ static bool install_zip_steps(const std::string &zip_path)
         }
         if (!in_web || e.name.back() == '/') continue;
         std::string rel = e.name.substr(prefix.size());
-        if (!safe_rel(rel)) { fclose(f); set_state(D_ERROR, "a ZIP entry points outside the desktop"); return false; }
-        if (e.usize > ENTRY_MAX || (e.method != 0 && e.method != 8)) { fclose(f); set_state(D_ERROR, "a ZIP entry is too big or uses an unknown compression"); return false; }
+        if (!safe_rel(rel)) { set_state(D_ERROR, "a ZIP entry points outside the desktop"); return false; }
+        if (e.usize > ENTRY_MAX || (e.method != 0 && e.method != 8)) { set_state(D_ERROR, "a ZIP entry is too big or uses an unknown compression"); return false; }
         uint8_t lh[30];
-        if (!read_at(f, (long)e.local, lh, 30) || rd32(lh) != 0x04034b50) { fclose(f); set_state(D_ERROR, "damaged ZIP (local header)"); return false; }
+        if (!read_at(f, (long)e.local, lh, 30) || rd32(lh) != 0x04034b50) { set_state(D_ERROR, "damaged ZIP (local header)"); return false; }
         long data_off = (long)e.local + 30 + rd16(lh + 26) + rd16(lh + 28);
         std::vector<uint8_t> comp(e.csize), plain;
-        if (e.csize && !read_at(f, data_off, comp.data(), e.csize)) { fclose(f); set_state(D_ERROR, "damaged ZIP (data)"); return false; }
+        if (e.csize && !read_at(f, data_off, comp.data(), e.csize)) { set_state(D_ERROR, "damaged ZIP (data)"); return false; }
         if (e.method == 0) {
             plain.swap(comp);
-            if (plain.size() != e.usize) { fclose(f); set_state(D_ERROR, "damaged ZIP (size)"); return false; }
+            if (plain.size() != e.usize) { set_state(D_ERROR, "damaged ZIP (size)"); return false; }
         } else {
             plain.resize(e.usize);
             if (!web_plat_inflate_raw(comp.data(), comp.size(), plain.data(), plain.size())) {
-                fclose(f);
                 set_state(D_ERROR, "damaged ZIP (deflate)");
                 return false;
             }
         }
         if (crc32_update(0, plain.data(), plain.size()) != e.crc) {
-            fclose(f);
             std::string m = "damaged ZIP: " + rel + " fails its CRC";
             set_state(D_ERROR, m.c_str());
             return false;
@@ -518,11 +529,10 @@ static bool install_zip_steps(const std::string &zip_path)
         bool ok = o && fwrite(plain.data(), 1, plain.size(), o) == plain.size();
         if (o && fclose(o) != 0) ok = false;
         web_plat_io_unlock();
-        if (!ok) { fclose(f); set_state(D_ERROR, "could not write to the card"); return false; }
+        if (!ok) { set_state(D_ERROR, "could not write to the card"); return false; }
         done += e.usize;
         set_progress(done, total);
     }
-    fclose(f);
 
     /* Every file the manifest lists, with its size. */
     std::string m;

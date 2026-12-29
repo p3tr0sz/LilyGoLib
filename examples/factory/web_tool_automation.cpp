@@ -22,7 +22,6 @@
 
 #include "web_internal.h"
 #include <sys/stat.h>
-#include <dirent.h>
 #include <string.h>
 #include <stdlib.h>
 #include <algorithm>
@@ -54,39 +53,32 @@ static bool auto_read_file(const std::string &id, std::string &text)
     if (!auto_id_ok(id)) return false;
     std::string host;
     if (web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host) != 0) return false;
-    FILE *f = fopen(host.c_str(), "rb");
-    if (!f) return false;
-    char chunk[512];
-    size_t rd;
-    while ((rd = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-        text.append(chunk, rd);
-        if (text.size() > AUTO_RULE_MAX) { text.resize(AUTO_RULE_MAX); break; }
+    return web_files.read(host, text, AUTO_RULE_MAX);
+}
+
+/* Sorted rule ids on SD, without reading the rules. */
+static void auto_list_ids(std::vector<std::string> &ids)
+{
+    ids.clear();
+    std::string host;
+    if (web_fs_resolve(AUTO_DIR, host) != 0) return;
+    std::vector<std::string> names;
+    web_files.names_in(host, names);
+    for (const std::string &nm : names) {
+        if (nm.size() <= 5 || nm.compare(nm.size() - 5, 5, ".json") != 0) continue;
+        std::string id = nm.substr(0, nm.size() - 5);
+        struct stat st;
+        if (auto_id_ok(id) && web_files.look_at(host + "/" + nm, st) && S_ISREG(st.st_mode)) ids.push_back(id);
     }
-    fclose(f);
-    return true;
+    std::sort(ids.begin(), ids.end());
 }
 
 /* {dir, rules:[{id, enabled, on}]} -- a summary of every /sd/automation/<id>.json, sorted by id. */
 static void auto_list(std::string &out)
 {
     out = "{\"dir\":\"" AUTO_DIR "\",\"rules\":[";
-    std::string host;
     std::vector<std::string> ids;
-    if (web_fs_resolve(AUTO_DIR, host) == 0) {
-        DIR *d = opendir(host.c_str());
-        if (d) {
-            while (struct dirent *ent = readdir(d)) {
-                std::string nm = ent->d_name;
-                if (nm.size() <= 5 || nm.compare(nm.size() - 5, 5, ".json") != 0) continue;
-                std::string id = nm.substr(0, nm.size() - 5);
-                if (!auto_id_ok(id)) continue;
-                struct stat st;
-                if (stat((host + "/" + nm).c_str(), &st) == 0 && S_ISREG(st.st_mode)) ids.push_back(id);
-            }
-            closedir(d);
-        }
-    }
-    std::sort(ids.begin(), ids.end());
+    auto_list_ids(ids);
     for (size_t i = 0; i < ids.size(); i++) {
         std::string text;
         if (!auto_read_file(ids[i], text)) continue;
@@ -266,26 +258,6 @@ static void auto_sink(const char *topic, const char *d_json, void *user)
     s_ring_count++;
 }
 
-/* Sorted rule ids on SD (the filesystem half of auto_list, without reading bodies). */
-static void auto_list_ids(std::vector<std::string> &ids)
-{
-    ids.clear();
-    std::string host;
-    if (web_fs_resolve(AUTO_DIR, host) != 0) return;
-    DIR *d = opendir(host.c_str());
-    if (!d) return;
-    while (struct dirent *ent = readdir(d)) {
-        std::string nm = ent->d_name;
-        if (nm.size() <= 5 || nm.compare(nm.size() - 5, 5, ".json") != 0) continue;
-        std::string id = nm.substr(0, nm.size() - 5);
-        if (!auto_id_ok(id)) continue;
-        struct stat st;
-        if (stat((host + "/" + nm).c_str(), &st) == 0 && S_ISREG(st.st_mode)) ids.push_back(id);
-    }
-    closedir(d);
-    std::sort(ids.begin(), ids.end());
-}
-
 static bool auto_debounced(const std::string &id, uint32_t now, uint32_t interval)
 {
     for (auto &e : s_last_fired)
@@ -446,10 +418,7 @@ bool automation_set_enabled(const std::string &id, bool enabled)
     out += "}";
     std::string host;
     if (web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host)) return false;
-    FILE *f = fopen(host.c_str(), "wb");
-    if (!f) return false;
-    fwrite(out.data(), 1, out.size(), f);
-    fclose(f);
+    if (!web_files.write(host, out)) return false;
     s_rules_dirty = true;
     return true;
 }
@@ -459,7 +428,7 @@ bool automation_delete_rule(const std::string &id)
     if (!auto_id_ok(id)) return false;
     std::string host;
     if (web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host)) return false;
-    if (remove(host.c_str()) != 0) return false;
+    if (!web_files.remove(host)) return false;
     s_rules_dirty = true;
     return true;
 }
@@ -506,13 +475,10 @@ static bool automation_handle(web_req_t *r)
         }
         std::string dirhost;
         if (web_fs_resolve(AUTO_DIR, dirhost)) { web_resp_error(r, 503, "sd_missing", "SD card not mounted"); return true; }
-        mkdir(dirhost.c_str(), 0777);
+        web_files.make_folder(dirhost);
         std::string host;
         web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host);
-        FILE *f = fopen(host.c_str(), "wb");
-        if (!f) { web_resp_error(r, 500, "write_failed", "could not write rule"); return true; }
-        fwrite(body.data(), 1, body.size(), f);
-        fclose(f);
+        if (!web_files.write(host, body)) { web_resp_error(r, 500, "write_failed", "could not write rule"); return true; }
         s_rules_dirty = true;          /* the UI-thread drain reloads the cache on its next pass */
         std::string j = "{\"ok\":true,\"id\":";
         web_json_str(j, id.c_str());
@@ -567,7 +533,7 @@ static bool automation_handle(web_req_t *r)
             web_resp_error(r, 503, "sd_missing", "SD card not mounted");
             return true;
         }
-        if (remove(host.c_str()) != 0) { web_resp_error(r, 404, "not_found", "no such rule"); return true; }
+        if (!web_files.remove(host)) { web_resp_error(r, 404, "not_found", "no such rule"); return true; }
         s_rules_dirty = true;
         web_resp_ok(r);
         return true;

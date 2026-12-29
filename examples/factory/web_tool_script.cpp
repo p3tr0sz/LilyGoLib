@@ -38,7 +38,6 @@
 
 #include "web_internal.h"
 #include <sys/stat.h>
-#include <dirent.h>
 #include <string.h>
 #include <stdlib.h>
 #include <algorithm>
@@ -480,7 +479,7 @@ static int path_stat(Ctx &c, const std::string &arg, struct stat &st)
     std::string api = arg.empty() ? c.cwd : (arg[0] == '/' ? arg : c.cwd + "/" + arg);
     std::string host;
     if (web_fs_resolve(api.c_str(), host)) return -1;
-    return stat(host.c_str(), &st);
+    return web_files.look_at(host, st) ? 0 : -1;
 }
 
 static int eval_test(Ctx &c, const std::vector<std::string> &a)
@@ -687,15 +686,12 @@ void script_list_names(std::vector<std::string> &out)
     out.clear();
     std::string host;
     if (web_fs_resolve(SCRIPT_DIR, host) != 0) return;
-    DIR *d = opendir(host.c_str());
-    if (!d) return;
-    while (struct dirent *ent = readdir(d)) {
-        std::string nm = ent->d_name;
-        if (!script_name_ok(nm)) continue;
+    std::vector<std::string> names;
+    web_files.names_in(host, names);
+    for (const std::string &nm : names) {
         struct stat st;
-        if (stat((host + "/" + nm).c_str(), &st) == 0 && S_ISREG(st.st_mode)) out.push_back(nm);
+        if (script_name_ok(nm) && web_files.look_at(host + "/" + nm, st) && S_ISREG(st.st_mode)) out.push_back(nm);
     }
-    closedir(d);
     std::sort(out.begin(), out.end());
 }
 
@@ -706,16 +702,7 @@ bool script_read_file(const std::string &name, std::string &src)
     if (!script_name_ok(name)) return false;
     std::string host;
     if (web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host) != 0) return false;
-    FILE *f = fopen(host.c_str(), "rb");
-    if (!f) return false;
-    char chunk[512];
-    size_t rd;
-    while ((rd = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-        src.append(chunk, rd);
-        if (src.size() > SCRIPT_SRC_MAX) { src.resize(SCRIPT_SRC_MAX); break; }
-    }
-    fclose(f);
-    return true;
+    return web_files.read(host, src, SCRIPT_SRC_MAX);
 }
 
 static void scripts_list(std::string &out)
@@ -723,24 +710,18 @@ static void scripts_list(std::string &out)
     out = "{\"dir\":\"" SCRIPT_DIR "\",\"scripts\":[";
     std::string host;
     if (web_fs_resolve(SCRIPT_DIR, host) == 0) {
-        DIR *d = opendir(host.c_str());
-        if (d) {
-            std::vector<std::pair<std::string, long>> items;
-            while (struct dirent *ent = readdir(d)) {
-                std::string nm = ent->d_name;
-                if (!script_name_ok(nm)) continue;
-                struct stat st;
-                long sz = (stat((host + "/" + nm).c_str(), &st) == 0 && S_ISREG(st.st_mode)) ? (long)st.st_size : -1;
-                if (sz >= 0) items.push_back({nm, sz});
-            }
-            closedir(d);
-            std::sort(items.begin(), items.end());
-            for (size_t i = 0; i < items.size(); i++) {
-                if (i) out += ',';
-                out += "{\"name\":";
-                web_json_str(out, items[i].first.c_str());
-                out += ",\"size\":" + tools_int(items[i].second) + "}";
-            }
+        std::vector<std::string> names;
+        web_files.names_in(host, names);
+        std::sort(names.begin(), names.end());
+        const char *between = "";
+        for (const std::string &nm : names) {
+            struct stat st;
+            if (!script_name_ok(nm) || !web_files.look_at(host + "/" + nm, st) || !S_ISREG(st.st_mode)) continue;
+            out += between;
+            between = ",";
+            out += "{\"name\":";
+            web_json_str(out, nm.c_str());
+            out += ",\"size\":" + tools_int((long)st.st_size) + "}";
         }
     }
     out += "]}";
@@ -781,16 +762,8 @@ static bool scripts_handle(web_req_t *r)
         if (!script_name_ok(name)) { web_resp_error(r, 400, "bad_name", "bad script name"); return true; }
         std::string host;
         if (web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host)) { web_resp_error(r, 503, "sd_missing", "SD card not mounted"); return true; }
-        FILE *f = fopen(host.c_str(), "rb");
-        if (!f) { web_resp_error(r, 404, "not_found", "no such script"); return true; }
         std::string src;
-        char chunk[512];
-        size_t rd;
-        while ((rd = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-            src.append(chunk, rd);
-            if (src.size() > SCRIPT_SRC_MAX) { src.resize(SCRIPT_SRC_MAX); break; }
-        }
-        fclose(f);
+        if (!web_files.read(host, src, SCRIPT_SRC_MAX)) { web_resp_error(r, 404, "not_found", "no such script"); return true; }
         std::string j = "{\"name\":";
         web_json_str(j, name.c_str());
         j += ",\"source\":";
@@ -810,13 +783,10 @@ static bool scripts_handle(web_req_t *r)
         if (src.size() > SCRIPT_SRC_MAX) { web_resp_error(r, 400, "too_large", "script too large"); return true; }
         std::string dirhost;
         if (web_fs_resolve(SCRIPT_DIR, dirhost)) { web_resp_error(r, 503, "sd_missing", "SD card not mounted"); return true; }
-        mkdir(dirhost.c_str(), 0777);                  /* harmless if it already exists */
+        web_files.make_folder(dirhost);
         std::string host;
         web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host);
-        FILE *f = fopen(host.c_str(), "wb");
-        if (!f) { web_resp_error(r, 500, "write_failed", "could not write script"); return true; }
-        if (!src.empty()) fwrite(src.data(), 1, src.size(), f);
-        fclose(f);
+        if (!web_files.write(host, src)) { web_resp_error(r, 500, "write_failed", "could not write script"); return true; }
         std::string j = "{\"ok\":true,\"name\":";
         web_json_str(j, name.c_str());
         j += ",\"size\":" + tools_int((long long)src.size()) + "}";
@@ -832,7 +802,7 @@ static bool scripts_handle(web_req_t *r)
         if (!script_name_ok(name)) { web_resp_error(r, 400, "bad_name", "bad script name"); return true; }
         std::string host;
         if (web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host)) { web_resp_error(r, 503, "sd_missing", "SD card not mounted"); return true; }
-        if (remove(host.c_str()) != 0) { web_resp_error(r, 404, "not_found", "no such script"); return true; }
+        if (!web_files.remove(host)) { web_resp_error(r, 404, "not_found", "no such script"); return true; }
         web_resp_ok(r);
         return true;
     }

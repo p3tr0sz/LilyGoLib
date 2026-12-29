@@ -23,7 +23,6 @@
 #if FACTORY_WEB
 
 #include "web_internal.h"
-#include <sys/stat.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -33,6 +32,7 @@
 #define TOTP_DIR        "/sd/totp"
 #define TOTP_FILE       "/sd/totp/accounts.tsv"
 #define TOTP_MAX        50              /* most accounts stored */
+#define TOTP_FILE_MAX   (64 * 1024)     /* more than TOTP_MAX of the longest accounts */
 #define TOTP_FIELD_MAX  64              /* longest issuer / account */
 #define TOTP_SECRET_MAX 128             /* longest decoded secret, bytes */
 
@@ -169,13 +169,8 @@ static void load_accounts(std::vector<totp_acct> &out)
     out.clear();
     std::string host;
     if (web_fs_resolve(TOTP_FILE, host)) return;
-    FILE *f = fopen(host.c_str(), "rb");
-    if (!f) return;
     std::string all;
-    char chunk[512];
-    size_t rd;
-    while ((rd = fread(chunk, 1, sizeof(chunk), f)) > 0) all.append(chunk, rd);
-    fclose(f);
+    if (!web_files.read(host, all, TOTP_FILE_MAX)) return;
     size_t pos = 0;
     while (pos < all.size() && out.size() < TOTP_MAX) {
         size_t nl = all.find('\n', pos);
@@ -205,18 +200,15 @@ static bool save_accounts(const std::vector<totp_acct> &list)
 {
     std::string dirhost;
     if (web_fs_resolve(TOTP_DIR, dirhost)) return false;
-    mkdir(dirhost.c_str(), 0777);
+    web_files.make_folder(dirhost);
     std::string host;
     if (web_fs_resolve(TOTP_FILE, host)) return false;
-    FILE *f = fopen(host.c_str(), "wb");
-    if (!f) return false;
+    std::string all;
     for (const totp_acct &a : list) {
-        std::string line = a.issuer + "\t" + a.account + "\t" + a.secret + "\t" +
-                           tools_int(a.digits) + "\t" + tools_int(a.period) + "\n";
-        fwrite(line.data(), 1, line.size(), f);
+        all += a.issuer + "\t" + a.account + "\t" + a.secret + "\t" +
+               tools_int(a.digits) + "\t" + tools_int(a.period) + "\n";
     }
-    fclose(f);
-    return true;
+    return web_files.write(host, all);
 }
 
 /* ---------------------------------------------------------------- routes */

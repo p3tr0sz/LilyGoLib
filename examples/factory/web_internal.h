@@ -7,6 +7,7 @@
 #pragma once
 
 #include "web_server.h"
+#include "services/locked_files/locked_files.h"
 #include "services/web_desktop/web_log.h"
 
 #if FACTORY_WEB
@@ -121,9 +122,11 @@ std::string web_plat_desktop_url(const char *version, const char *zip_name);
  * network error. Runs on the desktop task. */
 int web_plat_download(const char *url, const char *path, std::function<void(long long, long long)> progress);
 
-/* The board lock (services/board/board_lock.h) around one file I/O step. */
+/* The board lock (services/board/board_lock.h) around one file I/O step. The UI thread has it already; every other thread
+ * takes it for each access (tools/web_card_lock_test.py). */
 void web_plat_io_lock(void);
 void web_plat_io_unlock(void);
+extern const LockedFiles web_files;         /* with that lock */
 #ifndef ARDUINO
 /* Each such step takes this long from now on (/api/_dev/parts). */
 void web_plat_sim_slow_card(int ms);

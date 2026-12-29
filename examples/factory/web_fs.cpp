@@ -22,6 +22,8 @@
 
 #define FS_CHUNK    16384
 
+const LockedFiles web_files(web_plat_io_lock, web_plat_io_unlock);
+
 /* ---------------------------------------------------------------- paths */
 
 int web_fs_resolve(const char *api_path, std::string &host, std::string *root_out)
@@ -151,11 +153,9 @@ static bool copy_tree(const std::string &from, const std::string &to)
     web_plat_io_lock();
     FILE *in = fopen(from.c_str(), "rb");
     FILE *out = in ? fopen(to.c_str(), "wb") : NULL;
+    if (in && !out) fclose(in);
     web_plat_io_unlock();
-    if (!in || !out) {
-        if (in) fclose(in);
-        return false;
-    }
+    if (!out) return false;
     std::unique_ptr<char[]> buf(new char[FS_CHUNK]);
     bool ok = true;
     for (;;) {

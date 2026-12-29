@@ -13,7 +13,6 @@
 #if FACTORY_WEB
 
 #include "web_internal.h"
-#include <sys/stat.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -25,6 +24,7 @@
 
 #define WD_MAX          512     /* most APs kept in one session (RAM bound) */
 #define WD_LIST_MAX     400     /* most networks returned in one GET (response bound) */
+#define WD_BLOCK_BYTES  4096    /* of the CSV, written at once */
 #define WD_ACCURACY_M   "10.0"  /* nominal horizontal accuracy written to the CSV (v1: no HDOP) */
 
 /* One observed access point, deduped by BSSID. The stored location is the one where the AP was
@@ -192,38 +192,47 @@ static void wardrive_task(void *arg)
     finish_scan();
 }
 
+static std::string wigle_row(const wd_obs &o)
+{
+    char when[24] = "";
+    time_t t = (time_t)o.first_seen;
+    struct tm *g = gmtime(&t);
+    if (g) strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", g);
+    return csv_field(o.bssid) + "," + csv_field(o.ssid) + "," +
+           csv_field(wigle_auth(o.auth)) + "," + when + "," +
+           tools_int(o.channel) + "," + tools_int(o.best_rssi) + "," +
+           tools_num(o.lat, 6) + "," + tools_num(o.lon, 6) + "," +
+           (o.has_alt ? tools_num(o.alt, 1) : std::string("")) + "," +
+           WD_ACCURACY_M + ",WIFI\n";
+}
+
 /* Write the catalogue (networks with a fix) as a WiGLE-1.6 CSV at host. Returns rows written, or
  * -1 on an IO error; *skipped gets the count of fix-less networks left out. */
 static int write_wigle(const std::string &host, int *skipped)
 {
-    FILE *f = fopen(host.c_str(), "wb");
-    if (!f) return -1;
+    const std::string fw = web_plat_fw_version();
+    if (!web_files.write(host, "WigleWifi-1.6,appRelease=" + fw + ",model=T-Watch-Ultra,release=" + fw +
+                               ",device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n"
+                               "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
+                               "AltitudeMeters,AccuracyMeters,Type\n")) return -1;
 
-    const char *fw = web_plat_fw_version();
-    fprintf(f, "WigleWifi-1.6,appRelease=%s,model=T-Watch-Ultra,release=%s,"
-               "device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n",
-            fw, fw);
-    fprintf(f, "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
-               "AltitudeMeters,AccuracyMeters,Type\n");
-
+    /* Block by block, and none is written with s_mx held: the UI thread takes that one with the board lock. */
     int rows = 0, skip = 0;
-    std::lock_guard<std::mutex> lk(s_mx);
-    for (const wd_obs &o : s_obs) {
-        if (!o.has_fix) { skip++; continue; }
-        char when[24] = "";
-        time_t t = (time_t)o.first_seen;
-        struct tm *g = gmtime(&t);
-        if (g) strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", g);
-        std::string line = csv_field(o.bssid) + "," + csv_field(o.ssid) + "," +
-                           csv_field(wigle_auth(o.auth)) + "," + when + "," +
-                           tools_int(o.channel) + "," + tools_int(o.best_rssi) + "," +
-                           tools_num(o.lat, 6) + "," + tools_num(o.lon, 6) + "," +
-                           (o.has_alt ? tools_num(o.alt, 1) : std::string("")) + "," +
-                           WD_ACCURACY_M + ",WIFI\n";
-        fwrite(line.data(), 1, line.size(), f);
-        rows++;
+    size_t next = 0;
+    for (bool has_more = true; has_more;) {
+        std::string block;
+        {
+            std::lock_guard<std::mutex> lk(s_mx);
+            for (; next < s_obs.size() && block.size() < WD_BLOCK_BYTES; next++) {
+                const wd_obs &o = s_obs[next];
+                if (!o.has_fix) { skip++; continue; }
+                block += wigle_row(o);
+                rows++;
+            }
+            has_more = next < s_obs.size();
+        }
+        if (!block.empty() && !web_files.append(host, block)) return -1;
     }
-    fclose(f);
     if (skipped) *skipped = skip;
     return rows;
 }
@@ -302,7 +311,7 @@ static void post_export(web_req_t *r)
         return;
     }
     std::string slash = host.substr(0, host.find_last_of('/'));
-    if (!slash.empty()) mkdir(slash.c_str(), 0777);
+    if (!slash.empty()) web_files.make_folder(slash);
 
     int skipped = 0;
     int rows = write_wigle(host, &skipped);
@@ -370,7 +379,7 @@ int wardrive_export(std::string &path_out, int *skipped)
     std::string host;
     if (web_fs_resolve(path_out.c_str(), host)) return -1;
     std::string slash = host.substr(0, host.find_last_of('/'));
-    if (!slash.empty()) mkdir(slash.c_str(), 0777);
+    if (!slash.empty()) web_files.make_folder(slash);
     return write_wigle(host, skipped);
 }
 
