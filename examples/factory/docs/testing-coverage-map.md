@@ -79,6 +79,9 @@ full runs. See the `web-testing-gotchas` memory.
   what an app does not hear: presses from before it was open, while it closes, in the dark, and a long press of Power.
 - **LVGL (`tools/run_lvgl_host_test.sh`):** a real app gets a press; the press that lights a dark display does not reach it, whichever of
   the look at the display and the queue comes first; no timer runs for buttons.
+- **Under a cover (`shell/cover.*`):** `shell/tests/app_host_covered_test.cpp` has when a press is for nobody, `shell/tests/lvgl/buttons_under_cover_test.cpp`
+  each page over an app, a toast, which is none, and that a press lights the dark display under each. **Not tested:** that the approval of a passkey
+  says that it waits (`fido2_device.cpp`), which only a watch with `twatch_ultra_fido` does.
 - **Simulator:** `POST /api/_dev/button`; `tools/dark_app_test.mjs` presses it over Display Test, lit and dark.
 - **Only the watch:** what the hardware takes for a click, a double click and a long press.
 
@@ -118,9 +121,14 @@ full runs. See the `web-testing-gotchas` memory.
   them; both screens by finger, encoder, keys and button; how long the name shows, also around the dark; the display stays lit;
   closed from every state, and when the screen could not be built.
 - **Simulator (`apps/display-test/tests/display_test_screen_test.mjs <simulator binary> <port>`):** the app in the shell: the button, a message
-  over it that leaves the display lit, every way out, 20 rounds without a timer left. It does not quit the simulator with the app open: that ends in an
-  abort for every app that has a timer (Stopwatch, Steps, Sensor, Timer, Display Test), an older fault of the simulator alone.
-- **Only the watch:** the colors of the panel, and how a click and a long press of the real button feel.
+  over it that leaves the display lit, the button under a message, the power menu and the low battery page, every way out,
+  20 rounds without a timer left. It does not quit the simulator with the app open: that ends in an abort for every app that
+  has a timer (Stopwatch, Steps, Sensor, Timer, Display Test), an older fault of the simulator alone.
+- **Other than before it was an app of its own:** a message over it no longer lets the display go dark. The button does nothing while a message or
+  a page of the shell lies over it, nor in the half second after; under a message it changed the picture before. On the pager Backspace leaves the
+  app, and the encoder has one more stop, the way back in the title of the page.
+- **Only the watch:** the colors of the panel, how a click and a long press of the real button feel, and that BOOT approves a passkey without changing
+  the picture (`twatch_ultra_fido`).
 
 ### Stopwatch, the app (`apps/stopwatch/`)
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
