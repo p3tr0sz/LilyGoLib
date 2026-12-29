@@ -84,6 +84,7 @@ public:
 public:
     GPS             gps;
     SensorBHI260AP  sensor;
+    Bhi260Signal sensorSignal{sensor};
     SensorPCF85063  rtc;
     HapticDriver_DRV2605   drv;
     GaugeBQ27220    gauge;

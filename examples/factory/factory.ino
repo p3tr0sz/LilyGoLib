@@ -22,6 +22,7 @@
 #include <WiFi.h>
 #include "event_define.h"
 #include "web_server.h"
+#include "core/lifecycle/lifecycle_log.h"
 #include "services/steps/steps.h"
 #include "services/wifi/wifi_resource.h"
 #if defined(LILYGO_USB_FIDO_HID)
@@ -69,6 +70,7 @@ static void startDeferredBhi260Init()
         return;
     }
 
+    instance.sensorSignal.logTo(lifecycle_log);
     BaseType_t res = xTaskCreate(deferredBhi260InitTask,
                                  "bhi260/init",
                                  10 * 1024,

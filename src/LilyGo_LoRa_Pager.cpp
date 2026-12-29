@@ -1390,15 +1390,14 @@ bool LilyGoLoRaPager::initSensor()
         LILYGO_LOG_E("Failed to find BHI260AP");
     } else {
         LILYGO_LOG_D("Initializing BHI260AP succeeded");
-        _devices_probe |= HW_BHI260AP_ONLINE;
         sensor.setRemapAxes(SensorRemap::BOTTOM_LAYER_TOP_LEFT_CORNER);
-        pinMode(SENSOR_INT, INPUT);
-        attachInterrupt(SENSOR_INT, []() {
+        sensorSignal.begin([]() {
             setGroupBitsFromISR(_event, HW_IRQ_SENSOR);
-        }, RISING);
-
+        });
     }
     Wire.setClock(400000UL);
+    // Last: a task of its own may run this, and others use the sensor as soon as they see the flag.
+    if (res) _devices_probe |= HW_BHI260AP_ONLINE;
     return res;
 }
 
@@ -1523,15 +1522,8 @@ void LilyGoLoRaPager::loop()
 
     if (bits & HW_IRQ_SENSOR) {
         xEventGroupClearBits(_event, HW_IRQ_SENSOR);
-        if (!sensor.update()) {
-            static uint32_t last_bhi_update_error = 0;
-            uint32_t now = millis();
-            if (last_bhi_update_error == 0 || now - last_bhi_update_error > 2000) {
-                last_bhi_update_error = now;
-                LILYGO_LOG_W("BHI260 update failed: %s", sensor.getError());
-            }
-        }
     }
+    sensorSignal.poll(bits & HW_IRQ_SENSOR);
 
     // if (_devices_probe & HW_NFC_ONLINE) {
     //     lockSPI();

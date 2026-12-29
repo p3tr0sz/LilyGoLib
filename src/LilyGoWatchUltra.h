@@ -31,6 +31,7 @@
 #include "core/LilyGoPowerManageInf.h"
 #include <Button2.h>
 #include "nfc/nfc_include.h"
+#include "sensor/Bhi260Signal.h"
 
 #define newModule()   new Module(LORA_CS,LORA_IRQ,LORA_RST,LORA_BUSY,SPI)
 #include "radio/LilyGoRadioHelper.h"
@@ -90,6 +91,7 @@ public:
 public:
     GPS gps;
     SensorBHI260AP sensor;
+    Bhi260Signal sensorSignal{sensor};
     SensorPCF85063 rtc;
     TouchDrvCST92xx touch;
     HapticDriver_DRV2605 drv;
