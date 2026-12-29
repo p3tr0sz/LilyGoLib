@@ -13,6 +13,8 @@ from architecture_statics import changeable_statics
 from cpp_text import end_of_block, without_comments, without_comments_and_strings, without_templates
 
 NAMESPACE = re.compile(r"\bnamespace\b\s*([\w:]*)\s*\{")
+# These ids cannot name a namespace: alarm() is a function of <unistd.h>.
+NAMES_OF_THE_C_LIBRARY = {"alarm": "alarms"}
 # What may be outside the namespace of an app: what it only declares of others, and what it hands to the web server.
 OF_OTHERS = re.compile(r"^\s*#(?:.*\\\n)*.*$|\b(?:using|static_assert|extern|struct|class)\b[^{};]*;|"
                        r"\bLV_\w+_DECLARE\s*\([^)]*\)|\bconst\s+web_tool_t\s+\w+\s*=\s*\{[^{}]*\}|;", re.M)
@@ -64,11 +66,18 @@ def outside_namespace(code, expected):
     return OF_OTHERS.sub("", outside + code[at:]).strip()
 
 
+def namespace_of(app):
+    own = app.replace("-", "_")
+    if own in NAMES_OF_THE_C_LIBRARY.values():
+        return "of another name, this one belongs to another app: rename the folder"
+    return NAMES_OF_THE_C_LIBRARY.get(app, own)
+
+
 def check_namespace(root, name, code):
     parts = Path(name).parts
     if not is_rewritten(root, parts[1]):
         return
-    expected = parts[1].replace("-", "_")
+    expected = namespace_of(parts[1])
     outside = outside_namespace(code, expected)
     # The shell uses what <id>_app.cpp declares, and the web server what a header in web/ does.
     may_be_outside = len(parts) == 3 or parts[2] == "web" and name.endswith(".h")

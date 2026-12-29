@@ -131,6 +131,18 @@ full runs. See the `web-testing-gotchas` memory.
   `app_screenshots.mjs` has only the idle page without recent lengths.
 - **Only the watch:** the vibrations, and that it rings out of light sleep.
 
+### Alarm, the app (`apps/alarm/`)
+- **Host and LVGL (`tools/run_app_tests.sh alarm`):** the words for repeat and time, minutes rounded up; what each change does to the alarm and to
+  its snooze, saved or not; every control of the pages, and that switch, page and list say what holds; an alarm that rings once and is off
+  then on the open list, page and Repeat page; the snoozed alarm: its minutes, its button, a finger beside it or one that scrolls, each way
+  through its page; nothing is read in the dark or drawn while nothing changes, and it is right at once with the light; closed from every
+  state; pages without memory.
+- **Simulator (`apps/alarm/tests/alarm_screen_test.mjs <simulator binary> <port>`):** with the real service: the slots and their order in
+  `settings.json`, also of older firmware, damaged, or one that cannot be written; it rings over its list, over its page and while the app is
+  closed; silent when it is off or deleted; every way to end a snooze, and that it rings otherwise; opened from the corners of the face, also
+  from one saved as "Clock Tools". About seven minutes, macOS only.
+- **Only the watch:** the vibrations, and that it rings out of light sleep.
+
 ### Motion sensor (`services/motion/`, `apps/motion-sensor/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** who counts as a user, also before the sensor is ready or after it refused; it is
   off after the last one; old values are not shown again; the age across the wrap of the clock; the angles of a watch that stands upright.

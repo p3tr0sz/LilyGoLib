@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer and step 1 of SD Card (`services/storage/`) are merged. In work: Alarm (in review), step 2 of SD Card (its page) |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm and step 1 of SD Card (`services/storage/`) are merged. In work: step 2 of SD Card (its page), Help (in review), Display Test with the buttons of change 9. Power comes last |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -65,11 +65,17 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **Merged: `unit/m5-sd-card`, step 1** (391ea5b): `services/storage/` mounts the card in steps, sees at once that it was taken out, and measures its speed without touching a person's file; the web server and the old page
    use it. Two reviews, nothing serious left; 42 planted faults noticed. **For the watch, when a card is at hand** (the user had none on 2026-12-29): the time of one mount step with a good and a dead card, a short tap during
    it, the speed test with hundreds of files in the root and on a nearly full card, a bus that is busy for over 100 ms, the bus speed shown, pulling the card during a test, unmount and light sleep.
-   The full check of Steps and Timer (edcfb43) was cut off by the sleep of the Mac; all it had run passed, the low battery test at the second try. The full check of all three is still to come. Alarm is in work; then Display Test (needs change 9 first), Help and Power.
+   **Full check of Steps, Timer and step 1 of SD Card** (`main/checks/timer+steps+storage`, 32f299a, 2026-12-29): all passed, seven pictures differ as expected (monitor-3, sensor-0, settings-1, help-0 by 10 pixels, sd-card-0, and
+   steps-0 and sd-card-1 without an older one). `steps_screen` failed once and passed twice when repeated on the same program: it asked one second before midnight; it asks 15 s before now.
+   **Merged: `unit/m5-alarm`** (639f992): Alarm in `apps/alarm/`; `ui_watch_alarm.cpp` and `ui_watch_clock_parts.*` are gone. New for a person: a running snooze is shown above the list with the time it rings again, and a round
+   button cancels it; a change, a switch off or a deletion of that alarm ends the snooze, and it is said; a "Once" alarm is off after it rang, also on an open page; a new time switches the alarm on; a change that was not saved is
+   said. One review, nothing serious; 24 planted faults noticed, 40 random walks against a model without a difference. LVGL 907 on both versions, Ultra 4,659,725 / 115,080. **For the watch:** rings and snoozes on time out of
+   light sleep with the app open and dark, the cancel button (72 px), the two-line toast (1.4 s), scrolling with four alarms and the pill, how long the screen stands still while a change is saved.
+   **Open question to the user:** shall picking days switch a "Once" alarm that has rung on again, as picking a time does? Until then it stays off, as before.
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` stays at 243bdcc until the user says so.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, with `feat/app-platform` at the same commit.
 
-**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; and the merge of c6ad750 into `dev`. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
+**Decided on 2026-12-29:** "Yes merge and push fully checked versions": a version that passed the full check goes into `dev` and to GitHub without asking; nothing unchecked, no force, no pull request. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
 ## Start here: the steps for the next session
 
@@ -472,6 +478,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Real cards, first half, c422597 | 4,637,101 | 115,280 | 3,329,413 | 97,132 |
 | Back swipe and wiring, eefa980 | 4,640,473 | 115,336 | 3,333,989 | 97,180 |
 | Page and title bar, c6ad750 | 4,635,469 | 115,352 | 3,334,545 | 97,212 |
+| Steps, Timer, SD Card step 1, 32f299a | 4,654,405 | 115,432 | 3,341,877 | 97,372 |
 
 ## Contract changes
 
@@ -638,9 +645,7 @@ With a real card: none yet.
   interrupt line may stay high, and Sensor would show "--" until a restart. Read only; rare on the Ultra, possible on the pager with the LED
   strip. Older than `unit/motion-sensor`.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
-  and acts. The first opening of the wheels of
-  an alarm (Timer's are guarded since `unit/m5-timer`) can throw `bad_alloc` in a callback of LVGL (`ui_watch_clock_parts.cpp:24`); without memory the watch restarted there
-  before as well.
+  and acts.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
@@ -669,6 +674,11 @@ With a real card: none yet.
   while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
 - Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
   which the unmount on the Ultra does not take. The card is never read faster than 20 MHz, so the tries at 40, 25 and 20 MHz are the same.
+  The same can happen when the card goes while USB Disk, BadUSB or NES reads it.
+- Found by the reviews of `unit/m5-sd-card`, older: light sleep and music mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
+  (about 4 s with a dead card); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no valid stored count.
+- Older than `unit/m5-alarm`, in `services/clock/`: a snooze of a second alarm replaces the first one, and the toast does not say so; a restart during a snooze loses it, and a "Once" alarm is off by then. Both are in `clock.h`.
+- When the watch does not know the time, a new alarm shows "On" without saying when it rings (`unit/m5-alarm`, as before).
 - Older than `unit/real-cards`, only read: an endless roller that a key turns on a scrolling page takes the value that was not confirmed (`shell/tests/lvgl/closing_busy_widgets_test.cpp:65`). If LVGL refuses the timer of
   the title bar's clock, deleting the page goes wrong (`ui_kit/title_bar.cpp:111`).
 - Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.

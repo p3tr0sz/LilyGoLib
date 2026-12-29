@@ -21,8 +21,8 @@ Compass shares nothing with the others. Vibration shares only the haptics.
 
 ## 2. The engine, exactly
 
-This is the old program. Since 2026-12-26 `services/clock/` and `shell/ring_page.*` do this work (section 3), the pages are in
-`ui_watch_stopwatch.cpp`, `ui_watch_timer.cpp`, `ui_watch_alarm.cpp` and `ui_watch_clock_parts.*`, and `ui_watch_clock.cpp` is gone:
+This is the old program. Since 2026-12-26 `services/clock/` and `shell/ring_page.*` do this work (section 3). Since
+2026-12-28 the pages are `apps/stopwatch/`, `apps/timer/` and `apps/alarm/`, and `ui_watch_clock.cpp` is gone:
 line numbers with `WC` are those of commit 0cacce3.
 
 1. Each 250 ms: end of the timer, then due snooze, then the clock. Each opens a ring page; a later one closes the earlier (WC:425).
