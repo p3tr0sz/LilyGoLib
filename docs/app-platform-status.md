@@ -526,6 +526,8 @@ Bytes, as PlatformIO reports them at the end of a build.
 
 On the watch:
 
+- Display Test: the colours of the panel, and a click and a long press of the real BOOT. On a watch with `twatch_ultra_fido`: approving a passkey with BOOT
+  leaves the picture of Display Test as it is. `fido2_device.cpp` has no test for that.
 - Colours of LoRa Hub and, where a board has them, Walkie Talkie, IR Recorder and IR Player.
 - **The full soak run of 2026-12-26 did not finish: the watch crashed at 08:53**, in about the fifth opening of BLE Scanner,
   right after Wi-Fi was paused for Bluetooth: "Stack canary watchpoint triggered (IDLE0)" (measuring build of 9d3868c). It
@@ -623,8 +625,11 @@ With a real card: none yet.
 - Older than `unit/m5-help`, read in the code: a sideways swipe on the watch face that begins on a corner opens the corner's app, as `face_touch_cb()` in `ui_watch_face.cpp` takes only a vertical movement for a drag.
 - Simulators with LVGL 9.5 only: `lv_obj_class_create_obj()` crashes when the parent's list of children gets no memory. The watch has 9.6. One test of Help is skipped on 9.5 for it.
 - Help's words about Monitor name memory on every board, but the S3 and the pager show none there.
-- Older than `unit/m5-display-test`, seen in the simulator: on the pager, leaving an app by holding the encoder or Enter opens it again when the key is lifted. `ui_kit/pressed.cpp` lets go only of pointers and buttons, and
+- Older than `unit/contract`, seen in the simulator: on the pager, leaving an app by holding the encoder or Enter opens it again when the key is lifted. `ui_kit/pressed.cpp` lets go only of pointers and buttons, and
   `ui_kit/key_holder.cpp` hands over a key that is still held. Way out: stop held keys in `ui_set_default_group()`.
+- `unit/m5-display-test`, read in the code: on the pager and the T-Deck, BOOT that takes the clock page away and is held for more than about 600 ms
+  reaches the app below as a long press, as the half second after a cover is over by then. The repair: the shell drops a long press that began under a
+  cover. For the first app with buttons that is used on such a board.
 - Simulator only: it aborts when it is quit while an app that owns a timer is open (Stopwatch, Display Test).
 - Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
   `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
@@ -754,8 +759,6 @@ With a real card: none yet.
   this work, and it takes all of 8 MB being used up; the check before an app opens makes that less likely.
 - `lv_obj_is_valid()` read deleted widgets with LVGL 9.6. Solved: `ui_exists()` takes its place everywhere, and the structure
   check refuses the old name.
-- With an encoder: held down while an app closes, letting go afterwards clicks an icon of the launcher. Older than
-  `unit/contract`, found by its reviewer. It needs an encoder, so the pager. For a small unit of its own.
 - `/api/input` answers 400 where it should say busy (503), when the UI thread does not answer within 3 s
   (`handle_input()` in `web_screen.cpp`). Older than this work.
 - **Random input (`storm.mjs`), explained on 2026-12-26.** Scripts to repeat all of it: `review-tests/random-input/`. Three units of

@@ -74,6 +74,18 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** the real RAM each resource takes and gives back (the `open`/`close` and
   `ble:` lines in `GET /api/logs` or on serial), NimBLE init/deinit cycles, BLE HID pairing.
 
+### Buttons of an open app (`services/buttons/`, `core/app/button_queue.h`, `shell/app_host.*`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the order of the presses, a full queue, a reader and a writer also under the thread sanitizer;
+  what an app does not hear: presses from before it was open, while it closes, in the dark, and a long press of Power.
+- **LVGL (`tools/run_lvgl_host_test.sh`):** a real app gets a press; the press that lights a dark display does not reach it, whichever of
+  the look at the display and the queue comes first; no timer runs for buttons.
+- **Under a cover (`shell/cover.*`):** `shell/tests/app_host_covered_test.cpp` has when a press is for nobody, `shell/tests/lvgl/buttons_under_cover_test.cpp`
+  each page over an app, a toast, which is none, and that a press lights the dark display under each. **Not tested:** that the approval of a passkey
+  says that it waits (`fido2_device.cpp`), which only a watch with `twatch_ultra_fido` does.
+- **Simulator:** `POST /api/_dev/button`; `tools/dark_app_test.mjs` presses it over Display Test, lit and dark. Unlike the watch it
+  loses a press in the first half second after waking: its black screen (`shell/sim_black_screen.cpp`) lies on the top layer, where covers do.
+- **Only the watch:** what the hardware takes for a click, a double click and a long press.
+
 ### Memory tracking and notifications (`core/memory/`, `services/memory/`, `services/notifications/`, `apps/monitor/`)
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the ring of failed allocations and the notification list, both
   also under the thread sanitizer; whose a failure is when apps open, close or are refused; what each app leaves behind;
@@ -104,6 +116,20 @@ full runs. See the `web-testing-gotchas` memory.
   restart, with the file refused, with vibration off in Settings and with the display off; back leaves the page of the effect
   before the app; the simulator quits with that page open.
 - **Not tested:** the T-Watch S3 and the pager, which have the same screen; it was looked at in their simulators.
+
+### Display Test, the app (`apps/display-test/`)
+- **Host and LVGL (`tools/run_app_tests.sh display-test`):** all 13 pictures at every point of every size of display, as numbers and as LVGL draws
+  them; both screens by finger, encoder, keys and button; how long the name shows, also around the dark; the display stays lit;
+  closed from every state, and when the screen could not be built.
+- **Simulator (`apps/display-test/tests/display_test_screen_test.mjs <simulator binary> <port>`):** the app in the shell: the button, a message
+  over it that leaves the display lit, the button under a message, the power menu and the low battery page, every way out,
+  20 rounds without a timer left. It does not quit the simulator with the app open: that ends in an abort for every app that
+  has a timer (Stopwatch, Steps, Sensor, Timer, Display Test), an older fault of the simulator alone.
+- **Other than before it was an app of its own:** a message over it no longer lets the display go dark. The button does nothing while a message or
+  a page of the shell lies over it, nor in the half second after; under a message it changed the picture before. On the pager Backspace leaves the
+  app, and the encoder has one more stop, the way back in the title of the page.
+- **Only the watch:** the colors of the panel, how a click and a long press of the real button feel, and that BOOT approves a passkey without changing
+  the picture (`twatch_ultra_fido`).
 
 ### Stopwatch, the app (`apps/stopwatch/`)
 - **Host and LVGL (`tools/run_app_tests.sh stopwatch`):** the time of a lap in words; what each button does in each state; times up to
@@ -404,7 +430,7 @@ LVGL apps with a `ui_*.cpp` but no `web_tool_*.cpp`. No contract to assert over 
    click-through, not precise assertions.
 3. **Factor the logic out** of the LVGL callback so it's unit-testable (what the web tools already do).
 
-Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `display_test`, `keyboard`,
+Screen-only today: `compass`, `i2c_scanner`, `i2s_test`, `keyboard`,
 `music_eyes`, `music_player`, `nes`, `paw_mouse`, `trackball`, `trackball_tdeck`, `ws2812`,
 `usb_disk`, `theme`, `watch_face` / `watch_face_edit` / `watch_pages`,
 `quick_settings`, `clock_tools`, `ir_remote` / `ir_universal` (UI side).

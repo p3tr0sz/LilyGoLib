@@ -1,5 +1,6 @@
 #include "watch_stage.h"
 
+#include "cover.h"
 #include "core/lifecycle/lifecycle_log.h"
 #include "core/lifecycle/open_app_lease.h"
 #include "core/lifecycle/ram_watch.h"
@@ -30,6 +31,12 @@ lv_obj_t *WatchStage::app_tile() const
 lv_obj_t *WatchStage::area()
 {
     return screen_.tiles && !lv_obj_has_flag(screen_.tiles, LV_OBJ_FLAG_HIDDEN) ? app_tile() : nullptr;
+}
+
+/* While the screen is locked, the clock lies where the app was. */
+bool WatchStage::are_buttons_taken()
+{
+    return !area() || is_app_covered() || parts_.is_button_awaited();
 }
 
 bool WatchStage::take_resources(const AppDescription &app)

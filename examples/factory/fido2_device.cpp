@@ -24,6 +24,8 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
+#include <atomic>
+
 #include "fido2_core.h"
 #include "usb/USB_Service.h"
 
@@ -39,6 +41,13 @@ static bool s_started = false;
 static bool s_ok = false;
 static const char *s_error = NULL;
 static QueueHandle_t s_hid_queue = NULL;
+static std::atomic<bool> s_waits_for_button{ false };
+
+/* However the wait ends. */
+struct WaitForButton {
+    WaitForButton() { s_waits_for_button = true; }
+    ~WaitForButton() { s_waits_for_button = false; }
+};
 
 static bool hid_sink(const uint8_t report[FIDO2_HID_REPORT], void *ctx)
 {
@@ -70,6 +79,7 @@ static int device_user_present(void *ctx, const char *operation, const char *rp_
     (void)ctx;
     LILYGO_LOG_I("FIDO2 %s for %s: press BOOT to approve", operation ? operation : "operation",
                  rp_id && *rp_id ? rp_id : "relying party");
+    const WaitForButton waits;
     pinMode(FIDO2_UP_PIN, INPUT_PULLUP);
     uint32_t start = millis();
     while (millis() - start < FIDO2_UP_TIMEOUT_MS) {
@@ -152,6 +162,11 @@ bool fido2_device_ready(void)
     return s_ok;
 }
 
+bool fido2_device_waits_for_button(void)
+{
+    return s_waits_for_button;
+}
+
 const char *fido2_device_error(void)
 {
     return s_error;
@@ -161,6 +176,7 @@ const char *fido2_device_error(void)
 
 bool fido2_device_begin(void) { return false; }
 bool fido2_device_ready(void) { return false; }
+bool fido2_device_waits_for_button(void) { return false; }
 const char *fido2_device_error(void)
 {
     return "This firmware was built without the USB FIDO2 transport";

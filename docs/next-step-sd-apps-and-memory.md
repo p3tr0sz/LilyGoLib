@@ -178,19 +178,30 @@ The build has no run-time type information, so the shell cannot ask an object wh
 - **With a dark screen an app goes on.** Measuring, recording, scanning and sending continue. What only refreshes a picture stops in `screen_off()`
   and is brought up to date in `screen_on()`. An app without such a timer does not implement `PowerListener`.
 
-**Agreed on 2026-12-26, not built yet.** Until it is, an app hears of no button. Display Test needs them first; their unit adds this
-to `core/app/app_instance.h`, and `ButtonHandler *buttons` to `AppInstance`:
+**Buttons.** An app that wants them has a `ButtonHandler`, named in `AppInstance::buttons`:
 
 ```cpp
-enum class AppButton : uint8_t { Power, Boot };                 // nothing in the firmware reports a crown
+enum class AppButton : uint8_t { Power, Boot };                 // Boot: any button of the board but Power
 enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
 class ButtonHandler { public: virtual bool handle_button(AppButton button, ButtonPress press) = 0; … };
 ```
 
-The shell takes button events from the hardware's thread and passes them on on the UI thread. An event from before the app
-was open is not passed on. A long press of Power always opens the power menu; the app does not hear of it.
+- The shell takes button events from the hardware's thread (`services/buttons/`) and passes them on on the UI thread, in a round of the main loop that
+  runs anyway: there is no timer for it. Two fast clicks are two clicks. Of more than 16 in one round the newest are dropped.
+- An event from before the app was open, or while it closes, is not passed on. Nor is one while the display is dark: that press lights it.
+- An app that is covered hears of no button. A cover is what fills the display over the app and takes every touch (ring page, power menu, low battery
+  page, a message), and the clock page of a locked screen on every board. A toast is none. The same holds while the approval of a passkey waits
+  for BOOT, which shows nothing. What was pressed meanwhile is dropped, also in the first half second after: a click is reported late (below), and may
+  be what took the cover away. What the shell does with a press goes on under every cover: it lights the display and opens the power menu.
+- A click is reported 300 ms after the press, once it can be no double click, and a long press when the button is lifted. If something else lights the
+  display in between, a press made in the dark is one for the app. On the pager and the T-Deck BOOT takes the clock page away as soon as it is
+  pressed; held for more than about 600 ms it is a long press for the app. Display Test, the only app with buttons so far, keeps the display lit and so
+  never lies under the clock page. The repair stands under "Known problems" in `app-platform-status.md`.
+- A long press of Power opens the power menu on the boards that have one (T-Watch Ultra, 2019, 2020 V3). No app hears of it, on any board.
+- A board with several buttons reports them all as `Boot`. `false` means "not for this app", which has no effect so far: without an app
+  these presses do nothing either.
 
-An app that ends or restarts the watch asks the shell. The shell closes the app first, then shows the last screen, then acts.
+**Agreed on 2026-12-26, not built yet.** An app that ends or restarts the watch asks the shell. The shell closes the app first, then shows the last screen, then acts.
 
 ### Closing an app: specification
 
@@ -298,7 +309,6 @@ describes the part.
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
-| Buttons: `ButtonHandler` with `AppButton` and `ButtonPress`, and `AppInstance::buttons` (9) | No app hears of a button. Needed before Display Test, which waits for it. The form is agreed, see "Behaviour" |
 | Ending the watch through the shell (9) | Power waits for it |
 | Opening another app by id | No app can, and none needs it. Not planned |
 | The decisions of the low battery page in `services/power/` | `wiring/low_battery_wiring.cpp` makes them, against the rule of its folder: what keeps the watch on for now, when a warning is put off, what the page shows for each advice, when a dark display gets light. They go to `services/power/`, with tests; the file keeps only what connects |

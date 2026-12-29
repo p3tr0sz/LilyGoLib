@@ -16,7 +16,10 @@
 #include "app_stage.h"
 #include "closing_time.h"
 #include "core/app/app_closer.h"
+#include "core/app/button_queue.h"
 #include "core/app/open_app_memory.h"
+
+#include <optional>
 
 typedef struct _lv_event_t lv_event_t;
 
@@ -47,11 +50,21 @@ public:
     void screen_off();
     void screen_on();
 
+    /* What a button of the board did. From the thread that reports it, which need not be that of the UI. */
+    void note_button(AppButton button, ButtonPress press) { presses_.add({ button, press }); }
+
+    /* Hands what was noted to the open app, and forgets what is for none: from before it was open, once it is to close, in
+     * the dark, while something lies over the app, and the long press that opens the power menu. In each pass of the main
+     * loop, so nothing waits here. */
+    void pass_buttons_on();
+
 private:
     template <typename Call> bool call_app(Call call);
     template <typename Call> void tell_app(Call call);
     static void page_back_cb(lv_event_t *event);
     static void close_job(void *host);
+    bool are_buttons_taken();
+    bool is_for_app(const PressedButton &pressed);
     bool is_wrong_thread(const char *call);
     bool take_memory(const AppDescription &app);
     lv_obj_t *make_page(lv_obj_t *area);
@@ -69,6 +82,8 @@ private:
     const AppDescription *app_ = nullptr;
     AppInstance instance_;
     lv_obj_t *page_ = nullptr;          /* made and deleted here; an old app has none */
+    ButtonQueue presses_;
+    std::optional<uint32_t> taken_at_ms_;               /* when the buttons were last seen taken, for as long as it counts */
     bool in_app_ = false;               /* a call into the app is on the stack */
     bool close_when_returned_ = false;
     bool is_close_asked_ = false;       /* close_job is on its way */

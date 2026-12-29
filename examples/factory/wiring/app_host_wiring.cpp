@@ -5,6 +5,8 @@
 #include "app_host_wiring.h"
 
 #include "dark_display_wiring.h"
+#include "fido2_device.h"
+#include "services/buttons/buttons.h"
 #include "shell/app_host.h"
 #include "ui_define.h"
 #include "ui_resource_notice.h"
@@ -38,8 +40,8 @@ void launcher_returns() {}
 void say_stopped(const char *app_name) { ui_app_stopped_notice_show(app_name); }
 #endif
 
-WatchStage s_stage({ is_ui_thread, is_dark, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of, ui_app_accent_pop,
-                     launcher_returns, ui_resource_notice_show, say_stopped });
+WatchStage s_stage({ is_ui_thread, is_dark, fido2_device_waits_for_button, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of,
+                     ui_app_accent_pop, launcher_returns, ui_resource_notice_show, say_stopped });
 AppHost s_app_host(s_stage, app_heap(), app_catalog());
 
 }   // namespace
@@ -53,7 +55,13 @@ void app_host_note_ui_thread()
 #endif
 }
 
-void app_host_start(const LauncherScreen &screen) { s_stage.start(screen); }
+void app_host_start(const LauncherScreen &screen)
+{
+    s_stage.start(screen);
+    listen_to_buttons([](AppButton button, ButtonPress press) { s_app_host.note_button(button, press); });
+}
+
+void app_host_pass_buttons_on() { s_app_host.pass_buttons_on(); }
 
 AppHost &ui_app_host() { return s_app_host; }
 

@@ -12,6 +12,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 /* LVGL's object type, declared by name only: core does not know LVGL. */
@@ -73,9 +74,31 @@ protected:
     ~PowerListener() = default;
 };
 
+enum class AppButton : uint8_t { Power, Boot };                 /* Boot: any button of the board but Power */
+enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
+
+/* A button of the board, pressed while the app is open and to be seen. The app does not hear of a press
+ *  - in the dark, where the display goes dark while an app is open: it lights the display, as a touch does;
+ *  - while something of the shell or a message lies over the app, or the clock page of a locked screen, nor in the first half
+ *    second after: that press may have been for what was there;
+ *  - that approves a passkey;
+ *  - of Power that is long, on any board: it opens the power menu where there is one.
+ * It hears of a click 300 ms after the press, once it is no double click, and of a long press when the button is lifted. So
+ * it does hear of a press made in the dark if something else lights the display in between, and of BOOT that took the clock page
+ * away (T-LoRa-Pager, T-Deck) and is held for another half second: a long press. */
+class ButtonHandler {
+public:
+    /* false: not for this app. The shell then does with the press what it does without an app, which is nothing so far. */
+    virtual bool handle_button(AppButton button, ButtonPress press) = 0;
+
+protected:
+    ~ButtonHandler() = default;
+};
+
 struct AppInstance {
     std::unique_ptr<AppScreen> screen;          /* owns the app; the pointers below point into it */
     BackHandler *back = nullptr;
     ThemeListener *theme = nullptr;
     PowerListener *power = nullptr;
+    ButtonHandler *buttons = nullptr;
 };

@@ -84,7 +84,7 @@ inline const std::vector<Row> TABLE = {
       "img_microphone", "ui_recorder_main",
       "Record up to five seconds with the microphone and play them back." },
     { "display-test", "Display Test", Category::Tools, EVERY, NOTHING, Holds::None, { "DisplayTest", "Display Test" },
-      "img_test", "ui_factory_main",
+      "img_test", nullptr,
       "Test the screen: full colours, colour bars, grey steps and grids." },
     { "i2c-scan", "I2C Scanner", Category::Tools, EVERY, NOTHING, Holds::None, { "I2C Scan", "I2C Scanner" },
       "img_scan", "ui_i2c_scanner_main",

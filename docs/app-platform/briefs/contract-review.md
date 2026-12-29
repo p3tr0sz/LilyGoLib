@@ -68,7 +68,7 @@ second look if it stays; that is a guess, not a measurement.
 | Background work of an app | Recorder, SD Card's test, MAX30102, LoRaWAN | `services/background_task/`. The sample's `BackgroundWork` must not be copied as it is, see below |
 | Settings that survive a restart | Vibration, Alarm, Timer, LoRa Hub | One table that says where what is kept. Change 1 |
 | Screen stays on | `display-test.md`; also Music Eyes, NFC, message boxes | A counted object. Today it is one flag: a message box that closes lets the screen go dark under another app (`ui_msg.cpp:20, :31, :100`) |
-| Buttons | `display-test.md:64` | Add the BOOT button and the kind of press, and call it from the shell. Change 9 |
+| Buttons | `display-test.md:64` | Add the BOOT button and the kind of press, and call it from the shell. Change 9, built on 2026-12-29 |
 | The list of installed apps | `help.md:47-49` | `const AppRegistry &` in `AppContext`. Change 9 |
 | Leaving the watch: power off, restart, ship mode | `power.md` | The shell closes the app, shows the last screen, then acts. `services/power/` for the act. The last screen exists three times today |
 | Opening another app | nobody: `ui_launch_app` is only called by shell and web | Leave it unbuilt |
@@ -325,7 +325,8 @@ Add to "Done means" (339): "files and lines, old and new, are reported".
 
 `installed` goes in with change 6, because each test that makes an `AppContext` has to change with it, and there are few now. The rest is needed by
 Display Test and Power, so before the third wave. The `AppButton` and `ButtonHandler` of then, which nobody used, were taken out on
-2026-12-28: until the unit for Display Test adds these, there are none. `installed` is there, and Help is the first to need it.
+2026-12-28; the unit for Display Test built these on 2026-12-29. `installed` is there, and Help is the first to need it. How buttons behave in detail
+is in `docs/next-step-sd-apps-and-memory.md`, "Behaviour".
 
 ```cpp
 struct AppContext { const AppMemory &memory; AppCloser &closer; const AppRegistry &installed; };   // installed: to show, not to open

@@ -27,8 +27,9 @@ inline LampScript s_lamp;
 inline lv_obj_t *s_lamp_label = nullptr;
 inline int s_lamp_taps = 0;
 
-/* A button over the whole page that says whether the display is lit. */
-class LampApp final : public AppScreen, public PowerListener {
+/* A button over the whole page that says whether the display is lit, and how often one of the board was pressed. A long press
+ * closes it. */
+class LampApp final : public AppScreen, public PowerListener, public ButtonHandler {
 public:
     explicit LampApp(AppCloser &closer) : closer_(closer) {}
     ~LampApp() override { s_lamp_label = nullptr; }
@@ -51,9 +52,16 @@ public:
         lv_label_set_text(s_lamp_label, "lit again");
         s_lamp.on_lit(closer_);
     }
+    bool handle_button(AppButton, ButtonPress press) override
+    {
+        lv_label_set_text_fmt(s_lamp_label, "pressed %d", ++presses_);
+        if (press == ButtonPress::LongPress) closer_.close();
+        return true;
+    }
 
 private:
     AppCloser &closer_;
+    int presses_ = 0;
 };
 
 inline int &frames()
@@ -78,6 +86,7 @@ struct DarkWatch : RingingWatch {
         s_lamp = LampScript{};
         s_lamp_taps = 0;
         s_told.on_wake = [this] { display.light_now(); };
+        stage.is_display_dark = [this] { return display.is_dark(); };
         lv_display_set_flush_cb(lv_display_get_default(), [](lv_display_t *d, const lv_area_t *, uint8_t *) {
             frames()++;
             lv_display_flush_ready(d);
@@ -86,6 +95,7 @@ struct DarkWatch : RingingWatch {
             AppInstance instance;
             auto screen = std::make_unique<LampApp>(context.closer);
             instance.power = screen.get();
+            instance.buttons = screen.get();
             instance.screen = std::move(screen);
             return instance;
         };
@@ -134,7 +144,7 @@ struct DarkWatch : RingingWatch {
 
 
     FakeHeap heap;
-    AppHost host{ stage, heap, NO_APPS };
+    AppHost host{ stage, heap, NO_APPS, read_fake_ms };
     AppDescription app = fixture_app("lamp");
     DarkScreen dark_screen{ host, { [] { s_backlight.level = 0; }, [](uint8_t level) { light("fade in", level); },
                                     [](uint8_t level) { light("set level", level); } } };
