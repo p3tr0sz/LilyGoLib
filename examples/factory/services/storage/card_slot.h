@@ -22,7 +22,7 @@ public:
 
     virtual uint32_t usual_speed_hz() const = 0;    /* 0: this board has no slot */
     virtual void mount_at(uint32_t hz) = 0;         /* is_mounted() says how it went. An old mount goes first */
-    virtual void unmount() = 0;                     /* also when nothing is mounted */
+    virtual bool unmount() = 0;                     /* also when nothing is mounted. false: somebody has the bus, and it stays */
 
 protected:
     ~CardSlot() = default;

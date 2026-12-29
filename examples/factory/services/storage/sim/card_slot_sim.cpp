@@ -102,7 +102,12 @@ public:
         if (mounted_hz_ > 0) mkdir(folder_of_card(), 0775);
     }
 
-    void unmount() override { mounted_hz_ = 0; }
+    bool unmount() override
+    {
+        if (mounted_hz_ > 0 && simulated_card().is_in_use) return false;
+        mounted_hz_ = 0;
+        return true;
+    }
 
 private:
     SimulatedTestFile speed_test_file_;
@@ -125,7 +130,7 @@ static SimulatedSlot &simulated_slot()
 
 void take_out_simulated_card()
 {
-    simulated_card().is_in = false;
+    simulated_card().is_in = simulated_card().is_in_use = false;
     simulated_slot().unmount();
 }
 

@@ -105,7 +105,11 @@ public:
     {
         return knows_space ? std::optional<CardSpace>({ bytes, free_bytes }) : std::nullopt;
     }
-    void unmount() override { mounted_hz = 0; }
+    bool unmount() override
+    {
+        mounted_hz = 0;
+        return true;
+    }
     CardState keep_mounted() override { return look(); }
     uint32_t usual_speed_hz() const override { return 4000000; }
     void begin_mount() override { mounts_under_way++; }

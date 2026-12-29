@@ -164,13 +164,14 @@ public:
         LILYGO_LOG_PRINTF("[SD] mount %s, freq:%lu\n", is_mounted ? "success" : "failed", (unsigned long)hz);
     }
 
-    void unmount() override
+    bool unmount() override
     {
         LILYGO_LOG_PRINTLN("[SD] unmount requested");
 #if defined(ARDUINO_TWATCH_BASE)
         SD.end();
+        return true;
 #else
-        instance.uninstallSD();
+        return instance.uninstallSD(pdMS_TO_TICKS(BUS_WAIT_MS));
 #endif
     }
 
@@ -194,7 +195,7 @@ public:
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
     void mount_at(uint32_t) override {}
-    void unmount() override {}
+    bool unmount() override { return true; }
 
 private:
     CardTestFile speed_test_file_{ "/sd" };

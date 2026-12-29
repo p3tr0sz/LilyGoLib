@@ -5,7 +5,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 ## Conventions
 
 - JSON in and out, UTF-8. File contents are raw bytes.
-- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `busy` 503 (a radio or tool is in use on the watch).
+- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `busy` 503 (a radio, a tool or the card is in use on the watch).
 - **public** routes work before pairing; all others need the session cookie, else `401 unpaired`.
 - A route listed for a later phase answers `404 not_found` until its capability is in `/api/caps`.
 
@@ -67,7 +67,7 @@ The watch keeps its desktop on the card up to date by itself (`web-roadmap.md`, 
 | Route | Auth | Answer |
 |---|---|---|
 | `GET /api/sd` | paired | `{present, mounted, fs:"FAT32", card:"SDHC", total, free, error}`. `error` is `null` or a code such as `not_fat32`, `mount_failed`, `io_error` |
-| `POST /api/sd/unmount` | paired | `{ok}`, safe to remove. A later insert mounts again |
+| `POST /api/sd/unmount` | paired | `{ok}`, safe to remove. A later insert mounts again. `503 busy`: the watch is using the card right now, for example for music; it stays mounted and is not safe to remove, try again |
 | `POST /api/sd/mount` | paired | `{ok}` or `503 sd_missing` |
 
 Insert, removal, mount and unmount publish `sd.changed` with the same object as `GET /api/sd`.

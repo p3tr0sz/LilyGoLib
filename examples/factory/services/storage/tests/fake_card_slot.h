@@ -154,11 +154,18 @@ public:
         if (goes_in_a_try) is_in = goes_in_a_try = false;
         mounted_hz = is_in && hz <= works_up_to_hz ? hz : 0;
     }
-    void unmount() override
+    bool unmount() override
     {
+        const std::unique_lock<std::mutex> lock(bus, std::try_to_lock);
+        if (!lock || busy_unmounts > 0) {
+            if (busy_unmounts > 0) busy_unmounts--;
+            refused_unmounts++;
+            return false;
+        }
         unmounts++;
         file_was_there = file_was_there || file.is_there();
         mounted_hz = 0;
+        return true;
     }
 
     std::mutex bus;                                 /* for a test in which another task has it */
@@ -173,7 +180,8 @@ public:
     FakeTestFile file;
 
     Speeds tries;
-    int unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
+    int busy_unmounts = 0;                          /* from now on: another task takes the bus right before them */
+    int unmounts = 0, refused_unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
 

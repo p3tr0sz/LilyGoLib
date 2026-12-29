@@ -747,17 +747,14 @@ static void handle_sd_mount(web_req_t *r, bool mount)
     bool ok = true;
     web_ui_call([&] {
         CardStorage &card = card_storage();
-        if (mount) {
-            ok = card.look().slot == SlotState::HasCard && mount_card(card);
-            if (ok) s_card_seen = false;
-        } else {
-            card.unmount();
-        }
+        ok = mount ? card.look().slot == SlotState::HasCard && mount_card(card) : card.unmount();
+        if (mount && ok) s_card_seen = false;
         read_sd_snapshot();
     }, 10000);
     publish_sd();
     if (!ok) {
-        web_resp_error(r, 503, "sd_missing", "no card, or it could not be mounted");
+        if (mount) web_resp_error(r, 503, "sd_missing", "no card, or it could not be mounted");
+        else web_resp_error(r, 503, "busy", "The SD card is busy. Leave it in and try again in a moment.");
         return;
     }
     web_resp_ok(r);
@@ -1070,6 +1067,7 @@ static SimulatedCard sim_card_from(const std::string &body)
     web_json_get_bool(body, "present", &card.is_in);
     web_json_get_bool(body, "can_be_read", &card.can_be_read);
     web_json_get_bool(body, "has_free_count", &card.has_free_count);
+    web_json_get_bool(body, "is_in_use", &card.is_in_use);
     const struct { const char *key; uint32_t &value; } NUMBERS[] = {
         { "works_up_to_hz", card.works_up_to_hz }, { "try_ms", card.try_ms },
         { "block_ms", card.block_ms }, { "room_blocks", card.room_blocks },

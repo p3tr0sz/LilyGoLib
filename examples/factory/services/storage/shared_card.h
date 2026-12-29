@@ -20,7 +20,7 @@ public:
     std::optional<uint32_t> bus_speed_hz() override;
     std::optional<CardSpace> space() override;
     std::optional<CardSpace> space_if_known() override;
-    void unmount() override;
+    bool unmount() override;
     CardState keep_mounted() override;
 
     uint32_t usual_speed_hz() const override { return slot_.usual_speed_hz(); }
