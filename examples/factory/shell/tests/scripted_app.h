@@ -19,6 +19,7 @@ struct Script {
     std::function<void()> on_build = [] {};
     std::function<bool()> on_back = [] { return false; };
     std::function<void()> on_news = [] {};
+    std::function<bool()> on_button = [] { return true; };
     std::function<void()> on_destroy = [] {};
 };
 inline Script s_script;
@@ -26,7 +27,8 @@ inline Script s_script;
 inline AppCloser *s_closer = nullptr;
 inline const AppMemory *s_memory = nullptr;
 
-class ScriptedApp final : public AppScreen, public BackHandler, public ThemeListener, public PowerListener {
+class ScriptedApp final : public AppScreen, public BackHandler, public ThemeListener, public PowerListener,
+                          public ButtonHandler {
 public:
     ~ScriptedApp() override
     {
@@ -46,6 +48,12 @@ public:
     void theme_changed() override { news("theme"); }
     void screen_off() override { news("screen off"); }
     void screen_on() override { news("screen on"); }
+    bool handle_button(AppButton button, ButtonPress press) override
+    {
+        static const char *const PRESSES[] = { " click", " double", " long" };
+        trace().push_back((button == AppButton::Boot ? "Boot" : "Power") + std::string(PRESSES[static_cast<int>(press)]));
+        return s_script.on_button();
+    }
 
 private:
     static void news(const char *what)
@@ -64,6 +72,7 @@ inline AppInstance create_with_every_ability(const AppContext &context)
     instance.back = app.get();
     instance.theme = app.get();
     instance.power = app.get();
+    instance.buttons = app.get();
     instance.screen = std::move(app);
     return instance;
 }

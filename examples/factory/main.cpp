@@ -22,6 +22,7 @@
 
 #include "hal_interface.h"
 #include "core/lifecycle/boot_marks.h"
+#include "wiring/app_host_wiring.h"
 #include "wiring/memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
@@ -98,6 +99,7 @@ void hal_loop(void)
         lv_tick_inc(current - lastTick); // Update the tick timer. Tick is new for LVGL 9
         lastTick = current;
         board_lock_take();      // as in the watch's loop()
+        app_host_pass_buttons_on();
         lv_timer_handler(); // Update the UI-
         wifi_retry(current);
         step_counter().poll();

@@ -41,6 +41,7 @@ public:
     void start(const LauncherScreen &screen) { screen_ = screen; }
 
     bool is_ui_thread() override { return parts_.is_ui_thread(); }
+    bool is_dark() override { return parts_.is_dark(); }
     void log_refused(const char *call, const char *reason) override;
     bool run_soon(void (*job)(void *), void *user_data) override;
     lv_obj_t *area() override;

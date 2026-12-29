@@ -5,6 +5,7 @@
 #include "app_host_wiring.h"
 
 #include "dark_display_wiring.h"
+#include "services/buttons/buttons.h"
 #include "shell/app_host.h"
 #include "ui_define.h"
 #include "ui_resource_notice.h"
@@ -53,7 +54,13 @@ void app_host_note_ui_thread()
 #endif
 }
 
-void app_host_start(const LauncherScreen &screen) { s_stage.start(screen); }
+void app_host_start(const LauncherScreen &screen)
+{
+    s_stage.start(screen);
+    listen_to_buttons([](AppButton button, ButtonPress press) { s_app_host.note_button(button, press); });
+}
+
+void app_host_pass_buttons_on() { s_app_host.pass_buttons_on(); }
 
 AppHost &ui_app_host() { return s_app_host; }
 

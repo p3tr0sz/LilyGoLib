@@ -28,6 +28,7 @@ public:
     }
 
     bool is_ui_thread() override { return !is_other_thread; }
+    bool is_dark() override { return is_display_dark; }
     void log_refused(const char *call, const char *reason) override
     {
         trace().push_back(std::string(call) + " refused: " + reason);
@@ -59,6 +60,7 @@ public:
     std::function<void()> on_give_back = [] {};
     std::function<void()> on_lvgl_memory = [] {};       /* a request or a message, which take some on the watch */
     bool is_other_thread = false;
+    bool is_display_dark = false;
     bool has_no_memory = false;
 
 private:

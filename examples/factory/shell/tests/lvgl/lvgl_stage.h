@@ -8,12 +8,15 @@
 #include "ui_kit/tests/lvgl/back_button.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
+#include <functional>
+
 class LvglStage final : public AppStage {
 public:
     LvglStage();
     ~LvglStage();
 
     bool is_ui_thread() override { return true; }
+    bool is_dark() override { return is_display_dark(); }
     void log_refused(const char *, const char *) override { refusals++; }
     bool run_soon(void (*job)(void *), void *user_data) override;
 
@@ -36,4 +39,5 @@ public:
     int icon_taps = 0;
     int refusals = 0;
     int stopped = 0;
+    std::function<bool()> is_display_dark = [] { return false; };
 };

@@ -16,6 +16,7 @@
 #include "psram_static.h"
 #include "display_speed.h"
 #include "core/lifecycle/boot_marks.h"
+#include "wiring/app_host_wiring.h"
 #include "wiring/memory_wiring.h"
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
@@ -241,6 +242,7 @@ void loop()
     uint64_t perf_ta = esp_timer_get_time();
 #endif
     instance.loop();
+    app_host_pass_buttons_on();
 #if defined(LILYGO_DISP_PERF)
     uint64_t perf_tb = esp_timer_get_time();
     perf_lock_us += perf_ta - perf_t0;
