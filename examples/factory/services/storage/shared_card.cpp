@@ -1,12 +1,23 @@
 #include "shared_card.h"
 
+/* The slot was just seen empty. One that has no mounted card is believed at once: nothing is lost by it. */
+bool SharedCard::is_mounted_card_gone()
+{
+    const uint32_t now_ms = clock_();
+    if (!may_be_gone_) since_first_doubt_.start(now_ms);
+    may_be_gone_ = since_first_doubt_.elapsed(now_ms) < SURE_AFTER_MS;
+    return !may_be_gone_;
+}
+
 CardState SharedCard::look()
 {
     CardState state;
     state.is_mounted = slot_.is_mounted();
+    const bool looks_empty = slot_.can_see_card() && !slot_.has_card();
+    if (!looks_empty || !state.is_mounted) may_be_gone_ = false;
     if (!slot_.can_see_card()) {
         state.slot = state.is_mounted ? SlotState::HasCard : SlotState::Unknown;
-    } else if (slot_.has_card()) {
+    } else if (!looks_empty || (state.is_mounted && !is_mounted_card_gone())) {
         state.slot = SlotState::HasCard;
     } else {
         slot_.speed_test_file().forget();
@@ -22,10 +33,15 @@ CardState SharedCard::look()
     return state;
 }
 
+bool SharedCard::can_use_card()
+{
+    return look().is_mounted && !may_be_gone_;
+}
+
 /* During a SpeedTest it would count as time of the test. */
 bool SharedCard::can_read_sectors()
 {
-    return !slot_.speed_test_file().is_there() && look().is_mounted;
+    return !slot_.speed_test_file().is_there() && can_use_card();
 }
 
 std::optional<uint32_t> SharedCard::bus_speed_hz()
@@ -35,7 +51,7 @@ std::optional<uint32_t> SharedCard::bus_speed_hz()
 
 std::optional<CardSpace> SharedCard::space()
 {
-    return look().is_mounted ? slot_.space() : std::nullopt;
+    return can_use_card() ? slot_.space() : std::nullopt;
 }
 
 std::optional<CardSpace> SharedCard::space_if_known()

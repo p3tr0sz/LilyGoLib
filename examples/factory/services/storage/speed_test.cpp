@@ -34,19 +34,29 @@ void SpeedTest::end(SpeedTestState state)
     state_ = state;
 }
 
+/* A card that was taken out is seen before it is asked for anything, as it would take its time not to answer. */
 SpeedTestState SpeedTest::step()
 {
-    if (state_ == SpeedTestState::Reading) read_some();
-    else if (state_ == SpeedTestState::Writing && has_file_) write_some();
-    else if (state_ == SpeedTestState::Writing) make_file();
+    if (state_ != SpeedTestState::Writing && state_ != SpeedTestState::Reading) return state_;
+    if (!card_.look().is_mounted) lose_card();
+    else if (card_.may_be_gone()) return state_;                    /* one of the next steps knows */
+    else if (state_ == SpeedTestState::Reading) read_some();
+    else if (has_file_) write_some();
+    else make_file();
     return state_;
+}
+
+void SpeedTest::lose_card()
+{
+    if (state_ == SpeedTestState::Reading) end(SpeedTestState::ReadFailed);
+    else end(has_file_ ? SpeedTestState::WriteFailed : SpeedTestState::NoFile);
 }
 
 /* The first block, with the mark, is on top of those that are measured. */
 void SpeedTest::make_file()
 {
     fill(block_);
-    const FileStep made = card_.look().is_mounted ? file_.create(block_, BLOCK_BYTES, clock_()) : FileStep::Failed;
+    const FileStep made = file_.create(block_, BLOCK_BYTES, clock_());
     has_file_ = made == FileStep::Ok;
     if (!has_file_) end(made == FileStep::Full ? SpeedTestState::CardFull : SpeedTestState::NoFile);
     fill(block_);
@@ -86,10 +96,9 @@ bool SpeedTest::read_blocks()
     return is_read;
 }
 
-/* A card that was taken out is seen before it is asked for anything, as it would take its time not to answer. */
 void SpeedTest::write_some()
 {
-    const bool is_open = card_.look().is_mounted && file_.open_to_write();
+    const bool is_open = file_.open_to_write();
     const FileStep written = is_open ? write_blocks() : FileStep::Failed;
     if (written != FileStep::Ok) {
         end(written == FileStep::Full ? SpeedTestState::CardFull : SpeedTestState::WriteFailed);
@@ -103,7 +112,7 @@ void SpeedTest::write_some()
 
 void SpeedTest::read_some()
 {
-    const bool is_open = card_.look().is_mounted && file_.open_to_read((1 + blocks_done_) * BLOCK_BYTES);
+    const bool is_open = file_.open_to_read((1 + blocks_done_) * BLOCK_BYTES);
     if (!is_open || !read_blocks()) {
         end(SpeedTestState::ReadFailed);
     } else if (blocks_done_ == BLOCKS) {

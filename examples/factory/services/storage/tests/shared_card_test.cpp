@@ -12,8 +12,10 @@ namespace {
 
 struct Watch {
     FakeSlot slot;
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
 };
+
+void a_second_goes_by() { fake_card_ms() += 1000; }
 
 }   // namespace
 
@@ -43,13 +45,80 @@ TEST(storage_unmounts_a_card_that_was_taken_out)
     Watch watch;
     mount_card(watch.card);
     watch.slot.is_in = false;
+    watch.card.look();
+    a_second_goes_by();
     const CardState now = watch.card.look();
     EXPECT_TRUE(now.slot == SlotState::Empty);
     EXPECT_FALSE(now.is_mounted);
+    EXPECT_FALSE(watch.card.may_be_gone());
     EXPECT_EQ(now.bytes, 0u);
     EXPECT_EQ(watch.slot.unmounts, 1);
     watch.card.look();
     EXPECT_EQ(watch.slot.unmounts, 1);              /* once */
+}
+
+TEST(storage_does_not_unmount_a_card_when_the_pin_could_not_be_read_once)
+{
+    Watch watch;
+    mount_card(watch.card);
+    for (int times = 0; times < 3; times++) {
+        watch.slot.failed_reads = 1;
+        const CardState now = watch.card.look();
+        EXPECT_TRUE(now.slot == SlotState::HasCard);
+        EXPECT_TRUE(now.is_mounted);
+        EXPECT_TRUE(now.bytes > 0);
+        EXPECT_TRUE(watch.card.may_be_gone());
+        a_second_goes_by();
+        EXPECT_TRUE(watch.card.look().is_mounted);  /* a good one: the next that fails is the first again */
+        EXPECT_FALSE(watch.card.may_be_gone());
+        a_second_goes_by();
+    }
+    EXPECT_EQ(watch.slot.unmounts, 0);
+    watch.slot.failed_reads = 2;
+    EXPECT_TRUE(watch.card.look().is_mounted);
+    a_second_goes_by();
+    EXPECT_FALSE(watch.card.look().is_mounted);
+    EXPECT_EQ(watch.slot.unmounts, 1);
+}
+
+/* The web server, a page and a speed test look one right after the other, and the bus can be out of order for all of them. */
+TEST(storage_does_not_believe_two_reads_of_the_pin_that_one_fault_can_have_spoiled)
+{
+    Watch watch;
+    mount_card(watch.card);
+    watch.slot.failed_reads = 4;
+    for (int i = 0; i < 4; i++) {
+        EXPECT_TRUE(watch.card.look().is_mounted);
+        fake_card_ms() += 24;
+    }
+    a_second_goes_by();
+    EXPECT_TRUE(watch.card.look().is_mounted);
+    EXPECT_EQ(watch.slot.unmounts, 0);
+}
+
+TEST(storage_asks_nothing_of_a_card_that_may_be_gone)
+{
+    Watch watch;
+    mount_card(watch.card);
+    watch.slot.is_in = false;
+    EXPECT_FALSE(watch.card.space().has_value());
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_FALSE(watch.card.bus_speed_hz().has_value());
+    EXPECT_EQ(watch.slot.counts, 0);
+    EXPECT_EQ(watch.slot.sectors_read, 0);
+    EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+    watch.card.unmount();                           /* a person does not wait for the second look */
+    EXPECT_FALSE(watch.card.look().is_mounted);
+    EXPECT_FALSE(watch.card.may_be_gone());
+}
+
+/* There is nothing to lose. */
+TEST(storage_believes_at_once_that_a_slot_without_a_mounted_card_is_empty)
+{
+    Watch watch;
+    watch.slot.is_in = false;
+    EXPECT_TRUE(watch.card.look().slot == SlotState::Empty);
+    EXPECT_FALSE(watch.card.may_be_gone());
 }
 
 TEST(storage_on_a_board_that_cannot_see_the_slot_goes_by_what_is_mounted)
@@ -113,6 +182,8 @@ TEST(storage_removes_the_file_of_a_speed_test_before_it_unmounts)
     mount_card(taken_out.card);
     taken_out.slot.file.is_there_now = true;
     taken_out.slot.is_in = false;
+    taken_out.card.look();
+    a_second_goes_by();
     taken_out.card.look();
     EXPECT_FALSE(taken_out.slot.file.is_there_now);
     EXPECT_EQ(taken_out.slot.file.removes, 0u);     /* that card does not answer any more */

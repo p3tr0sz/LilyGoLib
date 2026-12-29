@@ -16,7 +16,7 @@ namespace {
 
 struct Watch {
     FakeSlot slot;
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
 };
 
 template <typename T, typename = void>

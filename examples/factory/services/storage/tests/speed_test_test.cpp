@@ -45,7 +45,7 @@ struct Watch {
     }
 
     FakeSlot slot;
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
     std::array<uint8_t, SpeedTest::BLOCK_BYTES> block{};
     SpeedTest test{ card, fake_card_clock, block.data() };
 };
@@ -209,7 +209,7 @@ TEST(speed_test_removes_its_file_wherever_it_is_left)
         FakeSlot slot;
         slot.mounted_hz = 4000000;
         slot.file.write_ms = slot.file.read_ms = 20;
-        SharedCard card(slot);
+        SharedCard card(slot, fake_card_clock);
         std::array<uint8_t, SpeedTest::BLOCK_BYTES> block;
         {
             SpeedTest test(card, fake_card_clock, block.data());
@@ -246,6 +246,8 @@ TEST(speed_test_ends_when_the_card_is_taken_out_and_asks_it_nothing_more)
     watch.test.step();
     const uint32_t opened = watch.slot.file.opens;
     watch.slot.is_in = false;
+    EXPECT_TRUE(watch.test.step() == SpeedTestState::Writing);          /* or was it only the pin? */
+    fake_card_ms() += 1000;
     EXPECT_TRUE(watch.test.step() == SpeedTestState::WriteFailed);
     EXPECT_EQ(watch.slot.file.opens, opened);
     EXPECT_EQ(watch.slot.file.removes, 0u);
@@ -253,8 +255,23 @@ TEST(speed_test_ends_when_the_card_is_taken_out_and_asks_it_nothing_more)
 
     Watch empty;
     empty.slot.is_in = false;
+    empty.test.step();
+    fake_card_ms() += 1000;
     EXPECT_TRUE(empty.test.step() == SpeedTestState::NoFile);
     EXPECT_EQ(empty.slot.file.creates, 0u);
+}
+
+TEST(speed_test_waits_a_step_when_the_pin_could_not_be_read)
+{
+    Watch watch;
+    for (int i = 0; i < 1000 && watch.test.percent() < 100; i++) {
+        const uint32_t opened = watch.slot.file.opens;
+        watch.slot.failed_reads = 1;
+        watch.test.step();
+        EXPECT_EQ(watch.slot.file.opens, opened);
+        watch.test.step();
+    }
+    EXPECT_TRUE(watch.test.state() == SpeedTestState::Done);
 }
 
 TEST(speed_test_has_no_file_open_between_two_steps)
@@ -301,7 +318,7 @@ struct WatchWithFolder {
     RealFolder folder;
     CardTestFile file{ folder.path.c_str() };
     FakeSlot slot{ &file };
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
     std::array<uint8_t, SpeedTest::BLOCK_BYTES> block{};
     int next_number = 0;
 };

@@ -6,13 +6,16 @@
 
 #include "card_slot.h"
 
+#include "core/time/elapsed_time.h"
+
 class SharedCard final : public CardStorage {
 public:
-    explicit SharedCard(CardSlot &slot) : slot_(slot) {}
+    SharedCard(CardSlot &slot, Clock clock) : slot_(slot), clock_(clock) {}
     SharedCard(const SharedCard &) = delete;
     SharedCard &operator=(const SharedCard &) = delete;
 
     CardState look() override;
+    bool may_be_gone() const override { return may_be_gone_; }
     std::optional<uint32_t> bus_speed_hz() override;
     std::optional<CardSpace> space() override;
     std::optional<CardSpace> space_if_known() override;
@@ -30,7 +33,16 @@ private:
 
     bool can_read_sectors();
 
+    /* Between two reads of the pin that must agree: a bus that does not answer is given up after 50 ms. */
+    static constexpr uint32_t SURE_AFTER_MS = 100;
+
+    bool is_mounted_card_gone();
+    bool can_use_card();
+
     CardSlot &slot_;
+    const Clock clock_;
     WhyNot why_not_mounted_ = WhyNot::NotTried;     /* of the card that is in now */
     int mounts_under_way_ = 0;
+    bool may_be_gone_ = false;
+    ElapsedTime since_first_doubt_;
 };

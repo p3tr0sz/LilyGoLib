@@ -77,8 +77,13 @@ protected:
 
 class CardStorage {
 public:
-    /* Quick, once a second is fine. A card that was taken out is unmounted here. */
+    /* Quick, once a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.1 s
+     * apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
     virtual CardState look() = 0;
+
+    /* The last look() saw an empty slot and still calls the card mounted. Until the next one leave it alone: a card that is
+     * gone takes its time not to answer. */
+    virtual bool may_be_gone() const = 0;
 
     /* The clock the bus really has for this card, whoever mounted it: the driver never goes above 25 MHz, and the bus
      * rounds down. It reads one sector for that. Nothing: not mounted, a SpeedTest is on, or it cannot be told now. */
@@ -184,6 +189,7 @@ public:
     std::optional<uint32_t> read_per_second() const { return read_per_second_; }
 
 private:
+    void lose_card();
     void make_file();
     void write_some();
     void read_some();

@@ -98,6 +98,7 @@ public:
     bool has_card() override
     {
         if (!can_see) asked_blindly = true;
+        if (failed_reads > 0 && failed_reads--) return false;
         return is_in;
     }
 
@@ -137,6 +138,7 @@ public:
     }
 
     bool can_see = true, is_in = true;
+    int failed_reads = 0;                           /* of the pin, from now on: it says that there is none */
     bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
     uint32_t works_up_to_hz = UINT32_MAX, usual_hz = 4000000;
     bool has_free_count = true;
