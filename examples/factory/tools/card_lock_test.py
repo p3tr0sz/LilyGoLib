@@ -76,5 +76,25 @@ class TheBoardUnmountsWithTheLock(unittest.TestCase):
         self.assertRegex(sleep, r"if \(uninstallSD\(SD_SLEEP_WAIT\)\) {\s*powerControl\(POWER_SD_CARD, false\);\s*}")
 
 
+def who_mounts_past_the_service(code):
+    return {name for call in ("installSD", "uninstallSD", r"SD\.begin", r"SD\.end") for name in functions_with(code, call)}
+
+
+class ThePlayerLeavesTheMountAlone(unittest.TestCase):
+    """Its task has no board lock: a mount there would unmount the card under a page or an upload."""
+
+    HAL = code_of(FACTORY / "hal_interface.cpp")
+
+    def test_only_two_lists_of_the_ui_thread_mount_the_card(self):
+        self.assertEqual(who_mounts_past_the_service(self.HAL), {"hw_sd_list", "hw_get_network_audio_streams"})
+        self.assertIn("isCardReady", dict(functions(self.HAL))["play_local_audio_stream"])
+
+    def test_that_a_mount_of_the_player_is_seen(self):
+        ready = "if (!instance.isCardReady()) {"
+        self.assertIn(ready, self.HAL)
+        again = self.HAL.replace(ready, "instance.installSD(); " + ready)
+        self.assertIn("play_local_audio_stream", who_mounts_past_the_service(again))
+
+
 if __name__ == "__main__":
     unittest.main()

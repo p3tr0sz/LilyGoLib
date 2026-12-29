@@ -1963,11 +1963,6 @@ static bool play_local_audio_stream(audio_source_type_t source, const char *file
             LILYGO_LOG_PRINTLN("Local audio skipped: SD card is not ready.");
             return false;
         }
-        bool sd_ready = instance.installSD();
-        if (!sd_ready) {
-            LILYGO_LOG_PRINTLN("Local audio skipped: SD mount failed.");
-            return false;
-        }
         filesystem = &SD;
         use_spi_lock = true;
 #else
