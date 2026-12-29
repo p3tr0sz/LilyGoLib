@@ -137,11 +137,24 @@ full runs. See the `web-testing-gotchas` memory.
 - **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the order of the speeds; mounting in steps, left after any of them, with the card taken
   out or mounted by others between two; which card the web server mounts by itself, and that it waits for a mount in steps; the speed test on
   a full card, with every call that can fail, in no time and left at any moment; its file in a real folder, beside a person's files of the same
-  names, after a cut of the power, and when between two steps the card was mounted past the service or another one was put in.
+  names, after a cut of the power, and when between two steps the card was mounted past the service or another one was put in; the
+  free space from the count that is stored on a FAT16 or FAT32 card, and none from a count that is damaged or missing; a pin that is
+  read wrong once, which does not unmount a card, and that nobody asks the card for anything until the second look.
 - **Simulator (`web_api_test_sd_card.mjs`, a part of `web_api_test.mjs`):** a card that a person unmounted, takes out, puts in, and one that does
   not mount, with what the desktop is told. `POST /api/_dev/sd` puts in a card with faults (`web-api.md`).
 - **Only the watch:** `esp/`: the pin that sees the card, how long one speed takes with a card that does not answer, the clock of the bus that
-  the driver really uses, and what a full card answers.
+  the driver really uses, what a full card answers, how long the sectors with the stored count take, and the second look at the pin.
+
+### SD Card, the app (`apps/sd-card/`)
+- **Host and LVGL (`tools/run_app_tests.sh sd-card`):** the numbers in words; one thing at a time, stopped or left after any step; what is
+  told of a card that is not known, was taken out or may be gone; results only of what was measured, and only of the card that is in;
+  that a page is drawn before each step that holds the thread, and that a mount waits for the finger to be lifted; the focus of the
+  encoder when rows come and go; that a mount and a test go on in the dark and are not drawn there; closed from every state.
+- **Simulator (`apps/sd-card/tests/sd_card_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`, about two minutes):** cards
+  with faults, mounted, tested, stopped, taken out and left in the middle, with the file of the test on the card and what the desktop
+  can do afterwards. Not on the S3, which has no slot.
+- **Only the watch:** how long a speed takes that a card does not answer to, a swipe during it, the results of a real card, a full one,
+  and one with many files in its root.
 
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
