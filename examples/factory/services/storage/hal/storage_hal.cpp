@@ -6,6 +6,6 @@
 
 CardStorage &card_storage()
 {
-    static SharedCard card(card_slot());
+    static SharedCard card(card_slot(), milliseconds_since_start);
     return card;
 }

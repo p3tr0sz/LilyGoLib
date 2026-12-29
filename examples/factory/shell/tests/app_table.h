@@ -105,7 +105,7 @@ inline const std::vector<Row> TABLE = {
       "img_qrcode", nullptr,
       "Show a QR code with the watch's details, its Wi-Fi, its position or a web address." },
     { "sd-card", "SD Card", Category::Tools, EVERY, { Part::SdStorage }, Holds::None, { "SD Info", "SD Card" },
-      "img_sdcard", "ui_sdcard_main",
+      "img_sdcard", nullptr,
       "SD card status: capacity, free space and mount state." },
     { "files", "Files", Category::Tools, EVERY, { Part::SdStorage }, Holds::None, { "File Manager", "Files" },
       "img_file_manager", "ui_sd_manager_main",

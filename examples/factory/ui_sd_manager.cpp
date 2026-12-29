@@ -182,7 +182,7 @@ static bool ensure_sd(void)
 {
 #ifdef ARDUINO
     const CardState card = card_storage().look();
-    if (card.slot == SlotState::Empty) {
+    if (card.slot == SlotState::Empty || card_storage().may_be_gone()) {
         set_status("No SD card detected.", lv_color_hex(0xFF4444));
         return false;
     }

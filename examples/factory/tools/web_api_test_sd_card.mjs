@@ -34,7 +34,8 @@ async function listen(base, cookie) {
 }
 
 async function testRemoval({ call, check }) {
-  await call('POST', '/api/_dev/sd', { present: false });
+  const out = await call('POST', '/api/_dev/sd', { present: false });
+  check('a card that a test takes out is out at once', out.json?.present === false && out.json.mounted === false, out.json);
   const files = await call('GET', '/api/files?path=/sd'), flash = await call('GET', '/api/files?path=/flash');
   check('no card: 503 sd_missing', files.status === 503 && files.json?.error === 'sd_missing', files.json);
   check('flash still works without a card', flash.status === 200, flash.status);
@@ -77,8 +78,10 @@ async function testInAndOut({ call, check, desk, put, until }) {
   check('a card that is put in is mounted, though the last one was unmounted', back.mounted, back);
   check('...the desktop is told once, also when it was asking all the time', told.length === 1 && told[0].mounted, told);
   await put({ present: false, unseen: true });
-  const pulled = await until((sd) => !sd.mounted);
+  const seen = [];
+  const pulled = await until((sd) => { seen.push(sd); return !sd.mounted; });
   check('a mounted card that is taken out is not mounted any more', !pulled.present && !pulled.mounted && pulled.total === 0, pulled);
+  check('...and has its size for as long as it counts as mounted', seen.every((sd) => !sd.mounted || sd.total > 0), seen);
 }
 
 async function testBadCard({ call, check, desk, put, until }) {
@@ -104,4 +107,8 @@ async function testSlowBusOnly({ check, put, until }) {
   check('a card that only works at the slowest speed is mounted', slow.json?.mounted === true && slow.json.error === null, slow.json);
   await put({ present: true });
   check('...and a good one after it', (await until((sd) => sd.mounted)).mounted);
+  const bad = await put({ present: true, works_up_to_hz: 0 });
+  check('a bad one in place of a mounted one is not taken for that', bad.json?.mounted === false && bad.json.error === 'mount_failed', bad.json);
+  await put({ present: true });
+  check('...and a good one after it, too', (await until((sd) => sd.mounted)).mounted);
 }

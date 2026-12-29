@@ -77,16 +77,29 @@ protected:
 
 class CardStorage {
 public:
-    /* Quick, once a second is fine. A card that was taken out is unmounted here. */
+    /* Quick, twice a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.5 s
+     * and at most 5 s apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
     virtual CardState look() = 0;
+
+    /* From the loop, in every round: the second of these looks, when nobody else comes back for it. It does nothing while there
+     * is no doubt, and while somebody else has the bus it leaves the look to the next round. It keeps nothing awake. */
+    virtual void poll() = 0;
+
+    /* The last look() saw an empty slot and still calls the card mounted. Until the next one leave it alone: a card that is
+     * gone takes its time not to answer. */
+    virtual bool may_be_gone() const = 0;
 
     /* The clock the bus really has for this card, whoever mounted it: the driver never goes above 25 MHz, and the bus
      * rounds down. It reads one sector for that. Nothing: not mounted, a SpeedTest is on, or it cannot be told now. */
     virtual std::optional<uint32_t> bus_speed_hz() = 0;
 
-    /* The first time after mounting it reads the whole table of a large card, which can take 10 s: only when somebody
-     * asked for it. */
+    /* On a card that has no count of its free clusters stored, or a wrong one, the first time after mounting it reads the
+     * whole table, which can take 10 s with a large one: only when somebody asked for it. */
     virtual std::optional<CardSpace> space() = 0;
+
+    /* The same when it can be had soon: from the count that is stored on the card, or from the table of a small one. Reads a
+     * few sectors for that. Nothing: only space() could tell, not mounted, or a SpeedTest is on. */
+    virtual std::optional<CardSpace> space_if_known() = 0;
 
     /* A person wants it: keep_mounted() leaves the card alone from now on, until it is taken out or somebody mounts it. A
      * file that is open on the card is lost for whoever has it. */
@@ -125,7 +138,7 @@ enum class MountEffort : uint8_t {
  * display is on the same bus nothing is drawn meanwhile, whichever thread it is. */
 class CardMount {
 public:
-    static constexpr size_t MOST_SPEEDS = 7;
+    static constexpr size_t MOST_SPEEDS = 5;
 
     explicit CardMount(CardStorage &card, MountEffort effort = MountEffort::EverySpeed);
     ~CardMount();
@@ -150,7 +163,7 @@ private:
     MountState state_ = MountState::Trying;
 };
 
-/* All steps in one go: about 4 s with a card that does not answer. true: it is mounted. */
+/* All steps in one go. A guess, as above: 2.4 s with a card that does not answer. true: it is mounted. */
 bool mount_card(CardStorage &card, MountEffort effort = MountEffort::EverySpeed);
 
 enum class SpeedTestState : uint8_t { Writing, Reading, Done, NoFile, CardFull, WriteFailed, ReadFailed };
@@ -180,6 +193,7 @@ public:
     std::optional<uint32_t> read_per_second() const { return read_per_second_; }
 
 private:
+    void lose_card();
     void make_file();
     void write_some();
     void read_some();
@@ -209,7 +223,12 @@ struct SimulatedCard {
     uint32_t block_ms = 0;                          /* what one block of a SpeedTest takes */
     uint32_t room_blocks = UINT32_MAX;              /* for a SpeedTest, then it is full */
     bool can_be_read = true;                        /* by a SpeedTest */
+    bool has_free_count = true;                     /* stored, for space_if_known() */
 };
 
 SimulatedCard &simulated_card();
+
+/* The next look() says that there is no card. As when a person takes it out while the watch looks away for long enough: with
+ * is_in alone it takes two looks half a second apart. */
+void take_out_simulated_card();
 #endif

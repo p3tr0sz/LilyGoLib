@@ -9,6 +9,7 @@
 #ifdef ARDUINO
 #include "../card_slot.h"
 #include "../card_test_file.h"
+#include "../fat_space.h"
 
 #include "hal_interface.h"
 
@@ -54,8 +55,18 @@ constexpr uint32_t USUAL_SPEED_HZ = 0;
 
 #if defined(HAS_SD_CARD_SOCKET)
 
-constexpr size_t SECTOR_BYTES = 512;
 constexpr uint32_t BUS_WAIT_MS = 100;           /* for the lock of the bus, as hw_is_sd_insert() */
+
+class CardSectors final : public SectorReader {
+public:
+    bool read(uint32_t number, Sector &sector) override
+    {
+        if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return false;
+        const bool is_read = SD.readRAW(sector.data(), number);
+        instance.unlockSPI();
+        return is_read;
+    }
+};
 
 class BoardSlot final : public CardSlot {
 public:
@@ -88,6 +99,14 @@ public:
 
     bool is_mounted() override { return hw_is_sd_insert(); }
 
+    std::optional<bool> is_mounted_now() override
+    {
+        if (!instance.lockSPI(0)) return std::nullopt;
+        const bool is_mounted = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;     /* as hw_is_sd_insert() */
+        instance.unlockSPI();
+        return is_mounted;
+    }
+
     CardKind kind() override
     {
         switch (SD.cardType()) {
@@ -103,7 +122,17 @@ public:
     std::optional<CardSpace> space() override
     {
         const uint64_t total = SD.totalBytes();
+        if (total == 0) return std::nullopt;            /* the table could not be read */
         return CardSpace{ total, total - SD.usedBytes() };
+    }
+
+    std::optional<CardSpace> space_if_known() override
+    {
+        CardSectors sectors;
+        const FatSpace found = fat_space(sectors);
+        if (found.count == FreeCount::SoonCounted) return space();
+        if (found.count == FreeCount::Unknown) return std::nullopt;
+        return found.space;
     }
 
     /* The bus keeps the clock of its last transfer, so with the lock held it is that of the card. */
@@ -113,7 +142,7 @@ public:
         return std::nullopt;                    /* its card has a bus of its own, which the library shows to nobody */
 #else
         if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return std::nullopt;
-        std::array<uint8_t, SECTOR_BYTES> sector;
+        Sector sector;
         const bool is_read = SD.readRAW(sector.data(), 0);
         const uint32_t divider = SPI.getClockDivider();
         instance.unlockSPI();
@@ -156,9 +185,11 @@ public:
     bool can_see_card() const override { return true; }
     bool has_card() override { return false; }
     bool is_mounted() override { return false; }
+    std::optional<bool> is_mounted_now() override { return false; }
     CardKind kind() override { return CardKind::Unknown; }
     uint64_t bytes() override { return 0; }
     std::optional<CardSpace> space() override { return std::nullopt; }
+    std::optional<CardSpace> space_if_known() override { return std::nullopt; }
     std::optional<uint32_t> bus_speed_hz() override { return std::nullopt; }
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }

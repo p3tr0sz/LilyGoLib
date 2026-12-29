@@ -20,6 +20,7 @@ namespace {
 constexpr uint32_t USUAL_SPEED_HZ = 4000000;            /* as the watch */
 constexpr uint32_t FASTEST_CLOCK_HZ = 20000000;         /* what the watch makes of all above */
 constexpr uint64_t CARD_BYTES = uint64_t{ 30436 } * 1024 * 1024;
+constexpr CardSpace STORED_SPACE{ CARD_BYTES, uint64_t{ 12700 } * 1024 * 1024 };
 
 const char *folder_of_card()
 {
@@ -72,6 +73,7 @@ public:
     bool can_see_card() const override { return true; }
     bool has_card() override { return simulated_card().is_in; }
     bool is_mounted() override { return mounted_hz_ > 0; }
+    std::optional<bool> is_mounted_now() override { return is_mounted(); }
     CardKind kind() override { return CardKind::Sdhc; }
     uint64_t bytes() override { return CARD_BYTES; }
 
@@ -80,6 +82,13 @@ public:
         struct statvfs disk;
         if (statvfs(folder_of_card(), &disk) != 0) return std::nullopt;
         return CardSpace{ uint64_t{ disk.f_blocks } * disk.f_frsize, uint64_t{ disk.f_bavail } * disk.f_frsize };
+    }
+
+    /* Not of the computer's disk as above: a picture of the app is the same tomorrow. */
+    std::optional<CardSpace> space_if_known() override
+    {
+        if (!simulated_card().has_free_count) return std::nullopt;
+        return STORED_SPACE;
     }
 
     std::optional<uint32_t> bus_speed_hz() override { return std::min(mounted_hz_, FASTEST_CLOCK_HZ); }
@@ -108,9 +117,17 @@ SimulatedCard &simulated_card()
     return card;
 }
 
-CardSlot &card_slot()
+static SimulatedSlot &simulated_slot()
 {
     static SimulatedSlot slot;
     return slot;
 }
+
+void take_out_simulated_card()
+{
+    simulated_card().is_in = false;
+    simulated_slot().unmount();
+}
+
+CardSlot &card_slot() { return simulated_slot(); }
 #endif

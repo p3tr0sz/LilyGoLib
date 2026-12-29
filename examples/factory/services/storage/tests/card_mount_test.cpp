@@ -16,7 +16,7 @@ namespace {
 
 struct Watch {
     FakeSlot slot;
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
 };
 
 template <typename T, typename = void>
@@ -36,7 +36,7 @@ TEST(card_mount_tries_one_speed_in_a_step_and_stops_at_the_first_that_works)
     watch.slot.works_up_to_hz = 1000000;
     CardMount mount(watch.card);
     EXPECT_TRUE(watch.slot.tries.empty());
-    EXPECT_EQ(mount.speed_count(), 6u);
+    EXPECT_EQ(mount.speed_count(), 4u);
     for (size_t tried = 1; tried < mount.speed_count(); tried++) {
         const uint32_t next_hz = mount.next_speed_hz();
         EXPECT_TRUE(mount.step() == MountState::Trying);
@@ -57,15 +57,15 @@ TEST(card_mount_fails_after_the_last_speed_and_then_does_nothing)
     while (mount.step() == MountState::Trying) EXPECT_FALSE(watch.card.look().has_failed);
     EXPECT_TRUE(mount.state() == MountState::Failed);
     EXPECT_TRUE(watch.card.look().has_failed);
-    EXPECT_EQ(watch.slot.tries.size(), 6u);
+    EXPECT_EQ(watch.slot.tries.size(), 4u);
     EXPECT_TRUE(mount.step() == MountState::Failed);
-    EXPECT_EQ(watch.slot.tries.size(), 6u);
+    EXPECT_EQ(watch.slot.tries.size(), 4u);
     EXPECT_FALSE(mount_card(watch.card));
 }
 
 TEST(card_mount_that_is_destroyed_before_its_end_tries_no_further_and_has_not_failed)
 {
-    for (size_t steps = 0; steps < 6; steps++) {
+    for (size_t steps = 0; steps < 4; steps++) {
         Watch watch;
         watch.slot.works_up_to_hz = 0;
         {
@@ -145,7 +145,7 @@ TEST(card_mount_is_not_disturbed_by_the_web_server_between_two_steps)
         EXPECT_EQ(watch.slot.tries.size(), mount.speeds_tried());
     }
     watch.card.keep_mounted();
-    EXPECT_EQ(watch.slot.tries.size(), 6u);
+    EXPECT_EQ(watch.slot.tries.size(), 4u);
 }
 
 TEST(card_mount_that_is_left_changes_nothing_about_what_the_web_server_may_do)
@@ -219,13 +219,13 @@ TEST(card_mount_with_little_effort_tries_the_lowest_speed_once_where_the_slot_ca
     Watch seen;
     seen.slot.works_up_to_hz = 0;
     EXPECT_FALSE(mount_card(seen.card, MountEffort::OnceIfUnseen));
-    EXPECT_EQ(seen.slot.tries.size(), 6u);
+    EXPECT_EQ(seen.slot.tries.size(), 4u);
 
     Watch wanted;
     wanted.slot.can_see = false;
     wanted.slot.works_up_to_hz = 0;
     EXPECT_FALSE(mount_card(wanted.card, MountEffort::EverySpeed));
-    EXPECT_EQ(wanted.slot.tries.size(), 6u);
+    EXPECT_EQ(wanted.slot.tries.size(), 4u);
 }
 
 TEST(card_mount_on_a_board_without_a_slot_ends_at_once)

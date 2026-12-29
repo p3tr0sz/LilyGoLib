@@ -7,6 +7,7 @@
 #include "services/storage/card_slot.h"
 
 #include <algorithm>
+#include <mutex>
 #include <vector>
 
 inline uint32_t &fake_card_ms()
@@ -97,14 +98,48 @@ public:
     bool can_see_card() const override { return can_see; }
     bool has_card() override
     {
+        reads_of_pin++;
         if (!can_see) asked_blindly = true;
+        if (fault_ms_ > fake_card_ms() - fault_since_ms_) {
+            fake_card_ms() += FAILED_READ_MS;
+            return false;
+        }
+        if (failed_reads > 0 && failed_reads--) return false;
         return is_in;
     }
 
-    bool is_mounted() override { return mounted_hz > 0; }
+    /* From now on; until then each read of the pin says that there is no card, and takes its time. */
+    static constexpr uint32_t FAILED_READ_MS = 100;
+    void break_bus_for(uint32_t ms)
+    {
+        fault_since_ms_ = fake_card_ms();
+        fault_ms_ = ms;
+    }
+
+    bool is_mounted() override
+    {
+        const std::lock_guard<std::mutex> lock(bus);
+        return mounted_hz > 0;
+    }
+    std::optional<bool> is_mounted_now() override
+    {
+        const std::unique_lock<std::mutex> lock(bus, std::try_to_lock);
+        if (!lock) return std::nullopt;
+        return mounted_hz > 0;
+    }
     CardKind kind() override { return what_kind; }
     uint64_t bytes() override { return how_large; }
-    std::optional<CardSpace> space() override { return CardSpace{ how_large, how_large / 4 }; }
+    std::optional<CardSpace> space() override
+    {
+        counts++;
+        return CardSpace{ how_large, how_large / 4 };
+    }
+    std::optional<CardSpace> space_if_known() override
+    {
+        sectors_read++;
+        if (!has_free_count) return std::nullopt;
+        return CardSpace{ how_large, how_large / 4 };
+    }
     std::optional<uint32_t> bus_speed_hz() override
     {
         sectors_read++;
@@ -126,19 +161,23 @@ public:
         mounted_hz = 0;
     }
 
+    std::mutex bus;                                 /* for a test in which another task has it */
     bool can_see = true, is_in = true;
+    int failed_reads = 0;                           /* of the pin, from now on: it says that there is none */
     bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
     uint32_t works_up_to_hz = UINT32_MAX, usual_hz = 4000000;
+    bool has_free_count = true;
     CardKind what_kind = CardKind::Sdhc;
     uint64_t how_large = 32000000000;
     uint32_t mounted_hz = 0;
     FakeTestFile file;
 
     Speeds tries;
-    int unmounts = 0, sectors_read = 0;
+    int unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
 
 private:
     SpeedTestFile &file_in_use_;
+    uint32_t fault_since_ms_ = 0, fault_ms_ = 0;
 };

@@ -24,6 +24,7 @@
 #include "web_server.h"
 #include "core/lifecycle/lifecycle_log.h"
 #include "services/steps/steps.h"
+#include "services/storage/storage.h"
 #include "services/wifi/wifi_resource.h"
 #if defined(LILYGO_USB_FIDO_HID)
 #include "fido2_device.h"
@@ -262,6 +263,7 @@ void loop()
     wifi_station_keep(millis());
     wifi_retry(millis());
     step_counter().poll();
+    card_storage().poll();
     memory_tracking::poll(millis());
     board_lock_give();
 #if defined(LILYGO_DISP_PERF)

@@ -101,6 +101,7 @@ void hal_loop(void)
         lv_timer_handler(); // Update the UI-
         wifi_retry(current);
         step_counter().poll();
+        card_storage().poll();
         memory_tracking::poll(current);
         board_lock_give();
     }

@@ -93,7 +93,6 @@ ui_row_cache.cpp
 ui_screen_wipe.cpp
 ui_script.cpp
 ui_sd_manager.cpp
-ui_sdcard.cpp
 ui_sensor.cpp
 ui_sensor_logger.cpp
 ui_si4735_radio_wf.cpp

@@ -1,6 +1,6 @@
 /**
  * @file  storage_apps.cpp
- * @brief SD card and USB apps that are not rewritten yet (old_app.h).
+ * @brief File and USB apps that are not rewritten yet (old_app.h).
  */
 #include "old_app.h"
 
@@ -10,21 +10,9 @@ LV_IMG_DECLARE(img_sdcard);
 LV_IMG_DECLARE(img_file_manager);
 LV_IMG_DECLARE(img_usb);
 
-extern const AppDescription sd_card_app,
-    files_app,
+extern const AppDescription files_app,
     usb_disk_app,
     bad_usb_app;
-
-#if defined(EXCLUDE_SD_APPS)
-static constexpr OldAppCode sd_card_code = LEFT_OUT;
-#else
-extern app_t ui_sdcard_main;
-static constexpr OldAppCode sd_card_code = built_in<ui_sdcard_main>(board_has_sd_storage);
-#endif
-constexpr AppDescription sd_card_app = old_app(
-    "sd-card", "SD Card",
-    "SD card status: capacity, free space and mount state.",
-    AppCategory::Tools, &img_sdcard, sd_card_code);
 
 #if defined(EXCLUDE_SD_APPS) || defined(EXCLUDE_SD_MANAGER)
 static constexpr OldAppCode files_code = LEFT_OUT;

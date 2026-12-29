@@ -12,8 +12,10 @@ namespace {
 
 struct Watch {
     FakeSlot slot;
-    SharedCard card{ slot };
+    SharedCard card{ slot, fake_card_clock };
 };
+
+void a_second_goes_by() { fake_card_ms() += 1000; }
 
 }   // namespace
 
@@ -36,20 +38,6 @@ TEST(storage_says_kind_and_size_only_of_a_mounted_card)
     EXPECT_TRUE(now.kind == CardKind::Sdhc);
     EXPECT_EQ(now.bytes, 32000000000u);
     EXPECT_EQ(watch.card.space()->free, 8000000000u);
-}
-
-TEST(storage_unmounts_a_card_that_was_taken_out)
-{
-    Watch watch;
-    mount_card(watch.card);
-    watch.slot.is_in = false;
-    const CardState now = watch.card.look();
-    EXPECT_TRUE(now.slot == SlotState::Empty);
-    EXPECT_FALSE(now.is_mounted);
-    EXPECT_EQ(now.bytes, 0u);
-    EXPECT_EQ(watch.slot.unmounts, 1);
-    watch.card.look();
-    EXPECT_EQ(watch.slot.unmounts, 1);              /* once */
 }
 
 TEST(storage_on_a_board_that_cannot_see_the_slot_goes_by_what_is_mounted)
@@ -84,6 +72,22 @@ TEST(storage_does_not_read_a_sector_during_a_speed_test)
     EXPECT_TRUE(watch.card.bus_speed_hz().has_value());
 }
 
+TEST(storage_tells_the_free_space_without_counting_if_it_is_known)
+{
+    Watch watch;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.sectors_read, 0);
+    mount_card(watch.card);
+    EXPECT_EQ(watch.card.space_if_known()->free, 8000000000u);
+    watch.slot.file.is_there_now = true;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.sectors_read, 1);
+    watch.slot.file.is_there_now = false;
+    watch.slot.has_free_count = false;
+    EXPECT_FALSE(watch.card.space_if_known().has_value());
+    EXPECT_EQ(watch.slot.counts, 0);
+}
+
 TEST(storage_removes_the_file_of_a_speed_test_before_it_unmounts)
 {
     Watch by_person;
@@ -97,6 +101,8 @@ TEST(storage_removes_the_file_of_a_speed_test_before_it_unmounts)
     mount_card(taken_out.card);
     taken_out.slot.file.is_there_now = true;
     taken_out.slot.is_in = false;
+    taken_out.card.look();
+    a_second_goes_by();
     taken_out.card.look();
     EXPECT_FALSE(taken_out.slot.file.is_there_now);
     EXPECT_EQ(taken_out.slot.file.removes, 0u);     /* that card does not answer any more */

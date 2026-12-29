@@ -584,7 +584,7 @@ Compiled only without `ARDUINO`; the watch never has them, except `/api/_dev/soa
 |---|---|
 | `GET /api/_dev/pin` | opens pairing like the Web page does, and returns the PIN |
 | `POST /api/_dev/pairing` | `{open}`: open or close pairing |
-| `POST /api/_dev/sd` | `{present}`: insert or remove the simulated card (F3 in the simulator window does the same). In the simulator also `{works_up_to_hz, try_ms, block_ms, room_blocks, can_be_read}` for a card with faults (`SimulatedCard` in `services/storage/storage.h`), and `unseen: true` for one that the watch has to find by itself |
+| `POST /api/_dev/sd` | `{present}`: insert or remove the simulated card (F3 in the simulator window does the same). In the simulator also `{works_up_to_hz, try_ms, block_ms, room_blocks, can_be_read, has_free_count}` for a card with faults (`SimulatedCard` in `services/storage/storage.h`), and `unseen: true` for one that the watch has to find by itself |
 | `GET /api/_dev/input` | the last `/api/input` body |
 | `POST /api/_dev/theme` | `{preset}` 0–7: switch the watch's colour preset |
 | `POST /api/_dev/app` | `{name}`: act as if that app were open on the watch (its id or any name it had; `""` for none), for the `busy` answers |
