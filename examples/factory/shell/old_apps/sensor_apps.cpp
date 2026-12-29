@@ -56,7 +56,7 @@ static constexpr OldAppCode wardrive_code = built_in<ui_wardrive_main>(nullptr, 
 #endif
 constexpr AppDescription wardrive_app = old_app(
     "wardrive", "Wardrive",
-    "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV. Passive.",
+    "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV.",
     AppCategory::GNSS, &img_wireless, wardrive_code);
 
 #if defined(EXCLUDE_COMPASS)

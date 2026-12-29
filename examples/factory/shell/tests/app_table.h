@@ -142,7 +142,7 @@ inline const std::vector<Row> TABLE = {
       "RFC 6238 two-factor codes. Secrets stay on the watch." },
     { "wardrive", "Wardrive", Category::GNSS, SIM | WATCH, NOTHING, Holds::WiFi, { "Wardrive" },
       "img_wireless", "ui_wardrive_main",
-      "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV. Passive." },
+      "Log nearby Wi-Fi with the GPS position as you move; export a WiGLE CSV." },
     { "help", "Help", Category::Tools, SIM | WATCH, NOTHING, Holds::None, { "Help" },
       "img_tools", nullptr,
       "What each app does — this screen." },
