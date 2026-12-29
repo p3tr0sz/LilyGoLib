@@ -128,6 +128,28 @@ TEST(sensor_line_whose_signals_get_lost_while_reading_is_read_after_a_moment_eac
     EXPECT_EQ(loop.events_read, 6);
 }
 
+TEST(sensor_line_that_a_read_made_low_starts_anew_also_when_it_rises_before_the_next_pass)
+{
+    StartedLoop loop;
+    loop.is_stuck = true;
+    loop.run(200);                          /* the pause is long now */
+    const uint32_t low_at_ms = loop.now_ms;
+    EXPECT_FALSE(loop.watch.isStuckAfterRead(false, low_at_ms));
+    EXPECT_FALSE(loop.watch.isReadDue(false, true, low_at_ms + 1000));      /* its signal got lost */
+    EXPECT_FALSE(loop.watch.isReadDue(false, true, low_at_ms + 1019));
+    EXPECT_TRUE(loop.watch.isReadDue(false, true, low_at_ms + 1020));
+}
+
+TEST(sensor_line_that_was_low_for_a_moment_is_waited_for_from_its_new_start)
+{
+    StartedLoop loop;
+    EXPECT_FALSE(loop.watch.isReadDue(false, true, 0));
+    EXPECT_FALSE(loop.watch.isReadDue(false, false, 10));
+    EXPECT_FALSE(loop.watch.isReadDue(false, true, 100));
+    EXPECT_FALSE(loop.watch.isReadDue(false, true, 119));
+    EXPECT_TRUE(loop.watch.isReadDue(false, true, 120));
+}
+
 TEST(sensor_line_that_is_stuck_is_read_less_and_less)
 {
     StartedLoop loop;

@@ -35,6 +35,7 @@ public:
 
 private:
     void keepAnswersOffTheLine();
+    void logFailure();
 
     SensorBHI260AP &sensor_;
     SensorLineWatch line_;
