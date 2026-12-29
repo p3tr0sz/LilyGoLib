@@ -69,8 +69,6 @@ static track_point_t prev_point = {};
 static lv_point_precise_t *draw_points = NULL;
 static char current_path[96] = "";
 
-static void stop_recording(void);
-
 static void *track_alloc(size_t size)
 {
 #ifdef ARDUINO
