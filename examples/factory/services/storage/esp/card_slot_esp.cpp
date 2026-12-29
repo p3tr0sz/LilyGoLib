@@ -99,6 +99,14 @@ public:
 
     bool is_mounted() override { return hw_is_sd_insert(); }
 
+    std::optional<bool> is_mounted_now() override
+    {
+        if (!instance.lockSPI(0)) return std::nullopt;
+        const bool is_mounted = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;     /* as hw_is_sd_insert() */
+        instance.unlockSPI();
+        return is_mounted;
+    }
+
     CardKind kind() override
     {
         switch (SD.cardType()) {
@@ -177,6 +185,7 @@ public:
     bool can_see_card() const override { return true; }
     bool has_card() override { return false; }
     bool is_mounted() override { return false; }
+    std::optional<bool> is_mounted_now() override { return false; }
     CardKind kind() override { return CardKind::Unknown; }
     uint64_t bytes() override { return 0; }
     std::optional<CardSpace> space() override { return std::nullopt; }

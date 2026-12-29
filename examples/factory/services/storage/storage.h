@@ -81,6 +81,10 @@ public:
      * and at most 5 s apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
     virtual CardState look() = 0;
 
+    /* From the loop, in every round: the second of these looks, when nobody else comes back for it. It does nothing while there
+     * is no doubt, and while somebody else has the bus it leaves the look to the next round. It keeps nothing awake. */
+    virtual void poll() = 0;
+
     /* The last look() saw an empty slot and still calls the card mounted. Until the next one leave it alone: a card that is
      * gone takes its time not to answer. */
     virtual bool may_be_gone() const = 0;

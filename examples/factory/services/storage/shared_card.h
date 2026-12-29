@@ -15,6 +15,7 @@ public:
     SharedCard &operator=(const SharedCard &) = delete;
 
     CardState look() override;
+    void poll() override;
     bool may_be_gone() const override { return may_be_gone_; }
     std::optional<uint32_t> bus_speed_hz() override;
     std::optional<CardSpace> space() override;
@@ -40,6 +41,7 @@ private:
     /* When nobody has looked for longer than this, two bad reads have nothing to do with each other. */
     static constexpr uint32_t DOUBT_LASTS_MS = 5000;
 
+    CardState look_at_slot(bool is_mounted);
     bool is_mounted_card_gone(uint32_t read_began_ms);
     bool can_use_card();
 

@@ -7,6 +7,7 @@
 #include "services/storage/card_slot.h"
 
 #include <algorithm>
+#include <mutex>
 #include <vector>
 
 inline uint32_t &fake_card_ms()
@@ -97,6 +98,7 @@ public:
     bool can_see_card() const override { return can_see; }
     bool has_card() override
     {
+        reads_of_pin++;
         if (!can_see) asked_blindly = true;
         if (fault_ms_ > fake_card_ms() - fault_since_ms_) {
             fake_card_ms() += FAILED_READ_MS;
@@ -114,7 +116,17 @@ public:
         fault_ms_ = ms;
     }
 
-    bool is_mounted() override { return mounted_hz > 0; }
+    bool is_mounted() override
+    {
+        const std::lock_guard<std::mutex> lock(bus);
+        return mounted_hz > 0;
+    }
+    std::optional<bool> is_mounted_now() override
+    {
+        const std::unique_lock<std::mutex> lock(bus, std::try_to_lock);
+        if (!lock) return std::nullopt;
+        return mounted_hz > 0;
+    }
     CardKind kind() override { return what_kind; }
     uint64_t bytes() override { return how_large; }
     std::optional<CardSpace> space() override
@@ -149,6 +161,7 @@ public:
         mounted_hz = 0;
     }
 
+    std::mutex bus;                                 /* for a test in which another task has it */
     bool can_see = true, is_in = true;
     int failed_reads = 0;                           /* of the pin, from now on: it says that there is none */
     bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
@@ -160,7 +173,7 @@ public:
     FakeTestFile file;
 
     Speeds tries;
-    int unmounts = 0, sectors_read = 0, counts = 0;
+    int unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
 

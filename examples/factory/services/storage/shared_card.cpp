@@ -13,8 +13,20 @@ bool SharedCard::is_mounted_card_gone(uint32_t read_began_ms)
 
 CardState SharedCard::look()
 {
+    return look_at_slot(slot_.is_mounted());
+}
+
+void SharedCard::poll()
+{
+    if (!may_be_gone_ || since_first_doubt_.elapsed(clock_()) < SURE_AFTER_MS) return;
+    const std::optional<bool> is_mounted = slot_.is_mounted_now();
+    if (is_mounted) look_at_slot(*is_mounted);
+}
+
+CardState SharedCard::look_at_slot(bool is_mounted)
+{
     CardState state;
-    state.is_mounted = slot_.is_mounted();
+    state.is_mounted = is_mounted;
     const uint32_t read_began_ms = clock_();
     const bool looks_empty = slot_.can_see_card() && !slot_.has_card();
     if (!looks_empty || !state.is_mounted) may_be_gone_ = false;

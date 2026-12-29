@@ -73,6 +73,7 @@ public:
     bool can_see_card() const override { return true; }
     bool has_card() override { return simulated_card().is_in; }
     bool is_mounted() override { return mounted_hz_ > 0; }
+    std::optional<bool> is_mounted_now() override { return is_mounted(); }
     CardKind kind() override { return CardKind::Sdhc; }
     uint64_t bytes() override { return CARD_BYTES; }
 

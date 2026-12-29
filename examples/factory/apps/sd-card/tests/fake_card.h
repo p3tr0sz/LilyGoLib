@@ -83,6 +83,7 @@ public:
         }
         return now;
     }
+    void poll() override {}
     bool may_be_gone() const override { return doubts > 0; }
     std::optional<uint32_t> bus_speed_hz() override
     {
