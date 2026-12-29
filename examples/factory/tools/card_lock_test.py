@@ -99,7 +99,8 @@ class ThePlayerLeavesTheMountAlone(unittest.TestCase):
     HAL = code_of(FACTORY / "hal_interface.cpp")
 
     def test_only_two_lists_of_the_ui_thread_mount_the_card(self):
-        self.assertEqual(who_mounts_past_the_service(self.HAL), {"hw_sd_list", "hw_get_network_audio_streams"})
+        self.assertEqual(who_mounts_past_the_service(self.HAL), {"mount_sd_if_needed"})
+        self.assertEqual(functions_with(self.HAL, "mount_sd_if_needed"), ["hw_sd_list", "hw_get_network_audio_streams"])
         self.assertIn("isCardReady", dict(functions(self.HAL))["play_local_audio_stream"])
 
     def test_that_a_mount_of_the_player_is_seen(self):
@@ -107,6 +108,31 @@ class ThePlayerLeavesTheMountAlone(unittest.TestCase):
         self.assertIn(ready, self.HAL)
         again = self.HAL.replace(ready, "instance.installSD(); " + ready)
         self.assertIn("play_local_audio_stream", who_mounts_past_the_service(again))
+
+
+def mounts_only_if_needed(code):
+    return re.search(r"if \(!hw_is_sd_insert\(\)\) return instance\.installSD\(\);\s*"
+                     r"if \(!instance\.lockSPI\(pdMS_TO_TICKS\(100\)\)\) return true;\s*uint8_t sector\[512\];\s*"
+                     r"const bool answers = SD\.readRAW\(sector, 0\);\s*instance\.unlockSPI\(\);\s*"
+                     r"return answers \|\| instance\.installSD\(\);",
+                     dict(functions(code))["mount_sd_if_needed"]) is not None
+
+
+class AListOfMusicLeavesAMountedCardAlone(unittest.TestCase):
+    """A new mount ends a song and an upload."""
+
+    HAL = code_of(FACTORY / "hal_interface.cpp")
+
+    def test_unless_it_does_not_answer(self):
+        self.assertTrue(mounts_only_if_needed(self.HAL))
+
+    def test_that_a_needless_mount_is_seen(self):
+        for right, wrong in (("if (!hw_is_sd_insert()) return instance", "return instance"),
+                             ("return answers || instance", "return instance"),
+                             ("pdMS_TO_TICKS(100))) return true;", "pdMS_TO_TICKS(100))) return false;")):
+            with self.subTest(wrong):
+                self.assertIn(right, self.HAL)
+                self.assertFalse(mounts_only_if_needed(self.HAL.replace(right, wrong, 1)))
 
 
 def ends_the_song_before_its_task(code):

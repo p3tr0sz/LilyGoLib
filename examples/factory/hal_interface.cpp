@@ -3578,12 +3578,24 @@ void hw_fat_list(vector < AudioParams_t > &list, const char *dirname, uint8_t le
 #endif
 }
 
+#if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
+/* A mounted card that answers is let be: a new mount ends a song and an upload. One that was taken out and put in again
+ * does not answer before it is mounted again. While another task keeps the bus nobody can ask. */
+static bool mount_sd_if_needed()
+{
+    if (!hw_is_sd_insert()) return instance.installSD();
+    if (!instance.lockSPI(pdMS_TO_TICKS(100))) return true;
+    uint8_t sector[512];
+    const bool answers = SD.readRAW(sector, 0);
+    instance.unlockSPI();
+    return answers || instance.installSD();
+}
+#endif
+
 bool hw_sd_list(vector < AudioParams_t > &list, const char *dirname, uint8_t levels)
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    if (instance.installSD()) {
-        LILYGO_LOG_PRINTLN("SD Card mount success.");
-    } else {
+    if (!mount_sd_if_needed()) {
         LILYGO_LOG_PRINTLN("SD Card mount failed.");
         return false;
     }
@@ -3635,8 +3647,7 @@ void hw_get_network_audio_streams(vector < NetworkAudioStreamParams_t > &list)
 
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
     vector < NetworkAudioStreamParams_t > sd_list;
-    bool sd_ready = instance.installSD();
-    if (sd_ready && instance.lockSPI()) {
+    if (mount_sd_if_needed() && instance.lockSPI()) {
         File file = SD.open(NETWORK_AUDIO_CONFIG_PATH, FILE_READ);
         if (!file) {
             writeDefaultNetworkStreamConfig();
