@@ -219,6 +219,15 @@ static bool refresh_storage_geometry()
     }
 }
 
+#if defined(HAS_SD_CARD_SOCKET)
+// With the SPI lock held. The computer goes on asking after an unmount, and then the driver of the card is gone:
+// disk_read() and SD.readRAW() would follow a pointer to nothing.
+static bool is_sd_mounted()
+{
+    return SD.sectorSize() != 0;
+}
+#endif
+
 static bool backend_read_blocks(uint32_t lba, uint8_t *buffer, uint32_t count)
 {
     if (!count) return true;
@@ -226,6 +235,7 @@ static bool backend_read_blocks(uint32_t lba, uint8_t *buffer, uint32_t count)
     switch (msc_backend) {
     case LILYGO_USB_MSC_BACKEND_SD:
 #if defined(HAS_SD_CARD_SOCKET)
+        if (!is_sd_mounted()) return false;
         if (sd_pdrv != 0xFF) {
             DRESULT res = disk_read(sd_pdrv, (BYTE *)buffer, lba, count);
             if (res == RES_OK) return true;
@@ -258,6 +268,7 @@ static bool backend_write_blocks(uint32_t lba, const uint8_t *buffer, uint32_t c
     switch (msc_backend) {
     case LILYGO_USB_MSC_BACKEND_SD:
 #if defined(HAS_SD_CARD_SOCKET)
+        if (!is_sd_mounted()) return false;
         if (sd_pdrv != 0xFF) {
             DRESULT res = disk_write(sd_pdrv, (const BYTE *)buffer, lba, count);
             if (res == RES_OK) return true;

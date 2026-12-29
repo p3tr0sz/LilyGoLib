@@ -96,5 +96,31 @@ class ThePlayerLeavesTheMountAlone(unittest.TestCase):
         self.assertIn("play_local_audio_stream", who_mounts_past_the_service(again))
 
 
+ASKS_THE_DRIVER = re.compile(r"\b(?:disk_(?:read|write)\(sd_pdrv|SD\.(?:read|write)RAW\()")
+
+
+def asks_an_unmounted_card(code):
+    """The functions of USB Disk that ask the driver of the card before they know that it is there."""
+    for name, body in functions(code):
+        asks = ASKS_THE_DRIVER.search(body)
+        if asks and "if (!is_sd_mounted()) return false;" not in body[:asks.start()]:
+            yield name
+
+
+class UsbDiskAsksWhetherTheCardIsMounted(unittest.TestCase):
+    CODE = code_of(LIBRARY / "usb" / "USB_MSC.cpp")
+
+    def test_before_each_access(self):
+        self.assertEqual(len(ASKS_THE_DRIVER.findall(self.CODE)), 6)
+        self.assertEqual(list(asks_an_unmounted_card(self.CODE)), [])
+
+    def test_that_a_missing_question_is_seen(self):
+        question = "if (!is_sd_mounted()) return false;"
+        self.assertEqual(self.CODE.count(question), 2)
+        self.assertEqual(list(asks_an_unmounted_card(self.CODE.replace(question, "", 1))), ["backend_read_blocks"])
+        self.assertEqual(list(asks_an_unmounted_card(self.CODE.replace(question, ""))),
+                         ["backend_read_blocks", "backend_write_blocks"])
+
+
 if __name__ == "__main__":
     unittest.main()
