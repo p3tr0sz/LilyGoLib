@@ -4,7 +4,7 @@ import { h, icon, toast, dialog } from './ui.js';
 import { searchFiles, searchSettings } from './search.js';
 import { showLink } from './link.js';
 
-// Per-app help: one shared source (/help.txt, also read by the on-device Help app) so the two cannot drift.
+// Per-app help, from /help.txt. The Help app of the watch has words of its own.
 let helpMap = null;
 async function loadHelp() {
   if (helpMap) return helpMap;
