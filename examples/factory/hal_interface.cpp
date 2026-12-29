@@ -3580,29 +3580,26 @@ void hw_fat_list(vector < AudioParams_t > &list, const char *dirname, uint8_t le
 
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
 /* A mounted card that answers is let be: a new mount ends a song and an upload. One that was taken out and put in again
- * does not answer before it is mounted again. While another task keeps the bus nobody can ask. */
-static bool mount_sd_if_needed()
+ * does not answer before it is mounted again. The UI thread waits for the bus here, so not for longer than a second. */
+static bool lock_mounted_sd()
 {
-    if (!hw_is_sd_insert()) return instance.installSD();
-    if (!instance.lockSPI(pdMS_TO_TICKS(100))) return true;
-    uint8_t sector[512];
-    const bool answers = SD.readRAW(sector, 0);
-    instance.unlockSPI();
-    return answers || instance.installSD();
+    bool is_mounted = hw_is_sd_insert() || instance.installSD();
+    if (is_mounted && instance.lockSPI(pdMS_TO_TICKS(1000))) {
+        uint8_t sector[512];
+        if (SD.readRAW(sector, 0)) return true;
+        instance.unlockSPI();
+        is_mounted = instance.installSD();
+        if (is_mounted && instance.lockSPI(pdMS_TO_TICKS(100))) return true;
+    }
+    LILYGO_LOG_PRINTLN(is_mounted ? "SD Card not read: another task keeps the bus." : "SD Card mount failed.");
+    return false;
 }
 #endif
 
 bool hw_sd_list(vector < AudioParams_t > &list, const char *dirname, uint8_t levels)
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    if (!mount_sd_if_needed()) {
-        LILYGO_LOG_PRINTLN("SD Card mount failed.");
-        return false;
-    }
-    if (!instance.lockSPI()) {
-        LILYGO_LOG_PRINTLN("SD Card lock failed.");
-        return false;
-    }
+    if (!lock_mounted_sd()) return false;
     listDir(list, SD, dirname, levels, AUDIO_SOURCE_SDCARD);
     instance.unlockSPI();
 #endif
@@ -3647,7 +3644,7 @@ void hw_get_network_audio_streams(vector < NetworkAudioStreamParams_t > &list)
 
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
     vector < NetworkAudioStreamParams_t > sd_list;
-    if (mount_sd_if_needed() && instance.lockSPI()) {
+    if (lock_mounted_sd()) {
         File file = SD.open(NETWORK_AUDIO_CONFIG_PATH, FILE_READ);
         if (!file) {
             writeDefaultNetworkStreamConfig();
