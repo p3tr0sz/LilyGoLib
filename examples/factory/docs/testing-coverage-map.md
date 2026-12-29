@@ -150,8 +150,9 @@ full runs. See the `web-testing-gotchas` memory.
 - **Real LVGL:** `shell/tests/lvgl/steps_settings_test.cpp`: the switch, also when it cannot be saved.
 - **Simulator:** starts at 0; `walk_steps` of `POST /api/_dev/parts` walks, `GET /api/sensors` tells the count.
   `tools/steps_screen_test.mjs <simulator binary> <port>`: the update, two days, a restart, the switch and the corners.
-  `tools/face_corners_test.mjs <simulator binary> <port>`: a tap on the corner for steps or calories opens Steps, and does nothing on a
-  watch without that app (`tools/sim_without_app.cpp`); a long press opens the list of what the corner can show.
+  `tools/face_corners_test.mjs <simulator binary> <port>`: a tap on the corner for steps or calories opens Steps, on the battery Power
+  and on the date Alarm; on a watch without Steps (`tools/sim_without_app.cpp`) it does nothing. A long press opens the
+  list of what the corner can show.
   `tools/steps_saved_at_the_end_test.mjs <simulator binary> <port>` (about two minutes): Power off, Sleep and Restart from Power and
   from the power menu, a restart and new firmware from the desktop.
 - **Watch only:** `esp/`: the sensor's times, how large its queue is and how long it takes to read after a night, and the battery. The log
