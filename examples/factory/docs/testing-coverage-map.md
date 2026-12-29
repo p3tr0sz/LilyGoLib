@@ -82,7 +82,8 @@ full runs. See the `web-testing-gotchas` memory.
 - **Under a cover (`shell/cover.*`):** `shell/tests/app_host_covered_test.cpp` has when a press is for nobody, `shell/tests/lvgl/buttons_under_cover_test.cpp`
   each page over an app, a toast, which is none, and that a press lights the dark display under each. **Not tested:** that the approval of a passkey
   says that it waits (`fido2_device.cpp`), which only a watch with `twatch_ultra_fido` does.
-- **Simulator:** `POST /api/_dev/button`; `tools/dark_app_test.mjs` presses it over Display Test, lit and dark.
+- **Simulator:** `POST /api/_dev/button`; `tools/dark_app_test.mjs` presses it over Display Test, lit and dark. Unlike the watch it
+  loses a press in the first half second after waking: its black screen (`shell/sim_black_screen.cpp`) lies on the top layer, where covers do.
 - **Only the watch:** what the hardware takes for a click, a double click and a long press.
 
 ### Memory tracking and notifications (`core/memory/`, `services/memory/`, `services/notifications/`, `apps/monitor/`)

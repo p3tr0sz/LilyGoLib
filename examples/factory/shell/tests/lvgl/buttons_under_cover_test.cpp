@@ -118,14 +118,38 @@ TEST(buttons_awaited_by_something_unseen_are_not_for_the_app)
     watch.expect_hears_again();
 }
 
-/* A toast is there for reading only. So is whatever lets the finger through or is hidden; and beside a small one is the app. */
-TEST(buttons_under_what_does_not_take_every_touch_are_for_the_app)
+/* Whichever of the two lies on top. */
+TEST(buttons_under_a_message_with_a_toast_over_it_are_not_for_the_app)
+{
+    Buttons watch;
+    MessageBox message{ [](size_t) {} };
+    EXPECT_TRUE(message.open("Hello", "A notice", { "OK" }));
+    ui_toast("Saved");
+    EXPECT_TRUE(lv_obj_get_child_count(lv_layer_top()) == 2);
+    watch.press();
+    EXPECT_EQ(watch.heard(), "lit");
+}
+
+TEST(buttons_beside_what_leaves_one_side_free_are_for_the_app)
+{
+    for (const lv_align_t side : { LV_ALIGN_LEFT_MID, LV_ALIGN_RIGHT_MID, LV_ALIGN_TOP_MID, LV_ALIGN_BOTTOM_MID }) {
+        Buttons watch;
+        const PowerMenu half;
+        const bool is_as_high = side == LV_ALIGN_LEFT_MID || side == LV_ALIGN_RIGHT_MID;
+        lv_obj_set_size(half.overlay, LV_PCT(is_as_high ? 50 : 100), LV_PCT(is_as_high ? 100 : 50));
+        lv_obj_set_align(half.overlay, side);
+        watch.press();
+        EXPECT_EQ(watch.heard(), "pressed 1");
+    }
+}
+
+/* A toast is there for reading only. So is whatever lets the finger through or is hidden. */
+TEST(buttons_under_what_takes_no_touches_are_for_the_app)
 {
     Buttons watch;
     ui_toast("Saved");
     EXPECT_EQ(watch.shown(), "Saved|");
-    PowerMenu open, hidden, small;
-    lv_obj_set_height(small.overlay, LV_PCT(50));
+    PowerMenu open, hidden;
     lv_obj_remove_flag(open.overlay, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_flag(hidden.overlay, LV_OBJ_FLAG_HIDDEN);
     watch.press();

@@ -83,8 +83,9 @@ enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
  *    second after: that press may have been for what was there;
  *  - that approves a passkey;
  *  - of Power that is long, on any board: it opens the power menu where there is one.
- * It hears of a click 300 ms after the press, once it is no double click, and of a long press when the button is lifted. If the
- * display is lit by something else in between, it hears of a press made in the dark. */
+ * It hears of a click 300 ms after the press, once it is no double click, and of a long press when the button is lifted. So
+ * it does hear of a press made in the dark if something else lights the display in between, and of BOOT that took the clock page
+ * away (T-LoRa-Pager, T-Deck) and is held for another half second: a long press. */
 class ButtonHandler {
 public:
     /* false: not for this app. The shell then does with the press what it does without an app, which is nothing so far. */

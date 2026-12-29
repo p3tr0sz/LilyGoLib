@@ -194,7 +194,9 @@ class ButtonHandler { public: virtual bool handle_button(AppButton button, Butto
   for BOOT, which shows nothing. What was pressed meanwhile is dropped, also in the first half second after: a click is reported late (below), and may
   be what took the cover away. What the shell does with a press goes on under every cover: it lights the display and opens the power menu.
 - A click is reported 300 ms after the press, once it can be no double click, and a long press when the button is lifted. If something else lights the
-  display in between, a press made in the dark is one for the app.
+  display in between, a press made in the dark is one for the app. On the pager and the T-Deck BOOT takes the clock page away as soon as it is
+  pressed; held for more than about 600 ms it is a long press for the app. Display Test, the only app with buttons so far, keeps the display lit and so
+  never lies under the clock page. The repair stands under "Known problems" in `app-platform-status.md`.
 - A long press of Power opens the power menu on the boards that have one (T-Watch Ultra, 2019, 2020 V3). No app hears of it, on any board.
 - A board with several buttons reports them all as `Boot`. `false` means "not for this app", which has no effect so far: without an app
   these presses do nothing either.
