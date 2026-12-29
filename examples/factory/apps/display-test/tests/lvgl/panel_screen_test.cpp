@@ -26,9 +26,11 @@ TEST(display_test_panel_lies_where_it_did)
 TEST(display_test_panel_buttons_by_touch)
 {
     OpenPanel<Board::S3> open;
+    lv_obj_t *const next = lv_group_get_focused(open.screen.group);
     EXPECT_EQ(open.words(), "01/13  Black");
     open.tap(PREVIOUS, BUTTONS_Y);
     EXPECT_EQ(open.words(), "13/13  Checker");
+    EXPECT_TRUE(lv_group_get_focused(open.screen.group) == next);       /* the outline is for the keys, no finger moves it */
     open.tap(NEXT, BUTTONS_Y);
     open.tap(NEXT, BUTTONS_Y);
     EXPECT_EQ(open.words(), "02/13  White");
