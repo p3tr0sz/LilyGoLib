@@ -149,15 +149,25 @@ void AppHost::screen_on()
     if (instance_.power) tell_app([&] { instance_.power->screen_on(); });
 }
 
+/* Also for a moment after: a click is reported 300 ms after the press, which may be what took the cover away. */
+bool AppHost::are_buttons_taken()
+{
+    static constexpr uint32_t UNTIL_IT_IS_REPORTED_MS = 500;
+    if (stage_.are_buttons_taken()) taken_at_ms_ = clock_();
+    else if (taken_at_ms_ && clock_() - *taken_at_ms_ >= UNTIL_IT_IS_REPORTED_MS) taken_at_ms_.reset();
+    return taken_at_ms_.has_value();
+}
+
 bool AppHost::is_for_app(const PressedButton &pressed)
 {
-    if (!instance_.buttons || is_close_asked_ || stage_.is_dark()) return false;
+    if (!instance_.buttons || is_close_asked_ || stage_.is_dark() || are_buttons_taken()) return false;
     return pressed.button != AppButton::Power || pressed.press != ButtonPress::LongPress;
 }
 
 void AppHost::pass_buttons_on()
 {
     if (is_wrong_thread("pass_buttons_on") || in_app_) return;
+    if (instance_.buttons) are_buttons_taken();         /* looks also when nothing is pressed: by then the cover may be gone */
     PressedButton pressed;
     while (presses_.take(pressed)) {
         if (is_for_app(pressed)) tell_app([&] { instance_.buttons->handle_button(pressed.button, pressed.press); });

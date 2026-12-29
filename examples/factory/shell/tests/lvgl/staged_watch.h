@@ -22,7 +22,7 @@
 
 typedef std::vector<std::string> Asked;
 inline Asked s_asked;
-inline bool s_is_stage_on_ui_thread = true, s_is_stage_dark = false;
+inline bool s_is_stage_on_ui_thread = true, s_is_stage_dark = false, s_is_button_awaited = false;
 inline lv_group_t *s_launcher_keys = nullptr;
 
 inline void ask(const std::string &what) { s_asked.push_back(what); }
@@ -79,6 +79,7 @@ inline AppDescription staged_app(const char *id = "sample", const char *name = "
 inline const WatchStageParts NOTED_PARTS = {
     [] { return s_is_stage_on_ui_thread; },
     [] { return s_is_stage_dark; },
+    [] { return s_is_button_awaited; },
     [](lv_dir_t from) { ask(from == LV_DIR_LEFT ? "wipe from the left" : from == LV_DIR_RIGHT ? "wipe from the right" : "wipe?"); },
     [](const char *id) { ask(std::string("note ") + (id ? id : "none")); },
     [](AppCategory category) { ask(std::string("accent of ") + app_category_name(category)); },
@@ -95,7 +96,7 @@ public:
     {
         s_sample = SampleScript();
         s_is_stage_on_ui_thread = true;
-        s_is_stage_dark = s_is_part_busy = false;
+        s_is_stage_dark = s_is_button_awaited = s_is_part_busy = false;
         s_launcher_keys = launcher_keys;
         ui_set_feedback([](Feedback kind) { ask(kind == Feedback::Tap ? "tap felt" : "something else felt"); });
         lv_group_add_obj(launcher_keys, icon);

@@ -144,7 +144,7 @@ struct DarkWatch : RingingWatch {
 
 
     FakeHeap heap;
-    AppHost host{ stage, heap, NO_APPS };
+    AppHost host{ stage, heap, NO_APPS, read_fake_ms };
     AppDescription app = fixture_app("lamp");
     DarkScreen dark_screen{ host, { [] { s_backlight.level = 0; }, [](uint8_t level) { light("fade in", level); },
                                     [](uint8_t level) { light("set level", level); } } };

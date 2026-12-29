@@ -5,6 +5,7 @@
 #pragma once
 
 #include "shell/app_stage.h"
+#include "shell/cover.h"
 #include "ui_kit/tests/lvgl/back_button.h"
 #include "ui_kit/tests/lvgl/scripted_screen.h"
 
@@ -17,6 +18,7 @@ public:
 
     bool is_ui_thread() override { return true; }
     bool is_dark() override { return is_display_dark(); }
+    bool are_buttons_taken() override { return is_app_covered() || is_button_awaited; }
     void log_refused(const char *, const char *) override { refusals++; }
     bool run_soon(void (*job)(void *), void *user_data) override;
 
@@ -40,4 +42,5 @@ public:
     int refusals = 0;
     int stopped = 0;
     std::function<bool()> is_display_dark = [] { return false; };
+    bool is_button_awaited = false;
 };

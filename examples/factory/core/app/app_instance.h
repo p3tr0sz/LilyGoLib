@@ -77,8 +77,14 @@ protected:
 enum class AppButton : uint8_t { Power, Boot };                 /* Boot: any button of the board but Power */
 enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
 
-/* A button of the board, pressed while the app is open and the display lit. In the dark a press lights the display and does
- * nothing else, as a touch does. A long press of Power opens the power menu; the app does not hear of it. */
+/* A button of the board, pressed while the app is open and to be seen. The app does not hear of a press
+ *  - in the dark, where the display goes dark while an app is open: it lights the display, as a touch does;
+ *  - while something of the shell or a message lies over the app, or the clock page of a locked screen, nor in the first half
+ *    second after: that press may have been for what was there;
+ *  - that approves a passkey;
+ *  - of Power that is long, on any board: it opens the power menu where there is one.
+ * It hears of a click 300 ms after the press, once it is no double click, and of a long press when the button is lifted. If the
+ * display is lit by something else in between, it hears of a press made in the dark. */
 class ButtonHandler {
 public:
     /* false: not for this app. The shell then does with the press what it does without an app, which is nothing so far. */

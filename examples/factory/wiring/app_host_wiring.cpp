@@ -5,6 +5,7 @@
 #include "app_host_wiring.h"
 
 #include "dark_display_wiring.h"
+#include "fido2_device.h"
 #include "services/buttons/buttons.h"
 #include "shell/app_host.h"
 #include "ui_define.h"
@@ -39,8 +40,8 @@ void launcher_returns() {}
 void say_stopped(const char *app_name) { ui_app_stopped_notice_show(app_name); }
 #endif
 
-WatchStage s_stage({ is_ui_thread, is_dark, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of, ui_app_accent_pop,
-                     launcher_returns, ui_resource_notice_show, say_stopped });
+WatchStage s_stage({ is_ui_thread, is_dark, fido2_device_waits_for_button, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of,
+                     ui_app_accent_pop, launcher_returns, ui_resource_notice_show, say_stopped });
 AppHost s_app_host(s_stage, app_heap(), app_catalog());
 
 }   // namespace

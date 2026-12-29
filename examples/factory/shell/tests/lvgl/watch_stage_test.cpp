@@ -231,6 +231,26 @@ TEST(stage_logs_a_slow_closing_with_the_name_and_both_times)
     EXPECT_EQ(log_of_test(), "slow closing: 'Sample' took 700 ms, 650 of them its own\n");
 }
 
+/* The app stays open under the clock, on every board that locks its screen. */
+TEST(stage_says_that_the_buttons_are_taken_under_the_clock_and_under_a_cover)
+{
+    StagedWatch watch;
+    watch.host.open(watch.app);
+    EXPECT_FALSE(watch.stage.are_buttons_taken());
+    lv_obj_add_flag(watch.tiles, LV_OBJ_FLAG_HIDDEN);
+    EXPECT_TRUE(watch.stage.are_buttons_taken());
+    lv_obj_remove_flag(watch.tiles, LV_OBJ_FLAG_HIDDEN);
+    EXPECT_FALSE(watch.stage.are_buttons_taken());
+    s_is_button_awaited = true;
+    EXPECT_TRUE(watch.stage.are_buttons_taken());
+    s_is_button_awaited = false;
+    lv_obj_t *const cover = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    EXPECT_TRUE(watch.stage.are_buttons_taken());
+    lv_obj_delete(cover);
+    EXPECT_FALSE(watch.stage.are_buttons_taken());
+}
+
 TEST(stage_of_a_board_whose_timers_go_on_over_an_app)
 {
     StagedWatch watch;
