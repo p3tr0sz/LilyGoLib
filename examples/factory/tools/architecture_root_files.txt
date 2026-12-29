@@ -111,9 +111,6 @@ ui_trackball_tdeck.cpp
 ui_usb_disk.cpp
 ui_walkie.cpp
 ui_wardrive.cpp
-ui_watch_alarm.cpp
-ui_watch_clock_parts.cpp
-ui_watch_clock_parts.h
 ui_watch_face.cpp
 ui_watch_face_edit.cpp
 ui_watch_pages.cpp
