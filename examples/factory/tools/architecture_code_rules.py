@@ -80,7 +80,7 @@ def check_tasks(name, code):
 
 
 def check_sensor_driver(name, code):
-    """bhy2_get_fifo_ctrl() took 16 of 20 bytes of an answer. The rest held the signal line high for good, so no step came."""
+    """bhy2_get_fifo_ctrl() has room for 16 bytes, its answer has 20: it stayed in the chip and held the signal line high for good."""
     if not is_test(name):
         for function in sorted(set(ASKS_THE_SENSOR.findall(code))):
             yield (f"asks-the-sensor {name} {function}(): an answer that the driver does not read to its end silences the sensor. "

@@ -6,8 +6,9 @@
  * is full the chip throws the oldest events away. No step is lost by that, as each event has the whole count, but the steps
  * of lost events then have the time of the next one.
  *
- * Do not ask the chip for parameters here. bhy2_get_fifo_ctrl() has room for 16 of the 20 bytes of the answer, so the driver
- * leaves the answer in the chip, which then holds its signal line high for ever: no edge, no interrupt, no step.
+ * Do not ask the chip for parameters here. The answer to bhy2_get_fifo_ctrl() has 20 bytes and the function room for 16, so
+ * the driver takes only the header and gives up. The answer stays in the chip, which then holds its signal line high for ever:
+ * no edge, no interrupt, no step.
  */
 #ifdef ARDUINO
 
