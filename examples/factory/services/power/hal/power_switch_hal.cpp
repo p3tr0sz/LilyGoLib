@@ -21,7 +21,6 @@ public:
         return PowerOffKind::Shutdown;
     }
     const char *chip_name() const override { return hw_get_power_controller_name(); }
-    bool has_usb() const override { return hw_adapter_is_connected(); }
     bool can_shut_down() const override { return hw_can_shutdown(); }
     bool shut_down() override { return hw_shutdown(); }
     void sleep() override { put_board_to_sleep(); }

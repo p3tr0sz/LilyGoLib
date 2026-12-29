@@ -8,12 +8,10 @@
 
 LV_IMG_DECLARE(img_configuration);
 LV_IMG_DECLARE(img_monitoring);
-LV_IMG_DECLARE(img_power);
 LV_IMG_DECLARE(img_tools);
 
 extern const AppDescription settings_app,
     monitor_app,
-    power_app,
     terminal_app,
     scripts_app,
     automation_app,
@@ -32,13 +30,6 @@ constexpr AppDescription monitor_app = old_app(
     "monitor", "Monitor",
     "Live battery, charging and memory figures.",
     AppCategory::Tools, &img_monitoring, monitor_code);
-
-extern app_t ui_power_main;
-static constexpr OldAppCode power_code = built_in<ui_power_main>();
-constexpr AppDescription power_app = old_app(
-    "power", "Power",
-    "Power off, sleep or restart the watch.",
-    AppCategory::Tools, &img_power, power_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
 static constexpr OldAppCode terminal_code = LEFT_OUT;

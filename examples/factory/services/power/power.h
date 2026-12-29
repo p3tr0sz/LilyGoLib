@@ -97,8 +97,7 @@ class PowerSwitch {
 public:
     virtual PowerOffKind kind() const = 0;
     virtual const char *chip_name() const = 0;
-    virtual bool has_usb() const = 0;
-    virtual bool can_shut_down() const = 0;     /* false: ship mode, and USB is in */
+    virtual bool can_shut_down() const = 0;     /* false: ship mode, and power comes in through USB */
 
     /* On a board it comes back only when the power has not gone, with false. In the simulator true when it would have. */
     virtual bool shut_down() = 0;

@@ -5595,19 +5595,6 @@ void hw_get_pmu_button_monitor_status(char *buffer, size_t size)
              (unsigned long)pmu_button_monitor_count);
 }
 
-const char *hw_get_device_power_tips_string()
-{
-    switch (hw_get_power_off_mode()) {
-    case HW_POWER_OFF_SHIP_MODE:
-        return "Ship mode disconnects the battery path. Unplug USB-C first; hold Power or reconnect USB-C to wake.";
-    case HW_POWER_OFF_DEEP_SLEEP:
-        return "This device has no PMIC. Power off is simulated with deep sleep; press BOOT to wake.";
-    case HW_POWER_OFF_SHUTDOWN:
-    default:
-        return "The PMIC cuts system power completely. Hold Power or connect USB-C to start again.";
-    }
-}
-
 const char *hw_get_firmware_hash_string()
 {
 #ifdef ARDUINO

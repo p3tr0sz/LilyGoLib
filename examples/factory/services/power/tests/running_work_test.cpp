@@ -8,7 +8,6 @@
 #include "services/power/power.h"
 
 #include <optional>
-#include <stdexcept>
 #include <thread>
 #include <type_traits>
 #include <vector>
@@ -64,8 +63,8 @@ TEST(running_work_ends_with_whoever_did_it_also_after_an_error)
 {
     try {
         const PowerStaysOn until_written(RunningWork::Update);
-        throw std::runtime_error("the card is gone");
-    } catch (const std::runtime_error &) {
+        throw 1;
+    } catch (int) {
     }
     EXPECT_TRUE(running_work().is_empty());
     EXPECT_TRUE(power_may_go_off());

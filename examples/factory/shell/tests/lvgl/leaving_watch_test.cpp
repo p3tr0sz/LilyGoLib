@@ -68,7 +68,7 @@ TEST(leaving_in_ship_mode_needs_usb_out_and_asks_nothing_before)
     WatchToLeave watch;
     const WorkInProgress recording(RunningWork::Recording);
     s_power.kind_ = PowerOffKind::ShipMode;
-    s_power.has_usb_ = true;
+    s_power.is_usb_in = true;
     watch.leave(Leaving::PowerOff);
     EXPECT_EQ(watch.story(), " [Ship mode unavailable|Disconnect USB-C, then try again.]");
     EXPECT_EQ(watch.shown(), "");
@@ -78,7 +78,7 @@ TEST(leaving_in_ship_mode_with_usb_in_restarts_and_sleeps_all_the_same)
 {
     WatchToLeave watch;
     s_power.kind_ = PowerOffKind::ShipMode;
-    s_power.has_usb_ = true;
+    s_power.is_usb_in = true;
     watch.leave(Leaving::Sleep);
     watch.leave(Leaving::Restart);
     EXPECT_EQ(watch.story(), " save 500ms sleep save 300ms restart");

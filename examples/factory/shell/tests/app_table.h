@@ -225,7 +225,7 @@ inline const std::vector<Row> TABLE = {
       "img_monitoring", "ui_max30102_main",
       "Raw infrared and red light readings from the MAX30102 sensor." },
     { "power", "Power", Category::Tools, EVERY, NOTHING, Holds::None, { "Power" },
-      "img_power", "ui_power_main",
+      "img_power", nullptr,
       "Power off, sleep or restart the watch." },
     { "microphone", "Mic", Category::Media, EVERY, NOTHING, Holds::MicrophoneIfFree, { "Mic" },
       "img_mic", "ui_microphone_main",

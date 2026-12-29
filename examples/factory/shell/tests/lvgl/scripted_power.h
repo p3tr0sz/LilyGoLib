@@ -14,8 +14,7 @@ class ScriptedPower final : public PowerSwitch {
 public:
     PowerOffKind kind() const override { return kind_; }
     const char *chip_name() const override { return "Test PMIC"; }
-    bool has_usb() const override { return has_usb_; }
-    bool can_shut_down() const override { return kind_ != PowerOffKind::ShipMode || !has_usb_; }
+    bool can_shut_down() const override { return kind_ != PowerOffKind::ShipMode || !is_usb_in; }
     bool shut_down() override
     {
         story += " off";
@@ -34,7 +33,7 @@ public:
     }
 
     PowerOffKind kind_ = PowerOffKind::Shutdown;
-    bool has_usb_ = false;
+    bool is_usb_in = false;
     bool goes_off = true;               /* as in the simulator, where the watch goes on after it */
     std::string story, on_top;          /* what was shown at the end */
 };

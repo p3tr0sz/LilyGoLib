@@ -2318,15 +2318,6 @@ void hw_stop_nfc();
  */
 void hw_stop_nfc_discovery();
 
-/**
- * @brief Get the device power tips string.
- *
- * This function retrieves the device power tips string.
- *
- * @return The device power tips string.
- */
-const char *hw_get_device_power_tips_string();
-
 
 /**
  * @brief Check if the screen is small.

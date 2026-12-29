@@ -80,7 +80,6 @@ ui_nrf24.cpp
 ui_nucleo_tools.cpp
 ui_paw_mouse.cpp
 ui_pn532.cpp
-ui_power.cpp
 ui_quick_settings.cpp
 ui_radio.cpp
 ui_recorder.cpp
