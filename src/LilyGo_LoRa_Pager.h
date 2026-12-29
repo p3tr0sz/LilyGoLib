@@ -35,6 +35,7 @@
 
 #define newModule()   new Module(LORA_CS,LORA_IRQ,LORA_RST,LORA_BUSY,SPI)
 #include "radio/LilyGoRadioHelper.h"
+#include "sensor/Bhi260Signal.h"
 
 using custom_feedback_t = void(*)(void *args);
 
