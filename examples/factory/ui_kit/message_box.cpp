@@ -1,6 +1,7 @@
 #include "message_box.h"
 
 #include "key_holder.h"
+#include "labels.h"
 #include "message_view.h"
 #include "try_build.h"
 
@@ -36,6 +37,11 @@ bool MessageBox::show(const char *title, const char *text, std::initializer_list
 void MessageBox::close()
 {
     if (box_) lv_msgbox_close(box_);        /* gone_cb() clears it */
+}
+
+void MessageBox::change_text(const char *text)
+{
+    if (box_) ui_label_set_text_if_changed(ui_message_text(box_), text);
 }
 
 void MessageBox::gone_cb(lv_event_t *event)

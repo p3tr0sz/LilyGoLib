@@ -62,8 +62,6 @@ ui_ir_recorder.cpp
 ui_ir_remote.cpp
 ui_ir_universal.cpp
 ui_keyboard.cpp
-ui_last_screen.cpp
-ui_last_screen.h
 ui_lora_hub.cpp
 ui_lorawan.cpp
 ui_main.cpp

@@ -22,6 +22,8 @@ uint32_t ui_messages_shown();
 
 /* The one with this number. */
 lv_obj_t *ui_message_button(lv_obj_t *box, size_t number);
+/* The label below the title. */
+lv_obj_t *ui_message_text(lv_obj_t *box);
 
 /* Going back from the message clicks `button`: the swipe on the watch, or the back key. */
 void ui_enable_message_back(lv_obj_t *box, lv_obj_t *button);

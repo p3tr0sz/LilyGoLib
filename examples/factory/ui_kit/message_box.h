@@ -36,6 +36,9 @@ public:
     void close();
     bool is_open() const { return box_ != nullptr; }
 
+    /* Of the one that is open, when what it says is no longer true. The title, the buttons and what is focused stay. */
+    void change_text(const char *text);
+
 private:
     /* Shared, because `answered` may destroy this object while it runs. */
     typedef std::shared_ptr<const std::function<void(size_t)>> Listener;

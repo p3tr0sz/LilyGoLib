@@ -48,6 +48,11 @@ lv_obj_t *ui_message_button(lv_obj_t *box, size_t number)
     return lv_obj_get_child(lv_msgbox_get_footer(box), static_cast<int32_t>(number));
 }
 
+lv_obj_t *ui_message_text(lv_obj_t *box)
+{
+    return lv_obj_get_child(lv_msgbox_get_content(box), 0);
+}
+
 lv_obj_t *ui_show_message(const char *title, const char *text, const char *const *buttons, size_t count)
 {
     if (!memory_has_room_for(HeapToAsk::kPsram, UI_ROOM_FOR_MESSAGE)) throw std::bad_alloc();

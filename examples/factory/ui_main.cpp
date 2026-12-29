@@ -12,15 +12,15 @@
 #include "wiring/app_host_wiring.h"
 #include "wiring/low_battery_wiring.h"
 #include "services/display/display.h"
-#include "services/steps/steps.h"
+#include "services/power/power.h"
 #include "core/lifecycle/lifecycle_log.h"
-#include "ui_last_screen.h"
 #include "ui_resource_notice.h"
 #include "wiring/ui_kit_wiring.h"
 #include "apps/app_list.h"
 #include "shell/app_catalog.h"
 #include "shell/app_grid_label.h"
 #include "shell/lit_while_shown.h"
+#include "ui_kit/hold_hint.h"
 #include "ui_kit/key_holder.h"
 #include <math.h>
 
@@ -313,30 +313,14 @@ static lv_color_t power_menu_primary_color()
 
 static void power_menu_action_cb(lv_event_t *e)
 {
-    power_menu_action_t action = (power_menu_action_t)(intptr_t)lv_event_get_user_data(e);
+    const power_menu_action_t action = (power_menu_action_t)(intptr_t)lv_event_get_user_data(e);
     hw_feedback();
-
-    if (action == POWER_MENU_CANCEL) {
-        power_menu_close();
-        return;
-    }
-
-    if (action == POWER_MENU_SHUTDOWN) {
-        power_menu_close();
-        if (!ui_switch_off()) ui_say_not_switched_off();
-        return;
-    }
-
-    if (action == POWER_MENU_SLEEP) {
-        power_menu_close();
-        step_counter().save_now();
-        hw_sleep();
-        return;
-    }
-
-    if (action == POWER_MENU_RESTART) {
-        power_menu_close();
-        ui_restart();
+    power_menu_close();
+    switch (action) {
+    case POWER_MENU_SHUTDOWN: return watch_leaver().leave(Leaving::PowerOff);
+    case POWER_MENU_SLEEP: return watch_leaver().leave(Leaving::Sleep);
+    case POWER_MENU_RESTART: return watch_leaver().leave(Leaving::Restart);
+    case POWER_MENU_CANCEL: return;
     }
 }
 
@@ -358,9 +342,7 @@ static void power_menu_add_row(lv_obj_t *parent, const char *symbol, const char 
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(row, power_menu_action_cb, LV_EVENT_CLICKED, (void *)(intptr_t)action);
-    if (action == POWER_MENU_SHUTDOWN || action == POWER_MENU_RESTART) {
-        ui_require_hold(row);
-    }
+    ui_act_on_hold(row);
 
     lv_obj_t *icon = lv_label_create(row);
     lv_label_set_text(icon, symbol);
@@ -437,6 +419,7 @@ static lv_obj_t *power_menu_create_button(lv_obj_t *parent, const char *symbol, 
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(btn, power_menu_action_cb, LV_EVENT_CLICKED, (void *)(intptr_t)action);
+    ui_act_on_hold(btn);
 
     lv_obj_t *icon = lv_label_create(btn);
     lv_label_set_text(icon, symbol);
@@ -511,7 +494,7 @@ static void show_power_menu(void)
     power_menu_create_button(row, LV_SYMBOL_REFRESH, "Restart", lv_color_hex(0x5B5B62), POWER_MENU_RESTART);
 
     lv_obj_t *hint = lv_label_create(panel);
-    lv_label_set_text(hint, "Tap outside to cancel");
+    lv_label_set_text(hint, "Hold to confirm, tap outside to cancel");
     lv_obj_set_style_text_color(hint, UI_COLOR_TEXT_SECONDARY, 0);
     lv_obj_set_style_text_font(hint, &lv_font_montserrat_12, 0);
     lv_obj_set_width(hint, LV_PCT(100));
