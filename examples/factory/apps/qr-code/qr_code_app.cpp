@@ -40,6 +40,6 @@ static constexpr AppCode CODE = in_this_build(create, &img_qrcode);
 
 constexpr AppDescription qr_code_app = {
     "qr-code", "QR Code",
-    "Generate a QR code from text you enter.",
+    "Show a QR code with the watch's details, its Wi-Fi, its position or a web address.",
     AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

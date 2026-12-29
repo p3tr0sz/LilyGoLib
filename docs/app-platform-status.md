@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm and step 1 of SD Card (`services/storage/`) are merged. In work: step 2 of SD Card (its page), Help (in review), Display Test with the buttons of change 9. Power comes last |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and step 1 of SD Card (`services/storage/`) are merged. In work: step 2 of SD Card (its page), Display Test with the buttons of change 9 (both reviewed, last repairs), and `unit/sensor-signal` (the watch counted no steps). Power comes last |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -71,6 +71,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    button cancels it; a change, a switch off or a deletion of that alarm ends the snooze, and it is said; a "Once" alarm is off after it rang, also on an open page; a new time switches the alarm on; a change that was not saved is
    said. One review, nothing serious; 24 planted faults noticed, 40 random walks against a model without a difference. LVGL 907 on both versions, Ultra 4,659,725 / 115,080. **For the watch:** rings and snoozes on time out of
    light sleep with the app open and dark, the cancel button (72 px), the two-line toast (1.4 s), scrolling with four alarms and the pill, how long the screen stands still while a change is saved.
+   **Merged: `unit/m5-help`** (de3c823): Help in `apps/help/`; `ui_help.cpp` is gone. New for a person: dark cards of the theme, one page that scrolls as a whole, "Not enough memory to show all apps."; 23 summaries and ten texts
+   of the web help now say what the app really does; a tap on the steps or calories corner of the watch face opens Steps. One review, nothing serious; 19 planted faults noticed. LVGL 918 on both versions, Ultra 4,659,921 / 115,056.
+   Pictures: `help-0` differs and `help-1` to `help-10` are new, as expected. **For the watch:** the corners by finger, scrolling through Help.
    **Open question to the user:** shall picking days switch a "Once" alarm that has rung on again, as picking a time does? Until then it stays off, as before.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, with `feat/app-platform` at the same commit.
@@ -609,6 +612,12 @@ With a real card: none yet.
 
 ## Known problems found on the way
 
+- Older than `unit/m5-help`, read in the code: a sideways swipe on the watch face that begins on a corner opens the corner's app, as `face_touch_cb()` in `ui_watch_face.cpp` takes only a vertical movement for a drag.
+- Simulators with LVGL 9.5 only: `lv_obj_class_create_obj()` crashes when the parent's list of children gets no memory. The watch has 9.6. One test of Help is skipped on 9.5 for it.
+- Help's words about Monitor name memory on every board, but the S3 and the pager show none there.
+- Older than `unit/m5-display-test`, seen in the simulator: on the pager, leaving an app by holding the encoder or Enter opens it again when the key is lifted. `ui_kit/pressed.cpp` lets go only of pointers and buttons, and
+  `ui_kit/key_holder.cpp` hands over a key that is still held. Way out: stop held keys in `ui_set_default_group()`.
+- Simulator only: it aborts when it is quit while an app that owns a timer is open (Stopwatch, Display Test).
 - Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
   `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A

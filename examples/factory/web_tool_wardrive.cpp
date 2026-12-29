@@ -3,9 +3,9 @@
  * @brief     Wardriving (docs/web-api.md, "Wardrive"). A session logs the Wi-Fi APs seen across
  *            repeated scans, tags each with the watch's current GNSS fix, dedupes by BSSID (keeping
  *            the location of the strongest signal, WiGLE convention) and exports the catalogue as a
- *            WiGLE-1.6 CSV on the SD card for upload. Passive: it only records what the Wi-Fi scan
- *            and the GNSS receiver already see; it never transmits. The browser drives the scan
- *            cadence (the watch decides, the browser shows); the watch keeps the catalogue.
+ *            WiGLE-1.6 CSV on the SD card for upload. Its Wi-Fi scan is an active one, so the
+ *            watch sends probe requests. The browser drives the scan cadence (the watch decides,
+ *            the browser shows); the watch keeps the catalogue.
  */
 #include "web_tools.h"
 #include "services/wifi/background_wifi_scan.h"
