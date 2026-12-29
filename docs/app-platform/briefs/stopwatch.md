@@ -1,8 +1,8 @@
 # Inventory: Stopwatch (`stopwatch`)
 
 Read on 2026-12-26, `feat/app-platform` 9d3868c. Paths are below `examples/factory/`. Read `group-clock.md` first: this app
-shares its service with Timer and Alarm. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3 (1,279 lines, all three apps). Now the page is
-`ui_watch_stopwatch.cpp`, on `services/clock/`; what the three share on the screen is in `ui_watch_clock_parts.*`.
+shares its service with Timer and Alarm. `WC` = `ui_watch_clock.cpp` as it was in commit 0cacce3 (1,279 lines, all three apps). Now the app is
+`apps/stopwatch/`, on `services/clock/`.
 
 ## 1. Files
 
