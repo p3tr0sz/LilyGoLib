@@ -152,7 +152,8 @@ full runs. See the `web-testing-gotchas` memory.
   names, after a cut of the power, and when between two steps the card was mounted past the service or another one was put in; the
   free space from the count that is stored on a FAT16 or FAT32 card, and none from a count that is damaged or missing; a pin that is
   read wrong once, for as long as one fault of the bus lasts, or twice with nobody looking in between, which does not unmount a card,
-  and that nobody asks the card for anything until the second look.
+  that nobody asks the card for anything until the second look, and that the loop takes this one when nobody else does, without
+  waiting for a bus that another task has (`shared_card_threads_test.cpp`, also under the thread sanitizer).
 - **Simulator (`web_api_test_sd_card.mjs`, a part of `web_api_test.mjs`):** a card that a person unmounted, takes out, puts in, and one that does
   not mount, with what the desktop is told. `POST /api/_dev/sd` puts in a card with faults (`web-api.md`).
 - **Only the watch:** `esp/`: the pin that sees the card, how long one speed takes with a card that does not answer, the clock of the bus that
@@ -162,9 +163,10 @@ full runs. See the `web-testing-gotchas` memory.
 - **Host and LVGL (`tools/run_app_tests.sh sd-card`):** the numbers in words; one thing at a time, a test stopped, both left after
   any step; what is told of a card that is not known, was taken out or may be gone; results only of what was measured, and only of
   the card that is in; that a page is drawn before each step that holds the thread, also on a busy watch, and that a mount waits
-  for the finger to be lifted; that a press counts only for what the button said when it began; that nothing moves and nothing can
-  be tapped while it mounts; the focus of the encoder when rows and buttons come and go; that a mount and a test go on in the dark
-  and are not drawn there; closed from every state.
+  for the finger to be lifted; that a press counts only for what the button said when it began, wherever in the last step of a test
+  it ends; that nothing moves and nothing can be tapped while it mounts; the focus of the encoder when rows and buttons come and go,
+  and that it stays where a person turned it; that a mount and a test go on in the dark and are not drawn there; closed from
+  every state.
 - **Simulator (`apps/sd-card/tests/sd_card_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`, about two minutes):** cards
   with faults, mounted, tested, stopped, taken out and left in the middle, with the file of the test on the card and what the desktop
   can do afterwards. Not on the S3, which has no slot.

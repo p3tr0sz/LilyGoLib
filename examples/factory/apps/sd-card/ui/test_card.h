@@ -15,6 +15,7 @@ class TestCard {
 public:
     void build(lv_obj_t *page, const TapHandler &on_test_or_stop);
     void show(const CardWork &work);
+    bool offers_to_stop() const;
 
 private:
     lv_obj_t *card_ = nullptr;

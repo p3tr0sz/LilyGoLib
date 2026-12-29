@@ -51,7 +51,7 @@ private:
     lv_obj_t *page_ = nullptr;
     Shape shape_{ false, false };
     bool is_dark_ = false;
-    bool is_focus_lent_ = false;            /* the button of a mount had it when that began */
+    lv_obj_t *waits_with_focus_ = nullptr;  /* during a mount, for the button that had it. Only compared */
     Display display_ = Display::NotDrawn;
     OwnedTimer look_timer_, step_timer_;    /* the second one stands while there is no next step */
 };

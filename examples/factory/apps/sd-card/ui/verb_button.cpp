@@ -35,10 +35,15 @@ void VerbButton::change_to(const char *verb)
     lv_obj_set_style_opa(row_, verb ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
 }
 
+bool VerbButton::says(const char *verb) const
+{
+    return verb_ && strcmp(verb_, verb) == 0;
+}
+
 void VerbButton::show(const char *verb)
 {
     show_row(row_);
-    if (verb_ && strcmp(verb_, verb) == 0) return;
+    if (says(verb)) return;
     ui_label_set_text_if_changed(lv_obj_get_child(button_, 0), verb);
     change_to(verb);
 }

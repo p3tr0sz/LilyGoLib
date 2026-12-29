@@ -131,26 +131,33 @@ TEST(sd_card_page_is_drawn_before_each_speed_is_tried)
     EXPECT_TRUE(open.app.shows("Mount card"));
 }
 
-/* LVGL has just drawn the button as pressed when the finger goes, so it does not draw again at once. Then nothing runs for
- * a while, everything is due, and the timer of the page comes before the one that draws. */
-TEST(sd_card_page_is_drawn_before_the_first_speed_is_tried_on_a_busy_watch)
+/* LVGL has drawn just before the finger goes, so it does not draw in the round that hears of it. Then the thread has something
+ * else to do again and again, everything is due each time, and the timer of the page comes before the one that draws. */
+TEST(sd_card_page_is_drawn_before_each_speed_is_tried_on_a_busy_watch)
 {
-    for (const uint32_t held_ms : { 5, 10, 15, 20 }) {
-        OpenDead open;
-        DrawnText drawn(value_label(open.app, "Card", "Not mounted"));
-        std::vector<std::string> on_display;
-        open.card.before_a_try = [&](uint32_t) { on_display.push_back(drawn.text); };
-        open.app.press("Mount card");
-        open.app.run(held_ms);
-        open.app.screen.finger.down = false;
-        for (int round = 0; round < 10 && open.app.shows("Mount card"); round++) open.app.run(5);
-        EXPECT_TRUE(on_display.empty());
-        for (int round = 0; round < 3; round++) {
-            open.app.screen.stall(50);
-            open.app.run(5);
+    for (const uint32_t busy_ms : { 20, 50, 100 }) {
+        for (const uint32_t held_ms : { 0, 5, 10, 15 }) {
+            OpenDead open;
+            DrawnText drawn(value_label(open.app, "Card", "Not mounted"));
+            std::vector<std::string> on_display;
+            open.card.before_a_try = [&](uint32_t) { on_display.push_back(drawn.text); };
+            open.app.press("Mount card");
+            open.app.run(held_ms);
+            open.app.screen.finger.down = false;
+            for (int round = 0; round < 10 && open.app.shows("Mount card"); round++) {
+                lv_timer_reset(lv_display_get_refr_timer(lv_display_get_default()));
+                open.app.run(5);
+            }
+            EXPECT_TRUE(on_display.empty());
+            for (int round = 0; round < 200 && open.card.mounts_under_way > 0; round++) {
+                open.app.screen.stall(busy_ms);
+                open.app.run(5);
+            }
+            EXPECT_EQ(on_display.size(), 4u);
+            for (size_t i = 0; i < on_display.size(); i++) {
+                EXPECT_EQ(on_display[i], std::string("Mounting ") + speed_text(open.card.tries[i]).data());
+            }
         }
-        EXPECT_FALSE(on_display.empty());
-        if (!on_display.empty()) EXPECT_EQ(on_display.front(), "Mounting 4 MHz");
     }
 }
 

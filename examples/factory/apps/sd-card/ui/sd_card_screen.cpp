@@ -49,9 +49,10 @@ void SdCardScreen::mount()
     show_and_go_on();
 }
 
+/* What the button says: a test that has just ended is not begun again by a tap that was meant to stop it. */
 void SdCardScreen::test_or_stop()
 {
-    if (work_.is_testing()) work_.stop_test();
+    if (test_.offers_to_stop()) work_.stop_test();
     else work_.start_test();
     show_and_go_on();
 }
@@ -136,16 +137,17 @@ void SdCardScreen::show()
  * where the rows are for fingers to the next button. */
 void SdCardScreen::move_focus()
 {
-    is_focus_lent_ = work_.is_mounting();
     if (lv_obj_get_group(status_.state_row())) lv_group_focus_obj(status_.state_row());
     else if (is_away(widget_with_focus())) lv_group_focus_next(lv_group_get_default());
+    waits_with_focus_ = work_.is_mounting() ? widget_with_focus() : nullptr;
 }
 
-/* After a mount without success the button is back, and so is the focus. */
+/* After a mount without success the button is back, and so is the focus, unless the person took it somewhere else. */
 void SdCardScreen::give_focus_back()
 {
-    if (is_focus_lent_ && !is_away(status_.mount_button())) lv_group_focus_obj(status_.mount_button());
-    is_focus_lent_ = false;
+    const bool is_still_there = waits_with_focus_ && widget_with_focus() == waits_with_focus_;
+    if (is_still_there && !is_away(status_.mount_button())) lv_group_focus_obj(status_.mount_button());
+    waits_with_focus_ = nullptr;
 }
 
 /* What goes on goes on: a mount that is left in the middle would keep the web server from mounting. */

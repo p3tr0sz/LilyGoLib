@@ -23,6 +23,8 @@ public:
     void show_nothing();                    /* its place stays, so that nothing moves when it is back */
     void hide();
 
+    /* What a person sees and taps. The work may be a step further. */
+    bool says(const char *verb) const;
     lv_obj_t *widget() const { return button_; }        /* what takes the focus */
 
 private:

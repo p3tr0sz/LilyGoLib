@@ -7,6 +7,8 @@
 
 namespace sd_card {
 
+static constexpr char STOP[] = "Stop";
+
 static const char *text_of(TestStatus status)
 {
     switch (status) {
@@ -53,7 +55,12 @@ void TestCard::show(const CardWork &work)
     }
     if (work.is_testing()) status_.show(text_of(test.status), work.progress().percent);
     else status_.show(text_of(test.status));
-    button_.show(work.is_testing() ? "Stop" : "Test speed");
+    button_.show(work.is_testing() ? STOP : "Test speed");
+}
+
+bool TestCard::offers_to_stop() const
+{
+    return button_.says(STOP);
 }
 
 }   // namespace sd_card

@@ -66,6 +66,46 @@ TEST(sd_card_page_takes_a_finger_that_came_down_in_the_last_step_of_a_test_for_o
     EXPECT_EQ(open.card.file.writes, writes);
 }
 
+/* The test has ended then, but the page still says "Stop" when LVGL hears of it. */
+static void let_go_in_the_last_step(OpenSdCard &open, ScriptedInput &input)
+{
+    open.card.file.before_a_read = [&open, &input](int reads) {
+        if (reads < static_cast<int>(SpeedTest::BLOCKS) - 1) return;
+        input.down = false;
+        open.app.screen.stall(5);
+    };
+}
+
+static void ends_with_one_test(OpenSdCard &open)
+{
+    EXPECT_TRUE(open.app.shows("Stop"));
+    open.app.run(ENOUGH_MS);
+    EXPECT_EQ(open.card.file.writes, static_cast<int>(SpeedTest::BLOCKS));
+    EXPECT_EQ(open.app.value("Status"), "Done");
+    EXPECT_TRUE(open.app.shows("Test speed"));
+}
+
+TEST(sd_card_page_begins_no_test_when_a_finger_on_stop_is_lifted_in_the_last_step)
+{
+    OpenMounted open;
+    open.app.run(100);
+    open.app.tap("Test speed");
+    open.app.press("Stop");
+    let_go_in_the_last_step(open, open.app.screen.finger);
+    ends_with_one_test(open);
+}
+
+TEST(sd_card_page_begins_no_test_when_the_encoder_on_stop_is_let_go_in_the_last_step)
+{
+    OpenOnPager open(a_mounted_card());
+    open.app.run(100);
+    lv_group_focus_obj(open.app.button("Test speed"));
+    open.app.press_encoder();
+    open.app.screen.press(open.app.screen.encoder);
+    let_go_in_the_last_step(open, open.app.screen.encoder);
+    ends_with_one_test(open);
+}
+
 /* Each try holds the thread for 0.6 s, as the driver does with a card that does not answer, and the finger comes down in it
  * where the button was and will be again. */
 TEST(sd_card_page_begins_no_mount_with_a_finger_that_came_down_during_one)
@@ -101,6 +141,21 @@ TEST(sd_card_page_mounts_nothing_when_somebody_else_did_so_under_the_finger)
     open.app.screen.lift(open.app.screen.finger);
     open.app.run(ENOUGH_MS);
     EXPECT_TRUE(open.card.tries.empty());
+    EXPECT_FALSE(lv_obj_has_state(open.app.button("Mount card"), LV_STATE_PRESSED));
+}
+
+/* The button cannot hear that the finger goes while it is away. */
+TEST(sd_card_page_does_not_draw_a_button_as_pressed_whose_finger_went_while_it_was_away)
+{
+    OpenSdCard open;
+    open.app.press("Mount card");
+    EXPECT_TRUE(lv_obj_has_state(open.app.button("Mount card"), LV_STATE_PRESSED));
+    open.card.mounted_hz = 4000000;
+    open.app.run(2 * LOOK_MS);
+    open.app.screen.lift(open.app.screen.finger);
+    open.card.mounted_hz = 0;
+    open.app.run(2 * LOOK_MS);
+    EXPECT_TRUE(open.app.shows("Mount card"));
     EXPECT_FALSE(lv_obj_has_state(open.app.button("Mount card"), LV_STATE_PRESSED));
 }
 #endif /* LVGL_HOST_TEST */

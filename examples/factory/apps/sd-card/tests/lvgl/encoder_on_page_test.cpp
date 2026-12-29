@@ -42,6 +42,28 @@ TEST(sd_card_page_gives_the_encoder_back_to_the_button_of_a_mount_that_failed)
     }
 }
 
+TEST(sd_card_page_leaves_the_encoder_where_the_person_turned_it_during_a_mount_that_failed)
+{
+    OpenOnPager open(a_dead_card());
+    int times_back = 0;
+    lv_obj_t *const back = lv_button_create(open.app.whole_page());     /* as the title bar has one */
+    lv_obj_add_event_cb(back, [](lv_event_t *event) { ++*static_cast<int *>(lv_event_get_user_data(event)); }, LV_EVENT_CLICKED,
+                        &times_back);
+    EXPECT_TRUE(turn_to(open.app, "Mount card"));
+    open.app.press_encoder();
+    open.app.screen.encoder.turned = 1;
+    open.app.run(20);
+    EXPECT_TRUE(open.app.focused() == back);
+    EXPECT_TRUE(open.app.value("Card").find("Mounting") == 0);
+    open.app.run(ENOUGH_MS);
+    EXPECT_EQ(open.app.value("Card"), "Mount failed");
+    EXPECT_TRUE(open.app.focused() == back);
+    open.app.press_encoder();
+    open.app.run(ENOUGH_MS);
+    EXPECT_EQ(times_back, 1);
+    EXPECT_EQ(open.card.tries.size(), 4u);                  /* the press began no second mount */
+}
+
 TEST(sd_card_page_puts_the_encoder_on_the_state_when_the_card_is_mounted)
 {
     OpenOnPager open;
@@ -104,5 +126,9 @@ TEST(sd_card_page_leaves_the_encoder_where_it_is_while_nothing_changes)
         EXPECT_TRUE(open.app.focused() == open.app.row(title));
         EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), place);
     }
+    OpenOnPager unmounted;                                  /* no mount has taken it from the button */
+    lv_group_focus_obj(unmounted.app.row("Card"));
+    unmounted.app.run(3 * LOOK_MS);
+    EXPECT_TRUE(unmounted.app.focused() == unmounted.app.row("Card"));
 }
 #endif /* LVGL_HOST_TEST */
