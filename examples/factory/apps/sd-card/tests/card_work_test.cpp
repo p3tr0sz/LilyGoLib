@@ -194,6 +194,7 @@ TEST(sd_card_does_one_thing_at_a_time)
     testing->step();
     testing->start_test();
     EXPECT_TRUE(testing->progress().percent > 0);
+    testing.card.mounted_hz = 0;                            /* by somebody else, and not seen yet */
     testing->start_mount();
     EXPECT_FALSE(testing->is_mounting());
 }

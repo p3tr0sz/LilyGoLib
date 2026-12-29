@@ -71,12 +71,16 @@ public:
     /* With a finger, once the page is scrolled to it. */
     void tap(const char *verb)
     {
+        press(verb);
+        screen.lift(screen.finger);
+    }
+    void press(const char *verb)
+    {
         lv_obj_t *const widget = button(verb);
         lv_obj_scroll_to_view_recursive(widget, LV_ANIM_OFF);
         lv_area_t area;
         lv_obj_get_coords(widget, &area);
         screen.press(screen.finger, (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
-        screen.lift(screen.finger);
     }
     void turn(int16_t steps)
     {

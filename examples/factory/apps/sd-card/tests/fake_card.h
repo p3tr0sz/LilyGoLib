@@ -68,12 +68,13 @@ public:
             mounted_hz = 0;
             has_failed = false;
         }
+        if (mounted_hz > 0) has_failed = false;
         looks++;
         if (doubts > 0) doubts--;
         CardState now;
         now.slot = is_in ? SlotState::HasCard : when_empty;
         now.is_mounted = mounted_hz > 0;
-        now.has_failed = has_failed && !now.is_mounted;
+        now.has_failed = has_failed;
         if (now.is_mounted) {
             now.kind = CardKind::Sdhc;
             now.bytes = bytes;
@@ -108,7 +109,7 @@ public:
     void end_mount(bool is_failure) override
     {
         mounts_under_way--;
-        has_failed = is_failure;
+        if (is_failure) has_failed = true;                  /* one that was left or had success says nothing */
     }
     SpeedTestFile &speed_test_file() override { return file; }
 
