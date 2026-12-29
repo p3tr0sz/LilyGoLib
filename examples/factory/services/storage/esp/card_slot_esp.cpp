@@ -92,7 +92,7 @@ public:
             return instance.kb.digitalRead(TCA_DIR_SD_DETECT) == LOW;
         }
 #endif
-        return instance.isCardReady();
+        return hw_is_sd_insert();               /* nothing sees the slot now, so only a mounted card is known */
 #else
         return false;
 #endif
