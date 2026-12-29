@@ -704,11 +704,15 @@ With a real card: none yet.
 - Found by the reviews of milestone 5, older: `ui_kit/card.cpp:17` and the label in `ui_kit/pills.cpp:29` use a widget without asking whether it was made. If exactly that one is refused, the program crashes. It takes another
   task that uses up the memory after the shell has asked for its room. Every app with a card; for a small unit of its own. The colour of a pressed round button or pill stays that of the old accent when the theme changes
   while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
-- Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
-  which the unmount on the Ultra does not take (`src/LilyGoWatchUltra.cpp:611`). Since the loop follows up a slot that looked empty (`CardStorage::poll()`), one look is enough to get there when the card is pulled out while music
-  plays from it. The cure, the bus lock around the unmount as on the pager, is a small unit of its own.
-  The same can happen when the card goes while USB Disk, BadUSB or NES reads it.
-- Found by the reviews of `unit/m5-sd-card`, older: light sleep and music mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
+- Repaired by `unit/card-lock`, only read, not seen on a watch: an unmount hit a read of the music player or of USB Disk. It takes the lock of the SPI bus now, for 100 ms at most and for a second before a sleep. If the lock
+  does not come, the card stays mounted: the loop tries again, the desktop says "busy", and light sleep leaves the card its power. **For the watch:** pull the card out during a song; light sleep and deep sleep during a song.
+- Found by `unit/card-lock`, older, only read:
+  - BadUSB and NES read the card without any lock, so an unmount can still hit them inside a read. No build of ours has the USB keyboard of BadUSB, and none was found to have the emulator (nofrendo). BadUSB needs the lock of
+    the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
+  - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends.
+  - Opening Music or the radio list mounts the card again (`hw_sd_list()`, `hw_get_network_audio_streams()`), which ends a song from the card and an upload to it.
+  - Deep sleep during a song from the card can hang: `hw_sleep()` deletes the player's task wherever it is, also inside a transfer, and `SPI.end()` then waits for its lock without an end. Stopping the song first would cure it.
+- Found by the reviews of `unit/m5-sd-card`, older: light sleep and the lists of music and radio mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
   (about 2.4 s with a dead card, a guess until a watch has measured it); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no
   valid stored count.
 - Found by the reviews of `unit/m5-sd-card`, step 2, only read, not seen on a watch:

@@ -4,7 +4,7 @@
  *        too. A board without a slot has one that is always empty.
  *
  * Others mount the card past this file, always at its usual speed: the board library when the watch starts and after each
- * light sleep, and hal_interface.cpp before it plays or lists music. So nothing about the card is remembered here.
+ * light sleep, and hal_interface.cpp before it lists music. So nothing about the card is remembered here.
  */
 #ifdef ARDUINO
 #include "../card_slot.h"
