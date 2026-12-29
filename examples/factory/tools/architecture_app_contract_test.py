@@ -93,6 +93,15 @@ class WholeApp(unittest.TestCase):
         for bad in ("int f();", "namespace {\nint f();\n}", "namespace qr {\n}", "namespace qr_code {\n}\nnamespace other {\n}"):
             self.assertEqual(self.namespace("domain/a.cpp", bad), ["app-namespace"], bad)
 
+    def test_an_id_that_is_a_function_of_the_c_library_has_another_namespace(self):
+        in_alarm, in_alarms = "namespace alarm {\nint f();\n}", "namespace alarms {\nint f();\n}"
+        for app in ("alarm", "alarms"):
+            self.write(f"{app}_app.cpp", "", app=app)
+        self.assertEqual(self.namespace("domain/a.cpp", in_alarms, app="alarm"), [])
+        self.assertEqual(self.namespace("domain/a.cpp", in_alarm, app="alarm"), ["app-namespace"])
+        self.assertEqual(self.namespace("domain/a.cpp", in_alarms), ["app-namespace"])
+        self.assertEqual(self.namespace("domain/a.cpp", in_alarms, app="alarms"), ["app-namespace"])
+
     def test_a_namespace_inside_it_has_any_name(self):
         self.assertEqual(self.namespace("domain/a.h", "namespace qr_code {\nnamespace detail {\nint f();\n}\n}"), [])
 

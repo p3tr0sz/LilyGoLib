@@ -1,6 +1,6 @@
 /**
  * @file  clock_apps.cpp
- * @brief Clock apps that are not rewritten yet (old_app.h).
+ * @brief The clock app of the boards without the watch's screens, which is not rewritten yet (old_app.h).
  */
 #include "old_app.h"
 
@@ -8,19 +8,7 @@
 
 LV_IMG_DECLARE(img_clock);
 
-extern const AppDescription alarm_app,
-    clock_tools_app;
-
-#if defined(EXCLUDE_CLOCK_TOOLS) || !FACTORY_WATCH_UI
-static constexpr OldAppCode alarm_code = LEFT_OUT;
-#else
-extern app_t ui_alarm_main;
-static constexpr OldAppCode alarm_code = built_in<ui_alarm_main>();
-#endif
-constexpr AppDescription alarm_app = old_app(
-    "alarm", "Alarm",
-    "Set alarms that wake the watch at a chosen time.",
-    AppCategory::Clock, &img_clock, alarm_code);
+extern const AppDescription clock_tools_app;
 
 #if defined(EXCLUDE_CLOCK_TOOLS) || FACTORY_WATCH_UI
 static constexpr OldAppCode clock_tools_code = LEFT_OUT;
