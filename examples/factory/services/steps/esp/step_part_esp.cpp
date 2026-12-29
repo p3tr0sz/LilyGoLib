@@ -59,9 +59,10 @@ public:
         uint64_t now = 0;
         if (bhy2_hif_req_and_get_hw_timestamp(&now, &instance.sensor.getDev()->hif) == BHY2_OK) now_ticks_ = now;
         const bool is_read = instance.sensor.update();
-        if (is_read) log_if_worth_it(millis() - start_ms);
+        if (!is_read) return false;             /* the time stays: the loop may read what waits before we are asked again */
+        log_if_worth_it(millis() - start_ms);
         now_ticks_.reset();
-        return is_read;
+        return true;
     }
 
 private:

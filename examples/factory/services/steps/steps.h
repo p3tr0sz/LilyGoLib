@@ -40,9 +40,9 @@ public:
     /* From the loop, in every round: it does little unless something waits. It saves the count from time to time. */
     virtual void poll() = 0;
 
-    /* After every light sleep. The sensor does not wake the watch, and as long as its queue is not read it does not interrupt
-     * again: the next poll() reads what waits, also for services/motion/ and with the counter off. Not at once, because a
-     * full queue takes long and the display is to be lit first. */
+    /* After every light sleep. The sensor does not wake the watch: the next poll() reads what waits and asks how long ago each
+     * step was, also for services/motion/ and with the counter off. Not at once, because a full queue takes long and the
+     * display is to be lit first. */
     virtual void watch_was_asleep() = 0;
 
     /* For whoever ends the watch: poll() may be up to 9 steps or half a minute behind. Reads what waits after a sleep, which

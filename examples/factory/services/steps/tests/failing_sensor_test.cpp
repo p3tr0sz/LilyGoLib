@@ -19,6 +19,26 @@ struct LoggedWatch : WalkingWatch {
 
 }   // namespace
 
+TEST(steps_first_report_of_the_sensor_is_in_the_log_once_each_time_it_is_switched_on)
+{
+    LoggedWatch watch;
+    watch.start();
+    watch.wait(3);
+    EXPECT_STREQ(test_platform_log(), "");                  /* a sensor that is silent is seen by that */
+    watch.part.walk(0);
+    watch.part.walk(12);
+    watch.part.walk(1);
+    EXPECT_STREQ(test_platform_log(), "steps: the first report came after 3000 ms, total 0\n");
+    EXPECT_EQ(watch.steps.today(), std::optional<uint32_t>(13));
+
+    watch.steps.switch_off();
+    watch.steps.switch_on();
+    test_platform_clear_log();
+    watch.part.walk(2);
+    watch.part.walk(2);
+    EXPECT_STREQ(test_platform_log(), "steps: the first report came after 0 ms, total 15\n");
+}
+
 TEST(steps_ask_a_sensor_that_refused_again_after_a_minute)
 {
     LoggedWatch watch;
@@ -55,6 +75,8 @@ TEST(steps_queue_that_was_not_read_is_read_again_after_a_pause)
 {
     LoggedWatch watch;
     watch.start();
+    watch.part.walk(0);                                     /* the first report, which is in the log */
+    test_platform_clear_log();
     watch.part.walk_asleep(300, 60);
     watch.part.failing_reads = 1;
     watch.wake();
