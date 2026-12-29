@@ -117,9 +117,11 @@ TEST(storage_follows_up_a_doubt_that_nobody_comes_back_for)
         mount_card(watch.card);
         watch.slot.is_in = false;
         EXPECT_TRUE(watch.card.look().is_mounted);
+        const int reads = watch.slot.reads_of_pin;
         const uint32_t from_ms = fake_card_ms();
         for (; watch.slot.unmounts == 0 && fake_card_ms() - from_ms < asked_again_ms; fake_card_ms() += 5) watch.card.poll();
         EXPECT_EQ(watch.slot.unmounts, 1);
+        EXPECT_EQ(watch.slot.reads_of_pin, reads + 1);      /* not in every round: with a broken bus each one takes 0.1 s */
         EXPECT_TRUE(fake_card_ms() - from_ms >= 500 && fake_card_ms() - from_ms <= 510);
         EXPECT_FALSE(watch.card.may_be_gone());
     }
