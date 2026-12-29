@@ -145,6 +145,16 @@ full runs. See the `web-testing-gotchas` memory.
   positions and closes the app 20 times.
 - **Only the watch:** the values themselves, the first seconds after a start, a chip that refuses.
 
+### SD card (`services/storage/`)
+- **Host (seconds, `tools/run_lifecycle_host_test.sh`):** the order of the speeds; mounting in steps, left after any of them, with the card taken
+  out or mounted by others between two; which card the web server mounts by itself, and that it waits for a mount in steps; the speed test on
+  a full card, with every call that can fail, in no time and left at any moment; its file in a real folder, beside a person's files of the same
+  names, after a cut of the power, and when between two steps the card was mounted past the service or another one was put in.
+- **Simulator (`web_api_test_sd_card.mjs`, a part of `web_api_test.mjs`):** a card that a person unmounted, takes out, puts in, and one that does
+  not mount, with what the desktop is told. `POST /api/_dev/sd` puts in a card with faults (`web-api.md`).
+- **Only the watch:** `esp/`: the pin that sees the card, how long one speed takes with a card that does not answer, the clock of the bus that
+  the driver really uses, and what a full card answers.
+
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
 - **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, which of the last seven days are kept,

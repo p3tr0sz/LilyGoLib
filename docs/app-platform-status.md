@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps and Timer are merged. In work: Alarm, SD Card with `services/storage/` (step 1 reviewed) |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer and step 1 of SD Card (`services/storage/`) are merged. In work: Alarm (in review), step 2 of SD Card (its page) |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -62,11 +62,14 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    wait for that day; older firmware does not read the new `steps.json` and starts today at 0. LVGL 823 on both versions, Ultra 4,646,245 / 115,448.
    **Merged: `unit/m5-timer`** (a9e2641): Timer in `apps/timer/`, `ui_watch_timer.cpp` is gone. New for a person: started from a scrolled page it shows the whole ring; the ring follows a change of the theme; "Not enough
    memory" instead of missing recent lengths. A length that could not be saved is still not said. Nothing of it was tried on a watch. LVGL 846 on both versions before the merge with Steps.
-   The full check of Steps and Timer together is still to come. Alarm is in work; then Display Test (needs change 9 first), Help and Power.
+   **Merged: `unit/m5-sd-card`, step 1** (391ea5b): `services/storage/` mounts the card in steps, sees at once that it was taken out, and measures its speed without touching a person's file; the web server and the old page
+   use it. Two reviews, nothing serious left; 42 planted faults noticed. **For the watch, when a card is at hand** (the user had none on 2026-12-29): the time of one mount step with a good and a dead card, a short tap during
+   it, the speed test with hundreds of files in the root and on a nearly full card, a bus that is busy for over 100 ms, the bus speed shown, pulling the card during a test, unmount and light sleep.
+   The full check of Steps and Timer (edcfb43) was cut off by the sleep of the Mac; all it had run passed, the low battery test at the second try. The full check of all three is still to come. Alarm is in work; then Display Test (needs change 9 first), Help and Power.
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` stays at 243bdcc until the user says so.
 
-**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; the free space in SD Card; a tap on the Steps or Calories corner of the watch face opens Steps. The user said yes to a small Steps app on 2026-12-28.
+**Questions to the user that are open:** may tested changes go into `dev` and be pushed without asking each time; and the merge of c6ad750 into `dev`. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
 ## Start here: the steps for the next session
 

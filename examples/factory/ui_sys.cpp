@@ -9,6 +9,7 @@
 #include "ui_define.h"
 #include "display_speed.h"
 #include "ui_watch_shell.h"
+#include "services/storage/storage.h"
 #include "shell/steps_settings.h"
 
 #define UI_SYS_DEFERRED_PERIOD_MS 10
@@ -121,18 +122,15 @@ static void update_storage_label()
         return;
     }
 
-    char buffer[32];
-    float size = hw_get_sd_size();
+    char buffer[32] = "N.A";
 #if defined(HAS_SD_CARD_SOCKET)
+    const float size = card_storage().look().bytes / (1024 * 1024) / 1024.0f;
     const char *unit = "GB";
 #else
+    const float size = hw_get_sd_size();
     const char *unit = "MB";
 #endif
-    if (size > 0) {
-        snprintf(buffer, sizeof(buffer), "%.2f %s", size, unit);
-    } else {
-        snprintf(buffer, sizeof(buffer), "N.A");
-    }
+    if (size > 0) snprintf(buffer, sizeof(buffer), "%.2f %s", size, unit);
     lv_label_set_text(sys_label.storage_label, buffer);
     storage_size_loaded = true;
 }

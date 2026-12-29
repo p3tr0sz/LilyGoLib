@@ -13,3 +13,8 @@ Beside it a small Steps app, asked for by the user on the same day.
 - "Before" pictures of the states the inventory names as missing are taken from the old app BEFORE you change it, with the clock standing still, and compared with the new one. Differences are named one by one.
 - At the end: run_checks with the base in checks_base.txt, LVGL on 9.5.0 and 9.6.0, three simulators, app_leaks, dark_app, pictures, one firmware (twatch_ultra; the size before is in the status file).
 - Lists that several units change (`apps/app_list.cpp`, `shell/old_apps/*.cpp`, the exceptions, the coverage map): only your own lines. The coordinator merges one unit after the other.
+
+## Traps found during milestone 5
+- `echo "$(date) ... rc=$?"` always says 0: `$?` is the result of `date` there. Keep it first: `"$@" > log 2>&1; rc=$?`. A summary counts only together with the last lines of the logs.
+- One build at a time in a work folder: a firmware build and a simulator build of the same folder take `factory.ino.cpp` away from each other, or compile the other's. `build.sh` queues each kind only for itself.
+- While the Mac's lid is closed it is awake for seconds only: no run with a time limit, no simulator scene, no `run_checks`.

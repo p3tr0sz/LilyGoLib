@@ -8,6 +8,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
+#include "services/storage/storage.h"
 
 #if !defined(EXCLUDE_SD_MANAGER)
 
@@ -20,7 +21,6 @@
 #endif
 
 #define SDM_MAX_ITEMS 32
-#define SDM_MOUNT_FREQ_MAX 8
 
 typedef struct {
     char path[96];
@@ -112,44 +112,6 @@ static void set_status(const char *text, lv_color_t color)
     lv_obj_set_style_text_color(status_label, color, 0);
 }
 
-static bool sd_ready(void)
-{
-#ifdef ARDUINO
-    return hw_is_sd_insert() && hw_get_sd_size() > 0.0f;
-#else
-    return false;
-#endif
-}
-
-static bool mount_sd_best_effort(void)
-{
-#ifdef ARDUINO
-    uint32_t freqs[SDM_MOUNT_FREQ_MAX];
-    uint8_t freq_count = hw_get_sd_mount_freq_list(freqs, SDM_MOUNT_FREQ_MAX);
-
-    if (!hw_has_sd_detect_pin()) {
-        uint32_t lowest_freq = 0;
-        for (uint8_t i = 0; i < freq_count; ++i) {
-            if (freqs[i] && (lowest_freq == 0 || freqs[i] < lowest_freq)) {
-                lowest_freq = freqs[i];
-            }
-        }
-        if (!lowest_freq) {
-            return false;
-        }
-        LILYGO_LOG_PRINTF("[SD Manager] no detect pin, probe once at lowest freq:%lu\n", (unsigned long)lowest_freq);
-        return hw_mount_sd(lowest_freq) && sd_ready();
-    }
-
-    for (uint8_t i = 0; i < freq_count; ++i) {
-        if (hw_mount_sd(freqs[i]) && sd_ready()) {
-            return true;
-        }
-    }
-#endif
-    return false;
-}
-
 static const char *base_name(const char *path)
 {
     if (!path) return "";
@@ -219,20 +181,17 @@ static void format_size(char *out, size_t out_size, uint64_t bytes)
 static bool ensure_sd(void)
 {
 #ifdef ARDUINO
-    if (hw_has_sd_detect_pin() && !hw_is_sd_card_inserted()) {
-        if (hw_is_sd_insert()) {
-            LILYGO_LOG_PRINTLN("[SD Manager] no card detected, clear cached SD state");
-            hw_unmount_sd();
-        }
+    const CardState card = card_storage().look();
+    if (card.slot == SlotState::Empty) {
         set_status("No SD card detected.", lv_color_hex(0xFF4444));
         return false;
     }
-    if (sd_ready()) {
+    if (card.is_mounted && card.bytes > 0) {
         return true;
     }
     set_status("Mounting SD card...", UI_COLOR_TEXT_SECONDARY);
     lv_refr_now(NULL);
-    return mount_sd_best_effort();
+    return mount_card(card_storage(), MountEffort::OnceIfUnseen) && card_storage().look().bytes > 0;
 #else
     return false;
 #endif

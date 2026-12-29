@@ -26,17 +26,18 @@
 #include "services/board/board_lock.h"
 #include "services/memory/memory.h"
 #include "services/steps/steps.h"
+#include "services/storage/storage.h"
 #include "services/wifi/wifi_resource.h"
 #if FACTORY_WEB
 #include "web_server.h"
-extern void web_sim_toggle_sd(void);
 
 /* Simulator stand-in for the SD card slot: F3 inserts or removes the card. */
 static int sdl_sd_key_watch(void *userdata, SDL_Event *event)
 {
     LV_UNUSED(userdata);
     if (event->type == SDL_KEYDOWN && event->key.keysym.sym == SDLK_F3 && !event->key.repeat) {
-        web_sim_toggle_sd();
+        simulated_card().is_in = !simulated_card().is_in;
+        printf("simulator: SD card %s\n", simulated_card().is_in ? "put in" : "taken out");
     }
     return 1;
 }
