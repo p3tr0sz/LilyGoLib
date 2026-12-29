@@ -60,7 +60,7 @@ public:
         uint64_t now = 0;
         if (bhy2_hif_req_and_get_hw_timestamp(&now, &instance.sensor.getDev()->hif) == BHY2_OK) now_ticks_ = now;
         const bool is_read = instance.sensor.update();
-        if (!is_read) return false;             /* the time stays: the loop may read what waits before we are asked again */
+        if (!is_read) return false;             /* with now_ticks_ kept */
         log_if_worth_it(millis() - start_ms);
         now_ticks_.reset();
         return true;
@@ -102,7 +102,9 @@ private:
     }
 
     StepListener *listener_ = nullptr;
-    std::optional<uint64_t> now_ticks_;     /* only while the queue is read after a sleep: otherwise events do not wait */
+    /* The sensor's time after a sleep, kept until read_queue() has worked: when it fails, the loop may read what waits. Only if
+     * the sensor told its time. What came after it, and what is read without it, counts as of now. */
+    std::optional<uint64_t> now_ticks_;
     uint32_t reports_ = 0, oldest_s_ = 0;
     bool is_missing_time_in_log_ = false;
 };
