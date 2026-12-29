@@ -55,7 +55,7 @@ constexpr uint32_t USUAL_SPEED_HZ = 0;
 
 #if defined(HAS_SD_CARD_SOCKET)
 
-constexpr uint32_t BUS_WAIT_MS = 100;           /* for the lock of the bus, as hw_is_sd_insert() */
+constexpr uint32_t BUS_WAIT_MS = 100;           /* for the lock of the bus */
 
 class CardSectors final : public SectorReader {
 public:
@@ -102,9 +102,8 @@ public:
     std::optional<bool> is_mounted_now() override
     {
         if (!instance.lockSPI(0)) return std::nullopt;
-        const bool is_mounted = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;     /* as hw_is_sd_insert() */
         instance.unlockSPI();
-        return is_mounted;
+        return is_mounted();
     }
 
     CardKind kind() override

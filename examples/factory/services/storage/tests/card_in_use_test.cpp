@@ -121,6 +121,31 @@ TEST(storage_ends_a_speed_test_when_a_person_unmounts_a_card_in_use)
     EXPECT_EQ(watch.slot.file.removes, 1u);
 }
 
+/* A read of a bad card or a radio that joins its network has the bus for longer than anybody waits for it. */
+TEST(storage_keeps_its_doubt_when_it_looks_while_the_bus_is_busy)
+{
+    Watch watch;
+    watch.slot.is_in = false;
+    watch.card.look();
+    fake_card_ms() += 200;
+    watch.slot.is_bus_busy = true;
+    EXPECT_TRUE(watch.card.look().is_mounted);
+    EXPECT_TRUE(watch.card.may_be_gone());
+    watch.slot.is_bus_busy = false;
+    for (int round = 0; round < 100; round++, fake_card_ms() += 5) watch.card.poll();
+    EXPECT_EQ(watch.slot.unmounts, 1);
+}
+
+TEST(storage_does_not_mount_a_mounted_card_again_because_the_bus_is_busy)
+{
+    Watch watch;
+    const size_t tries = watch.slot.tries.size();
+    watch.slot.is_bus_busy = true;
+    EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+    EXPECT_TRUE(mount_card(watch.card));
+    EXPECT_EQ(watch.slot.tries.size(), tries);
+}
+
 /* The slot may have been misread twice: then the test goes on, as its file was not given up. */
 TEST(storage_keeps_the_file_of_a_speed_test_while_the_card_is_in_use)
 {

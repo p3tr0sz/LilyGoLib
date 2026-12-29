@@ -3597,26 +3597,15 @@ bool hw_sd_list(vector < AudioParams_t > &list, const char *dirname, uint8_t lev
     return true;
 }
 
-static bool hw_sd_ready()
-{
-#if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    bool ready = false;
-    if (instance.lockSPI(pdMS_TO_TICKS(100))) {
-        ready = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;
-        instance.unlockSPI();
-    }
-    return ready;
-#else
-    return false;
-#endif
-}
-
+/* Without the lock of the bus, as a busy bus says nothing about the card: the size is that of a mounted card or 0, and the
+ * library looks for it only in its own table. Mounting and unmounting is for the UI thread alone. */
 bool hw_is_sd_insert()
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    return hw_sd_ready();
-#endif
+    return SD.sectorSize() != 0;
+#else
     return false;
+#endif
 }
 
 void hw_get_filesystem_music(vector < AudioParams_t > &list)

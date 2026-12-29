@@ -11,8 +11,8 @@ public:
     virtual bool can_see_card() const = 0;          /* false: no pin of this board says whether one is in */
     virtual bool has_card() = 0;                    /* asked only where it can see it */
 
-    virtual bool is_mounted() = 0;                  /* waits for the bus */
-    virtual std::optional<bool> is_mounted_now() = 0;       /* does not. Nothing: somebody else has it */
+    virtual bool is_mounted() = 0;                  /* also while somebody else has the bus, and it does not wait for it */
+    virtual std::optional<bool> is_mounted_now() = 0;       /* nothing: somebody has the bus, so an unmount would wait */
     virtual CardKind kind() = 0;                    /* this and all below only of a mounted card */
     virtual uint64_t bytes() = 0;
     virtual std::optional<CardSpace> space() = 0;
