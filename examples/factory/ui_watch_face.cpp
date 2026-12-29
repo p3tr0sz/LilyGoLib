@@ -102,6 +102,8 @@ static const char *face_value_app_id(uint8_t type)
     case WATCH_SLOT_BATTERY: return "power";
     case WATCH_SLOT_WIFI:    return "wifi";
     case WATCH_SLOT_DATE:    return "alarm";
+    case WATCH_SLOT_STEPS:
+    case WATCH_SLOT_CALORIES: return "steps";
     default:                 return NULL;
     }
 }
@@ -376,9 +378,7 @@ void watch_face_rebuild(void)
 {
     if (!face_ui.root) return;
     for (uint32_t i = 0; i < WATCH_FACE_SLOT_COUNT; i++) {
-        if (face_ui.slots[i].obj) {
-            lv_obj_delete(face_ui.slots[i].obj);
-        }
+        if (face_ui.slots[i].obj) lv_obj_delete(face_ui.slots[i].obj);
         face_ui.slots[i] = face_slot_t();
     }
     face_slots_create();

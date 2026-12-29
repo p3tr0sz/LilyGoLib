@@ -57,7 +57,7 @@ static constexpr OldAppCode recorder_code = built_in<ui_recorder_main>(nullptr, 
 #endif
 constexpr AppDescription recorder_app = old_app(
     "recorder", "Recorder",
-    "Record audio on the mic to a WAV file, and play it back.",
+    "Record up to five seconds with the microphone and play them back.",
     AppCategory::Media, &img_microphone, recorder_code);
 
 #if defined(EXCLUDE_MICROPHONE)
@@ -97,5 +97,5 @@ static constexpr OldAppCode nes_code = built_in<ui_nes_main>(nullptr, speaker_ap
 #endif
 constexpr AppDescription nes_app = old_app(
     "nes", "NES",
-    "A built-in game.",
+    "Play .nes games from the SD card.",
     AppCategory::Tools, &img_game, nes_code);

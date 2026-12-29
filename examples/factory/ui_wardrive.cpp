@@ -4,7 +4,7 @@
  *            points (each tagged with the current GPS fix), shows the running tally and exports the
  *            WiGLE CSV to /sd/wardrive — the same session and catalogue the web Wardrive app drives
  *            (web_tool_wardrive.cpp). You read the tally and trigger a scan/export here; the browser
- *            is the big-screen view of the same list. Passive: it only logs what it already sees.
+ *            is the big-screen view of the same list.
  */
 #include "ui_define.h"
 
