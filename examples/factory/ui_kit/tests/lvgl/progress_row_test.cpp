@@ -108,5 +108,12 @@ TEST(progress_row_is_drawn_only_when_something_changes)
     on.progress.show("Mounting 4 MHz", 33);
     on.screen.run(200);
     EXPECT_TRUE(s_drawn > 0);
+
+    on.progress.show("Mounted");
+    on.screen.run(200);
+    s_drawn = 0;
+    on.progress.show("Mounted");
+    on.screen.run(200);
+    EXPECT_EQ(s_drawn, 0);
 }
 #endif /* LVGL_HOST_TEST */
