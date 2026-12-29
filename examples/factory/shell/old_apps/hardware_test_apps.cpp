@@ -22,7 +22,7 @@ extern app_t ui_factory_main;
 static constexpr OldAppCode display_test_code = built_in<ui_factory_main>();
 constexpr AppDescription display_test_app = old_app(
     "display-test", "Display Test",
-    "Test the screen: colour fills, gradients and touch points.",
+    "Test the screen: full colours, colour bars, grey steps and grids.",
     AppCategory::Tools, &img_test, display_test_code);
 
 extern app_t ui_i2c_scanner_main;
@@ -40,7 +40,7 @@ static constexpr OldAppCode keyboard_code = built_in<ui_keyboard_main>(board_has
 #endif
 constexpr AppDescription keyboard_app = old_app(
     "keyboard", "Keyboard",
-    "An on-screen keyboard for text entry.",
+    "Test the built-in keyboard: shows each key you press.",
     AppCategory::Tools, &img_keyboard, keyboard_code);
 
 #if defined(EXCLUDE_TRACKBALL)
@@ -51,7 +51,7 @@ static constexpr OldAppCode trackball_code = built_in<ui_trackball_main>();
 #endif
 constexpr AppDescription trackball_app = old_app(
     "trackball", "Trackball",
-    "Test and calibrate the trackball input.",
+    "Test the trackball input.",
     AppCategory::Tools, &img_track, trackball_code);
 
 #if !defined(ARDUINO_T_LORA_PAGER) || defined(EXCLUDE_WS2812_STRIP)

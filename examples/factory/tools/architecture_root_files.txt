@@ -54,7 +54,6 @@ ui_compass.cpp
 ui_define.h
 ui_display_test.cpp
 ui_gnss.cpp
-ui_help.cpp
 ui_i2c_scanner.cpp
 ui_i2s_test.cpp
 ui_icon_cache.cpp
