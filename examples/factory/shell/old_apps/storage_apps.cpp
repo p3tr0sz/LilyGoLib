@@ -34,7 +34,7 @@ static constexpr OldAppCode files_code = built_in<ui_sd_manager_main>(board_has_
 #endif
 constexpr AppDescription files_app = old_app(
     "files", "Files",
-    "Browse, copy, move, rename and delete files on the SD card and flash.",
+    "Browse the SD card, read text files and delete files.",
     AppCategory::Tools, &img_file_manager, files_code);
 
 #if defined(EXCLUDE_SD_APPS) || defined(EXCLUDE_USB_DISK) || !FACTORY_HAS_USB_DEVICE

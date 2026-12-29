@@ -1,7 +1,6 @@
 // Wardrive: catalogue the Wi-Fi access points around the watch and tag each with its GNSS fix,
 // then export the list as a WiGLE-1.6 CSV for upload. The watch scans and keeps the catalogue; the
-// browser sets the cadence and shows the map-ready table. Passive — it only logs what the Wi-Fi
-// scan and the GPS already see, and never transmits.
+// browser sets the cadence and shows the map-ready table.
 import { h, icon, toast, errorText, fmtTime, confirmDialog } from '../../js/ui.js';
 
 const pct = (rssi) => Math.max(0, Math.min(100, Math.round((rssi + 95) * 100 / 60)));

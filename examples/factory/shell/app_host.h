@@ -25,7 +25,7 @@ typedef struct _lv_event_t lv_event_t;
 
 class AppHost final : public AppCloser {
 public:
-    /* `installed`: what an app gets to see of the others, as Help will. */
+    /* `installed`: what an app gets to see of the others, as Help does. */
     AppHost(AppStage &stage, AppHeap &heap, const AppRegistry &installed, Clock clock = milliseconds_since_start)
         : stage_(stage), memory_(heap), installed_(installed), clock_(clock) {}
     AppHost(const AppHost &) = delete;

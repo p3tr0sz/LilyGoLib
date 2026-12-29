@@ -30,7 +30,7 @@ extern app_t ui_wireless_main;
 static constexpr OldAppCode wifi_code = built_in<ui_wireless_main>(nullptr, wifi_list_app_resources);
 constexpr AppDescription wifi_app = old_app(
     "wifi", "WiFi",
-    "List nearby Wi-Fi access points the watch can see.",
+    "Join a Wi-Fi network, or see the ones nearby.",
     AppCategory::WiFi, &img_wifi, wifi_code);
 
 #if defined(EXCLUDE_WIFI_ANALYZER)
@@ -52,7 +52,7 @@ static constexpr OldAppCode wifi_tools_code = built_in<ui_wifi_tools_main>(nullp
 #endif
 constexpr AppDescription wifi_tools_app = old_app(
     "wifi-tools", "WiFi Tools",
-    "Network helpers over Wi-Fi: reach and look up hosts on the local network.",
+    "Show the Wi-Fi connection, look up a host and test one of its TCP ports.",
     AppCategory::WiFi, &img_tools, wifi_tools_code);
 
 #if defined(EXCLUDE_BLE_HID)
@@ -96,5 +96,5 @@ static constexpr OldAppCode nfc_card_code = built_in<ui_nfc_emulation_main>(null
 #endif
 constexpr AppDescription nfc_card_app = old_app(
     "nfc-card", "NFC Card",
-    "Store scanned NFC cards and present a saved UID in listen mode.",
+    "Share a sample link, text or Wi-Fi, or a tag saved with NFC.",
     AppCategory::NFC, &img_nfc, nfc_card_code);
