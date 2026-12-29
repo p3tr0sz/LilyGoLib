@@ -39,6 +39,7 @@ public:
     uint32_t now_ms = 5000;
     bool is_stuck = false, fails = false;
     int arrives_while_reading = 0;          /* events, one in each read */
+    bool loses_signals = false;             /* of those */
     int events_read = 0, times_told = 0;
     std::vector<uint32_t> read_at_ms;
 
@@ -50,9 +51,10 @@ private:
             events_read += waiting_;
             waiting_ = 0;
         }
-        if (arrives_while_reading > 0) {    /* after the driver looked what waits: the line was never low */
+        if (arrives_while_reading > 0) {    /* the queue was empty for a moment, so the line rises again */
             arrives_while_reading--;
-            waiting_++;
+            event_arrives();
+            if (loses_signals) signal_gets_lost();
         }
         if (watch.isStuckAfterRead(line_is_high(), now_ms)) times_told++;
     }
@@ -101,9 +103,19 @@ TEST(sensor_line_that_was_high_before_the_start_is_read)
     EXPECT_EQ(loop.events_read, 1);
 }
 
-TEST(sensor_line_kept_high_by_what_arrived_while_reading_is_read_again)
+TEST(sensor_line_that_rises_again_while_reading_is_read_in_the_next_pass)
 {
     StartedLoop loop;
+    loop.arrives_while_reading = 3;
+    loop.event_arrives();
+    loop.run(4);
+    EXPECT_EQ(loop.events_read, 4);
+}
+
+TEST(sensor_line_whose_signals_get_lost_while_reading_is_read_after_a_moment_each_time)
+{
+    StartedLoop loop;
+    loop.loses_signals = true;
     loop.arrives_while_reading = 3;
     loop.event_arrives();
     loop.run(200);

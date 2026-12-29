@@ -2,9 +2,11 @@
  * @file      SensorLineWatch.h
  * @brief     Decides when the queue of a sensor is read that holds its signal line high while something waits in it.
  *
- * The rising edge of the line alone is not enough. What arrives while the queue is read keeps the line high, and an edge can
- * be lost: no other edge follows, and the sensor is silent for good. So a line that stays high is read again after a pause,
- * which grows as long as that does not help. No hardware in here. Tests: tests/sensor_line_host_test.cpp.
+ * The rising edge of the line alone is not enough. An edge can be lost, in light sleep for example, and a read can fail: the
+ * line then stays high, no other edge follows, and the sensor is silent for good. So a line that stays high is read again after
+ * a pause, which grows as long as that does not help. What arrives while the queue is read needs no help: the line is low for
+ * at least 10 us after each emptied queue (data sheet), so it rises again. No hardware in here. Tests:
+ * tests/sensor_line_host_test.cpp.
  */
 #pragma once
 

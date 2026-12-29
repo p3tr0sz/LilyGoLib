@@ -84,8 +84,8 @@ def check_sensor_driver(name, code):
     if not is_test(name):
         for function in sorted(set(ASKS_THE_SENSOR.findall(code))):
             yield (f"asks-the-sensor {name} {function}(): an answer that the driver does not read to its end silences the sensor. "
-                   "Compare its buffer with the length in the data sheet, try it on the watch, then allow it in "
-                   "tools/architecture_code_rules.py")
+                   "Do without it, or measure on the watch how long the answer is (the data sheet says 16 bytes where the chip "
+                   "sends 20) and allow it in tools/architecture_code_rules.py")
 
 
 def check_clock(name, code):

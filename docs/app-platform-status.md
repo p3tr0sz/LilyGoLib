@@ -646,6 +646,8 @@ With a real card: none yet.
   function has room for 16 bytes, the answer has 20: the driver reads its header, gives up and leaves the answer in the chip, which then holds its signal line high for good. The boards listened to the rising edge only,
   so nothing was read any more; read in the code only: Sensor and the others that use the motion sensor were silent then too. Proven on the watch: without that call alone the line goes low after the first signal. Now the call is gone and `check_architecture.py` refuses such calls; answers no longer
   raise the line; and a line that stays high is read again after 20 ms, later every 500 ms, and told once in `/api/logs`. This also covers a light sleep with only the motion sensor on. Still to try: "Open checks".
+- Older than `unit/sensor-signal`, found by its reviewer, read only: after a sleep the first transfer from the BHI260AP can hold only a part of its queue. `BoardSteps::read_queue()` gives the age of the steps only
+  to that first part, so the steps of the rest count as of now, not as of when they were walked. The total is right.
 - Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
   and acts.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
