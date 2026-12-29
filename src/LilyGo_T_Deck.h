@@ -260,8 +260,8 @@ public:
      */
     bool installSD(uint32_t spiFrequency = 0);
 
-    /** @brief Unmount the SD card and clear its online state. */
-    void uninstallSD();
+    /** @brief Unmount the SD card. false: another task kept the SPI lock for that long, and it stays mounted. */
+    bool uninstallSD(TickType_t ticksToWait = pdMS_TO_TICKS(100));
 
     /** @brief Check whether a mounted SD card is present. */
     bool isCardReady();

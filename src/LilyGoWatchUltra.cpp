@@ -61,6 +61,9 @@ RfalNfcClass NFCReader(&nfc_hw);
 
 EventGroupHandle_t LilyGoUltra::_event = NULL;
 
+// A task may be inside a read of the card. The screen is dark by then, so nobody waits for the UI thread.
+static constexpr TickType_t SD_SLEEP_WAIT = pdMS_TO_TICKS(1000);
+
 static bool _lock_callback(void)
 {
     return instance.lockSPI();
@@ -583,10 +586,10 @@ void LilyGoUltra::checkPowerStatus()
  */
 bool LilyGoUltra::installSD(uint32_t spi_freq)
 {
-    devices_probe &= (~HW_SD_ONLINE);
 #ifdef EXPANDS_SD_DET
     io.pinMode(EXPANDS_SD_DET, INPUT);
     if (io.digitalRead(EXPANDS_SD_DET) == HIGH) {
+        devices_probe &= (~HW_SD_ONLINE);
         return false;
     }
 #endif /*EXPANDS_SD_DET*/
@@ -594,7 +597,9 @@ bool LilyGoUltra::installSD(uint32_t spi_freq)
     if (spi_freq == 0) {
         spi_freq = LILYGO_WATCH_ULTRA_SD_SPI_FREQ;
     }
-    SD.end();
+    if (!uninstallSD()) {
+        return false;
+    }
     // Set mount point to /fs
     if (!SD.begin(SD_CS, SPI, spi_freq, "/sd")) {
         LILYGO_LOG_E("Failed to detect SD Card!!");
@@ -608,10 +613,19 @@ bool LilyGoUltra::installSD(uint32_t spi_freq)
     return false;
 }
 
-void LilyGoUltra::uninstallSD()
+bool LilyGoUltra::uninstallSD(TickType_t xTicksToWait)
 {
+    if (SD.sectorSize() != 0) {                     // Something is mounted, so another task may be reading it
+        if (!lockSPI(xTicksToWait)) {
+            // Its name is not asked for: a task that was deleted with the lock still counts as its holder.
+            LILYGO_LOG_W("SD stays mounted: music, USB Disk or the radio has the SPI bus");
+            return false;
+        }
+        SD.end();
+        unlockSPI();
+    }
     devices_probe &= (~HW_SD_ONLINE);
-    SD.end();
+    return true;
 }
 
 bool LilyGoUltra::isCardReady()
@@ -770,8 +784,10 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
     powerControl(POWER_GPS, false);
     powerControl(POWER_SPEAK, false);
     powerControl(POWER_NFC, false);
-    uninstallSD();
-    powerControl(POWER_SD_CARD, false);
+    // A card that stays mounted keeps its power, so that its mount is still good after the sleep.
+    if (uninstallSD(SD_SLEEP_WAIT)) {
+        powerControl(POWER_SD_CARD, false);
+    }
 
     sleepDisplay();
 
@@ -929,7 +945,7 @@ void LilyGoUltra::sleep(WakeupSource_t wakeup_src, bool off_rtc_backup_domain, u
 
     LilyGoDispQSPI::end();
 
-    uninstallSD();
+    uninstallSD(SD_SLEEP_WAIT);     // If it fails: the watch starts anew after this sleep, and so does the card
 
     const uint8_t expands[] = {
         EXPANDS_DRV_EN,

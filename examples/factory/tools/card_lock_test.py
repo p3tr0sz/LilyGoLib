@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""The card is unmounted only with the lock of the SPI bus, and nobody waits for that lock without an end.
+
+The board library does not compile on the computer, so its text is read. An unmount frees what a read of another task uses."""
+import re
+import unittest
+from pathlib import Path
+
+from cpp_text import end_of_block, without_comments_and_strings
+
+FACTORY = Path(__file__).resolve().parents[1]
+LIBRARY = FACTORY.parents[1] / "src"
+BOARDS = ("LilyGoWatchUltra", "LilyGo_LoRa_Pager")          # LilyGo_T_Deck.cpp is built by nobody here
+FUNCTION = re.compile(r"^\w[^;{}()]*?(\w+)\([^;{}]*\)\s*{", re.M)
+SLEEPS = {"sleep", "lightSleep"}
+
+
+def code_of(path):
+    return without_comments_and_strings(path.read_text())
+
+
+def functions(code):
+    """(name, body) of each function that begins at the left edge."""
+    for start in FUNCTION.finditer(code):
+        yield start[1], code[start.end() - 1:end_of_block(code, start.end() - 1)]
+
+
+def functions_with(code, call):
+    return [name for name, body in functions(code) for _ in re.finditer(rf"\b{call}\(", body)]
+
+
+def faults_of_board(code):
+    bodies = dict(functions(code))
+    unmount, mount = bodies["uninstallSD"], bodies["installSD"]
+    if functions_with(code, r"SD\.end") != ["uninstallSD"] or code.count("SD.end(") != 1:
+        yield "SD.end() stands somewhere else than once in uninstallSD()"
+    if not re.search(r"if \(!lockSPI\(xTicksToWait\)\) {\s*(?:LILYGO_LOG_W\([^;]*;\s*)?return false;\s*}\s*SD\.end\(\);\s*unlockSPI\(\);", unmount):
+        yield "SD.end() is not between the lock, with the caller's limit, and its return"
+    if not re.search(r"if \(!uninstallSD\(\)\) {\s*return false;\s*}\s*if \(!SD\.begin\(", mount):
+        yield "installSD() mounts although the old mount may still be there"
+    for name, body in functions(code):
+        if "uninstallSD(SD_SLEEP_WAIT)" in body and name not in SLEEPS:
+            yield f"{name}() waits as long as a sleep may"
+        if name in SLEEPS and re.search(r"\buninstallSD\((?!SD_SLEEP_WAIT\))", body):
+            yield f"{name}() does not say how long it waits"
+    if "SD_SLEEP_WAIT = pdMS_TO_TICKS(1000);" not in code:
+        yield "a sleep waits for something else than a second"
+
+
+class TheBoardUnmountsWithTheLock(unittest.TestCase):
+    def test_on_each_board(self):
+        for board in BOARDS:
+            with self.subTest(board):
+                self.assertEqual(list(faults_of_board(code_of(LIBRARY / f"{board}.cpp"))), [])
+                self.assertIn("bool uninstallSD(TickType_t xTicksToWait = pdMS_TO_TICKS(100));", code_of(LIBRARY / f"{board}.h"))
+
+    def test_that_a_fault_is_seen(self):
+        for board in BOARDS:
+            code = code_of(LIBRARY / f"{board}.cpp")
+            for right, wrong in (
+                    ("if (!uninstallSD()) {", "SD.end(); if (false) {"),
+                    ("if (!uninstallSD()) {", "if (false) {"),
+                    ("lockSPI(xTicksToWait)", "lockSPI()"),
+                    ("lockSPI(xTicksToWait)", "lockSPI(portMAX_DELAY)"),
+                    ("        SD.end();\n        unlockSPI();", "        unlockSPI();\n        SD.end();"),
+                    ("uninstallSD(SD_SLEEP_WAIT)", "uninstallSD(portMAX_DELAY)"),
+                    ("if (!uninstallSD()) {", "if (!uninstallSD(SD_SLEEP_WAIT)) {"),
+                    ("pdMS_TO_TICKS(1000)", "portMAX_DELAY")):
+                with self.subTest(board, wrong=wrong):
+                    self.assertIn(right, code)
+                    self.assertNotEqual(list(faults_of_board(code.replace(right, wrong, 1))), [])
+
+    def test_that_the_watch_sleeps_with_power_for_a_card_that_stays_mounted(self):
+        sleep = dict(functions(code_of(LIBRARY / "LilyGoWatchUltra.cpp")))["lightSleep"]
+        self.assertEqual(sleep.count("powerControl(POWER_SD_CARD, false)"), 1)
+        self.assertRegex(sleep, r"if \(uninstallSD\(SD_SLEEP_WAIT\)\) {\s*powerControl\(POWER_SD_CARD, false\);\s*}")
+
+
+if __name__ == "__main__":
+    unittest.main()

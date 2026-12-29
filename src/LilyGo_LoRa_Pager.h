@@ -336,9 +336,14 @@ public:
     /**
      * @brief Uninstall the SD card.
      *
-     * This function uninstalls the previously installed SD card.
+     * Another task may be inside a file of the card with the SPI lock, so this waits for the lock, but never without an
+     * end: that task may have been deleted with it. The UI thread waits 100 ms at most; only the two sleeps give it a
+     * second. Like installSD() it is for the UI thread and must not be called with the SPI lock held: it is not recursive.
+     *
+     * @param xTicksToWait Time to wait for the lock.
+     * @return bool True if no card is mounted any more, false if another task kept the lock: then it stays mounted.
      */
-    void uninstallSD();
+    bool uninstallSD(TickType_t xTicksToWait = pdMS_TO_TICKS(100));
 
     /**
      * @brief Check if the SD card is ready.
