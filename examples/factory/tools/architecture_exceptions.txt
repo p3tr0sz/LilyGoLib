@@ -54,7 +54,6 @@ file-too-long ui_paw_mouse.cpp 644
 file-too-long ui_radio.cpp 594
 file-too-long ui_recorder.cpp 795
 file-too-long ui_sd_manager.cpp 1003
-file-too-long ui_sdcard.cpp 545
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1233
 file-too-long ui_thermal.cpp 788
@@ -269,7 +268,6 @@ forbidden-include ui_paw_mouse.cpp NimBLEHIDDevice.h
 forbidden-include ui_paw_mouse.cpp esp_heap_caps.h
 forbidden-include ui_sd_manager.cpp SD.h
 forbidden-include ui_sd_manager.cpp esp_heap_caps.h
-forbidden-include ui_sdcard.cpp SD.h
 forbidden-include ui_sensor_logger.cpp SD.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_fft2r.h
 forbidden-include ui_si4735_radio_wf.cpp dsps_wind_hann.h

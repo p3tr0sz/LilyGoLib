@@ -850,7 +850,7 @@ means that internal RAM is used when PSRAM is full, which a declared buffer neve
 | Terminal, Scripts | `ui_terminal.cpp:25`, `ui_script.cpp:29` log text | grows to 8,192 each, stays after closing |
 | Track Log | `ui_track_logger.cpp:96`, `:97` points | 7,200 + 1,440, PSRAM, fallback |
 | Files | `ui_sd_manager.cpp:89` list, `:817` text viewer | 3,584 + 4,096, PSRAM, fallback |
-| SD Card | `ui_sdcard.cpp:352` speed test | 4,096, `malloc` |
+| SD Card | `apps/sd-card/sd_card_app.cpp` speed test | 4,096, internal, declared |
 | I2S test | `ui_i2s_test.cpp:220` | 2,048, PSRAM, fallback |
 | Walkie Talkie | `ui_walkie.cpp:1208` sound queues | 1,280, internal |
 | Wardrive | `web_tool_wardrive.cpp:47` `s_obs` | grows to 512 entries |

@@ -1,0 +1,103 @@
+#if defined(LVGL_HOST_TEST)
+/**
+ * @file  encoder_on_page_test.cpp
+ * @brief The page worked with an encoder: the focus stays on the button while its verb changes, and is never on what is hidden.
+ */
+#include "open_sd_card.h"
+#include "tools/host_test.h"
+
+using namespace sd_card;
+
+namespace {
+
+/* As a person does it: on until the wheel is at this button. */
+bool turn_to(OpenPage &app, const char *verb)
+{
+    for (int i = 0; i < 12 && app.focused() != app.button(verb); i++) app.turn(1);
+    return app.focused() == app.button(verb);
+}
+
+}   // namespace
+
+TEST(sd_card_page_keeps_the_encoder_on_the_button_of_a_mount)
+{
+    OpenOnPager open(a_dead_card());
+    EXPECT_TRUE(turn_to(open.app, "Mount card"));
+    lv_obj_t *const button = open.app.focused();
+    open.app.press_encoder();
+    EXPECT_TRUE(open.app.shows("Stop"));
+    EXPECT_TRUE(open.app.focused() == button);
+    open.app.press_encoder();
+    EXPECT_EQ(open.app.value("Card"), "Not mounted");
+    EXPECT_TRUE(open.app.focused() == button);
+    open.app.press_encoder();
+    open.app.run(ENOUGH_MS);
+    EXPECT_EQ(open.app.value("Card"), "Mount failed");
+    EXPECT_TRUE(open.app.focused() == button);
+    EXPECT_TRUE(open.app.is_in_view(button));
+}
+
+TEST(sd_card_page_puts_the_encoder_on_the_state_when_the_card_is_mounted)
+{
+    OpenOnPager open;
+    EXPECT_TRUE(turn_to(open.app, "Mount card"));
+    open.app.press_encoder();
+    open.app.run(LOOK_MS);
+    EXPECT_EQ(open.app.value("Card"), "Mounted");
+    EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
+    EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), 0);
+    EXPECT_TRUE(turn_to(open.app, "Test speed"));
+    EXPECT_TRUE(open.app.is_in_view(open.app.focused()));
+}
+
+TEST(sd_card_page_keeps_the_encoder_on_the_button_of_a_test_when_the_results_come)
+{
+    OpenOnPager open(a_mounted_card());
+    open.app.run(100);
+    EXPECT_TRUE(turn_to(open.app, "Test speed"));
+    lv_obj_t *const button = open.app.focused();
+    for (int i = 0; i < 2; i++) {
+        open.app.press_encoder();
+        EXPECT_TRUE(open.app.shows("Stop"));
+        EXPECT_TRUE(open.app.focused() == button);
+        open.app.run(ENOUGH_MS);
+        EXPECT_EQ(open.app.value("Status"), "Done");
+        EXPECT_TRUE(open.app.focused() == button);
+        EXPECT_TRUE(open.app.is_in_view(button));           /* the results above it pushed it down */
+        EXPECT_TRUE(open.app.is_in_view(open.app.row("Write")));
+    }
+}
+
+TEST(sd_card_page_takes_the_encoder_from_what_is_gone)
+{
+    for (const char *const title : { "Size", "Bus speed", "Status" }) {
+        OpenOnPager open(a_mounted_card());
+        open.app.run(100);
+        lv_group_focus_obj(open.app.row(title));
+        open.card.is_in = false;
+        open.app.run(LOOK_MS);
+        EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
+    }
+    OpenOnPager open(a_mounted_card());
+    open.app.run(100);
+    EXPECT_TRUE(turn_to(open.app, "Test speed"));
+    open.card.mounted_hz = 0;                               /* unmounted from the desktop */
+    open.app.run(LOOK_MS);
+    EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
+    EXPECT_TRUE(turn_to(open.app, "Mount card"));
+}
+
+TEST(sd_card_page_leaves_the_encoder_where_it_is_while_nothing_changes)
+{
+    OpenOnPager open(a_mounted_card());
+    open.app.run(100);
+    for (const char *const title : { "Card", "Format", "Status" }) {
+        lv_group_focus_obj(open.app.row(title));
+        open.app.run(400);
+        const int32_t place = lv_obj_get_scroll_y(open.app.page());
+        open.app.run(3 * LOOK_MS);
+        EXPECT_TRUE(open.app.focused() == open.app.row(title));
+        EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), place);
+    }
+}
+#endif /* LVGL_HOST_TEST */
