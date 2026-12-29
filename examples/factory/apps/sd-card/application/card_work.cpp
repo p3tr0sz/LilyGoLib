@@ -28,7 +28,6 @@ void CardWork::look()
         forget_card();
         wants_details_ = now.is_mounted;
     }
-    was_stopped_ = was_stopped_ && now.has_failed;          /* what fails from now on is news */
     card_ = now;
     if (!is_mounting() && !is_testing()) until_the_result_.reset();
 }
@@ -49,7 +48,6 @@ void CardWork::read_details_again()
 void CardWork::start_mount()
 {
     if (is_mounting() || is_testing()) return;
-    was_stopped_ = false;
     mount_.emplace(storage_);
     until_the_result_.emplace();
     if (mount_->state() != MountState::Trying) step_mount();
@@ -62,10 +60,8 @@ void CardWork::start_test()
     until_the_result_.emplace();
 }
 
-void CardWork::stop()
+void CardWork::stop_test()
 {
-    was_stopped_ = is_mounting();
-    mount_.reset();
     if (test_) end_test(TestStatus::Stopped);
     look();
 }

@@ -26,16 +26,24 @@ private:
         bool is_mounted, has_results;
     };
 
-    static void mount_cb(lv_event_t *event);
-    static void test_cb(lv_event_t *event);
+    enum class Display : uint8_t {
+        Behind,                             /* the last step is not on the page yet */
+        NotDrawn,                           /* it is, but LVGL may not have drawn it */
+        UpToDate,
+    };
 
-    void mount_or_stop();
+    static void mount_cb(void *self);
+    static void test_cb(void *self);
+
+    void mount();
     void test_or_stop();
     void look();
     void step();
     void show();
     void move_focus();
+    void give_focus_back();
     void show_and_go_on();
+    void go_on();
 
     CardWork work_;
     StatusCard status_;
@@ -43,7 +51,8 @@ private:
     lv_obj_t *page_ = nullptr;
     Shape shape_{ false, false };
     bool is_dark_ = false;
-    bool is_drawn_ = false;                 /* what the next step is at */
+    bool is_focus_lent_ = false;            /* the button of a mount had it when that began */
+    Display display_ = Display::NotDrawn;
     OwnedTimer look_timer_, step_timer_;    /* the second one stands while there is no next step */
 };
 

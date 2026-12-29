@@ -100,48 +100,27 @@ TEST(sd_card_that_does_not_answer_is_tried_at_every_speed)
         EXPECT_EQ(on.card.tries.back(), next_hz);
     }
     EXPECT_TRUE(steps > 1);
-    EXPECT_TRUE(on->has_failed());
+    EXPECT_TRUE(on->card().has_failed);
     EXPECT_FALSE(on->has_next_step());
     EXPECT_EQ(on.card.mounts_under_way, 0);
 }
 
-TEST(sd_card_mount_can_be_stopped)
+TEST(sd_card_mount_has_failed_only_when_it_came_to_its_end)
 {
     OnCard on(a_dead_card());
     on->start_mount();
     on->step();
-    on->stop();
-    EXPECT_FALSE(on->is_mounting());
-    EXPECT_FALSE(on->has_next_step());
-    EXPECT_FALSE(on->has_failed());
-    EXPECT_EQ(on.card.tries.size(), 1u);
-    EXPECT_EQ(on.card.mounts_under_way, 0);                 /* the web server may mount again */
-}
-
-/* A failure that a person sees right after a tap on "Stop" would look like a new one. */
-TEST(sd_card_mount_that_was_stopped_has_not_failed_though_an_earlier_one_has)
-{
-    OnCard on(a_dead_card());
+    on->look();
+    EXPECT_FALSE(on->card().has_failed);
+    on->stop_test();                                        /* there is none: the mount goes on */
+    EXPECT_TRUE(on->is_mounting());
+    on.step_to_the_end();
+    EXPECT_TRUE(on->card().has_failed);
+    on.card.works_up_to_hz = 4000000;                       /* it sits better now */
     on->start_mount();
     on.step_to_the_end();
-    EXPECT_TRUE(on->has_failed());
-    on->start_mount();
-    on->step();
-    on->stop();
-    EXPECT_FALSE(on->has_failed());
-    on->look();
-    EXPECT_FALSE(on->has_failed());
-    on->start_mount();
-    on.step_to_the_end();
-    EXPECT_TRUE(on->has_failed());
-
-    on->start_mount();
-    on->stop();
-    on.card.has_failed = false;                             /* another card */
-    on->look();
-    on.card.has_failed = true;                              /* that the web server could not mount */
-    on->look();
-    EXPECT_TRUE(on->has_failed());
+    EXPECT_TRUE(on->card().is_mounted);
+    EXPECT_FALSE(on->card().has_failed);
 }
 
 TEST(sd_card_mount_ends_at_once_when_there_is_nothing_to_do)
@@ -170,7 +149,7 @@ TEST(sd_card_that_is_taken_out_ends_its_mount)
     on->step();
     EXPECT_FALSE(on->is_mounting());
     EXPECT_TRUE(on->card().slot == SlotState::Empty);
-    EXPECT_FALSE(on->has_failed());
+    EXPECT_FALSE(on->card().has_failed);
     EXPECT_EQ(on.card.mounts_under_way, 0);
 }
 
@@ -214,7 +193,7 @@ TEST(sd_card_keeps_the_display_on_only_while_a_person_waits)
     on.step_to_the_end();
     EXPECT_TRUE(display_may_go_dark());
     on->start_test();
-    on->stop();
+    on->stop_test();
     EXPECT_TRUE(display_may_go_dark());
     on->start_test();
     on.card.is_in = false;

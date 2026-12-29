@@ -33,56 +33,66 @@ void SdCardScreen::build(lv_obj_t *root)
     show_and_go_on();
 }
 
-void SdCardScreen::mount_cb(lv_event_t *event)
+void SdCardScreen::mount_cb(void *self)
 {
-    static_cast<SdCardScreen *>(lv_event_get_user_data(event))->mount_or_stop();
+    static_cast<SdCardScreen *>(self)->mount();
 }
 
-void SdCardScreen::test_cb(lv_event_t *event)
+void SdCardScreen::test_cb(void *self)
 {
-    static_cast<SdCardScreen *>(lv_event_get_user_data(event))->test_or_stop();
+    static_cast<SdCardScreen *>(self)->test_or_stop();
 }
 
-void SdCardScreen::mount_or_stop()
+void SdCardScreen::mount()
 {
-    if (work_.is_mounting()) work_.stop();
-    else work_.start_mount();
-    is_drawn_ = false;
+    work_.start_mount();
     show_and_go_on();
 }
 
 void SdCardScreen::test_or_stop()
 {
-    if (work_.is_testing()) work_.stop();
+    if (work_.is_testing()) work_.stop_test();
     else work_.start_test();
-    is_drawn_ = false;
     show_and_go_on();
 }
 
 void SdCardScreen::look()
 {
     work_.look();
-    show_and_go_on();
+    if (display_ != Display::Behind) show_and_go_on();
 }
 
-/* One round of the timer passes before a step that holds the thread for long: the timer of LVGL that draws can be due in the
- * same round and come after this one. And a mount waits for the finger to be lifted, or half of a tap or swipe would be lost.
- * The steps of a test are short, and one that is not drawn does no harm. */
+/* A step can hold the thread for long, so there is a round of the timer
+ *   - after it, before the page shows what it did: LVGL reads the finger there, and one that came down during the step finds
+ *     the button as the person saw it;
+ *   - before the next one: the timer of LVGL that draws can be due in the same round and come after this one.
+ * The steps of a test are short, so it has the first of them only at its end and the second only at its start. A mount also
+ * waits for the finger to be lifted: of a swipe that began during a step LVGL then sees at least the rest. */
 void SdCardScreen::step()
 {
-    if (!is_drawn_ || (work_.is_mounting() && ui_is_something_pressed())) {
-        is_drawn_ = true;
+    if (display_ == Display::Behind) {
+        show_and_go_on();
+        if (!work_.is_testing()) return;
+    } else if (display_ == Display::NotDrawn) {
+        display_ = Display::UpToDate;
         return;
     }
+    if (work_.is_mounting() && ui_is_something_pressed()) return;
     work_.step();
-    is_drawn_ = work_.is_testing();
-    show_and_go_on();
+    display_ = Display::Behind;
+    go_on();
 }
 
 void SdCardScreen::show_and_go_on()
 {
     if (!is_dark_) show();
-    if (work_.has_next_step()) {
+    display_ = Display::NotDrawn;
+    go_on();
+}
+
+void SdCardScreen::go_on()
+{
+    if (work_.has_next_step() || display_ == Display::Behind) {
         lv_timer_reset(step_timer_.get());          /* from now: a step can take longer than the time between two */
         lv_timer_resume(step_timer_.get());
     } else {
@@ -96,8 +106,10 @@ static lv_obj_t *widget_with_focus()
     return group ? lv_group_get_focused(group) : nullptr;
 }
 
-static bool is_hidden(const lv_obj_t *widget)
+/* Gone, or with nothing to see in its place. */
+static bool is_away(const lv_obj_t *widget)
 {
+    if (lv_obj_has_state(widget, LV_STATE_DISABLED)) return true;
     for (; widget; widget = lv_obj_get_parent(widget)) {
         if (lv_obj_has_flag(widget, LV_OBJ_FLAG_HIDDEN)) return true;
     }
@@ -109,7 +121,8 @@ void SdCardScreen::show()
     lv_obj_t *const had_focus = widget_with_focus();
     status_.show(work_);
     test_.show(work_);
-    if (had_focus && is_hidden(had_focus)) move_focus();
+    if (had_focus && is_away(had_focus)) move_focus();
+    else if (!work_.is_mounting()) give_focus_back();
     const Shape shape = { work_.card().is_mounted, work_.has_measured() };
     if (shape.is_mounted != shape_.is_mounted) {
         lv_obj_scroll_to_y(page_, 0, LV_ANIM_OFF);      /* half of the page came or went: what is new is at its top */
@@ -123,8 +136,16 @@ void SdCardScreen::show()
  * where the rows are for fingers to the next button. */
 void SdCardScreen::move_focus()
 {
+    is_focus_lent_ = work_.is_mounting();
     if (lv_obj_get_group(status_.state_row())) lv_group_focus_obj(status_.state_row());
-    else if (is_hidden(widget_with_focus())) lv_group_focus_next(lv_group_get_default());
+    else if (is_away(widget_with_focus())) lv_group_focus_next(lv_group_get_default());
+}
+
+/* After a mount without success the button is back, and so is the focus. */
+void SdCardScreen::give_focus_back()
+{
+    if (is_focus_lent_ && !is_away(status_.mount_button())) lv_group_focus_obj(status_.mount_button());
+    is_focus_lent_ = false;
 }
 
 /* What goes on goes on: a mount that is left in the middle would keep the web server from mounting. */
@@ -139,7 +160,8 @@ void SdCardScreen::screen_on()
     is_dark_ = false;
     lv_timer_resume(look_timer_.get());
     work_.read_details_again();
-    look();
+    work_.look();
+    show_and_go_on();
 }
 
 }   // namespace sd_card

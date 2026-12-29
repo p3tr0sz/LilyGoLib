@@ -38,6 +38,7 @@ public:
     bool read(uint8_t *, size_t) override
     {
         fake_ms() += block_ms;
+        if (before_a_read) before_a_read(reads);
         return ++reads != bad_read;
     }
     bool close() override { return true; }
@@ -54,6 +55,7 @@ public:
     int bad_write = 0, bad_read = 0;                        /* which one goes wrong, from 1; 0: none */
 
     std::function<void()> before_it_is_made;
+    std::function<void(int reads)> before_a_read;           /* how many there were */
     bool is_on_card = false;
     int writes = 0, reads = 0, removes = 0;
 };

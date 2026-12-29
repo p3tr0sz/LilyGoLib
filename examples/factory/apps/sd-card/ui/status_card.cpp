@@ -12,10 +12,10 @@ static const char *text_of(const CardWork &work)
 {
     if (work.card().is_mounted) return "Mounted";
     if (work.card().slot == SlotState::Empty) return "No card";
-    return work.has_failed() ? "Mount failed" : "Not mounted";
+    return work.card().has_failed ? "Mount failed" : "Not mounted";
 }
 
-void StatusCard::build(lv_obj_t *page, const TapHandler &on_mount_or_stop)
+void StatusCard::build(lv_obj_t *page, const TapHandler &on_mount)
 {
     lv_obj_t *const card = ui_made(ui_create_card(page, "Card Status"));
     state_row_ = state_.build(card, LV_SYMBOL_SD_CARD, "Card", "Not mounted");
@@ -23,7 +23,7 @@ void StatusCard::build(lv_obj_t *page, const TapHandler &on_mount_or_stop)
     free_ = add_value(card, LV_SYMBOL_SAVE, "Free");
     format_ = add_value(card, LV_SYMBOL_FILE, "Format");
     bus_speed_ = add_value(card, LV_SYMBOL_CHARGE, "Bus speed");
-    button_ = add_button(card, LV_SYMBOL_SD_CARD, "Mount", "Mount card", on_mount_or_stop);
+    button_.build(card, LV_SYMBOL_SD_CARD, "Mount", on_mount);
 }
 
 void StatusCard::show(const CardWork &work)
@@ -58,9 +58,9 @@ void StatusCard::show_details(const CardWork &work)
 
 void StatusCard::show_button(const CardWork &work)
 {
-    if (work.is_mounting()) show_verb(button_, "Stop");
-    else if (work.card().is_mounted || work.card().slot == SlotState::Empty) hide_row(button_);
-    else show_verb(button_, "Mount card");
+    if (work.is_mounting()) button_.show_nothing();
+    else if (work.card().is_mounted || work.card().slot == SlotState::Empty) button_.hide();
+    else button_.show("Mount card");
 }
 
 }   // namespace sd_card

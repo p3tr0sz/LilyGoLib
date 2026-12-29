@@ -51,15 +51,14 @@ public:
     void look();                            /* twice a second, and before it is shown after a while */
     void read_details_again();              /* with the next step */
 
-    void start_mount();                     /* both do nothing while something is going on */
-    void start_test();
-    void stop();
+    void start_mount();                     /* both do nothing while something is going on. Nobody can stop a mount: a step */
+    void start_test();                      /* of it takes longer than a tap, which then is not heard */
+    void stop_test();
 
     void step();
     bool has_next_step() const { return is_mounting() || is_testing() || wants_details_ || storage_.may_be_gone(); }
 
     const CardState &card() const { return card_; }
-    bool has_failed() const { return card_.has_failed && !was_stopped_; }      /* the last mount, unless a person stopped it */
     const CardDetails &details() const { return details_; }
     TestResult test() const;
     bool has_measured() const { return has_measured_; }                 /* a test on this card that has ended */
@@ -80,7 +79,6 @@ private:
     BufferObjects<uint8_t> block_;
 
     CardState card_;
-    bool was_stopped_ = false;                          /* the last mount. Whether an earlier one failed is in card_ */
     CardDetails details_;
     bool wants_details_ = false;
     TestResult last_test_;

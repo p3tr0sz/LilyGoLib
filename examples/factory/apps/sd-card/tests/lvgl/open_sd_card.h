@@ -22,6 +22,7 @@ typedef std::vector<std::string> Words;
 inline Words words_on(lv_obj_t *object)
 {
     if (lv_obj_has_flag(object, LV_OBJ_FLAG_HIDDEN)) return {};
+    if (lv_obj_get_style_opa(object, LV_PART_MAIN) == LV_OPA_TRANSP) return {};
     if (lv_obj_check_type(object, &lv_label_class)) return { whole_text(object) };
     Words words;
     for (uint32_t i = 0; i < lv_obj_get_child_count(object); i++) {
@@ -68,7 +69,17 @@ public:
         return lv_obj_has_flag(bar, LV_OBJ_FLAG_HIDDEN) ? -1 : lv_bar_get_value(bar);
     }
 
-    /* With a finger, once the page is scrolled to it. */
+    /* The middle of this button, once the page is scrolled to it. */
+    lv_point_t place_of(const char *verb)
+    {
+        lv_obj_t *const widget = button(verb);
+        lv_obj_scroll_to_view_recursive(widget, LV_ANIM_OFF);
+        lv_area_t area;
+        lv_obj_get_coords(widget, &area);
+        return { (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2 };
+    }
+
+    /* With a finger. */
     void tap(const char *verb)
     {
         press(verb);
@@ -76,11 +87,8 @@ public:
     }
     void press(const char *verb)
     {
-        lv_obj_t *const widget = button(verb);
-        lv_obj_scroll_to_view_recursive(widget, LV_ANIM_OFF);
-        lv_area_t area;
-        lv_obj_get_coords(widget, &area);
-        screen.press(screen.finger, (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2);
+        const lv_point_t place = place_of(verb);
+        screen.press(screen.finger, place.x, place.y);
     }
     void turn(int16_t steps)
     {

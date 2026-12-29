@@ -1,7 +1,8 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  encoder_on_page_test.cpp
- * @brief The page worked with an encoder: the focus stays on the button while its verb changes, and is never on what is hidden.
+ * @brief The page worked with an encoder: the focus stays on the button while its verb changes, is never on what is hidden, and
+ *        comes back to the button of a mount when that had no success.
  */
 #include "open_sd_card.h"
 #include "tools/host_test.h"
@@ -19,22 +20,26 @@ bool turn_to(OpenPage &app, const char *verb)
 
 }   // namespace
 
-TEST(sd_card_page_keeps_the_encoder_on_the_button_of_a_mount)
+TEST(sd_card_page_gives_the_encoder_back_to_the_button_of_a_mount_that_failed)
 {
     OpenOnPager open(a_dead_card());
     EXPECT_TRUE(turn_to(open.app, "Mount card"));
     lv_obj_t *const button = open.app.focused();
-    open.app.press_encoder();
-    EXPECT_TRUE(open.app.shows("Stop"));
-    EXPECT_TRUE(open.app.focused() == button);
-    open.app.press_encoder();
-    EXPECT_EQ(open.app.value("Card"), "Not mounted");
-    EXPECT_TRUE(open.app.focused() == button);
-    open.app.press_encoder();
-    open.app.run(ENOUGH_MS);
-    EXPECT_EQ(open.app.value("Card"), "Mount failed");
-    EXPECT_TRUE(open.app.focused() == button);
-    EXPECT_TRUE(open.app.is_in_view(button));
+    for (size_t mounts = 1; mounts <= 2; mounts++) {
+        open.app.press_encoder();
+        EXPECT_TRUE(open.app.value("Card").find("Mounting") == 0);
+        EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
+        open.app.press_encoder();                           /* does nothing there, and the button is not to be reached */
+        open.app.screen.encoder.turned = 1;
+        open.app.run(20);
+        EXPECT_TRUE(open.app.value("Card").find("Mounting") == 0);
+        EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
+        open.app.run(ENOUGH_MS);
+        EXPECT_EQ(open.app.value("Card"), "Mount failed");
+        EXPECT_TRUE(open.app.focused() == button);
+        EXPECT_TRUE(open.app.is_in_view(button));
+        EXPECT_EQ(open.card.tries.size(), 4 * mounts);
+    }
 }
 
 TEST(sd_card_page_puts_the_encoder_on_the_state_when_the_card_is_mounted)

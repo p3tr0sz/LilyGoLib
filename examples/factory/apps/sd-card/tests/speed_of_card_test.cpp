@@ -81,14 +81,14 @@ TEST(sd_card_test_can_be_stopped_and_keeps_what_it_measured)
     on->step();
     on->step();
     EXPECT_TRUE(on.card.file.is_on_card);
-    on->stop();
+    on->stop_test();
     EXPECT_TRUE(is_status(on, TestStatus::Stopped));
     EXPECT_FALSE(on->has_measured());
     EXPECT_FALSE(on.card.file.is_on_card);
 
     on->start_test();
     on.step_until_it_reads();
-    on->stop();
+    on->stop_test();
     EXPECT_TRUE(is_status(on, TestStatus::Stopped));
     EXPECT_TRUE(on->has_measured());
     EXPECT_TRUE(on->test().written_per_second.has_value());

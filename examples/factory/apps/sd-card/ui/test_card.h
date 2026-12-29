@@ -7,6 +7,7 @@
 #include "apps/sd-card/application/card_work.h"
 #include "ui_kit/progress_row.h"
 #include "value_rows.h"
+#include "verb_button.h"
 
 namespace sd_card {
 
@@ -19,7 +20,7 @@ private:
     lv_obj_t *card_ = nullptr;
     lv_obj_t *written_ = nullptr, *read_ = nullptr;     /* rows. Not before a test measured something: they move the button */
     ProgressRow status_;
-    lv_obj_t *button_ = nullptr;                        /* a row */
+    VerbButton button_;
 };
 
 }   // namespace sd_card

@@ -34,7 +34,7 @@ void TestCard::build(lv_obj_t *page, const TapHandler &on_test_or_stop)
     written_ = add_value(card_, LV_SYMBOL_DOWNLOAD, "Write");
     read_ = add_value(card_, LV_SYMBOL_UPLOAD, "Read");
     status_.build(card_, LV_SYMBOL_REFRESH, "Status", "Not run");
-    button_ = add_button(card_, LV_SYMBOL_REFRESH, "Test", "Test speed", on_test_or_stop);
+    button_.build(card_, LV_SYMBOL_REFRESH, "Test", on_test_or_stop);
     ui_made(ui_create_note(card_, "Writes and deletes a 256 KB file. Takes longer on a nearly full card."));
 }
 
@@ -53,7 +53,7 @@ void TestCard::show(const CardWork &work)
     }
     if (work.is_testing()) status_.show(text_of(test.status), work.progress().percent);
     else status_.show(text_of(test.status));
-    show_verb(button_, work.is_testing() ? "Stop" : "Test speed");
+    button_.show(work.is_testing() ? "Stop" : "Test speed");
 }
 
 }   // namespace sd_card

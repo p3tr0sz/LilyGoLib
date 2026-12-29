@@ -21,6 +21,29 @@ struct DrawnText {
     std::string text;
 };
 
+/* Where the card and each of its rows is: top and bottom. */
+typedef std::vector<int32_t> Places;
+Places places_in(lv_obj_t *card)
+{
+    lv_obj_update_layout(card);
+    lv_area_t area;
+    lv_obj_get_coords(card, &area);
+    Places places = { area.y1, area.y2 };
+    for (uint32_t i = 0; i < lv_obj_get_child_count(card); i++) {
+        lv_obj_get_coords(lv_obj_get_child(card, static_cast<int32_t>(i)), &area);
+        places.push_back(area.y1);
+        places.push_back(area.y2);
+    }
+    return places;
+}
+
+int32_t farthest_move(const Places &from, const Places &to)
+{
+    int32_t farthest = from.size() == to.size() ? 0 : INT32_MAX;
+    for (size_t i = 0; i < std::min(from.size(), to.size()); i++) farthest = std::max(farthest, std::abs(to[i] - from[i]));
+    return farthest;
+}
+
 lv_obj_t *value_label(OpenPage &app, const char *title, const char *value) { return find_text(app.row(title), value); }
 
 }   // namespace
@@ -120,7 +143,7 @@ TEST(sd_card_page_is_drawn_before_the_first_speed_is_tried_on_a_busy_watch)
         open.app.press("Mount card");
         open.app.run(held_ms);
         open.app.screen.finger.down = false;
-        for (int round = 0; round < 10 && !open.app.shows("Stop"); round++) open.app.run(5);
+        for (int round = 0; round < 10 && open.app.shows("Mount card"); round++) open.app.run(5);
         EXPECT_TRUE(on_display.empty());
         for (int round = 0; round < 3; round++) {
             open.app.screen.stall(50);
@@ -160,24 +183,27 @@ TEST(sd_card_page_mounts_a_card_and_begins_at_its_top_then)
     EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), 0);
 }
 
-TEST(sd_card_page_stops_a_mount)
+TEST(sd_card_page_has_nothing_to_tap_while_it_mounts_and_does_not_move)
 {
-    OpenDead open;
-    open.card.has_failed = true;                                    /* earlier */
-    open.app.run(LOOK_MS);
-    EXPECT_EQ(open.app.value("Card"), "Mount failed");
-    open.app.tap("Mount card");
-    while (open.card.tries.size() < 2) open.app.run(10);
-    EXPECT_TRUE(open.app.percent_in(open.app.status_card()) > 0);
-    open.app.tap("Stop");
-    const size_t tries = open.card.tries.size();
-    EXPECT_TRUE(tries < 6);
-    EXPECT_EQ(open.app.value("Card"), "Not mounted");
-    EXPECT_TRUE(open.app.shows("Mount card"));
-    open.app.run(ENOUGH_MS);
-    EXPECT_EQ(open.card.tries.size(), tries);
-    EXPECT_EQ(open.app.value("Card"), "Not mounted");
-    EXPECT_EQ(open.card.mounts_under_way, 0);
+    for (const Board board : { Board::UltraOnItsSide, Board::Pager }) {      /* where each text of the row has one line */
+        const int32_t frame = board == Board::Pager ? 2 : 0;        /* of the row with the focus, as when the wheel turns */
+        const OnBoard with(board);
+        OpenDead open;
+        lv_group_focus_obj(open.app.button("Mount card"));
+        open.app.run(300);
+        const Places before = places_in(open.app.status_card());
+        open.app.tap("Mount card");
+        for (int round = 0; round < 1000 && open.app.value("Card") != "Mount failed"; round++) {
+            EXPECT_FALSE(open.app.shows("Mount card"));
+            EXPECT_TRUE(open.app.percent_in(open.app.status_card()) >= 0);
+            EXPECT_TRUE(farthest_move(before, places_in(open.app.status_card())) <= frame);
+            open.app.run(5);
+        }
+        EXPECT_TRUE(open.app.shows("Mount card"));
+        open.app.run(300);
+        EXPECT_EQ(farthest_move(before, places_in(open.app.status_card())), 0);
+        EXPECT_EQ(open.card.mounts_under_way, 0);
+    }
 }
 
 TEST(sd_card_page_waits_with_a_mount_while_a_finger_is_down)
