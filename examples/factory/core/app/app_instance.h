@@ -12,6 +12,7 @@
  */
 #pragma once
 
+#include <cstdint>
 #include <memory>
 
 /* LVGL's object type, declared by name only: core does not know LVGL. */
@@ -73,9 +74,24 @@ protected:
     ~PowerListener() = default;
 };
 
+enum class AppButton : uint8_t { Power, Boot };                 /* Boot: any button of the board but Power */
+enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
+
+/* A button of the board, pressed while the app is open and the display lit. In the dark a press lights the display and does
+ * nothing else, as a touch does. A long press of Power opens the power menu; the app does not hear of it. */
+class ButtonHandler {
+public:
+    /* false: not for this app. The shell then does with the press what it does without an app, which is nothing so far. */
+    virtual bool handle_button(AppButton button, ButtonPress press) = 0;
+
+protected:
+    ~ButtonHandler() = default;
+};
+
 struct AppInstance {
     std::unique_ptr<AppScreen> screen;          /* owns the app; the pointers below point into it */
     BackHandler *back = nullptr;
     ThemeListener *theme = nullptr;
     PowerListener *power = nullptr;
+    ButtonHandler *buttons = nullptr;
 };
