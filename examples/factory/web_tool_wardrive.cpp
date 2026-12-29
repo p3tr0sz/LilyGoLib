@@ -284,6 +284,17 @@ static void post_scan(web_req_t *r)
     web_resp_json(r, 202, "{\"ok\":true}");
 }
 
+static std::string usual_export_path(void)
+{
+    time_t t;
+    { std::lock_guard<std::mutex> lk(s_mx); t = (time_t)(s_started ? s_started : tools_epoch()); }
+    char path[80] = "/sd/wardrive/wardrive.csv";
+    struct tm *g = gmtime(&t);
+    if (g) snprintf(path, sizeof(path), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
+                    g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
+    return path;
+}
+
 static void post_export(web_req_t *r)
 {
     std::string body;
@@ -292,17 +303,7 @@ static void post_export(web_req_t *r)
     std::string api_path;
     web_json_get_str(body, "path", api_path);
 
-    char def[80];
-    if (api_path.empty()) {
-        long long base = 0;
-        { std::lock_guard<std::mutex> lk(s_mx); base = s_started ? s_started : tools_epoch(); }
-        time_t t = (time_t)base;
-        struct tm *g = gmtime(&t);
-        if (g) snprintf(def, sizeof(def), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
-                        g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
-        else   snprintf(def, sizeof(def), "/sd/wardrive/wardrive.csv");
-        api_path = def;
-    }
+    if (api_path.empty()) api_path = usual_export_path();
 
     /* Only ever write under /sd or /flash, and make the folder first. */
     std::string host;
@@ -366,15 +367,7 @@ bool wardrive_scan_async(void)
 /* Export to the default /sd/wardrive path. Returns rows written (-1 on IO error); fills path_out. */
 int wardrive_export(std::string &path_out, int *skipped)
 {
-    long long base;
-    { std::lock_guard<std::mutex> lk(s_mx); base = s_started ? s_started : tools_epoch(); }
-    char def[80];
-    time_t t = (time_t)base;
-    struct tm *g = gmtime(&t);
-    if (g) snprintf(def, sizeof(def), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
-                    g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
-    else   snprintf(def, sizeof(def), "/sd/wardrive/wardrive.csv");
-    path_out = def;
+    path_out = usual_export_path();
 
     std::string host;
     if (web_fs_resolve(path_out.c_str(), host)) return -1;

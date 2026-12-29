@@ -138,19 +138,7 @@ static int vcmp(const char *a, const char *b)
 
 static bool read_file(const std::string &path, std::string &out, size_t max)
 {
-    web_plat_io_lock();
-    FILE *f = fopen(path.c_str(), "rb");
-    bool ok = false;
-    if (f) {
-        out.clear();
-        char buf[1024];
-        size_t n;
-        while ((n = fread(buf, 1, sizeof(buf), f)) > 0 && out.size() <= max) out.append(buf, n);
-        ok = out.size() <= max;
-        fclose(f);
-    }
-    web_plat_io_unlock();
-    return ok;
+    return web_files.read(path, out, max + 1) && out.size() <= max;
 }
 
 /* The desktop's version in <dir>/manifest.json, when it is for API 1. */
