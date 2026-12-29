@@ -56,7 +56,7 @@ public:
     void stop_test();
 
     void step();
-    bool has_next_step() const { return is_mounting() || is_testing() || wants_details_ || storage_.may_be_gone(); }
+    bool has_next_step() const { return is_mounting() || is_testing() || wants_details_ || is_in_doubt(); }
 
     const CardState &card() const { return card_; }
     const CardDetails &details() const { return details_; }
@@ -73,12 +73,14 @@ private:
     void step_test();
     void end_test(TestStatus how);
     void read_details();
+    bool is_in_doubt() const { return was_in_doubt_ || storage_.may_be_gone(); }
 
     CardStorage &storage_;
     const Clock clock_;
     BufferObjects<uint8_t> block_;
 
     CardState card_;
+    bool was_in_doubt_ = false;                         /* card_. The loop of the watch may know more by now */
     CardDetails details_;
     bool wants_details_ = false;
     TestResult last_test_;

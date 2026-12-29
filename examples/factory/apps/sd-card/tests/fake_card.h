@@ -83,7 +83,13 @@ public:
         }
         return now;
     }
-    void poll() override {}
+    void poll() override                                    /* as in the loop of the watch: whoever doubted, it is gone */
+    {
+        if (doubts == 0) return;
+        doubts = 0;
+        is_in = false;
+        mounted_hz = 0;
+    }
     bool may_be_gone() const override { return doubts > 0; }
     std::optional<uint32_t> bus_speed_hz() override
     {

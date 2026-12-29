@@ -40,6 +40,9 @@ TEST(sd_card_page_gives_the_encoder_back_to_the_button_of_a_mount_that_failed)
         EXPECT_TRUE(open.app.is_in_view(button));
         EXPECT_EQ(open.card.tries.size(), 4 * mounts);
     }
+    lv_group_focus_obj(open.app.row("Card"));               /* once, and not each time a person turns away */
+    open.app.run(3 * LOOK_MS);
+    EXPECT_TRUE(open.app.focused() == open.app.row("Card"));
 }
 
 TEST(sd_card_page_leaves_the_encoder_where_the_person_turned_it_during_a_mount_that_failed)

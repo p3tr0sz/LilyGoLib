@@ -69,6 +69,22 @@ TEST(sd_card_that_may_be_gone_is_looked_at_again_soon_and_asked_for_nothing)
     EXPECT_FALSE(on->has_next_step());
 }
 
+TEST(sd_card_that_the_loop_found_gone_is_looked_at_once_more_soon)
+{
+    OnCard on(a_mounted_card());
+    on->step();
+    on.card.doubts = 100;
+    on->look();
+    EXPECT_TRUE(on->card().is_mounted);
+    on.card.poll();
+    EXPECT_FALSE(on.card.may_be_gone());
+    EXPECT_TRUE(on->has_next_step());
+    on->step();
+    EXPECT_FALSE(on->card().is_mounted);
+    EXPECT_TRUE(on->card().slot == SlotState::Empty);
+    EXPECT_FALSE(on->has_next_step());
+}
+
 TEST(sd_card_is_mounted_and_then_known)
 {
     OnCard on;

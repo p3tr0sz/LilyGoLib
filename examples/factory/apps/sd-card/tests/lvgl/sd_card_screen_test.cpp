@@ -81,6 +81,26 @@ TEST(sd_card_page_follows_the_slot)
     EXPECT_TRUE(words_on(open.app.test_card()).empty());
 }
 
+/* The page looks twice a second, but it does not wait for that when the loop of the watch was the first to know. */
+TEST(sd_card_page_says_at_once_that_the_card_is_gone_when_the_loop_found_out)
+{
+    OpenMounted open;
+    open.app.run(100);
+    open.card.doubts = 1000;
+    open.app.run(LOOK_MS);
+    for (int times = 0; times < 5; times++) {
+        EXPECT_EQ(open.app.value("Card"), "Mounted");
+        open.card.poll();
+        open.app.run(100);
+        EXPECT_EQ(open.app.value("Card"), "No card");
+        open.card.is_in = true;
+        open.card.mounted_hz = 4000000;
+        open.app.run(LOOK_MS + 90);                         /* the next time at another moment between two looks */
+        open.card.doubts = 1000;
+        open.app.run(LOOK_MS);
+    }
+}
+
 TEST(sd_card_page_offers_to_mount_where_the_slot_cannot_be_seen)
 {
     FakeCard card;
@@ -131,8 +151,13 @@ TEST(sd_card_page_is_drawn_before_each_speed_is_tried)
     EXPECT_TRUE(open.app.shows("Mount card"));
 }
 
-/* LVGL has drawn just before the finger goes, so it does not draw in the round that hears of it. Then the thread has something
- * else to do again and again, everything is due each time, and the timer of the page comes before the one that draws. */
+static void lvgl_has_just_drawn()
+{
+    lv_timer_reset(lv_display_get_refr_timer(lv_display_get_default()));
+}
+
+/* LVGL has drawn just before the page shows the next speed, so it does not do so again in that round. And the thread has
+ * something else to do again and again, so everything is due each time, the timer of the page before the one that draws. */
 TEST(sd_card_page_is_drawn_before_each_speed_is_tried_on_a_busy_watch)
 {
     for (const uint32_t busy_ms : { 20, 50, 100 }) {
@@ -145,12 +170,14 @@ TEST(sd_card_page_is_drawn_before_each_speed_is_tried_on_a_busy_watch)
             open.app.run(held_ms);
             open.app.screen.finger.down = false;
             for (int round = 0; round < 10 && open.app.shows("Mount card"); round++) {
-                lv_timer_reset(lv_display_get_refr_timer(lv_display_get_default()));
+                lvgl_has_just_drawn();
                 open.app.run(5);
             }
             EXPECT_TRUE(on_display.empty());
-            for (int round = 0; round < 200 && open.card.mounts_under_way > 0; round++) {
+            for (size_t round = 0, tried = 0; round < 200 && open.card.mounts_under_way > 0; round++) {
                 open.app.screen.stall(busy_ms);
+                if (open.card.tries.size() > tried) lvgl_has_just_drawn();
+                tried = open.card.tries.size();
                 open.app.run(5);
             }
             EXPECT_EQ(on_display.size(), 4u);

@@ -29,6 +29,7 @@ void CardWork::look()
         wants_details_ = now.is_mounted;
     }
     card_ = now;
+    was_in_doubt_ = storage_.may_be_gone();
     if (!is_mounting() && !is_testing()) until_the_result_.reset();
 }
 
@@ -70,7 +71,7 @@ void CardWork::step()
 {
     if (mount_) step_mount();
     else if (test_) step_test();
-    else if (storage_.may_be_gone()) look();                /* soon again, and not only after a second */
+    else if (is_in_doubt()) look();                         /* soon again, and not only half a second later */
     else if (wants_details_) read_details();
 }
 
