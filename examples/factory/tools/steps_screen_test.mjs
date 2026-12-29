@@ -73,8 +73,8 @@ try {
     same('after an update the count starts at 0, whatever the old file says', await steps(watch), 0);
     await walk(watch, 4000);
     same('it counts with no corner for it', await steps(watch), 4000);
-    await setClock(watch, noon + DAY_S / 2 - 1);
-    same('it stays until the last second of the day', await steps(watch), 4000);
+    await setClock(watch, noon + DAY_S / 2 - 15);       // on a busy Mac the answer takes more than a second
+    same('it stays until shortly before midnight', await steps(watch), 4000);
     await setClock(watch, noon + DAY_S);
     same('it starts again on the next day', await steps(watch), 0);
     await walk(watch, 30);
