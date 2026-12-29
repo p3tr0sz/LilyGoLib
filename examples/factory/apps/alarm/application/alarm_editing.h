@@ -32,7 +32,8 @@ public:
     Change set_time(size_t slot, uint8_t hour, uint8_t minute);     /* on then: whoever picks a time wants it to ring */
     Change switch_to(size_t slot, bool is_on);
     /* One that rings once and is off comes on when it gets days: mostly it has rung, and whoever picks days wants it to
-       ring again. One that has days already stays off, as only a person switched it off. */
+       ring again. One that has days stays off, as only a person switched it off; without its last day it is one that
+       rings once. Taking the days away again switches nothing off. */
     Change set_days(size_t slot, uint8_t days);
     Change remove(size_t slot);
 
