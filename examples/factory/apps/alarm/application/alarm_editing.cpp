@@ -64,8 +64,12 @@ Change AlarmEditing::set_days(size_t slot, uint8_t days)
 {
     std::optional<Alarm> alarm = read(slot);
     if (!alarm) return NOT_DONE;
+    const bool comes_on = !alarm->is_on && alarm->days == 0 && days != 0;
     alarm->days = days;
-    return write(slot, *alarm);
+    alarm->is_on = alarm->is_on || comes_on;
+    Change change = write(slot, *alarm);
+    if (comes_on) change.rings_in_s = alarms_.rings_in_s(slot);
+    return change;
 }
 
 /* Also what did not change: the service writes it again when the last writing failed. */
