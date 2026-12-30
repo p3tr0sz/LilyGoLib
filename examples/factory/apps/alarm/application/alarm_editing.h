@@ -33,8 +33,8 @@ public:
     Change switch_to(size_t slot, bool is_on);
     /* One that rings once and is off comes on when it gets days: mostly it has rung, and whoever picks days wants it to
        ring again. One that has days stays off, as only a person switched it off; without its last day it is one that
-       rings once. Taking the days away again switches nothing off. Other days of one that is on
-       say when it rings now, so that nobody goes by what was said before. */
+       rings once. Taking the days away again switches nothing off. The change says when it rings only
+       if the days are others: what was said before is out of date then. */
     Change set_days(size_t slot, uint8_t days);
     Change remove(size_t slot);
 

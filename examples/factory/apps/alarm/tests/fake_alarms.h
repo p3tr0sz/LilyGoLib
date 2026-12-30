@@ -29,15 +29,14 @@ public:
         slots[slot].reset();
         return can_save;
     }
-    /* As if it were 10:09 on a Friday, and a minute more for each slot: a mixed-up one, old days or an old time show. */
+    /* As on the watch, but a minute more for each slot: a mixed-up one shows. */
     std::optional<uint32_t> rings_in_s(size_t slot) override
     {
         if (!knows_the_time || !slots[slot] || !slots[slot]->is_on) return std::nullopt;
-        constexpr int FRIDAY = 5, A_DAY = 24 * 60;
         const int days = slots[slot]->days ? slots[slot]->days : 0x7F;
-        int minutes = slots[slot]->hour * 60 + slots[slot]->minute - (10 * 60 + 9);
-        for (int day = FRIDAY; minutes <= 0 || !(days >> day % 7 & 1); day++) minutes += A_DAY;
-        return static_cast<uint32_t>(minutes + static_cast<int>(slot)) * 60;
+        int at = now / A_DAY * A_DAY + slots[slot]->hour * 60 + slots[slot]->minute;
+        while (at <= now || !(days >> at / A_DAY % 7 & 1)) at += A_DAY;
+        return static_cast<uint32_t>(at - now + static_cast<int>(slot)) * 60;
     }
     std::optional<Snooze> snoozed() const override { return snooze; }
     void cancel_snooze() override { snooze.reset(); }
@@ -52,6 +51,9 @@ public:
         snooze = Snooze{ slot, slots[slot]->hour, slots[slot]->minute, 9 * 60 * 1000 };
     }
 
+    static constexpr int A_DAY = 24 * 60, FRIDAY = 5 * A_DAY, SATURDAY = 6 * A_DAY;
+
+    int now = FRIDAY + 10 * 60 + 9;         /* in minutes since a Sunday began */
     std::array<std::optional<Alarm>, SLOTS> slots;
     std::optional<Snooze> snooze;
     bool knows_the_time = true;
