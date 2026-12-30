@@ -41,7 +41,7 @@ that returns to the previous firmware.
 
 4. **Confirm before a deliberate restart or power-off**, if `loop()` has run. Otherwise a user who
    restarts within 20 s gets the old firmware back. Call it from:
-   - the power menu restart (`ui_main.cpp:423`) and the Power app restart (`ui_power.cpp:186`);
+   - the restart of the power menu and of the Power app, which is one: `restart()` in `services/power/hal/power_switch_hal.cpp`;
    - `hw_shutdown()` and `hw_sleep()` (waking from deep sleep is a reset);
    - the restart in `web_transport_esp.cpp:474`, after checking what triggers it.
 

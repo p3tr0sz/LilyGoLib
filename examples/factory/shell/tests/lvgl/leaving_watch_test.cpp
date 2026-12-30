@@ -19,6 +19,7 @@ TEST(leaving_shows_what_comes_saves_and_goes)
     watch.leave(Leaving::PowerOff);
     EXPECT_EQ(watch.story(), " save 1000ms off");
     EXPECT_EQ(s_power.on_top, "Powering off...|");
+    EXPECT_TRUE(s_power.picture == &picture_of_test());
     s_power.story.clear();
     watch.leave(Leaving::Restart);
     EXPECT_EQ(watch.story(), " save 300ms restart");
@@ -102,11 +103,36 @@ TEST(leaving_for_the_low_battery_asks_nobody_and_takes_an_open_question_away)
     watch.leave(Leaving::Restart);
     EXPECT_TRUE(watch.shown().find("Restart now?") != std::string::npos);
     s_power.goes_off = false;
-    watch.leaving.switch_off_unasked(picture_of_test());
+    watch.leaving.switch_off_unasked(picture_of_test<1>());
     EXPECT_EQ(watch.story(), std::string(" save 1000ms off") + STILL_ON);
     EXPECT_EQ(s_power.on_top, "Powering off...|");
+    EXPECT_TRUE(s_power.picture == &picture_of_test<1>());
     EXPECT_EQ(watch.shown(), "");
     EXPECT_TRUE(display_may_go_dark());
+}
+
+TEST(leaving_for_the_low_battery_says_that_ship_mode_needs_usb_out)
+{
+    WatchToLeave watch;
+    s_power.kind_ = PowerOffKind::ShipMode;
+    s_power.is_usb_in = true;
+    watch.leaving.switch_off_unasked(picture_of_test<1>());
+    EXPECT_EQ(watch.story(), " [Ship mode unavailable|Disconnect USB-C, then try again.]");
+}
+
+/* LVGL draws nothing more once the wait has begun. */
+TEST(leaving_has_drawn_the_last_screen_before_anything_is_saved)
+{
+    WatchToLeave watch;
+    static bool is_drawn;
+    is_drawn = false;
+    const auto drawn_cb = [](lv_event_t *) { is_drawn = texts_in(lv_layer_top()) == "Restarting...|"; };
+    lv_display_add_event_cb(lv_display_get_default(), drawn_cb, LV_EVENT_REFR_READY, nullptr);
+    bool was_drawn = false;
+    s_while_waiting = [&] { was_drawn = is_drawn; };
+    watch.leave(Leaving::Restart);
+    EXPECT_TRUE(was_drawn);
+    lv_display_remove_event_cb_with_user_data(lv_display_get_default(), drawn_cb, nullptr);
 }
 
 #endif /* LVGL_HOST_TEST */

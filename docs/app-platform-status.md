@@ -160,7 +160,7 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   percentage for the same light (level 153: 58 %, was 60 %). Three reviews.
 - `unit/lit-apps` (3549fc2): Authenticator and Compass stay lit (the user, 2026-12-27; no board built here has a magnetometer, so
   Compass is in no firmware). And a use after free, older than all three: "Powering off..." and "Restarting..." cleaned the screen while the
-  timers of the shell went on with what was on it. The last screen is a new one now (`ui_last_screen.*`). It was found because `hold_rows`
+  timers of the shell went on with what was on it. The last screen is a new one now (now `shell/last_screen.*`). It was found because `hold_rows`
   crashed once in the checks. The backtrace of that crash is lost, so that this was its cause is likely, not proven.
 
 **On the watch (2026-12-27, build 84320d6): the user went through the steps by hand, "all good"**: a dark app and a touch, also during the fade; buttons
@@ -635,7 +635,13 @@ With a real card: none yet.
   cover. For the first app with buttons that is used on such a board.
 - Simulator only: it aborts when it is quit while an app that owns a timer is open (Stopwatch, Display Test).
 - "Power off", "Sleep" and "Restart" during a recording, an upload or an update lost it: since `unit/m5-power` the watch asks first. Not asked: "reboot" and a new firmware from the desktop, the capture of WiFi Sniffer, the
-  five seconds of Recorder on the watch, and a download by the browser.
+  five seconds of Recorder on the watch, `restart` in the terminal, and a download by the browser.
+- `unit/m5-power`, measured in the simulator by its reviewer, older: Settings saves brightness and the like only when it is left with its back button (`ui_sys.cpp`, `hw_set_user_setting()`), so a change is lost when the
+  watch is switched off, restarted or put to sleep from the power menu while Settings is open. For the rewrite of Settings.
+- `unit/m5-power`, read only: work that begins after the last look, while the watch already ends, is cut off without a word. In the simulator that is a moment, on a real board 1 to 2 s (saving the steps, stopping the radios, the power chip).
+- `unit/m5-power`, read only: on S3, pager and T-Deck the clock page switches the display off by its own time (`ui_main.cpp`), also over an open question, which is gone after a minute.
+- Older than `unit/m5-power`, found by its reviewer, read only: a key of a real pager or T-Deck cannot hold a control. LVGL sees it pressed for one read only (`keypad_read()` in `src/display/LV_Helper_v9.cpp`), so what needs a hold
+  needs the button of the encoder or a finger there. In the simulator a key does hold.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
 - `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then

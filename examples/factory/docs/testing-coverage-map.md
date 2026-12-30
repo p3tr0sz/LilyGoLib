@@ -373,10 +373,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Leaving the watch** (Power, the power menu and the low battery): `shell/leaving_watch.*` and `last_screen.*` in
   `shell/tests/lvgl/leaving_watch_test.cpp` and `leaving_question_test.cpp`, with LVGL's own events over a power chip that the test scripts:
   the question when something runs, work that starts or ends while it is open or under the last screen, a chip that refuses, ship mode with
-  USB in, no memory. The words are in `shell/tests/leaving_texts_test.cpp`, what counts as running in `services/power/tests/running_work_test.cpp`, the pages of
+  USB in; `leaving_question_left_alone_test.cpp`: something over the question, a dark display, nobody there; `leaving_without_memory_test.cpp`;
+  `last_screen_test.cpp`: how it looks. That "Cancel" is the large button and that a hasty press counts for nothing: `ui_kit/tests/lvgl/message_advises_against_test.cpp`. The words are in `shell/tests/leaving_texts_test.cpp`, what counts as running in `services/power/tests/running_work_test.cpp`, the pages of
   the app for each kind of board in `apps/power/tests/lvgl/`. That a hold ends when its control is hidden or covered: `ui_kit/tests/lvgl/hold_out_of_sight_test.cpp`.
-  **Simulator:** `apps/power/tests/power_screen_test.mjs <simulator binary> <port>` with a real upload and a recording of the desktop, from Power and from the menu.
-  **Not tested:** that Track Log and Wardrive count as recordings (the simulator has no fix for the first), and every end of a real watch.
+  **Simulator:** `apps/power/tests/power_screen_test.mjs <simulator binary> <port>` with a real upload and a recording of the desktop, from Power and from the menu;
+  `apps/power/tests/question_left_alone_test.mjs` with the power menu over the question, a dark display and no memory to ask;
+  `tools/running_work_test.mjs` starts each writer that runs there and looks what it says that it is. `tools/running_work_kinds_test.py` (in `run_checks.sh`) reads the same for all in the source.
+  **Not tested:** Track Log while it records (the simulator has no fix, so only its text is read), sending to a real second watch, and every end of a real watch.
 - **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
   (`run_checks.sh`); what is believed of the power chip is `battery_reading.*` and how long a file from another watch keeps the power on
   is `power_while_growing.*`, both there too; the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>

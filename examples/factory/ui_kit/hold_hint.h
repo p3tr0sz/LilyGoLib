@@ -6,9 +6,10 @@
 
 #include <lvgl.h>
 
-/* The LV_EVENT_CLICKED handlers of `control` run after about a second of holding, with a finger, a key or the button of an
- * encoder, and the person feels it. A tap shows `hint` as a toast. `hint` has to live as long as the control: best say
- * what the hold does, "Hold to delete". Without memory the control does nothing (hold_to_confirm.h). */
+/* The LV_EVENT_CLICKED handlers of `control` run after about a second of holding, with a finger or the button of an encoder,
+ * and the person feels it. A key does it in the simulator only: that of a real pager or T-Deck is pressed for one read of
+ * LVGL, however long it is held. A tap shows `hint` as a toast. `hint` has to live as long as the control: best say what the
+ * hold does, "Hold to delete". Without memory the control does nothing (hold_to_confirm.h). */
 void ui_act_on_hold(lv_obj_t *control, const char *hint = "Hold to confirm");
 
 /* The same on a page that says all the time that its controls have to be held: a tap shows no toast, which would only lie

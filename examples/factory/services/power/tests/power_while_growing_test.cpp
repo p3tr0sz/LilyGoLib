@@ -15,8 +15,11 @@ TEST(power_stays_on_while_a_file_grows_and_not_after_it)
         file.look(size, now_ms += 5000);
         EXPECT_FALSE(power_may_go_off());
     }
+    EXPECT_TRUE(running_work().has(RunningWork::Transfer));
+    EXPECT_FALSE(running_work().has(RunningWork::Update) || running_work().has(RunningWork::Recording));
     file.done();
     EXPECT_TRUE(power_may_go_off());
+    EXPECT_TRUE(running_work().is_empty());
 }
 
 TEST(power_may_go_off_ten_seconds_after_the_last_piece_and_stays_on_when_the_sender_is_back)

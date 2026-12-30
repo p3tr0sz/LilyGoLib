@@ -102,6 +102,18 @@ TEST(control_covered_or_hidden_right_before_the_hold_is_full_does_not_act)
     }
 }
 
+/* Where the shell covers a dark display. */
+TEST(control_under_something_on_the_system_layer_does_not_act)
+{
+    PageWithHold page;
+    press_control(page, &ScriptedScreen::finger);
+    page.screen.run(300);
+    lv_obj_t *const cover = lv_obj_create(lv_layer_sys());
+    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    expect_nothing_comes(page, &ScriptedScreen::finger);
+    lv_obj_delete(cover);
+}
+
 TEST(control_under_another_page_of_the_same_screen_does_not_act)
 {
     PageWithHold page;

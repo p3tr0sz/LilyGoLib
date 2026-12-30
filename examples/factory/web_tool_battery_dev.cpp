@@ -52,6 +52,25 @@ static void set_battery(web_req_t *r)
 
 static const char *json(bool value) { return value ? "true" : "false"; }
 
+static const char *name_of(RunningWork work)
+{
+    switch (work) {
+    case RunningWork::Update: break;
+    case RunningWork::Transfer: return "transfer";
+    case RunningWork::Recording: return "recording";
+    }
+    return "update";
+}
+
+static std::string json(WorkSet running)
+{
+    std::string names;
+    for (const RunningWork work : ALL_WORK) {
+        if (running.has(work)) names += std::string(names.empty() ? "" : ",") + "\"" + name_of(work) + "\"";
+    }
+    return "[" + names + "]";
+}
+
 static void say_battery(web_req_t *r)
 {
     std::string state;
@@ -60,7 +79,7 @@ static void say_battery(web_req_t *r)
         state = std::string("{\"shown\":") + json(sim_is_low_battery_shown()) +
                 ",\"seconds_left\":" + tools_int(sim_low_battery_seconds_left()) + ",\"shutdowns\":" + tools_int(hw_sim_shutdowns()) +
                 ",\"sleeps\":" + tools_int(ends.sleeps) + ",\"restarts\":" + tools_int(ends.restarts) +
-                ",\"may_go_off\":" + json(power_may_go_off()) + "}";
+                ",\"may_go_off\":" + json(power_may_go_off()) + ",\"running\":" + json(running_work()) + "}";
     });
     if (is_read) web_resp_json(r, 200, state);
 }

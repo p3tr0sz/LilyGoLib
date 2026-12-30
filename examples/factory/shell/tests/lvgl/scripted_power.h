@@ -18,30 +18,40 @@ public:
     bool shut_down() override
     {
         story += " off";
-        on_top = texts_in(lv_layer_top());
+        note_screen();
         return goes_off;
     }
     void sleep() override
     {
         story += " sleep";
-        on_top = texts_in(lv_layer_top());
+        note_screen();
     }
     void restart() override
     {
         story += " restart";
-        on_top = texts_in(lv_layer_top());
+        note_screen();
     }
 
     PowerOffKind kind_ = PowerOffKind::Shutdown;
     bool is_usb_in = false;
     bool goes_off = true;               /* as in the simulator, where the watch goes on after it */
     std::string story, on_top;          /* what was shown at the end */
+    const void *picture = nullptr;      /* then */
+
+private:
+    void note_screen()
+    {
+        on_top = texts_in(lv_layer_top());
+        lv_obj_t *const image = find_widget(lv_layer_top(), &lv_image_class);
+        picture = image ? lv_image_get_src(image) : nullptr;
+    }
 };
 
 inline ScriptedPower s_power;
 inline std::function<void()> s_while_waiting;       /* what goes on during the last screen */
 
-inline const lv_image_dsc_t &picture_of_test()
+/* Two different ones. */
+template <int NUMBER = 0> const lv_image_dsc_t &picture_of_test()
 {
     static uint8_t pixels[16 * 16 * 2];
     static lv_image_dsc_t image = {};
