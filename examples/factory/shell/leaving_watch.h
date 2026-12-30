@@ -29,7 +29,8 @@ public:
     LeavingWatch(const LeavingWatch &) = delete;
     LeavingWatch &operator=(const LeavingWatch &) = delete;
 
-    /* A question that is still open is about an earlier wish, and closes. Without memory for one the person is told to hold again,
+    /* A question that is still open is about an earlier wish, and closes. It also does, and nothing ends, when something comes over
+     * it or the display goes dark. Without memory for one the person is told to hold again,
      * and the same wish within HOLD_AGAIN_MS is not asked about: or a watch short of memory could not be ended at all. */
     void leave(Leaving how) override;
 
@@ -38,7 +39,9 @@ public:
     void switch_off_unasked(const lv_image_dsc_t &picture);
 
 private:
-    static constexpr uint32_t LOOK_EVERY_MS = 250;
+    /* More often than LVGL reads its input, and in the same round before that, as its timer is the newer one: so what comes over
+     * the question is seen before anybody can answer it and uncover the question. */
+    static constexpr uint32_t LOOK_EVERY_MS = 10;
     static constexpr uint32_t FINISHED_AFTER_MS = 2000;     /* without any work: a transfer has gaps between its files */
     static constexpr uint32_t UNANSWERED_MS = 60 * 1000;    /* then nobody is there, and it only keeps the display lit */
     static constexpr uint32_t HOLD_AGAIN_MS = 10 * 1000;

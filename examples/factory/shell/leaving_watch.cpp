@@ -122,12 +122,12 @@ void LeavingWatch::answered(size_t button)
 }
 
 /* For work that started since, or again, the question is asked anew instead of getting another text: a finger that is already on
- * its button accepts only what it has read. Not while something lies over it or the display is dark: a new question would come over
- * a ringing alarm, and light the display. Nothing is lost by waiting, as an answer accepts only what was named. */
+ * its button accepts only what it has read.
+ * Something over it, such as a ringing alarm or what takes the touches of a dark display, is as good as "Cancel": when that goes,
+ * the second tap on its button would be one on ours. */
 void LeavingWatch::look_at_work()
 {
-    if (!question_.is_open() || question_.unused_ms() >= UNANSWERED_MS) return stop_asking();
-    if (!question_.is_on_top()) return quiet_since_ms_.reset();
+    if (!question_.is_on_top() || question_.unused_ms() >= UNANSWERED_MS) return stop_asking();
     const WorkSet running = running_work();
     if (!named_.has_all_of(running)) return ask(running);
     if (!running.is_empty()) return quiet_since_ms_.reset();
