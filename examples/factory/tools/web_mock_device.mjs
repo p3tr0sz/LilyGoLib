@@ -34,13 +34,14 @@
 // Needs Node 18+.
 
 import { createServer } from 'node:http';
-import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { promises as fsp, existsSync, mkdirSync, statfsSync, createReadStream } from 'node:fs';
 import { join, normalize, extname, dirname, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createMockMemory } from './web_mock_memory.mjs';
 import { createMockOta } from './web_mock_ota.mjs';
+import { base32Decode, totpCode, totpFieldOk, totpNormSecret } from './web_mock_totp.mjs';
 import { createMockPauses } from './web_mock_pauses.mjs';
 import { createMockBleScan, createMockWifiScan } from './web_mock_scan.mjs';
 
@@ -186,35 +187,7 @@ const SCRIPT_SRC_MAX = 16 * 1024, SCRIPT_OUT_MAX = 32 * 1024, SCRIPT_STEP_MAX = 
 const SCRIPT_MS_MAX = 8000, SCRIPT_SLEEP_MAX = 5000, SCRIPT_DEPTH_MAX = 24, SCRIPT_DIR = '/sd/scripts';
 
 // ---- TOTP authenticator (RFC 6238; mirrors web_tool_totp.cpp so both planes agree) ----
-const TOTP_DIR = '/sd/totp', TOTP_FILE = '/sd/totp/accounts.tsv', TOTP_MAX = 50, TOTP_FIELD_MAX = 64, TOTP_SECRET_MAX = 128;
-function base32Decode(s) {                         // RFC 4648, case-insensitive; null on illegal char
-  let bits = 0, val = 0; const out = [];
-  for (const ch of s) {
-    if ('= -\t\r\n'.includes(ch)) continue;
-    const c = ch.toUpperCase();
-    let d;
-    if (c >= 'A' && c <= 'Z') d = c.charCodeAt(0) - 65;
-    else if (c >= '2' && c <= '7') d = c.charCodeAt(0) - 50 + 26;
-    else return null;
-    val = (val << 5) | d; bits += 5;
-    if (bits >= 8) { bits -= 8; out.push((val >> bits) & 0xFF); if (out.length > TOTP_SECRET_MAX) return null; }
-  }
-  return out.length ? Buffer.from(out) : null;
-}
-function totpCode(secretB32, epoch, digits, period) {
-  if (digits < 6 || digits > 8 || period < 1) return null;
-  const key = base32Decode(secretB32);
-  if (!key) return null;
-  let counter = Math.floor(epoch / period);
-  if (counter < 0) counter = 0;
-  const msg = Buffer.alloc(8); msg.writeBigUInt64BE(BigInt(counter));
-  const mac = createHmac('sha1', key).update(msg).digest();
-  const off = mac[19] & 0x0f;
-  const bin = ((mac[off] & 0x7f) * 0x1000000) + (mac[off + 1] << 16) + (mac[off + 2] << 8) + mac[off + 3];
-  return String(bin % 10 ** digits).padStart(digits, '0');
-}
-const totpNormSecret = (s) => [...(s || '')].filter((c) => c !== ' ' && c !== '-' && c !== '=').join('').toUpperCase();
-const totpFieldOk = (s) => s.length <= TOTP_FIELD_MAX && ![...s].some((c) => c === '\t' || c === '\n' || c === '\r' || c.charCodeAt(0) < 0x20);
+const TOTP_DIR = '/sd/totp', TOTP_FILE = '/sd/totp/accounts.tsv', TOTP_MAX = 50;
 async function totpLoad() {                        // null: there are some, and they could not be read
   const r = resolvePath(TOTP_FILE);
   if (r.error) return [];
