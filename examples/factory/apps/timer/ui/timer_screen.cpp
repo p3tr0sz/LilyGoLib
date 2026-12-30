@@ -14,9 +14,9 @@ namespace timer {
 static constexpr uint32_t REFRESH_MS = 200;
 static constexpr int32_t WHEEL_WIDTH = 110;
 
-AppInstance create_screen(const TimerSession &session)
+AppInstance create_screen(Countdowns &timers)
 {
-    auto screen = std::make_unique<TimerScreen>(session);
+    auto screen = std::make_unique<TimerScreen>(timers);
     AppInstance instance;
     instance.theme = screen.get();
     instance.power = screen.get();
@@ -27,22 +27,27 @@ AppInstance create_screen(const TimerSession &session)
 void TimerScreen::build(lv_obj_t *root)
 {
     build_lengths(root);
-    started_ = add_column(root);
-    lv_obj_add_flag(started_, LV_OBJ_FLAG_HIDDEN);
-    running_.build(started_, [](lv_event_t *event) {
-        static_cast<TimerScreen *>(lv_event_get_user_data(event))->cancel();
-    }, [](lv_event_t *event) {
-        static_cast<TimerScreen *>(lv_event_get_user_data(event))->pause_or_resume();
-    }, this);
+    build_running(root);
     refresh_ = ui_start_timer([](lv_timer_t *timer) {
         static_cast<TimerScreen *>(lv_timer_get_user_data(timer))->show();
     }, REFRESH_MS, this);
     show();
 }
 
+void TimerScreen::build_running(lv_obj_t *page)
+{
+    started_ = add_column(page);
+    lv_obj_add_flag(started_, LV_OBJ_FLAG_HIDDEN);
+    running_.build(started_, { [](lv_event_t *event) { self_of(event).cancel(); },
+                               [](lv_event_t *event) { self_of(event).make_small(); },
+                               [](lv_event_t *event) { self_of(event).pause_or_resume(); } }, this);
+}
+
 void TimerScreen::build_lengths(lv_obj_t *page)
 {
     lengths_ = add_column(page);
+    rows_.build(lengths_, [](lv_event_t *event) { self_of(event).look_at(StartedRows::slot_of(event)); },
+                [](lv_event_t *event) { self_of(event).pause_or_resume(StartedRows::slot_of(event)); }, this);
     lv_obj_t *const presets = add_length_grid(lengths_, 8, 16);
     const int32_t button_size = length_button_size(presets);
     for (const uint32_t seconds : PRESETS_S) add_length_button(presets, button_size, seconds, length_cb, this);
@@ -54,12 +59,12 @@ void TimerScreen::build_lengths(lv_obj_t *page)
 
 void TimerScreen::length_cb(lv_event_t *event)
 {
-    static_cast<TimerScreen *>(lv_event_get_user_data(event))->start(tapped_length_s(event));
+    self_of(event).start(tapped_length_s(event));
 }
 
 void TimerScreen::custom_cb(lv_event_t *event)
 {
-    static_cast<TimerScreen *>(lv_event_get_user_data(event))->open_custom(lv_event_get_current_target_obj(event));
+    self_of(event).open_custom(lv_event_get_current_target_obj(event));
 }
 
 void TimerScreen::open_custom(lv_obj_t *from)
@@ -81,15 +86,27 @@ void TimerScreen::start_custom()
 
 void TimerScreen::start(uint32_t seconds)
 {
-    if (!session_.start(seconds)) return;
+    if (!session_.start(seconds)) return ui_toast("No more timers at once");        /* all lengths to pick are possible */
     ui_feedback(Feedback::Start);
     show();
+}
+
+void TimerScreen::feel(const std::optional<StartedTimer> &changed)
+{
+    ui_feedback(changed && changed->is_running ? Feedback::Start : Feedback::Stop);
 }
 
 void TimerScreen::pause_or_resume()
 {
     session_.pause_or_resume();
-    ui_feedback(session_.is_running() ? Feedback::Start : Feedback::Stop);
+    feel(session_.looked_at());
+    show();
+}
+
+void TimerScreen::pause_or_resume(size_t slot)
+{
+    session_.pause_or_resume(slot);
+    feel(session_.started(slot));
     show();
 }
 
@@ -100,23 +117,38 @@ void TimerScreen::cancel()
     show();
 }
 
+void TimerScreen::look_at(size_t slot)
+{
+    session_.look_at(slot);
+    show();
+}
+
+void TimerScreen::make_small()
+{
+    session_.look_away();
+    show();
+}
+
 void TimerScreen::show()
 {
-    const bool is_idle = session_.is_idle();
-    if (is_idle) recent_.show(session_.recent_lengths());       /* what was started last may be a new one */
-    else running_.show(session_);
-    if (is_idle == lv_obj_has_flag(lengths_, LV_OBJ_FLAG_HIDDEN)) change_view();
-    if (session_.is_running()) lv_timer_resume(refresh_.get());
+    const std::optional<StartedTimer> large = session_.looked_at();
+    if (large) {
+        running_.show(*large);
+    } else {
+        rows_.show(session_);
+        recent_.show(session_.recent_lengths());        /* what was started last may be a new one */
+    }
+    if (large.has_value() == lv_obj_has_flag(started_, LV_OBJ_FLAG_HIDDEN)) change_view(large.has_value());
+    if (session_.is_any_running()) lv_timer_resume(refresh_.get());
     else lv_timer_pause(refresh_.get());
 }
 
 /* Each view begins at its top, also when the other one was scrolled. Only for a change: with the light after the dark the
  * lengths are where the person left them. */
-void TimerScreen::change_view()
+void TimerScreen::change_view(bool is_one_large)
 {
-    const bool is_idle = session_.is_idle();
-    lv_obj_set_flag(lengths_, LV_OBJ_FLAG_HIDDEN, !is_idle);
-    lv_obj_set_flag(started_, LV_OBJ_FLAG_HIDDEN, is_idle);
+    lv_obj_set_flag(lengths_, LV_OBJ_FLAG_HIDDEN, is_one_large);
+    lv_obj_set_flag(started_, LV_OBJ_FLAG_HIDDEN, !is_one_large);
     lv_obj_scroll_to_y(lv_obj_get_parent(lengths_), 0, LV_ANIM_OFF);
 }
 

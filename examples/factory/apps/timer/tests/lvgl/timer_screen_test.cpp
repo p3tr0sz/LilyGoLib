@@ -49,8 +49,8 @@ TEST(timer_shows_what_is_left_rounded_up)
 {
     OpenTimer open;
     open.countdown.start(3600);
-    open.app.run(250);
     open.app.power->screen_on();
+    open.app.tap(open.app.row(0));
     static const struct { uint32_t left_ms; const char *time; int32_t ring; } CASES[] = {
         { 3600000, "1:00:00", 1000 }, { 3599000, "59:59", 999 }, { 60000, "01:00", 16 }, { 59001, "01:00", 16 },
         { 59000, "00:59", 16 }, { 1, "00:01", 0 }, { 0, "00:00", 0 },
@@ -255,6 +255,7 @@ TEST(timer_draws_nothing_while_its_second_and_its_ring_stay_the_same)
     OpenTimer open;
     open.countdown.start(3600);
     open.app.power->screen_on();
+    open.app.tap(open.app.row(0));
     open.app.run(500);
     s_drawn = 0;
     lv_display_add_event_cb(lv_display_get_default(), count_drawn, LV_EVENT_INVALIDATE_AREA, nullptr);

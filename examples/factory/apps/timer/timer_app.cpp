@@ -1,10 +1,11 @@
 /**
  * @file  timer_app.cpp
- * @brief A countdown of a length that a person picks. It is services/clock/ that counts, rings and keeps the recent
- *        lengths, also while the app is closed; this is its screen. Only the watch has it.
+ * @brief Countdowns of lengths that a person picks, several at once. It is services/clock/ that counts, rings and keeps the recent
+ *        lengths, also while the app is closed; this is their screen. Only the watch has it.
  */
 #include "core/app/app_code.h"
 #include "services/board/board.h"
+#include "services/clock/clock.h"
 #include "ui/create_screen.h"
 
 #include <lvgl.h>
@@ -19,7 +20,7 @@ static constexpr AppCode CODE = LEFT_OUT;
 
 static AppInstance create(const AppContext &)
 {
-    return timer::create_screen(timer::TimerSession(clock_service().countdown));
+    return timer::create_screen(clock_service().countdowns);
 }
 
 LV_IMG_DECLARE(img_watch_timer);
@@ -29,6 +30,6 @@ static constexpr AppCode CODE = in_this_build(create, &img_watch_timer);
 
 constexpr AppDescription timer_app = {
     "timer", "Timer",
-    "A countdown timer with an alert when it ends.",
+    "Up to five countdowns at once, each with an alert.",
     AppCategory::Clock, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

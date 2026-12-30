@@ -112,7 +112,7 @@ public:
 
     SavedAlarmList alarms;
     SavedMinutes minutes;           /* counts_after() */
-    std::array<uint32_t, Countdown::MOST_RECENT> lengths{};
+    std::array<uint32_t, Countdowns::MOST_RECENT> lengths{};
     bool is_writable = true;
     int refuses_next = 0;           /* so many writings */
     int writes = 0;
@@ -143,7 +143,7 @@ struct WatchWithAClock {
 
     Alarms &alarms() { return clock->alarms; }
     Ringing &ringing() { return clock->ringing; }
-    Countdown &countdown() { return clock->countdown; }
+    Countdown &countdown(size_t slot = 0) { return clock->countdowns.at(slot); }
 
     void restart()
     {

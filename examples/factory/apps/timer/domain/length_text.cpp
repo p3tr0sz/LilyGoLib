@@ -1,5 +1,6 @@
 #include "length_text.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 
@@ -23,6 +24,12 @@ void write_length(uint32_t seconds, LengthText &out)
         if (!part.number) continue;
         length += snprintf(out + length, sizeof(out) - length, "%s%u%s%s", length ? "\n" : "", part.number, between, part.unit);
     }
+}
+
+void write_length_on_one_line(uint32_t seconds, LengthText &out)
+{
+    write_length(seconds, out);
+    std::replace(out, out + sizeof(out), '\n', ' ');
 }
 
 }   // namespace timer

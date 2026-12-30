@@ -1,7 +1,7 @@
 #if defined(LIFECYCLE_HOST_TEST)
 /* What timer_app.cpp links to, empty: the tests read its description and never open it. The real ones need LVGL and
  * the hardware layer. */
-#include "apps/timer/application/timer_session.h"
+#include "services/clock/clock.h"
 #include "core/app/app_instance.h"
 
 #include <stdlib.h>
@@ -14,7 +14,7 @@ __attribute__((weak)) const ClockService &clock_service()
 
 namespace timer {
 
-AppInstance create_screen(const TimerSession &)
+AppInstance create_screen(Countdowns &)
 {
     return {};
 }

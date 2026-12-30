@@ -4,14 +4,14 @@
  */
 #pragma once
 
-#include "running_countdown.h"
 #include "saved_alarms.h"
+#include "several_countdowns.h"
 #include "snooze_countdown.h"
 
 class OneRingAtATime final : public Ringing {
 public:
-    OneRingAtATime(LongClock &clock, RunningCountdown &countdown, SnoozeCountdown &snooze, SavedAlarms &alarms)
-        : clock_(clock), countdown_(countdown), snooze_(snooze), alarms_(alarms) {}
+    OneRingAtATime(LongClock &clock, SeveralCountdowns &countdowns, SnoozeCountdown &snooze, SavedAlarms &alarms)
+        : clock_(clock), countdowns_(countdowns), snooze_(snooze), alarms_(alarms) {}
 
     std::optional<Ring> tick() override;
     void stop() override { ring_.reset(); }
@@ -33,7 +33,7 @@ private:
     void remember_unanswered();
 
     LongClock &clock_;
-    RunningCountdown &countdown_;
+    SeveralCountdowns &countdowns_;
     SnoozeCountdown &snooze_;
     SavedAlarms &alarms_;
 
@@ -41,6 +41,6 @@ private:
     size_t slot_ = 0;                       /* of the alarm that rings */
     uint64_t rings_until_ms_ = 0;
 
-    std::array<Ring, 4> unanswered_{};      /* oldest first */
+    std::array<Ring, 8> unanswered_{};      /* oldest first */
     size_t unanswered_count_ = 0;
 };

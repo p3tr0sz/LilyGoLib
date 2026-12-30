@@ -18,8 +18,8 @@ std::optional<Ring> OneRingAtATime::tick()
 
 void OneRingAtATime::begin_what_is_due()
 {
-    if (countdown_.take_end()) {
-        ring_ = Ring{ RingKind::Timer, 0, 0, countdown_.length_s() };
+    if (const std::optional<uint32_t> length_s = countdowns_.take_end()) {
+        ring_ = Ring{ RingKind::Timer, 0, 0, *length_s };
         rings_until_ms_ = clock_.now_ms() + ANSWER_WITHIN_MS;
     } else if (const std::optional<RungAlarm> snoozed = snooze_.take_due()) {
         begin(*snoozed);
@@ -65,7 +65,7 @@ void OneRingAtATime::unanswered_was_told()
 uint32_t OneRingAtATime::next_wake_ms()
 {
     uint32_t next = 0;
-    for (const uint32_t wake : { countdown_.next_wake_ms(), snooze_.next_wake_ms(), alarms_.next_wake_ms() }) {
+    for (const uint32_t wake : { countdowns_.next_wake_ms(), snooze_.next_wake_ms(), alarms_.next_wake_ms() }) {
         if (wake && (!next || wake < next)) next = wake;
     }
     if (!ring_ || !next) return next;

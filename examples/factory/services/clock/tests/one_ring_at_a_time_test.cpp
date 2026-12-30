@@ -147,16 +147,16 @@ TEST(alarm_that_waited_behind_a_ring_nobody_answered_still_rings)
     EXPECT_EQ(watch.hour_and_minute(), 701);
 }
 
-TEST(only_the_last_four_unanswered_rings_are_kept)
+TEST(only_the_last_eight_unanswered_rings_are_kept)
 {
     WatchWithAClock watch;
-    for (uint32_t seconds = 1; seconds <= 6; seconds++) {
+    for (uint32_t seconds = 1; seconds <= 10; seconds++) {
         watch.countdown().start(seconds);
         EXPECT_TRUE(watch.rings_within(seconds * 1000));
         fake_ms() += A_MINUTE;
         EXPECT_FALSE(watch.rings());
     }
-    for (uint32_t seconds = 3; seconds <= 6; seconds++) {
+    for (uint32_t seconds = 3; seconds <= 10; seconds++) {
         EXPECT_EQ(watch.ringing().unanswered()->length_s, seconds);
         watch.ringing().unanswered_was_told();
     }
