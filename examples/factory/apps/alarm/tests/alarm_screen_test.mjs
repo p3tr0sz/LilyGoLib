@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // The app, services/clock/, the ring page and settings.json together, on the simulator of the watch: which slot an alarm gets,
-// also in a file of older firmware; that it rings, and is shown off or on as it then is; every way to end a snooze, and that
-// it is silent after that and only then; a file that cannot be written; and the corners of the face that open the app. The
-// test sets the clock, so nothing takes as long as it says.
+// also in a file of older firmware; that it rings, and is shown off or on as it then is; that every change of its days says
+// when it rings; every way to end a snooze, and that it is silent after that and only then; a file that cannot be written;
+// and the corners of the face that open the app. The test sets the clock, so nothing takes as long as it says.
 //
 //   node apps/alarm/tests/alarm_screen_test.mjs <simulator binary> <port> [<folder for pictures>]
 // Not in run_checks.sh: needs a simulator. macOS only.
@@ -13,7 +13,7 @@ import { SimulatorFaults } from '../../../tools/simulator_faults.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const ALERT = 15;                                      // the effect of a ring (services/haptics/)
-const STANDS_MS = 6000, SETTLED_MS = 1500, TOAST_MS = 3000, MINUTE_MS = 60000;
+const STANDS_MS = 6000, SETTLED_MS = 1500, TOAST_MS = 3000, MESSAGE_THERE_MS = 400, MINUTE_MS = 60000;
 const RINGS_WITHIN_MS = 8000, SILENT_FOR_MS = 3000;
 const START = 1766743740;                              // 10:09 on a Friday, where sim_still.c lets every start begin
 const OFF = 1, ON = 3, FRIDAY = 32, EVERY_DAY = 127, WEEKDAYS = 62, WEEKENDS = 65;
@@ -22,6 +22,7 @@ const FREE = { flags: 0, hour: 0, minute: 0, days: 0 };
 const FIRST = [200, 110], SECOND = [200, 218], CANCEL_SNOOZE = [428, 110];     // of the list
 const SWITCH = [430, 110], TIME = [250, 200], REPEAT = [250, 290];             // of an alarm's page
 const PRESET_EVERY_DAY = [250, 200], AT_THE_END = [250, 350];                  // the bin, "+" or the check mark of the wheels
+const DAY_FRIDAY = [430, 167], DAY_SATURDAY = [430, 256];                      // of the days, scrolled to the end
 const STOP = [250, 330], SNOOZE = [250, 230];
 const BOTTOM_LEFT = [78, 330], TOP_LEFT = [78, 90];
 
@@ -229,6 +230,39 @@ async function isSilentWhenItIsOffOrGone() {
   });
 }
 
+// The part of a picture where a message is, below the two switches that this touches.
+const bottomOf = (picture) => picture.subarray(Math.floor(picture.length * 3 / 8) * 2);
+
+// Each change comes while the message before it is still there. It is 10:09 on a Friday, and the alarm is one of 7:30:
+// Friday is in a week, Saturday and "Once" are tomorrow.
+async function saysAfterEachChangeOfTheDaysWhenItRings() {
+  save(alarm(7, 30, 0));
+  await on(async (watch) => {
+    await open(watch);
+    await tap(watch, FIRST);
+    await tap(watch, REPEAT);
+    await toTheEnd(watch);
+    const saidAfter = async (name, place) => {
+      await tap(watch, place, MESSAGE_THERE_MS);
+      return bottomOf(await watch.picture(name));
+    };
+    const nothing = bottomOf(await watch.picture('days'));
+    const inAWeek = await saidAfter('Friday picked', DAY_FRIDAY);
+    const tomorrow = await saidAfter('Saturday picked too', DAY_SATURDAY);
+    const inAWeekAgain = await saidAfter('Saturday taken away', DAY_SATURDAY);
+    const once = await saidAfter('Friday taken away, so once', DAY_FRIDAY);
+    await sleep(TOAST_MS);
+    const later = bottomOf(await watch.picture('days, later'));
+    const says = (message) => !looksLike(message, nothing);
+    checks.check('a first day says when it rings', says(inAWeek), 'nothing');
+    checks.check('...an earlier one says another time', says(tomorrow) && !looksLike(tomorrow, inAWeek), 'nothing or the old time');
+    checks.check('...taken away, the first time is said again', says(inAWeekAgain) && looksLike(inAWeekAgain, inAWeek), 'nothing or something else');
+    checks.check('...without the last day it says tomorrow', says(once) && looksLike(once, tomorrow), 'nothing or something else');
+    checks.check('...and the last message goes by itself', looksLike(later, nothing), 'still there');
+    await becomes('...and the alarm is on and rings once', () => saved()[0], alarm(7, 30, 0));
+  });
+}
+
 // Rings and is snoozed over the open list; `change` ends with the list in front.
 async function snoozed(days, change) {
   save(alarm(10, 10, days));
@@ -342,6 +376,7 @@ try {
   await isOffAfterItRang();
   await ringsWhenItWasChangedHere();
   await isSilentWhenItIsOffOrGone();
+  await saysAfterEachChangeOfTheDaysWhenItRings();
   await snoozeGoesOn();
   await snoozeEnds();
   await holdsWithoutAFile();
