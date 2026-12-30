@@ -4834,7 +4834,7 @@ void hw_low_power_loop(uint32_t wake_after_ms)
     // 测试深度睡眠
     // instance.sleep();
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
-    instance.lightSleep(WAKEUP_SRC_TOUCH_PANEL, wake_after_ms);
+    instance.lightSleep((WakeupSource_t)(WAKEUP_SRC_TOUCH_PANEL | WAKEUP_SRC_POWER_KEY | WAKEUP_SRC_BOOT_BUTTON), wake_after_ms);
 #else
     (void)wake_after_ms;
     instance.lightSleep();

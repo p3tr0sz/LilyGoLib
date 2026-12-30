@@ -19,6 +19,8 @@ public:
     bool is_ui_thread() override { return true; }
     bool is_dark() override { return is_display_dark(); }
     bool are_buttons_taken() override { return is_app_covered() || is_button_awaited; }
+    bool is_locked() override { return false; }
+    void button_left_over(AppButton, ButtonPress) override {}
     void log_refused(const char *, const char *) override { refusals++; }
     bool run_soon(void (*job)(void *), void *user_data) override;
 

@@ -28,6 +28,10 @@ void wear_accent_of(AppCategory category) { ui_app_accent_push(app_category_name
 
 #if FACTORY_WATCH_UI
 bool is_dark() { return dark_display().is_dark(); }
+void button_left_over(AppButton, ButtonPress press)
+{
+    if (press == ButtonPress::Click) watch_shell_button_clicked();
+}
 void launcher_returns() { watch_shell_on_app_exit(); }
 void say_stopped(const char *app_name)
 {
@@ -36,11 +40,12 @@ void say_stopped(const char *app_name)
 }
 #else
 bool is_dark() { return false; }
+void button_left_over(AppButton, ButtonPress) {}
 void launcher_returns() {}
 void say_stopped(const char *app_name) { ui_app_stopped_notice_show(app_name); }
 #endif
 
-WatchStage s_stage({ is_ui_thread, is_dark, fido2_device_waits_for_button, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of,
+WatchStage s_stage({ is_ui_thread, is_dark, fido2_device_waits_for_button, button_left_over, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of,
                      ui_app_accent_pop, launcher_returns, ui_resource_notice_show, say_stopped });
 AppHost s_app_host(s_stage, app_heap(), app_catalog());
 

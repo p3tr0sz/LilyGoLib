@@ -23,6 +23,7 @@ struct WatchStageParts {
     bool (*is_ui_thread)();
     bool (*is_dark)();                          /* the display, while the watch goes on */
     bool (*is_button_awaited)();                /* by a part of the watch that shows nothing over the app */
+    void (*button_left_over)(AppButton button, ButtonPress press);              /* no app wanted this press */
     void (*wipe_in)(lv_dir_t from);             /* the tile that has just become the current one, from that side */
     void (*note_open_app)(const char *id);      /* to be named after a crash; nullptr: none is open */
     void (*wear_accent_of)(AppCategory category);
@@ -44,6 +45,8 @@ public:
     bool is_ui_thread() override { return parts_.is_ui_thread(); }
     bool is_dark() override { return parts_.is_dark(); }
     bool are_buttons_taken() override;
+    bool is_locked() override;
+    void button_left_over(AppButton button, ButtonPress press) override { parts_.button_left_over(button, press); }
     void log_refused(const char *call, const char *reason) override;
     bool run_soon(void (*job)(void *), void *user_data) override;
     lv_obj_t *area() override;

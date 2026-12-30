@@ -88,7 +88,8 @@ enum class ButtonPress : uint8_t { Click, DoubleClick, LongPress };
  * away (T-LoRa-Pager, T-Deck) and is held for another half second: a long press. */
 class ButtonHandler {
 public:
-    /* false: not for this app. The shell then does with the press what it does without an app, which is nothing so far. */
+    /* false: not for this app. The shell then does with the press what it does without an app: on the watch a click puts
+     * the display to sleep. */
     virtual bool handle_button(AppButton button, ButtonPress press) = 0;
 
 protected:

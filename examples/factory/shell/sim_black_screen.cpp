@@ -19,4 +19,15 @@ lv_obj_t *sim_create_black_screen(const char *hint)
     return black;
 }
 
+lv_obj_t *sim_create_dim_layer()
+{
+    lv_obj_t *const veil = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(veil);
+    lv_obj_set_size(veil, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_style_bg_color(veil, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(veil, LV_OPA_60, 0);
+    lv_obj_remove_flag(veil, LV_OBJ_FLAG_CLICKABLE);
+    return veil;
+}
+
 #endif

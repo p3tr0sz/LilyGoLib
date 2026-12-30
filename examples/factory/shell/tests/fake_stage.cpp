@@ -69,7 +69,7 @@ void FakeStage::run_jobs()
 
 lv_obj_t *FakeStage::area()
 {
-    return is_locked ? nullptr : &s_area;
+    return is_screen_locked ? nullptr : &s_area;
 }
 
 bool FakeStage::take_resources(const AppDescription &app)

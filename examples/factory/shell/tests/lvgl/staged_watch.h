@@ -80,6 +80,7 @@ inline const WatchStageParts NOTED_PARTS = {
     [] { return s_is_stage_on_ui_thread; },
     [] { return s_is_stage_dark; },
     [] { return s_is_button_awaited; },
+    [](AppButton button, ButtonPress) { ask(button == AppButton::Boot ? "Boot left over" : "Power left over"); },
     [](lv_dir_t from) { ask(from == LV_DIR_LEFT ? "wipe from the left" : from == LV_DIR_RIGHT ? "wipe from the right" : "wipe?"); },
     [](const char *id) { ask(std::string("note ") + (id ? id : "none")); },
     [](AppCategory category) { ask(std::string("accent of ") + app_category_name(category)); },

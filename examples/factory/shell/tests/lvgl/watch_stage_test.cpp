@@ -251,6 +251,31 @@ TEST(stage_says_that_the_buttons_are_taken_under_the_clock_and_under_a_cover)
     EXPECT_FALSE(watch.stage.are_buttons_taken());
 }
 
+TEST(stage_gives_a_press_that_no_app_wants_to_the_board_also_on_the_clock_page)
+{
+    StagedWatch watch;
+    const auto click = [&] {
+        watch.start_anew();
+        watch.host.note_button(AppButton::Boot, ButtonPress::Click);
+        watch.host.pass_buttons_on();
+        return s_asked == Asked{ "Boot left over" };
+    };
+    EXPECT_TRUE(click());
+    lv_obj_add_flag(watch.tiles, LV_OBJ_FLAG_HIDDEN);
+    EXPECT_TRUE(watch.stage.is_locked());
+    EXPECT_TRUE(click());
+    lv_obj_t *const cover = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+    EXPECT_FALSE(watch.stage.is_locked());
+    EXPECT_FALSE(click());
+    lv_obj_delete(cover);
+    s_is_button_awaited = true;
+    EXPECT_FALSE(click());
+    s_is_button_awaited = false;
+    lv_obj_remove_flag(watch.tiles, LV_OBJ_FLAG_HIDDEN);
+    EXPECT_FALSE(watch.stage.is_locked());
+}
+
 TEST(stage_of_a_board_whose_timers_go_on_over_an_app)
 {
     StagedWatch watch;

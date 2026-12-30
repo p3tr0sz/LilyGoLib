@@ -164,13 +164,24 @@ bool AppHost::is_for_app(const PressedButton &pressed)
     return pressed.button != AppButton::Power || pressed.press != ButtonPress::LongPress;
 }
 
+/* On the clock page too: there no app is seen, but the shell is. */
+bool AppHost::is_for_shell()
+{
+    return !is_close_asked_ && !stage_.is_dark() && (stage_.is_locked() || !are_buttons_taken());
+}
+
 void AppHost::pass_buttons_on()
 {
     if (is_wrong_thread("pass_buttons_on") || in_app_) return;
-    if (instance_.buttons) are_buttons_taken();         /* looks also when nothing is pressed: by then the cover may be gone */
+    are_buttons_taken();        /* looks also when nothing is pressed: by then the cover may be gone */
     PressedButton pressed;
     while (presses_.take(pressed)) {
-        if (is_for_app(pressed)) tell_app([&] { instance_.buttons->handle_button(pressed.button, pressed.press); });
+        bool is_handled = false;
+        if (is_for_app(pressed)) {
+            is_handled = true;          /* also by one that throws */
+            tell_app([&] { is_handled = instance_.buttons->handle_button(pressed.button, pressed.press); });
+        }
+        if (!is_handled && is_for_shell()) stage_.button_left_over(pressed.button, pressed.press);
     }
 }
 

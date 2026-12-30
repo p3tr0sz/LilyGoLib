@@ -14,8 +14,9 @@ All watch-only code is behind `FACTORY_WATCH_UI` (in `examples/factory/hal_inter
 - **Back:** a left-to-right swipe started anywhere, except on sliders, text fields, keyboards and horizontally scrolling content.
 - **Lock screen:** configurable. It can be fully black (screen off) to save energy.
 - **Buttons keep their hardware roles; no button navigation.**
-  - PWR: wake, long press opens the power menu, 6 s hard power-off.
-  - BOOT: download mode.
+  - PWR (top left): wake, long press opens the power menu, 6 s hard power-off.
+  - BOOT (bottom left): wake, download mode.
+  - A click on either, unless the open app wants it, puts the display to sleep at once, as the display timeout does.
 
 ### Interaction rules (Mi Band style)
 

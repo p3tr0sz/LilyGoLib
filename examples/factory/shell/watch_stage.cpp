@@ -39,6 +39,11 @@ bool WatchStage::are_buttons_taken()
     return !area() || is_app_covered() || parts_.is_button_awaited();
 }
 
+bool WatchStage::is_locked()
+{
+    return !area() && !is_app_covered() && !parts_.is_button_awaited();
+}
+
 bool WatchStage::take_resources(const AppDescription &app)
 {
     ram_watch_app_opened(app.name);     /* the Memory page shows it */

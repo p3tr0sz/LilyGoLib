@@ -139,11 +139,7 @@ static void face_touch_cb(lv_event_t *e)
     lv_indev_get_point(indev, &point);
 
     if (code == LV_EVENT_PRESSED) {
-        face_drag.start = point;
-        face_drag.tracking = true;
-        face_drag.dragging = false;
-        face_drag.went_sideways = false;
-        face_drag.dir = FACE_DRAG_NONE;
+        face_drag = { point, true, false, false, FACE_DRAG_NONE };
     } else if (code == LV_EVENT_PRESSING && face_drag.tracking) {
         int32_t up = face_drag.start.y - point.y;    /* >0 when the finger moves up */
         int32_t down = -up;
