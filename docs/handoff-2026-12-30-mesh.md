@@ -1,11 +1,11 @@
 # Handoff: Mesh app, before the merge (2026-12-30)
 
-The Mesh app makes the watch a Meshtastic node. Its code is finished and reviewed on branch `feat/mesh-app`, **not merged and not pushed**: the
+The Mesh app makes the watch a Meshtastic node. Its code is finished and reviewed on branch `feat/mesh-app`, **pushed to GitHub, not merged**: the
 full checks before the merge were broken off when the laptop had to go off. Only this file and the plan are on `dev`.
 
 ## What the user wants
 
-- "merge to dev and push once the checks pass". That is the permission for `dev`; for the branch itself nobody gave one. No pull request.
+- "merge to dev and push once the checks pass". No pull request.
 - The user tests the battery with "Keep listening" on.
 - Afterwards the plan, [next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md). Its six decisions are agreed.
 
@@ -13,7 +13,7 @@ full checks before the merge were broken off when the laptop had to go off. Only
 
 | What | Where |
 |---|---|
-| Code | Branch `feat/mesh-app`, `c77ae85b` and a merge of these two documents. Worktree `.claude/worktrees/bridge-cse_01YN796e7ztuymt6ZJAbH1hP` in the main checkout. Exists only on this laptop |
+| Code | Branch `feat/mesh-app`, `c77ae85b` and a merge of these two documents. Worktree `.claude/worktrees/bridge-cse_01YN796e7ztuymt6ZJAbH1hP` in the main checkout, and `origin/feat/mesh-app` |
 | What it does, protocol, limits, what to check on the watch | `docs/mesh-roadmap.md`, on the branch |
 | Check setup | `~/Development/mesh-checks/`: `merge_checks.sh`, the libraries, a copy of the build project, and links to the worktree and to the baseline screenshots |
 | Built firmware of `c77ae85b` for the T-Watch Ultra | `~/Development/mesh-checks/firmware/` (MD5 `37569eec…`). Not flashed: the watch runs the version before the last fixes, `v0.2.0+8c8792ef` |
