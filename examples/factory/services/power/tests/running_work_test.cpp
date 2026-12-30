@@ -5,12 +5,15 @@
  */
 #include "tools/host_test.h"
 
-#include "services/power/power.h"
-
 #include <optional>
 #include <thread>
 #include <type_traits>
 #include <vector>
+
+/* On the watch Arduino.h may come first, and this is a macro of it: a function of that name would not compile there. */
+#define bit(b) (1UL << (b))
+#include "services/power/power.h"
+#undef bit
 
 static WorkSet set_of(std::initializer_list<RunningWork> all)
 {

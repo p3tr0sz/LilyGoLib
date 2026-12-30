@@ -31,15 +31,15 @@ public:
         for (const RunningWork work : ALL_WORK) all.add(work);
         return all;
     }
-    void add(RunningWork work) { bits_ |= bit(work); }
+    void add(RunningWork work) { bits_ |= bit_of(work); }
     void add(WorkSet other) { bits_ |= other.bits_; }
-    bool has(RunningWork work) const { return bits_ & bit(work); }
+    bool has(RunningWork work) const { return bits_ & bit_of(work); }
     bool has_all_of(WorkSet other) const { return (other.bits_ & ~bits_) == 0; }
     bool is_empty() const { return bits_ == 0; }
     bool operator==(WorkSet other) const { return bits_ == other.bits_; }
 
 private:
-    static uint8_t bit(RunningWork work) { return static_cast<uint8_t>(1U << static_cast<uint8_t>(work)); }
+    static uint8_t bit_of(RunningWork work) { return static_cast<uint8_t>(1U << static_cast<uint8_t>(work)); }
 
     uint8_t bits_ = 0;
 };
