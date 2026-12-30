@@ -48,6 +48,47 @@ TEST(mesh_history_that_could_not_be_read_is_not_overwritten)
     EXPECT_EQ(mesh.history_file.writes, 0);
 }
 
+TEST(mesh_history_in_a_file_that_cannot_be_read_is_not_overwritten)
+{
+    FakeMesh mesh;
+    mesh.history_file.is_damaged = true;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    add_message(history);
+    history.save_now();
+    EXPECT_EQ(mesh.history_file.writes, 0);
+}
+
+TEST(mesh_history_that_could_not_be_written_is_tried_again_at_the_end)
+{
+    FakeMesh mesh;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    add_message(history);
+    mesh.history_file.can_write = false;
+    history.save_now();
+    EXPECT_TRUE(mesh.history_file.text.empty());
+    mesh.history_file.can_write = true;
+    history.save_now();
+    EXPECT_FALSE(mesh.history_file.text.empty());
+}
+
+TEST(mesh_history_without_news_is_not_written)
+{
+    FakeMesh mesh;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    history.save_now();
+    EXPECT_EQ(mesh.history_file.writes, 0);
+    history.nodes.heard(10);
+    history.node_changed();
+    s_mesh_test_ms += 2 * History::SAVED_EVERY_MS;
+    history.tick();
+    EXPECT_EQ(mesh.history_file.writes, 0);
+    history.save_now();
+    EXPECT_EQ(mesh.history_file.writes, 1);
+}
+
 TEST(mesh_history_without_memory_to_write_goes_on)
 {
     FakeMesh mesh;

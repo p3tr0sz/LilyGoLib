@@ -19,6 +19,7 @@ struct DataMessage {
     std::string_view payload;       /* lies in what was read */
     bool wants_response;
     uint32_t emoji;                 /* not 0: the text is a reaction to another message */
+    bool has_permissions = false;   /* read only: the sender has current firmware, see hops_of() */
 };
 
 /* Returns the size, 0 if there is not enough room. It says that the message may not be handed on to the internet. */

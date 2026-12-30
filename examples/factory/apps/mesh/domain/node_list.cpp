@@ -11,12 +11,17 @@ const Node *NodeList::find(NodeNumber number) const
     return number && found != end ? found : nullptr;
 }
 
-/* An empty place has the order 0, so it is taken before any node has to go. */
+/* An empty place has no name and the order 0, so it is taken before any node has to go. */
+static bool goes_before(const Node &a, const Node &b)
+{
+    return a.has_said_names != b.has_said_names ? !a.has_said_names : a.order < b.order;
+}
+
 Node &NodeList::heard(NodeNumber number)
 {
     Node *node = const_cast<Node *>(find(number));
     if (!node) {
-        node = std::min_element(places_, places_ + MOST, [](const Node &a, const Node &b) { return a.order < b.order; });
+        node = std::min_element(places_, places_ + MOST, goes_before);
         *node = {};
         node->number = number;
         node->names = names_by_number(number);

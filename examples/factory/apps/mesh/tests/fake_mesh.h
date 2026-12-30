@@ -17,6 +17,14 @@ namespace mesh {
 inline uint32_t s_mesh_test_ms = 0;
 inline uint32_t mesh_test_clock() { return s_mesh_test_ms; }
 
+/* Any wait may come out of it, and the same ones in every run. */
+inline uint32_t s_mesh_test_random = 1;
+inline uint32_t mesh_test_random()
+{
+    s_mesh_test_random = s_mesh_test_random * 1664525u + 1013904223u;
+    return s_mesh_test_random >> 16;            /* the lowest bits repeat themselves */
+}
+
 class FakeRadio final : public LoraRadio {
 public:
     bool start(const LoraSettings &wanted) override
@@ -40,7 +48,7 @@ public:
     bool look_at_channel() override
     {
         looks++;
-        if (answers) events.push_back(LoraEvent::ChannelFree);
+        if (can_look && answers) events.push_back(LoraEvent::ChannelFree);
         return can_look;
     }
     bool send(const uint8_t *bytes, size_t length) override
@@ -76,9 +84,11 @@ public:
     bool read(std::string &to) const override
     {
         if (has_no_memory) throw std::bad_alloc();
+        if (is_damaged) return false;
         to = text;
         return !text.empty();
     }
+    bool exists() const override { return is_damaged || !text.empty(); }
     bool write(const std::string &from) const override
     {
         if (has_no_memory) throw std::bad_alloc();
@@ -89,7 +99,7 @@ public:
 
     mutable std::string text;
     mutable int writes = 0;
-    bool can_write = true, has_no_memory = false;
+    bool can_write = true, has_no_memory = false, is_damaged = false;
 };
 
 inline constexpr MacAddress TEST_MAC = { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 };
@@ -98,12 +108,16 @@ inline constexpr MacAddress TEST_MAC = { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 };
 struct FakeMesh {
     static constexpr auto BUFFERS = declared_buffers(NODES, MESSAGES);
 
-    FakeMesh() { s_mesh_test_ms = 1000; }
+    FakeMesh()
+    {
+        s_mesh_test_ms = 1000;
+        s_mesh_test_random = 1;
+    }
 
     MeshParts parts()
     {
         return { radio, names_file, history_file, kept, mesh_test_clock, [] { return std::optional<int64_t>(1767139200); },
-                 [] { return uint32_t(0); }, TEST_MAC, memory };
+                 mesh_test_random, TEST_MAC, memory };
     }
 
     std::unique_ptr<MeshSession> open()

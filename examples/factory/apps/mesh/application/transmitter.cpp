@@ -14,6 +14,11 @@ bool Transmitter::add(const OutgoingPacket &packet)
     return true;
 }
 
+bool Transmitter::has_time_to_spare() const
+{
+    return is_idle() && duty_cycle_.allows(now_(), 0, plan_.region.duty_cycle_percent / 2);
+}
+
 void Transmitter::begin_next()
 {
     times_busy_ = 0;

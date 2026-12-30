@@ -32,10 +32,10 @@ uint8_t relay_byte(NodeNumber number);
 
 void write_node_id(NodeNumber number, NodeIdText &text);
 
-/* Until a person has chosen some: "Watch c3d4" and "c3d4". */
+/* Of another node until it says some: "Node c3d4" and "c3d4". */
 NodeNames names_by_number(NodeNumber number);
 
-/* Those a person typed, cut to what fits. An empty one is replaced by the one of names_by_number(). */
+/* Of this watch, as a person typed them, cut to what fits. An empty one is made of the number: "Watch c3d4", "c3d4". */
 NodeNames names_from(const char *long_name, const char *short_name, NodeNumber number);
 
 bool operator==(const NodeNames &a, const NodeNames &b);

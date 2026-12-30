@@ -12,6 +12,7 @@ namespace mesh {
 class TextFile {
 public:
     virtual bool read(std::string &text) const = 0;             /* false: there is none that can be read */
+    virtual bool exists() const = 0;                            /* also one that cannot be read */
     virtual bool write(const std::string &text) const = 0;      /* false: not written */
 
 protected:

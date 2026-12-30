@@ -10,6 +10,7 @@ lv_color_t color_of(Delivery delivery)
 {
     switch (delivery) {
     case Delivery::Heard:
+    case Delivery::HeardAlone:
     case Delivery::PassedOn: return UI_COLOR_ACCENT;
     case Delivery::NotSent: return UI_COLOR_ERROR;
     case Delivery::Waiting:
@@ -30,7 +31,7 @@ lv_color_t color_of(Reception reception)
 
 const char *icon_of(const Message &message)
 {
-    return message.delivery == Delivery::Heard ? LV_SYMBOL_ENVELOPE : LV_SYMBOL_UPLOAD;
+    return is_heard(message.delivery) ? LV_SYMBOL_ENVELOPE : LV_SYMBOL_UPLOAD;
 }
 
 lv_obj_t *create_whole_text(lv_obj_t *card, const char *text)

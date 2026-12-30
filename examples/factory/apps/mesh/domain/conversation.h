@@ -19,7 +19,11 @@ enum class Delivery : uint8_t {
     Sent,               /* on air; nobody confirms that it was heard */
     PassedOn,           /* another node repeated it, so at least that one heard it */
     NotSent,
+    HeardAlone,         /* from another node, to this watch alone */
 };
+
+/* From another node. */
+constexpr bool is_heard(Delivery delivery) { return delivery == Delivery::Heard || delivery == Delivery::HeardAlone; }
 
 struct Message {
     NodeNumber from;

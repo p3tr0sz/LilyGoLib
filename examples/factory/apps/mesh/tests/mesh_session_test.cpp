@@ -42,8 +42,8 @@ TEST(mesh_session_keeps_the_air_time_of_what_is_on_air_when_it_closes)
     {
         auto session = mesh.open();
         mesh.radio.answers = false;
-        run(*session, 50);
-        run(*session, 50);
+        run(*session, 1000);
+        EXPECT_EQ(mesh.radio.looks, 1);
         mesh.radio.events.push_back(LoraEvent::ChannelFree);
         run(*session, 50);
         EXPECT_TRUE(session->radio_state() == RadioState::OnAir);

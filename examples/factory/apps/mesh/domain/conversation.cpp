@@ -29,11 +29,12 @@ const Message &Conversation::newest(size_t index) const
 static bool is_news(Delivery known, Delivery news)
 {
     switch (known) {
-    case Delivery::Waiting: return news != Delivery::Waiting && news != Delivery::Heard;
+    case Delivery::Waiting: return news != Delivery::Waiting && !is_heard(news);
     case Delivery::Sent:
     case Delivery::NotSent: return news == Delivery::PassedOn;
     case Delivery::PassedOn:
-    case Delivery::Heard: break;
+    case Delivery::Heard:
+    case Delivery::HeardAlone: break;
     }
     return false;
 }

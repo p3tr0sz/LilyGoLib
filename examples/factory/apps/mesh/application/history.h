@@ -24,10 +24,11 @@ public:
     History(const AppMemory &memory, const TextFile &file, Clock now);
 
     void load();
-    void message_changed() { has_news_ = true; }        /* a node alone is no reason to write */
+    void message_changed() { has_new_message_ = true; }
+    void node_changed() { has_new_node_ = true; }       /* no reason to write before the end */
 
     void tick();
-    void save_now();        /* at the end: nodes too */
+    void save_now();        /* at the end. Does nothing when nothing has changed */
 
 private:
     BufferObjects<Node> node_places_;
@@ -40,8 +41,8 @@ public:
 private:
     const TextFile &file_;
     Clock now_;
-    bool is_known_ = false;         /* false: the file could not be read for lack of memory, so it must not be overwritten */
-    bool has_news_ = false;
+    bool is_known_ = false;         /* false: there is a file that could not be read, so it must not be overwritten */
+    bool has_new_message_ = false, has_new_node_ = false;
     uint32_t saved_at_ms_ = 0;
 };
 

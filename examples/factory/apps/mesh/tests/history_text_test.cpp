@@ -27,7 +27,8 @@ struct Lists {
 static const char TEXT[] = "node\t0000000b\t0\t-120\t-7\t-1\t0\t000b\tWatch 000b\n"
                            "node\t0000000a\t1767139200\t-87\t6\t0\t1\tANNA\tAnna's node\n"
                            "message\t0000000a\t0badcafe\t1767139200\t0\tHello\n"
-                           "message\t0000000c\t00000001\t0\t3\tHi!\n";
+                           "message\t0000000c\t00000001\t0\t3\tHi!\n"
+                           "message\t0000000c\t00000002\t0\t5\tYou?\n";
 
 TEST(mesh_history_comes_back_as_it_was_written)
 {
@@ -61,7 +62,7 @@ TEST(mesh_history_passes_over_lines_without_sense)
 {
     Lists lists;
     read_history("\n\t\t\t\t\t\t\t\t\t\nnode\t0\t0\t0\t0\t0\t0\ta\tb\nnode\tffffffff\t0\t0\t0\t0\t0\ta\tb\nnode\tx\n"
-                 "message\t0000000c\t1\t0\t9\tHi!\nmessage\t0000000c\t1\t0\t-1\tHi!\nmessage\t0\t1\t0\t0\tHi!\n",
+                 "message\t0000000c\t1\t0\t6\tHi!\nmessage\t0000000c\t1\t0\t-1\tHi!\nmessage\t0\t1\t0\t0\tHi!\n",
                  lists.nodes, lists.messages);
     EXPECT_EQ(lists.text(), "");
 }

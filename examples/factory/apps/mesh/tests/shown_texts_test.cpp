@@ -39,6 +39,9 @@ TEST(mesh_message_row_says_who_and_what_became_of_it)
     row = message_row(Conversation::message(1, 1, HALF_PAST_TWO, Delivery::NotSent, "Hello"), anna, HALF_PAST_TWO);
     EXPECT_STREQ(row.detail, "You \xC2\xB7 14:30");
     EXPECT_STREQ(row.value, "Not sent");
+    row = message_row(Conversation::message(1, 1, HALF_PAST_TWO, Delivery::HeardAlone, "Psst"), anna, HALF_PAST_TWO);
+    EXPECT_STREQ(row.detail, "ANNA \xC2\xB7 14:30");
+    EXPECT_STREQ(row.value, "To you");
 }
 
 TEST(mesh_node_row_says_how_far_away_it_is)

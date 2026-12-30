@@ -14,6 +14,13 @@ size_t seal(const Channel &channel, PacketHeader header, const DataMessage &data
     return HEADER_SIZE + size;
 }
 
+std::optional<uint8_t> hops_of(const ChannelPacket &packet)
+{
+    const bool goes_no_further = packet.header.hop_start == 0 && packet.header.hop_limit == 0;
+    if (goes_no_further && packet.data.has_permissions) return 0;
+    return hops_taken(packet.header);
+}
+
 std::optional<ChannelPacket> open_packet(const Channel &channel, uint8_t *bytes, size_t length)
 {
     const std::optional<PacketHeader> header = read_header(bytes, length);

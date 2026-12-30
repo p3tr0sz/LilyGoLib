@@ -41,6 +41,7 @@ public:
     static constexpr uint32_t NAME_SAID_EVERY_MS = 3 * 60 * 60 * 1000;
     static constexpr uint32_t NAME_NOT_AGAIN_MS = 10 * 60 * 1000;      /* also when the app is opened again, or somebody asks */
 
+    static constexpr uint32_t ASKS_EVERY_MS = 2 * 60 * 1000;           /* for a name, whoever it is that has none */
     static constexpr uint32_t NEW_NAME_AFTER_MS = 5 * 1000;            /* the person may change the other one too */
 
     explicit MeshSession(const MeshParts &parts);
@@ -75,7 +76,7 @@ public:
 private:
     void load_names();
     void heard(LoraPacket &packet);
-    void remember_node(const PacketHeader &header, const LoraPacket &packet);
+    void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
     void read_names(const ChannelPacket &packet);
@@ -84,7 +85,8 @@ private:
     void radio_is_broken();
     bool is_name_due() const;
     bool may_say_name() const;
-    bool say_name(NodeNumber to, bool asks_for_theirs);
+    void ask_for_names(NodeNumber of);
+    void say_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> send(NodeNumber to, const DataMessage &data);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
 
@@ -100,7 +102,7 @@ private:
     PacketIds ids_;
     LoraPacket heard_ = {};
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
-    std::optional<uint32_t> renamed_at_ms_;
+    std::optional<uint32_t> renamed_at_ms_, asked_at_ms_;
     uint32_t nodes_version_ = 0, messages_version_ = 0;
 };
 

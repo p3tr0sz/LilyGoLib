@@ -104,6 +104,20 @@ TEST(mesh_transmitter_stays_below_what_an_hour_allows)
     EXPECT_FALSE(sender.transmitter.has_used_its_time());
 }
 
+TEST(mesh_transmitter_leaves_half_of_the_hour_to_people)
+{
+    Sender sender;
+    EXPECT_TRUE(sender.transmitter.has_time_to_spare());
+    sender.add(1);
+    EXPECT_FALSE(sender.transmitter.has_time_to_spare());
+    sender.run(1000);
+    sender.duty.sent(s_mesh_test_ms, 3 * 60 * 1000);
+    EXPECT_FALSE(sender.transmitter.has_time_to_spare());
+    sender.add(2);
+    sender.run(1000);
+    EXPECT_EQ(sender.log, "sent1 sent2 ");
+}
+
 TEST(mesh_transmitter_counts_the_time_of_a_packet_the_radio_lost)
 {
     Sender sender;

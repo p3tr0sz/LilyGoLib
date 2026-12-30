@@ -50,6 +50,9 @@ public:
     /* For when the radio is off: the packet that waits longest is dropped. Nothing: there is none. */
     std::optional<Finished> give_up_one();
 
+    /* For what no person has asked for: nothing else waits, and half of what an hour allows is left for people. */
+    bool has_time_to_spare() const;
+
     bool is_idle() const { return count_ == 0; }
     bool is_on_air() const { return step_ == Step::OnAir; }
     bool has_used_its_time() const { return has_used_its_time_; }      /* it sends again when the hour allows it */

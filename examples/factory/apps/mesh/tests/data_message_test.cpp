@@ -27,6 +27,7 @@ TEST(mesh_data_comes_back_as_it_was_written)
     const std::vector<uint8_t> bytes = written({ 4, "abc", true, 1 });
     const std::optional<DataMessage> message = read_data(view_of(bytes));
     EXPECT_TRUE(message && message->port == 4 && message->payload == "abc" && message->wants_response && message->emoji == 1);
+    EXPECT_TRUE(message && message->has_permissions);
 }
 
 TEST(mesh_data_wants_a_response_when_either_place_says_so)

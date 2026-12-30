@@ -58,6 +58,19 @@ TEST(mesh_packet_that_is_cut_off_anywhere_stays_closed)
     }
 }
 
+TEST(mesh_packet_that_goes_no_further_came_directly_when_its_sender_says_so)
+{
+    ChannelPacket packet = { some_header(), {} };
+    packet.header.hop_limit = 1;
+    EXPECT_EQ(hops_of(packet).value_or(99), 2);
+    packet.header.hop_limit = packet.header.hop_start = 0;
+    EXPECT_FALSE(hops_of(packet).has_value());          /* old firmware */
+    packet.data.has_permissions = true;
+    EXPECT_EQ(hops_of(packet).value_or(99), 0);
+    packet.header.hop_limit = 3;
+    EXPECT_FALSE(hops_of(packet).has_value());
+}
+
 TEST(mesh_packet_with_too_long_a_text_is_not_sealed)
 {
     EXPECT_EQ(sealed(std::string(232, 'a')).size(), LONGEST_PACKET);

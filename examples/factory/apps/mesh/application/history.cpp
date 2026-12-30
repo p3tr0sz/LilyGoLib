@@ -15,25 +15,28 @@ void History::load()
 {
     try {
         std::string text;
-        if (file_.read(text)) read_history(text, nodes, messages);
-        is_known_ = true;
+        const bool was_read = file_.read(text);
+        if (was_read) read_history(text, nodes, messages);
+        is_known_ = was_read || !file_.exists();
     } catch (const std::bad_alloc &) {
     }
 }
 
 void History::tick()
 {
-    if (has_news_ && now_() - saved_at_ms_ >= SAVED_EVERY_MS) save_now();
+    if (has_new_message_ && now_() - saved_at_ms_ >= SAVED_EVERY_MS) save_now();
 }
 
-/* What could not be written is tried again with the next message. */
+/* What could not be written is tried again with the next message, or at the end. */
 void History::save_now()
 {
     saved_at_ms_ = now_();
-    has_news_ = false;
-    if (!is_known_) return;
+    const bool has_news = has_new_message_ || has_new_node_;
+    has_new_message_ = has_new_node_ = false;
+    if (!is_known_ || !has_news) return;
+    has_new_node_ = true;
     try {
-        file_.write(history_text(nodes, messages));
+        has_new_node_ = !file_.write(history_text(nodes, messages));
     } catch (const std::bad_alloc &) {
     }
 }

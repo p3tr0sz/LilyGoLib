@@ -36,6 +36,7 @@ static const char *short_word(Delivery delivery)
     case Delivery::Sent: return "Sent";
     case Delivery::PassedOn: return "Heard";
     case Delivery::NotSent: return "Not sent";
+    case Delivery::HeardAlone: return "To you";
     }
     return "";
 }
@@ -47,6 +48,7 @@ static const char *long_words(Delivery delivery)
     case Delivery::Waiting: return "Waiting to be sent";
     case Delivery::Sent: return "Sent, not confirmed";
     case Delivery::PassedOn: return "Passed on by a node";
+    case Delivery::HeardAlone: return "Received, to you alone";
     case Delivery::NotSent: break;
     }
     return "Not sent";
@@ -58,7 +60,7 @@ RowTexts message_row(const Message &message, const NodeNames &who, TimeOfDay now
     ShortText time;
     write_time(message.at, now, time);
     snprintf(row.title, sizeof(row.title), "%s", message.text);
-    snprintf(row.detail, sizeof(row.detail), "%s%s%s", message.delivery == Delivery::Heard ? who.short_name : "You", DOT, time);
+    snprintf(row.detail, sizeof(row.detail), "%s%s%s", is_heard(message.delivery) ? who.short_name : "You", DOT, time);
     snprintf(row.value, sizeof(row.value), "%s", short_word(message.delivery));
     return row;
 }

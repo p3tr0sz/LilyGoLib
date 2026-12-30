@@ -18,6 +18,9 @@ struct ChannelPacket {
 /* Into `bytes`, which has room for LONGEST_PACKET. The header gets the hash of the channel. Returns the size, 0 if it is too long. */
 size_t seal(const Channel &channel, PacketHeader header, const DataMessage &data, uint8_t *bytes);
 
+/* As hops_taken(), but it also knows a packet that was sent to go no further: current firmware always says how far. */
+std::optional<uint8_t> hops_of(const ChannelPacket &packet);
+
 /* Makes `bytes` readable in place. Nothing: it is not of this channel, or nothing that makes sense. */
 std::optional<ChannelPacket> open_packet(const Channel &channel, uint8_t *bytes, size_t length);
 

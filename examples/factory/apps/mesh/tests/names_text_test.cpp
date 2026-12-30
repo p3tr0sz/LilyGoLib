@@ -31,7 +31,7 @@ TEST(mesh_names_that_are_missing_or_damaged_are_made_of_the_number)
 {
     for (const char *text : { "", "{}", "\"long_name\"", "\"long_name\":", "\"long_name\":5", "\"long_name\":\"", "\"long_name\":\"Ann",
                               "\"long_name\":\"\\", "\"long_name\":\"\"" }) {
-        EXPECT_TRUE(names_in_text(text, 0xabcd) == names_by_number(0xabcd));
+        EXPECT_TRUE(names_in_text(text, 0xabcd) == names_from("", "", 0xabcd));
     }
 }
 #endif

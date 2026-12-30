@@ -36,7 +36,7 @@ TEST(mesh_screen_shows_a_message_and_its_page)
     EXPECT_TRUE(app.shows("Hello there"));
     EXPECT_TRUE(app.shows("c3d4 \xC2\xB7 00:00"));           /* the time of FakeMesh */
     app.click_found("Hello there");
-    EXPECT_EQ(app.value("From"), "Watch c3d4");
+    EXPECT_EQ(app.value("From"), "Node c3d4");
     EXPECT_EQ(app.value("State"), "Received");
     app.go_back();
     EXPECT_FALSE(app.shows("State"));
@@ -72,12 +72,12 @@ TEST(mesh_screen_lists_the_nodes_and_keeps_the_list_up_to_date)
     app.hear_text("Hello");
     EXPECT_EQ(app.value("Nodes"), "1  " LV_SYMBOL_RIGHT);
     app.click_row("Nodes");
-    EXPECT_TRUE(app.shows("Watch c3d4"));
+    EXPECT_TRUE(app.shows("Node c3d4"));
     EXPECT_TRUE(app.shows("-90 dBm"));
     app.hear_text("Hi", 0x1234);
-    EXPECT_TRUE(app.shows("Watch 1234"));
+    EXPECT_TRUE(app.shows("Node 1234"));
     EXPECT_FALSE(app.shows("Hi"));              /* that list lies below */
-    app.click_found("Watch c3d4");
+    app.click_found("Node c3d4");
     EXPECT_EQ(app.value("Number"), "!a1b2c3d4");
     EXPECT_EQ(app.value("Way"), "1 hop");
     app.go_back();
@@ -166,7 +166,7 @@ TEST(mesh_screen_closes_from_every_state)
     EXPECT_TRUE(closes_properly<OpenMesh>([](OpenMesh &app) {
         app.hear_text("Hello");
         app.click_row("Nodes");
-        app.click_found("Watch c3d4");
+        app.click_found("Node c3d4");
     }));
     EXPECT_TRUE(closes_properly<OpenMesh>([](OpenMesh &app) {
         app.click_row("My name");

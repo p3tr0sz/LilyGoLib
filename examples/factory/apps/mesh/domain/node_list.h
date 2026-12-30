@@ -1,6 +1,7 @@
 /**
  * @file  node_list.h
- * @brief The other nodes that were heard. When it is full, the one heard longest ago makes room.
+ * @brief The other nodes that were heard. When it is full, one makes room: the one heard longest ago of those
+ *        without a name, so that a crowd of strangers does not push out the nodes a person knows.
  */
 #pragma once
 
@@ -15,7 +16,6 @@ struct Node {
     NodeNumber number;              /* 0: an empty place */
     NodeNames names;
     bool has_said_names;            /* false: they are made of its number */
-    bool was_asked;                 /* for its names, since the app was opened */
     int16_t rssi_dbm;               /* of its last packet, or of the node that passed that one on */
     int8_t snr_db;
     std::optional<uint8_t> hops;    /* 0: heard directly */

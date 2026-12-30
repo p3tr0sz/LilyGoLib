@@ -23,7 +23,7 @@ static std::string_view view_of(const uint8_t *bytes, size_t size)
 }
 
 MeshSession::MeshSession(const MeshParts &parts)
-    : parts_(parts), number_(node_number(parts.mac)), names_(names_by_number(number_)),
+    : parts_(parts), number_(node_number(parts.mac)), names_(names_from("", "", number_)),
       history_(parts.memory, parts.history_file, parts.now), use_(kept_radio_use(parts.kept)),
       transmitter_(parts.radio, plan_, use_.duty_cycle, parts.now, parts.random)
 {
@@ -165,18 +165,27 @@ bool MeshSession::may_say_name() const
     return !use_.has_said_name || parts_.now() - use_.said_name_at_ms >= NAME_NOT_AGAIN_MS;
 }
 
-/* Counts as said when it is in the queue: one that is lost on the way comes again in time. */
-bool MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
+/* Strangers decide how often somebody without a name writes, so only the time decides how often the watch asks. */
+void MeshSession::ask_for_names(NodeNumber of)
 {
+    if (asked_at_ms_ && parts_.now() - *asked_at_ms_ < ASKS_EVERY_MS) return;
+    if (!transmitter_.has_time_to_spare()) return;
+    asked_at_ms_ = parts_.now();
+    say_name(of, true);
+}
+
+/* Only when there is time to spare. Counts as said when it is in the queue: one that is lost on the way comes again in time. */
+void MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
+{
+    if (!transmitter_.has_time_to_spare()) return;
     uint8_t info[LONGEST_NODE_INFO];
     const size_t size = write_own_node_info(number_, names_, info, sizeof(info));
-    if (!send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 })) return false;
+    if (!send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 })) return;
     if (to == EVERYBODY) {
         use_.has_said_name = true;
         use_.said_name_at_ms = parts_.now();
         keep_radio_use(parts_.kept, use_);
     }
-    return true;
 }
 
 /* ---- what others say ---- */
@@ -187,17 +196,20 @@ void MeshSession::heard(LoraPacket &packet)
     if (!header) return;
     if (header->from == number_) return delivered(header->id, Delivery::PassedOn);
     if (!seen_.is_new(header->from, header->id)) return;
-    remember_node(*header, packet);
-    if (const auto opened = open_packet(channel_, packet.bytes.data(), packet.length)) read(*opened);
+    const std::optional<ChannelPacket> opened = open_packet(channel_, packet.bytes.data(), packet.length);
+    if (!opened) return;
+    remember_node(*opened, packet);
+    read(*opened);
 }
 
-void MeshSession::remember_node(const PacketHeader &header, const LoraPacket &packet)
+void MeshSession::remember_node(const ChannelPacket &packet, const LoraPacket &signal)
 {
-    Node &node = history_.nodes.heard(header.from);
-    node.rssi_dbm = packet.rssi_dbm;
-    node.snr_db = packet.snr_db;
-    node.hops = hops_taken(header);
+    Node &node = history_.nodes.heard(packet.header.from);
+    node.rssi_dbm = signal.rssi_dbm;
+    node.snr_db = signal.snr_db;
+    node.hops = hops_of(packet);
     node.heard_at = parts_.time_of_day().value_or(0);
+    history_.node_changed();
     nodes_version_++;
 }
 
@@ -207,16 +219,19 @@ void MeshSession::read(const ChannelPacket &packet)
     if (packet.data.port == static_cast<uint32_t>(Port::Text)) read_text(packet);
 }
 
-/* Not a reaction, which is only a sign for another message. */
+/* Not a reaction, which is only a sign for another message. A copy may come long after seen_ has forgotten it. */
 void MeshSession::read_text(const ChannelPacket &packet)
 {
-    if (!is_for_us(packet.header) || packet.data.payload.empty() || packet.data.emoji) return;
-    history_.messages.add(Conversation::message(packet.header.from, packet.header.id, parts_.time_of_day().value_or(0),
-                                                Delivery::Heard, packet.data.payload));
+    const PacketHeader &header = packet.header;
+    if (!is_for_us(header) || packet.data.payload.empty() || packet.data.emoji) return;
+    if (history_.messages.find(header.from, header.id)) return;
+    history_.messages.add(Conversation::message(header.from, header.id, parts_.time_of_day().value_or(0),
+                                                header.to == EVERYBODY ? Delivery::Heard : Delivery::HeardAlone,
+                                                packet.data.payload));
     history_.message_changed();
     messages_version_++;
-    Node &node = history_.nodes.heard(packet.header.from);
-    if (!node.has_said_names && !node.was_asked) node.was_asked = say_name(node.number, true);
+    const Node *const node = history_.nodes.find(header.from);
+    if (node && !node->has_said_names) ask_for_names(node->number);
 }
 
 /* Also when it was said to somebody else. */

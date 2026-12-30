@@ -27,7 +27,10 @@ std::optional<DataMessage> read_data(std::string_view bytes)
         if (field.is(PORT, WireType::Varint)) message.port = static_cast<uint32_t>(field.value);
         if (field.is(PAYLOAD, WireType::Bytes)) message.payload = field.bytes;
         if (field.is(WANTS_RESPONSE, WireType::Varint)) message.wants_response |= field.value != 0;
-        if (field.is(PERMISSIONS, WireType::Varint)) message.wants_response |= (field.value & WANTS_RESPONSE_TOO) != 0;
+        if (field.is(PERMISSIONS, WireType::Varint)) {
+            message.has_permissions = true;
+            message.wants_response |= (field.value & WANTS_RESPONSE_TOO) != 0;
+        }
         if (field.is(EMOJI, WireType::Fixed32)) message.emoji = static_cast<uint32_t>(field.value);
     }
     if (!fields.was_sound() || message.port == 0) return std::nullopt;

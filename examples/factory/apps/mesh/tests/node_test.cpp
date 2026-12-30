@@ -38,10 +38,11 @@ TEST(mesh_node_id_has_all_eight_digits)
 
 TEST(mesh_names_nobody_gave_are_made_of_the_number)
 {
-    const NodeNames names = names_by_number(0x1234000f);
-    EXPECT_STREQ(names.long_name, "Watch 000f");
-    EXPECT_STREQ(names.short_name, "000f");
-    EXPECT_TRUE(names_from("", "  ", 0x1234000f) == names);
+    const NodeNames other = names_by_number(0x1234000f), own = names_from("", "  ", 0x1234000f);
+    EXPECT_STREQ(other.long_name, "Node 000f");
+    EXPECT_STREQ(other.short_name, "000f");
+    EXPECT_STREQ(own.long_name, "Watch 000f");
+    EXPECT_STREQ(own.short_name, "000f");
 }
 
 TEST(mesh_names_are_cut_to_what_other_nodes_keep)

@@ -47,4 +47,14 @@ TEST(mesh_full_node_list_drops_the_one_heard_longest_ago)
     EXPECT_TRUE(nodes.find(1) != nullptr);
     EXPECT_TRUE(nodes.find(2) == nullptr);
 }
+
+TEST(mesh_full_node_list_keeps_the_nodes_with_a_name)
+{
+    std::vector<Node> places(NodeList::MOST);
+    NodeList nodes(places.data());
+    for (NodeNumber number = 1; number <= NodeList::MOST; number++) nodes.heard(number).has_said_names = true;
+    for (NodeNumber number = 1000; number < 1200; number++) nodes.heard(number);
+    EXPECT_TRUE(nodes.find(1) == nullptr);              /* one had to go for the first stranger */
+    for (NodeNumber number = 2; number <= NodeList::MOST; number++) EXPECT_TRUE(nodes.find(number) != nullptr);
+}
 #endif

@@ -80,7 +80,7 @@ static void read_node(std::string_view line, NodeList &nodes)
 
 static std::optional<Delivery> delivery_of(int number)
 {
-    if (number < static_cast<int>(Delivery::Heard) || number > static_cast<int>(Delivery::NotSent)) return std::nullopt;
+    if (number < static_cast<int>(Delivery::Heard) || number > static_cast<int>(Delivery::HeardAlone)) return std::nullopt;
     const Delivery delivery = static_cast<Delivery>(number);
     return delivery == Delivery::Waiting ? Delivery::NotSent : delivery;
 }
