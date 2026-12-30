@@ -7,9 +7,11 @@
 #include "fake_mesh.h"
 #include "tools/host_test.h"
 
+#include <algorithm>
+
 using namespace mesh;
 
-static constexpr uint32_t TEXT = 1, NODE_INFO = 4, TELEMETRY = 67;
+static constexpr uint32_t TEXT = 1, NODE_INFO = 4, ROUTING = 5, TELEMETRY = 67;
 static constexpr NodeNumber ANNA = 0xa1b2c3d4;
 
 namespace {
@@ -72,6 +74,52 @@ TEST(mesh_text_to_this_watch_alone_is_told_from_one_to_everybody)
     Listener listener;
     listener.hear(packet_of(ANNA, 1, { TEXT, "Psst", false, 0 }, listener.session->number()));
     EXPECT_TRUE(listener.session->messages().newest(0).delivery == Delivery::HeardAlone);
+}
+
+TEST(mesh_packet_to_this_watch_is_confirmed_each_time_it_comes)
+{
+    Listener listener;
+    listener.hear(packet_of(ANNA, 1, { TELEMETRY, "x", false, 0 }, listener.session->number()));
+    listener.hear(wanting_confirmation(packet_of(ANNA, 2, { TELEMETRY, "x", false, 0 })));
+    EXPECT_TRUE(listener.mesh.radio.sent.empty());
+    const auto packet = wanting_confirmation(packet_of(ANNA, 3, { TEXT, "Psst", false, 0 }, listener.session->number()));
+    listener.hear(packet);
+    listener.hear(packet);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);
+    EXPECT_EQ(listener.session->messages().count(), 1u);
+    const auto answer = opened(listener.mesh.radio.sent[0]);
+    EXPECT_TRUE(answer && answer->header.to == ANNA && !answer->header.wants_ack && answer->header.hop_limit == 3);
+    EXPECT_TRUE(answer && answer->data.port == ROUTING && answer->data.answer_to == 3);
+}
+
+TEST(mesh_question_for_the_name_is_confirmed_and_then_answered)
+{
+    Listener listener;
+    run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
+    uint8_t info[100];
+    const size_t size = write_own_node_info(ANNA, names_from("Anna", "AN", 1), info, sizeof(info));
+    const DataMessage question = { NODE_INFO, { reinterpret_cast<char *>(info), size }, true, 0 };
+    listener.hear(wanting_confirmation(packet_of(ANNA, 1, question, listener.session->number())));
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);
+    const auto first = opened(listener.mesh.radio.sent[0]), second = opened(listener.mesh.radio.sent[1]);
+    EXPECT_TRUE(first && first->data.port == ROUTING && second && second->data.port == NODE_INFO);
+}
+
+/* Whoever wants thousands of confirmations leaves time for the names and for the person. */
+TEST(mesh_confirmations_leave_time_for_everything_else)
+{
+    Listener listener;
+    size_t typed = 0;
+    for (uint32_t second = 0; second < 3600; second += 2) {
+        listener.hear(wanting_confirmation(packet_of(ANNA, second + 1, { TELEMETRY, "x", false, 0 }, listener.session->number())));
+        if (second % 60 == 0 && listener.session->send_text("Hello") == SendResult::Queued) typed++;
+    }
+    EXPECT_EQ(typed, 60u);
+    const auto is_text = [](std::vector<uint8_t> bytes) { const auto packet = opened(bytes); return packet && packet->data.port == TEXT; };
+    EXPECT_EQ(std::count_if(listener.mesh.radio.sent.begin(), listener.mesh.radio.sent.end(), is_text), 60);
+    listener.mesh.radio.sent.clear();
+    listener.hear_names(9999, true);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
 }
 
 /* Each stranger is a node without a name. The hour belongs to the person who types. */

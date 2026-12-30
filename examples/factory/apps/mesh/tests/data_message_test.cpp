@@ -30,6 +30,15 @@ TEST(mesh_data_comes_back_as_it_was_written)
     EXPECT_TRUE(message && message->has_permissions);
 }
 
+TEST(mesh_data_says_which_packet_it_answers)
+{
+    DataMessage answer = { 5, "x", false, 0 };
+    answer.answer_to = 0x01020304;
+    const std::vector<uint8_t> bytes = written(answer);
+    const std::optional<DataMessage> message = read_data(view_of(bytes));
+    EXPECT_TRUE(message && message->answer_to == 0x01020304);
+}
+
 TEST(mesh_data_wants_a_response_when_either_place_says_so)
 {
     for (const char *hex : { "08041801", "08044802" }) {

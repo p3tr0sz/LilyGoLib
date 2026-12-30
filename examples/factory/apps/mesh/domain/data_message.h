@@ -12,13 +12,14 @@
 namespace mesh {
 
 /* Others exist; the watch does not read those. */
-enum class Port : uint32_t { Text = 1, NodeInfo = 4 };
+enum class Port : uint32_t { Text = 1, NodeInfo = 4, Routing = 5 };
 
 struct DataMessage {
     uint32_t port;                  /* any number, not only those of Port */
     std::string_view payload;       /* lies in what was read */
     bool wants_response;
     uint32_t emoji;                 /* not 0: the text is a reaction to another message */
+    uint32_t answer_to = 0;         /* the number of the packet it answers. 0: none */
     bool has_permissions = false;   /* read only: the sender has current firmware, see hops_of() */
 };
 

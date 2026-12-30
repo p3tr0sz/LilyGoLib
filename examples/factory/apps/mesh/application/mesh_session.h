@@ -38,6 +38,7 @@ enum class SendResult : uint8_t { Queued, Empty, TooLong, TooManyWaiting, RadioI
 class MeshSession {
 public:
     static constexpr uint32_t TICK_MS = 50;
+    static constexpr uint8_t USUAL_HOPS = 3;                           /* as every node does unless it is told otherwise */
     static constexpr uint32_t NAME_SAID_EVERY_MS = 3 * 60 * 60 * 1000;
     static constexpr uint32_t NAME_NOT_AGAIN_MS = 10 * 60 * 1000;      /* also when the app is opened again, or somebody asks */
 
@@ -78,6 +79,7 @@ private:
     void load_names();
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
+    void confirm(const ChannelPacket &packet);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
     void read_names(const ChannelPacket &packet);
@@ -89,7 +91,7 @@ private:
     void ask_for_names(Node &of);
     void name_is_done(bool was_sent);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
-    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data);
+    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
 
     MeshParts parts_;

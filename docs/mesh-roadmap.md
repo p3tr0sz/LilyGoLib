@@ -90,6 +90,11 @@ CLIENT_MUTE: passes nothing on. Long names are cut to 24 bytes by current firmwa
 and every 3 hours. One that wants a response gets one, but not when it was said in the last 10 minutes
 (2.7.27) or 30 minutes (2.8.4), and the same node is answered once in 12 hours. This watch waits 10 minutes.
 
+**Confirmation.** A packet to one node with the bit "wants an acknowledgement" is sent up to three times, about 8 seconds apart,
+until a message of port 5 comes back: its payload is `Routing` with field 3 (V, the error) 0, written out (`18 00`), and the
+request id is the number of the packet. Each copy is confirmed. It goes 2 hops further than the packet came, but not more than
+the usual 3 unless the packet needed more.
+
 **Position** (not used yet): latitude 1 F, longitude 2 F, altitude 3 V, time 4 F.
 
 **Numbers.** A node number is the end of the MAC address; 0 to 9 are reserved. A packet id has a counter in its lowest 10 bits
@@ -116,8 +121,9 @@ was busy, then a look whether it is free.
 - The 10 % of an hour count only what this app sent since the watch started: not what LoRa Hub, LoRaWAN or the desktop sent in
   the same hour, nor anything from before a restart.
 - Anybody can use the public key, so a stranger can pretend to be any node, or many. The watch asks for one missing name every 2
-  minutes at most while the app stays open, the same node every 30 minutes, keeps half of its sending time for what a person types, and lets nodes without a name go first when its list
-  is full; a stranger who invents names as well can still fill it.
+  minutes at most while the app stays open, the same node every 30 minutes. It confirms packets only while it has used less than
+  a quarter of its hour, and says names only below half of it, so the rest is left for what a person types. Nodes without a name
+  go first when its list is full; a stranger who invents names as well can still fill it.
 - On a T-LoRa-Pager nothing is heard while the display is dark, because the board sleeps then.
 - Letters that the font of the watch does not have, such as emoji, are shown as boxes.
 

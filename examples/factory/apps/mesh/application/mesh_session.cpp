@@ -1,5 +1,6 @@
 #include "mesh_session.h"
 
+#include "apps/mesh/domain/confirmation.h"
 #include "apps/mesh/domain/node_info.h"
 #include "names_text.h"
 
@@ -7,7 +8,7 @@
 
 namespace mesh {
 
-static constexpr uint8_t HOPS = 3;                  /* as every node does unless it is told otherwise */
+static constexpr uint32_t PARTS_BEFORE_CONFIRMING = 4;
 static constexpr size_t LONGEST_NODE_INFO = 100;
 static constexpr int MOST_EVENTS_A_TICK = 4;
 
@@ -88,7 +89,7 @@ void MeshSession::radio_is_broken()
 
 /* ---- sending ---- */
 
-std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data)
+std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data, uint8_t hops)
 {
     OutgoingPacket packet;
     packet.id = ids_.next(parts_.random());
@@ -96,7 +97,7 @@ std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data
     header.to = to;
     header.from = number_;
     header.id = packet.id;
-    header.hop_limit = header.hop_start = HOPS;
+    header.hop_limit = header.hop_start = hops;
     header.relayed_by = relay_byte(number_);
     packet.length = seal(channel_, header, data, packet.bytes.data());
     if (!packet.length || !transmitter_.add(packet)) return std::nullopt;
@@ -205,9 +206,10 @@ void MeshSession::heard(LoraPacket &packet)
     const std::optional<PacketHeader> header = read_header(packet.bytes.data(), packet.length);
     if (!header) return;
     if (header->from == number_) return delivered(header->id, Delivery::PassedOn);
-    if (!seen_.is_new(header->from, header->id)) return;
     const std::optional<ChannelPacket> opened = open_packet(channel_, packet.bytes.data(), packet.length);
     if (!opened) return;
+    if (wants_confirmation(*opened, number_)) confirm(*opened);
+    if (!seen_.is_new(header->from, header->id)) return;
     remember_node(*opened, packet);
     read(*opened);
 }
@@ -221,6 +223,14 @@ void MeshSession::remember_node(const ChannelPacket &packet, const LoraPacket &s
     node.heard_at = parts_.time_of_day().value_or(0);
     history_.node_changed();
     nodes_version_++;
+}
+
+/* Each copy: when one comes again, the confirmation was lost, or there was no time for it. Strangers can ask for any number of
+ * them, so they stop earlier than the names, which would have no time left otherwise. */
+void MeshSession::confirm(const ChannelPacket &packet)
+{
+    if (!transmitter_.has_time_to_spare(PARTS_BEFORE_CONFIRMING)) return;
+    send(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
 }
 
 void MeshSession::read(const ChannelPacket &packet)

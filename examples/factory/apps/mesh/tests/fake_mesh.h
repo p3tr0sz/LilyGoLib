@@ -159,6 +159,13 @@ inline std::vector<uint8_t> packet_of(NodeNumber from, uint32_t id, const DataMe
     return bytes;
 }
 
+/* As when its sender wants to know that it arrived. That bit is not hidden. */
+inline std::vector<uint8_t> wanting_confirmation(std::vector<uint8_t> bytes)
+{
+    bytes[12] |= 0x08;
+    return bytes;
+}
+
 inline std::optional<ChannelPacket> opened(std::vector<uint8_t> &bytes)
 {
     return open_packet(public_channel(), bytes.data(), bytes.size());
