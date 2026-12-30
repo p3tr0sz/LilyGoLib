@@ -91,4 +91,7 @@ bool send_to_simulated_lora_radio(const uint8_t *bytes, size_t length, int rssi_
     return simulated_chip().hear(packet);
 }
 
+/* The simulator does not sleep. */
+void keep_lora_radio_on_in_sleep(const RadioInSleep &) {}
+
 #endif /* !ARDUINO */

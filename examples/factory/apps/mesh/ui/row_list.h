@@ -4,7 +4,7 @@
  */
 #pragma once
 
-#include "apps/mesh/domain/shown_texts.h"
+#include "apps/mesh/application/shown_texts.h"
 #include "ui_kit/repeated_build.h"
 
 #include <lvgl.h>

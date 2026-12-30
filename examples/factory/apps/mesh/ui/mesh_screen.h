@@ -12,9 +12,9 @@
 
 namespace mesh {
 
-class MeshScreen final : public AppScreen, public PowerListener {
+class MeshScreen final : public AppScreen, public PowerListener, private NewTexts {
 public:
-    explicit MeshScreen(const MeshParts &parts) : session_(parts) {}
+    explicit MeshScreen(const ScreenParts &parts);
 
     void build(lv_obj_t *root) override;
 
@@ -28,9 +28,13 @@ private:
     static void nodes_cb(lv_event_t *event);
     static void names_cb(lv_event_t *event);
     static void silent_cb(lv_event_t *event);
+    static void listening_cb(lv_event_t *event);
     static void ignore_cb(lv_event_t *event);
     static void announce_cb(lv_event_t *event);
 
+    void heard(const Message &message, const NodeNames &from) override;
+    void seen() override { notice_.seen(); }
+    void build_choices(lv_obj_t *card);
     void show();
     void show_changes();
     void show_status();
@@ -42,6 +46,7 @@ private:
     void open_message(const RowKey &key, lv_obj_t *row);
     void open_node(const RowKey &key, lv_obj_t *row);
 
+    NewTexts &notice_;
     MeshSession session_;
     bool is_dark_ = false;
     ScreenKeyboard keyboard_;

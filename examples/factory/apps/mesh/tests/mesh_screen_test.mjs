@@ -10,7 +10,7 @@ import { OtherNode } from './other_node.mjs';
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
 const WRITE_ROW = [250, 175];
-const NODES_ROW = [250, 95], NAMES_ROW = [250, 185], SILENT_SWITCH = [430, 273];  // with the page scrolled to its end
+const NODES_ROW = [250, 135], NAMES_ROW = [250, 224], SILENT_SWITCH = [430, 273];
 const WHO_IS_HERE = [250, 127], FIRST_NODE = [250, 330], IGNORE_SWITCH = [430, 100];
 
 const checks = new Checks();
@@ -54,6 +54,8 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
     await sleep(SETTLED_MS);
   }
   await changes(watch, 'Silent switches on', () => watch.tap(...SILENT_SWITCH));
+  await watch.swipe(490, 130, 490, 230);
+  await sleep(SETTLED_MS);
   await changes(watch, 'My name opens its page', () => watch.tap(...NAMES_ROW));
   await goesBack(watch);
   await changes(watch, 'Nodes opens its page', () => watch.tap(...NODES_ROW));

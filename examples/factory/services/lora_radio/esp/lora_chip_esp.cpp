@@ -158,4 +158,13 @@ LoraChip &lora_chip()
     return chip;
 }
 
+void keep_lora_radio_on_in_sleep(const RadioInSleep &radio_in_sleep)
+{
+#if defined(ARDUINO_T_WATCH_S3_ULTRA) && defined(ARDUINO_LILYGO_LORA_SX1262)
+    instance.setRadioInSleep({ radio_in_sleep.is_needed, radio_in_sleep.sleeps_on });
+#else
+    (void)radio_in_sleep;
+#endif
+}
+
 #endif /* ARDUINO */

@@ -4,12 +4,9 @@
  */
 #pragma once
 
-#include "apps/mesh/domain/radio_plan.h"
+#include "services/mesh/mesh.h"
 
 namespace mesh {
-
-/* Silent: it listens too, and answers nobody. */
-enum class RadioState : uint8_t { Refused, Listening, Silent, WaitingToSend, OnAir, HasUsedItsTime, Broken };
 
 typedef char StatusText[80];
 

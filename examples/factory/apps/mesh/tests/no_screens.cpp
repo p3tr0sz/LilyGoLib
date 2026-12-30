@@ -1,7 +1,7 @@
 #if defined(LIFECYCLE_HOST_TEST) && !defined(LVGL_HOST_TEST)
 /* What mesh_app.cpp links to, empty: the tests read its description and never open it. The real ones need LVGL and the
  * hardware layer. */
-#include "apps/mesh/application/mesh_session.h"
+#include "apps/mesh/application/screen_parts.h"
 #include "core/app/app_instance.h"
 #include "services/board/board.h"
 
@@ -19,7 +19,12 @@ MeshParts this_watch(const AppMemory &)
     abort();
 }
 
-AppInstance create_mesh_screen(const MeshParts &)
+NewTexts &new_text_notice()
+{
+    abort();
+}
+
+AppInstance create_mesh_screen(const ScreenParts &)
 {
     return {};
 }

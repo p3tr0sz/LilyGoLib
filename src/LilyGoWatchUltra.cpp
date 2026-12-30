@@ -20,6 +20,8 @@
 #include "LilyGoLib.h"
 #include "core/LilyGoGeneral.h"
 #include "driver/rtc_io.h"
+#include "esp_sleep.h"
+#include "esp_timer.h"
 #include <Preferences.h>
 
 #ifndef LILYGO_WATCH_ULTRA_SD_SPI_FREQ
@@ -754,6 +756,69 @@ uint64_t LilyGoUltra::checkWakeupPins(WakeupSource_t wakeup_src)
     return wakeup_pin;
 }
 
+void LilyGoUltra::setRadioInSleep(const RadioInSleep &radio_in_sleep)
+{
+    _radio_in_sleep = radio_in_sleep;
+}
+
+static void releaseSensorBus()
+{
+    Wire.end();
+    gpio_reset_pin((gpio_num_t )SDA);
+    gpio_reset_pin((gpio_num_t )SCL);
+    pinMode(SDA, OPEN_DRAIN);
+    pinMode(SCL, OPEN_DRAIN);
+}
+
+/* With no frequency Wire comes back at 100 kHz. initSensor() left the bus at
+ * 400 kHz and runs only once, so say it again: a touch read is 4x shorter. */
+static void takeSensorBus()
+{
+    Wire.begin(SDA, SCL, 400000UL);
+}
+
+/* The pin stays high until the radio was asked what it has. If it does not go down, nobody can wait for it to rise: the timer
+ * alone wakes the device then. */
+static bool armRadioWakeup()
+{
+    if (digitalRead(LORA_IRQ) == HIGH) return false;
+    return esp_sleep_enable_ext0_wakeup((gpio_num_t)LORA_IRQ, HIGH) == ESP_OK;
+}
+
+static void disarmRadioWakeup()
+{
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_EXT0);
+    rtc_gpio_deinit((gpio_num_t)LORA_IRQ);
+}
+
+/* Sleeps until something else than the radio wakes the device, or the radio has something to show. */
+esp_err_t LilyGoUltra::sleepWithRadio(uint32_t timer_ms)
+{
+    const int64_t began_us = esp_timer_get_time();
+    while (true) {
+        const uint32_t slept_ms = (uint32_t)((esp_timer_get_time() - began_us) / 1000);
+        if (timer_ms && slept_ms >= timer_ms) return ESP_OK;
+        const bool is_radio_needed = _radio_in_sleep.is_needed();
+        if (!is_radio_needed) {
+            radio.sleep();
+            if (!timer_ms) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+        }
+        uint32_t next_ms = timer_ms ? timer_ms - slept_ms : UINT32_MAX;
+        const bool is_armed = is_radio_needed && armRadioWakeup();
+        if (is_radio_needed) next_ms = min(next_ms, is_armed ? RADIO_CHECKED_EVERY_MS : RADIO_LOOKED_AFTER_MS);
+        if (next_ms != UINT32_MAX) esp_sleep_enable_timer_wakeup((uint64_t)next_ms * 1000ULL);
+
+        const esp_err_t result = esp_light_sleep_start();
+        const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+        if (is_armed) disarmRadioWakeup();
+        if (result != ESP_OK || !is_radio_needed || cause == ESP_SLEEP_WAKEUP_EXT1) return result;
+        takeSensorBus();
+        const bool sleeps_on = _radio_in_sleep.sleeps_on();
+        releaseSensorBus();
+        if (!sleeps_on) return ESP_OK;
+    }
+}
+
 void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
 {
     uint64_t wakeup_pin = checkWakeupPins(wakeup_src);
@@ -777,9 +842,12 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
         esp_sleep_enable_timer_wakeup((uint64_t)timer_ms * 1000ULL);
     }
 
+    const bool is_radio_needed = _radio_in_sleep.is_needed && _radio_in_sleep.is_needed();
 #ifndef ARDUINO_LILYGO_LORA_SX1280
     // SX1280 died here, the reason is not analyzed yet, waiting to be processed
-    radio.sleep();
+    if (!is_radio_needed) {
+        radio.sleep();
+    }
 #endif
 
     powerControl(POWER_HAPTIC_DRIVER, false);
@@ -817,20 +885,16 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
     pinMode(NFC_CS, OPEN_DRAIN);
 
     pmic.getIrq()->clearStatus();
-    Wire.end();
-    gpio_reset_pin((gpio_num_t )SDA);
-    gpio_reset_pin((gpio_num_t )SCL);
+    releaseSensorBus();
     gpio_reset_pin((gpio_num_t )TP_INT);
     gpio_reset_pin((gpio_num_t )PMU_INT);
 
-    pinMode(SDA, OPEN_DRAIN);
-    pinMode(SCL, OPEN_DRAIN);
     pinMode(TP_INT, OPEN_DRAIN);
     pinMode(PMU_INT, OPEN_DRAIN);
 
-    const esp_err_t sleep_result = esp_light_sleep_start();
+    const esp_err_t sleep_result = is_radio_needed ? sleepWithRadio(timer_ms) : esp_light_sleep_start();
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_EXT1);
-    if (timer_ms) {
+    if (timer_ms || is_radio_needed) {
         esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
     }
     if (sleep_result != ESP_OK) {
@@ -838,11 +902,11 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
                      esp_err_to_name(sleep_result));
     }
 
-    /* With no frequency Wire comes back at 100 kHz. initSensor() left the bus at
-     * 400 kHz and runs only once, so say it again: a touch read is 4x shorter. */
-    Wire.begin(SDA, SCL, 400000UL);
+    takeSensorBus();
 
-    radio.standby();
+    if (!is_radio_needed) {
+        radio.standby();
+    }
 
     wakeupDisplay();
 

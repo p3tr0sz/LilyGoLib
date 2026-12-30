@@ -1,5 +1,6 @@
 #include "mesh_screen.h"
 
+#include "apps/mesh/application/mesh_status.h"
 #include "look.h"
 #include "text_row.h"
 #include "ui_kit/cards.h"
@@ -16,7 +17,15 @@ namespace mesh {
 
 static constexpr char NOT_SAVED[] = "This was not saved";
 
-AppInstance create_mesh_screen(const MeshParts &parts)
+static MeshParts told_to(NewTexts &new_texts, MeshParts parts)
+{
+    parts.new_texts = &new_texts;
+    return parts;
+}
+
+MeshScreen::MeshScreen(const ScreenParts &parts) : notice_(parts.notice), session_(told_to(*this, parts.node)) {}
+
+AppInstance create_mesh_screen(const ScreenParts &parts)
 {
     auto screen = std::make_unique<MeshScreen>(parts);
     AppInstance instance;
@@ -40,12 +49,27 @@ void MeshScreen::build(lv_obj_t *root)
     names_link_ = ui_create_link_row(card, LV_SYMBOL_EDIT, "My name", "", names_cb, this);
 
     session_.open();
-    lv_obj_t *const silent = create_switch(card, LV_SYMBOL_MUTE, "Silent", session_.presence() == Presence::Silent);
-    lv_obj_add_event_cb(silent, silent_cb, LV_EVENT_VALUE_CHANGED, this);
-    ui_made(ui_create_note(card, "Silent only listens and answers nobody. Others see this watch when you write or ask who is here."));
+    build_choices(card);
+    seen();
     if (session_.has_lost_history()) ui_toast("Older messages and nodes could not be read", 4000);
     show();
     timer_ = ui_start_timer(tick_cb, MeshSession::TICK_MS, this);
+}
+
+void MeshScreen::build_choices(lv_obj_t *card)
+{
+    lv_obj_t *const listening = create_switch(card, LV_SYMBOL_BELL, "Keep listening", session_.listening() == Listening::Always);
+    lv_obj_add_event_cb(listening, listening_cb, LV_EVENT_VALUE_CHANGED, this);
+    ui_made(ui_create_note(card, "A new message lights the display, also while this app is closed. Needs more battery."));
+    lv_obj_t *const silent = create_switch(card, LV_SYMBOL_MUTE, "Silent", session_.presence() == Presence::Silent);
+    lv_obj_add_event_cb(silent, silent_cb, LV_EVENT_VALUE_CHANGED, this);
+    ui_made(ui_create_note(card, "Silent only listens and answers nobody. Others see this watch when you write or ask who is here."));
+}
+
+/* Whoever looks at the list needs nothing more. */
+void MeshScreen::heard(const Message &message, const NodeNames &from)
+{
+    if (is_dark_ && session_.listening() == Listening::Always) notice_.heard(message, from);
 }
 
 void MeshScreen::tick_cb(lv_timer_t *timer)
@@ -59,6 +83,7 @@ void MeshScreen::tick_cb(lv_timer_t *timer)
 void MeshScreen::screen_on()
 {
     is_dark_ = false;
+    seen();
     show();
 }
 
@@ -90,7 +115,7 @@ void MeshScreen::show()
 void MeshScreen::show_status()
 {
     StatusText text;
-    session_.write_status(text);
+    write_status(session_.radio_state(), session_.plan(), session_.channel().name, text);
     ui_label_set_text_if_changed(status_, text);
     lv_obj_set_style_text_color(status_, is_problem(session_.radio_state()) ? UI_COLOR_ERROR : UI_COLOR_TEXT_SECONDARY, 0);
 }
@@ -127,6 +152,13 @@ void MeshScreen::silent_cb(lv_event_t *event)
     MeshScreen &self = *static_cast<MeshScreen *>(lv_event_get_user_data(event));
     const bool is_silent = lv_obj_has_state(lv_event_get_current_target_obj(event), LV_STATE_CHECKED);
     if (!self.session_.set_presence(is_silent ? Presence::Silent : Presence::Announced)) ui_toast(NOT_SAVED);
+}
+
+void MeshScreen::listening_cb(lv_event_t *event)
+{
+    MeshScreen &self = *static_cast<MeshScreen *>(lv_event_get_user_data(event));
+    const bool is_wanted = lv_obj_has_state(lv_event_get_current_target_obj(event), LV_STATE_CHECKED);
+    if (!self.session_.set_listening(is_wanted ? Listening::Always : Listening::WhileOpen)) ui_toast(NOT_SAVED);
 }
 
 void MeshScreen::ignore_cb(lv_event_t *event)

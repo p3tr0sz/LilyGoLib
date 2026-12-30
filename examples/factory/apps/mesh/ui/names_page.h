@@ -4,7 +4,7 @@
  */
 #pragma once
 
-#include "apps/mesh/application/mesh_session.h"
+#include "apps/mesh/application/screen_parts.h"
 #include "screen_keyboard.h"
 #include "ui_kit/sub_page.h"
 

@@ -3,14 +3,13 @@
  * @brief Makes the watch a node of a Meshtastic mesh while it is open: reads and writes the public channel over LoRa, and lists
  *        the nodes nearby.
  *
- * domain/ knows how nodes talk, application/ is one of them, ui/ shows what it hears. docs/mesh-roadmap.md has the protocol and
- * what is still to come.
+ * The node is in services/mesh/, because it can go on while this app is closed; here is its screen, and its words for that.
  */
 #include "application/app_id.h"
 #include "core/app/app_code.h"
 #include "core/lifecycle/watch_parts.h"
-#include "infrastructure/this_watch.h"
 #include "services/board/board.h"
+#include "services/mesh/mesh.h"
 #include "ui/screens.h"
 
 #include <lvgl.h>
@@ -26,7 +25,7 @@ static constexpr AppCode CODE = LEFT_OUT;
 
 static AppInstance create(const AppContext &context)
 {
-    return mesh::create_mesh_screen(mesh::this_watch(context.memory));
+    return mesh::create_mesh_screen({ mesh::this_watch(context.memory), mesh::new_text_notice() });
 }
 
 LV_IMG_DECLARE(img_radio);

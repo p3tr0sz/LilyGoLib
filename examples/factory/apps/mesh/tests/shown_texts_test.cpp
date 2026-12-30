@@ -3,7 +3,7 @@
  * @file  shown_texts_test.cpp
  * @brief The words of the lists and pages.
  */
-#include "apps/mesh/domain/shown_texts.h"
+#include "apps/mesh/application/shown_texts.h"
 
 #include "tools/host_test.h"
 

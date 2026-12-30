@@ -67,6 +67,17 @@ protected:
 
 LoraRadio &lora_radio();
 
+/* Who listens while the watch sleeps. Unless `is_needed` says true when the watch falls asleep, the radio sleeps as well. After each
+ * packet, and every few minutes, `sleeps_on` is called on the UI thread, with the display off: there are no files, sounds or
+ * widgets then. true: the watch sleeps on. false: it wakes. */
+struct RadioInSleep {
+    bool (*is_needed)();
+    bool (*sleeps_on)();
+};
+
+/* Does nothing on a board whose sleep cannot keep the radio on: only the T-Watch Ultra's can. */
+void keep_lora_radio_on_in_sleep(const RadioInSleep &radio_in_sleep);
+
 /* Has this board one that can do this? In the simulator there always is. */
 bool lora_radio_is_there();
 

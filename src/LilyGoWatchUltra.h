@@ -459,6 +459,24 @@ public:
     void lightSleep(WakeupSource_t wakeup_src = WAKEUP_SRC_TOUCH_PANEL, uint32_t timer_ms = 0);
 
     /**
+     * @brief Whoever wants the LoRa radio to go on receiving during lightSleep().
+     *
+     * is_needed is asked each time before the device falls asleep. When it says true, the radio stays as it is and its
+     * interrupt pin wakes the device. sleeps_on is called then, and at least every 10 minutes, with the display still off:
+     * the SPI and I2C buses work, the SD card, NFC, GPS and speaker have no power. When it returns true the device goes back
+     * to sleep, otherwise lightSleep() returns.
+     */
+    struct RadioInSleep {
+        bool (*is_needed)();
+        bool (*sleeps_on)();
+    };
+
+    /**
+     * @brief Set who needs the LoRa radio during lightSleep(). By default nobody does, and it sleeps too.
+     */
+    void setRadioInSleep(const RadioInSleep &radio_in_sleep);
+
+    /**
      * @brief Put the device into sleep mode.
      *
      * This function puts the device into sleep mode. The 'wakeup_src' parameter specifies the wake-up sources
@@ -611,6 +629,12 @@ public:
     bool shutdown() override;
 
 private:
+    static constexpr uint32_t RADIO_CHECKED_EVERY_MS = 10 * 60 * 1000;
+    static constexpr uint32_t RADIO_LOOKED_AFTER_MS = 1000;     /* when it has something already */
+
+    esp_err_t sleepWithRadio(uint32_t timer_ms);
+    RadioInSleep _radio_in_sleep = {};
+
     /**
      * @brief Initialize the shared SPI pins.
      *

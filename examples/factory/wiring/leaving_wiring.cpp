@@ -4,15 +4,22 @@
  */
 #include "leaving_wiring.h"
 
+#include "mesh_wiring.h"
 #include "services/steps/steps.h"
 #include "ui_define.h"          /* gives lv_font_montserrat_18 the size for the display of the board */
 
 LV_IMAGE_DECLARE(img_poweroff);
 
+static void save()
+{
+    step_counter().save_now();
+    mesh_save();
+}
+
 /* Never destroyed, like the ring page: LVGL is gone before the statics go. */
 LeavingWatch &leaving_watch()
 {
-    static LeavingWatch &leaving = *new LeavingWatch({ power_switch(), [] { step_counter().save_now(); }, lv_delay_ms,
+    static LeavingWatch &leaving = *new LeavingWatch({ power_switch(), save, lv_delay_ms,
                                                        ui_msg_pop_up, &lv_font_montserrat_18, img_poweroff });
     return leaving;
 }

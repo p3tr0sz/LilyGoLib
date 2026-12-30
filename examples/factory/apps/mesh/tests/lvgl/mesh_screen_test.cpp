@@ -102,7 +102,7 @@ TEST(mesh_screen_gives_the_watch_new_names)
     app.click_row("My name");
     app.type("Name", "Anna's watch");
     app.type("Short", "ANNA");
-    EXPECT_EQ(app.mesh.settings_file.text, "{\"silent\":false,\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
+    EXPECT_EQ(app.mesh.settings_file.text, "{\"silent\":false,\"keep_listening\":false,\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
     app.mesh.settings_file.can_write = false;
     app.type("Short", "AW");
     EXPECT_TRUE(find_text(lv_layer_top(), "The name was not saved") != nullptr);
@@ -131,6 +131,36 @@ TEST(mesh_screen_switches_the_silence_on)
     app.mesh.settings_file.can_write = false;
     flip(app, "Silent");
     EXPECT_TRUE(find_text(lv_layer_top(), "This was not saved") != nullptr);
+}
+
+TEST(mesh_screen_keeps_listening_when_a_person_wants_it)
+{
+    OpenMesh app;
+    flip(app, "Keep listening");
+    app.close();
+    EXPECT_TRUE(app.mesh.settings_file.text.find("\"keep_listening\":true") != std::string::npos);
+    app.open_again();
+    EXPECT_TRUE(lv_obj_has_state(app.field("Keep listening"), LV_STATE_CHECKED));
+    app.mesh.settings_file.can_write = false;
+    flip(app, "Keep listening");
+    EXPECT_TRUE(find_text(lv_layer_top(), "This was not saved") != nullptr);
+}
+
+TEST(mesh_screen_gives_notice_only_in_the_dark_and_only_when_it_is_wanted)
+{
+    OpenMesh app;
+    app.power->screen_off();
+    app.hear_text("Nobody wants to know");
+    EXPECT_TRUE(app.mesh.notice.texts.empty());
+    app.power->screen_on();
+    flip(app, "Keep listening");
+    app.hear_text("Seen");
+    EXPECT_TRUE(app.mesh.notice.texts.empty());
+    app.power->screen_off();
+    app.hear_text("In the dark");
+    EXPECT_TRUE(app.mesh.notice.texts == std::vector<std::string>{ "In the dark" });
+    app.power->screen_on();
+    EXPECT_TRUE(app.mesh.notice.texts.empty());
 }
 
 TEST(mesh_screen_ignores_a_node_and_listens_to_it_again)

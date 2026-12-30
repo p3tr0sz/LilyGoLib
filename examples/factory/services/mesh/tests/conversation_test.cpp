@@ -1,0 +1,73 @@
+#if defined(LIFECYCLE_HOST_TEST)
+/**
+ * @file  conversation_test.cpp
+ * @brief The messages and what became of them.
+ */
+#include "services/mesh/conversation.h"
+
+#include "tools/host_test.h"
+
+#include <string>
+#include <vector>
+
+using namespace mesh;
+
+static Message own_message(uint32_t id, Delivery delivery = Delivery::Waiting)
+{
+    return Conversation::message(1, id, 0, delivery, "x");
+}
+
+TEST(mesh_conversation_keeps_the_newest)
+{
+    std::vector<Message> places(Conversation::MOST);
+    Conversation messages(places.data());
+    for (uint32_t id = 0; id < Conversation::MOST + 5; id++) messages.add(own_message(id));
+    EXPECT_EQ(messages.count(), Conversation::MOST);
+    EXPECT_EQ(messages.newest(0).id, Conversation::MOST + 4);
+    EXPECT_EQ(messages.newest(Conversation::MOST - 1).id, 5u);
+    EXPECT_FALSE(messages.delivered(1, 4, Delivery::Sent));
+}
+
+TEST(mesh_conversation_makes_the_text_safe)
+{
+    std::vector<Message> places(Conversation::MOST);
+    Conversation messages(places.data());
+    messages.add(Conversation::message(1, 1, 0, Delivery::Heard, "a\nb\xFF"));
+    EXPECT_STREQ(messages.newest(0).text, "a b?");
+    messages.add(Conversation::message(1, 1, 0, Delivery::Heard, std::string(500, 'a')));
+    EXPECT_EQ(std::string(messages.newest(0).text).size(), sizeof(Message::text) - 1);
+}
+
+static bool is_news(Delivery known, Delivery news)
+{
+    std::vector<Message> places(Conversation::MOST);
+    Conversation messages(places.data());
+    messages.add(own_message(7, known));
+    const bool was_news = messages.delivered(1, 7, news);
+    EXPECT_TRUE(messages.newest(0).delivery == (was_news ? news : known));
+    return was_news;
+}
+
+TEST(mesh_delivery_only_changes_when_something_new_is_known)
+{
+    EXPECT_TRUE(is_news(Delivery::Waiting, Delivery::Sent));
+    EXPECT_TRUE(is_news(Delivery::Waiting, Delivery::NotSent));
+    EXPECT_TRUE(is_news(Delivery::Waiting, Delivery::PassedOn));
+    EXPECT_TRUE(is_news(Delivery::Sent, Delivery::PassedOn));
+    EXPECT_TRUE(is_news(Delivery::NotSent, Delivery::PassedOn));
+    EXPECT_FALSE(is_news(Delivery::PassedOn, Delivery::Sent));
+    EXPECT_FALSE(is_news(Delivery::PassedOn, Delivery::PassedOn));
+    EXPECT_FALSE(is_news(Delivery::Heard, Delivery::PassedOn));
+}
+
+TEST(mesh_delivery_is_of_the_message_of_that_node)
+{
+    std::vector<Message> places(Conversation::MOST);
+    Conversation messages(places.data());
+    messages.add(own_message(7));
+    EXPECT_FALSE(messages.delivered(2, 7, Delivery::Sent));
+    EXPECT_FALSE(messages.delivered(1, 8, Delivery::Sent));
+    EXPECT_TRUE(messages.find(1, 7) == &messages.newest(0));
+    EXPECT_TRUE(messages.find(1, 8) == nullptr);
+}
+#endif

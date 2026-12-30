@@ -56,4 +56,31 @@ TEST(part_hold_that_is_refused_is_not_held_and_says_who_has_the_part)
     other.give_back();
 }
 
+namespace {
+
+PartHold *s_willing = nullptr;
+void give_willing_back(void) { s_willing->give_back(); }
+
+}  // namespace
+
+TEST(part_hold_can_wait_for_a_part_without_asking_for_it)
+{
+    OneOwnerPart part("Lamp");
+    PartHold willing(part, "the desk", give_willing_back), waiting(part, "the other desk", keep);
+    s_willing = &willing;
+    resource_error_t error = {};
+    EXPECT_FALSE(waiting.is_held_by_another());
+    EXPECT_TRUE(willing.take(&error));
+    EXPECT_TRUE(waiting.is_held_by_another());
+    EXPECT_FALSE(willing.is_held_by_another());
+    EXPECT_FALSE(waiting.take_if_free(&error));
+    EXPECT_STREQ(error.message, "Lamp is in use by the desk.");
+    EXPECT_TRUE(willing.is_held());
+    willing.give_back();
+    EXPECT_TRUE(waiting.take_if_free(&error));
+    EXPECT_TRUE(waiting.take_if_free(&error));
+    EXPECT_EQ(resource_counter_holders(&part.counted), 1);
+    waiting.give_back();
+}
+
 #endif /* LIFECYCLE_HOST_TEST */

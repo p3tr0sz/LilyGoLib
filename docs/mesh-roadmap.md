@@ -1,8 +1,8 @@
 # Mesh app roadmap (Meshtastic-compatible mode)
 
-Status: **stages 0 to 2 are written (branch `feat/mesh-app`, 2026-12-30), and not yet tried on the air.** The code passes its
-tests on the computer and in the simulator; whether the watch and a real node hear each other is still open, see "To check on
-the watch". Decisions below were agreed on 2026-11-28.
+Status: **stages 0 to 2 work on the air with a second node (branch `feat/mesh-app`, 2026-12-30): texts and names both ways,
+repeats, confirmation.** Since then a person can also keep the watch listening while the app is closed. That works in the tests
+and in the simulator; what is still open is in "To check on the watch". Decisions below were agreed on 2026-11-28.
 
 A new "Mesh" app on the T-Watch Ultra that interoperates with Meshtastic nodes over
 LoRa. It is separate from LoRa Hub (raw point-to-point packets) and LoRaWAN (sensor
@@ -13,7 +13,7 @@ uplinks through a gateway); neither of those can talk to Meshtastic.
 | Question | Decision |
 |---|---|
 | Source of protocol constants | The official docs first. Where they are silent, the Meshtastic firmware and protobuf repositories (GPLv3) are read **for values and formats only**. No code or `.proto` files are copied; everything here is written fresh so the repo stays MIT. |
-| When the mesh runs | Only while the Mesh app is open. No background reception in the first round. |
+| When the mesh runs | At first only while the Mesh app is open. Since 2026-12-30 also while it is closed, when a person switches "Keep listening" on. |
 | Default region | EU_868, LongFast preset, default public channel. Other regions and presets come later. |
 | Web desktop | Watch only in the first round. A desktop Mesh tool is a later stage. |
 | First round | Stages 0, 1 and 2. |
@@ -36,14 +36,14 @@ Stages 3 to 5 are not scheduled.
 
 | Where | What |
 |---|---|
-| `services/lora_radio/` | The radio for an app that exchanges packets of bytes. It is polled, does not wait for the air, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
-| `apps/mesh/domain/` | The protocol: plain C++, no hardware, no LVGL. AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same |
-| `apps/mesh/application/` | One node: `Transmitter` (listens before it talks, stays below the duty cycle), `MeshSession` (what is heard and sent), `History` |
-| `apps/mesh/ui/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own |
-| `<flash>/config/mesh.json`, `mesh-history.txt` | The names and whether the watch is silent; the last 40 messages and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
+| `services/lora_radio/` | The radio for whoever exchanges packets of bytes. It is polled, does not wait for the air, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
+| `services/mesh/` | The node. The protocol is plain C++; AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same. `Transmitter` listens before it talks and stays below the duty cycle, `MeshSession` is what is heard and sent, `History` is kept. `BackgroundMesh` keeps a session while the app is closed, `NewTextNotice` tells a person who does not look |
+| `apps/mesh/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own. It makes a session of its own while it is open |
+| `wiring/mesh_wiring.cpp` | Connects `BackgroundMesh` to the radio, the notifications and the sleep of the watch |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names, whether the watch is silent and whether it keeps listening; the last 40 messages and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
-talk to the app in the simulator. `POST /api/_dev/lora` hands any packet to it.
+talk to the app in the simulator, and `mesh_background_test.mjs` beside it to the watch without the app. `POST /api/_dev/lora` hands any packet to it.
 
 ## To check on the watch
 
@@ -54,6 +54,10 @@ Needs the second node, with the public channel, LongFast and EU_868.
 3. A new name of the watch arrives.
 4. LoRa Hub works as before after Mesh was open, and Mesh after LoRa Hub.
 5. The free internal RAM with the app open.
+6. With "Keep listening" on: a message lights the display and shows itself while the app is closed, also after the watch has slept
+   for a long time, and packets that are no message leave it dark.
+7. How long the battery lasts with and without "Keep listening". By the data sheet the radio takes about 5 mA while it listens; what the watch
+   takes in all is not measured yet.
 
 ## Protocol reference
 
@@ -106,6 +110,10 @@ was busy, then a look whether it is free.
 
 ### What a person decides
 
+- **Keep listening** (a switch on the first page, kept, off at first): the watch stays a node while the app is closed, with everything
+  that means: it hears, answers and says its name as it does with the app open. A new message is shown on the display, which goes dark again by
+  itself, and is in the list of the desktop. While one is shown the next ones wait, and come as "3 new messages". Nodes
+  that are ignored give no notice, and neither does a message that comes while a person looks at the app.
 - **Silent** (a switch on the first page, kept): the watch sends only what is written on it and what "Who is here?" asks. It neither says its name nor confirms
   or answers anything, and what it wanted to say by itself is dropped unless it is on air. A text still carries the number of
   the watch, so whoever hears it knows that there is a node. When the settings cannot be read, the watch is silent until a
@@ -131,8 +139,13 @@ was busy, then a look whether it is free.
 - Direct messages of recent firmware use public-key encryption and cannot be read. Messages of the channel are not affected.
 - Only the public channel, and only EU_868 with LongFast. **Whoever is nearby can read it: its key is published.**
 - The watch does not pass on packets of other nodes (stage 3).
-- LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open.
-- Nothing is heard while the app is closed.
+- LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open. Of "Keep listening" they take it at once, and
+  nothing is heard until they give it back; the mesh goes on 2 seconds later. The desktop does so only when it has been gone
+  for a minute.
+- What still waits to be sent when the app closes is not sent, also with "Keep listening".
+- The watch asleep: only the T-Watch Ultra can keep its radio on. The T-Watch S3 and the T-LoRa-Pager hear nothing then. A touch while the
+  sleeping watch answers a packet, a second or two, may go unnoticed. In power off and deep sleep the radio is off.
+- With the watch asleep, its name is said late: with the next packet, or up to 10 minutes after it was due.
 - The 10 % of an hour count only what this app sent since the watch started: not what LoRa Hub, LoRaWAN or the desktop sent in
   the same hour, nor anything from before a restart.
 - Anybody can use the public key, so a stranger can pretend to be any node, or many. The watch asks for one missing name every 2

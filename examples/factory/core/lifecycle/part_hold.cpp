@@ -1,6 +1,6 @@
 /**
  * @file  part_hold.cpp
- * @brief The web desktop's hold on a one-owner part (part_hold.h).
+ * @brief The hold of an owner that is not an app (part_hold.h).
  */
 #include "part_hold.h"
 
@@ -14,6 +14,12 @@ PartHold::PartHold(OneOwnerPart &part, const char *owner, void (*let_go)(void))
 bool PartHold::take(resource_error_t *error)
 {
     if (!is_held_) is_held_ = resource_.acquire(&resource_, error);
+    return is_held_;
+}
+
+bool PartHold::take_if_free(resource_error_t *error)
+{
+    if (!is_held_) is_held_ = owner_claim_acquire_if_free(&resource_, error);
     return is_held_;
 }
 

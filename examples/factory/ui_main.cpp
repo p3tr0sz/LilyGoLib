@@ -11,6 +11,7 @@
 #include "ui_watch_shell.h"
 #include "wiring/app_host_wiring.h"
 #include "wiring/low_battery_wiring.h"
+#include "wiring/mesh_wiring.h"
 #include "services/display/display.h"
 #include "services/power/power.h"
 #include "core/lifecycle/lifecycle_log.h"
@@ -23,7 +24,6 @@
 #include "ui_kit/hold_hint.h"
 #include "ui_kit/key_holder.h"
 #include <math.h>
-
 LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_60);
 LV_FONT_DECLARE(font_alibaba_100);
@@ -1697,7 +1697,7 @@ void setupGui()
     app_host_start(launcher);
     power_menu_timer = lv_timer_create(power_menu_timer_cb, 200, NULL);
     low_battery_start();
-
+    mesh_start();
     lv_display_trigger_activity(NULL);
 #if FACTORY_WATCH_UI && !defined(ARDUINO)
     /* Simulator only: FACTORY_SIM_APP="WiFi" (a name or an id) opens that app at

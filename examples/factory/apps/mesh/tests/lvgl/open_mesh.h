@@ -4,8 +4,8 @@
  */
 #pragma once
 
-#include "apps/mesh/tests/fake_mesh.h"
 #include "apps/mesh/ui/screens.h"
+#include "fake_node_parts.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/tests/lvgl/app_on_page.h"
 #include "ui_kit/tests/lvgl/back_button.h"
@@ -27,16 +27,14 @@ public:
 
     void open_again()
     {
-        MeshParts parts = mesh.parts();
-        parts.now = lv_tick_get;
-        AppInstance app = create_mesh_screen(parts);
+        AppInstance app = create_mesh_screen(mesh.parts());
         power = app.power;
         open(std::move(app.screen));
     }
 
     void hear_text(const std::string &text, NodeNumber from = ANNA)
     {
-        mesh.radio.hear(packet_of(from, ++last_id_, { static_cast<uint32_t>(Port::Text), text, false, 0 }));
+        mesh.radio.hear_text(from, ++last_id_, text);
         run(100);
     }
 
@@ -65,7 +63,7 @@ public:
         run(400);
     }
 
-    FakeMesh mesh;
+    FakeNodeParts mesh;
     PowerListener *power = nullptr;
 
 private:

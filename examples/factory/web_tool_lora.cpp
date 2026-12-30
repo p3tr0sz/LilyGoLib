@@ -13,6 +13,8 @@
 
 #include "core/lifecycle/watch_parts.h"
 #include "services/lora_radio/lora_radio.h"
+#include "web_server.h"
+#include "wiring/mesh_wiring.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -213,7 +215,8 @@ static void lora_tick(uint32_t now)
 static void lora_second(uint32_t now)
 {
     (void)now;
-    if (tools_holder(WALKIE)) radio_release();
+    /* The desktop has no word for the end of its LoRa, so a mesh that wants to go on waits until the desktop has gone. */
+    if (tools_holder(WALKIE) || (is_mesh_waiting_for_radio() && !web_server_keep_awake())) radio_release();
 }
 
 /* ---------------------------------------------------------------- routes */
