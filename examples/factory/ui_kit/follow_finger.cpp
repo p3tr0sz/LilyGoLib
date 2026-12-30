@@ -1,9 +1,9 @@
 #include "follow_finger.h"
 
+#include "long_press.h"
+
 static constexpr int32_t BEGINS_AFTER_PX = 10;
 static constexpr uint32_t SLIDE_MS = 160;
-static constexpr uint16_t USUAL_LONG_PRESS_MS = 400;        /* LV_INDEV_DEF_LONG_PRESS_TIME, private to lv_indev.c */
-static constexpr uint16_t NO_LONG_PRESS = 0xFFFF;
 
 static void set_x_cb(void *page, int32_t x) { lv_obj_set_x(static_cast<lv_obj_t *>(page), x); }
 
@@ -17,8 +17,7 @@ void FollowingPage::follow(lv_indev_t *finger)
     lv_obj_t *const parent = lv_obj_get_parent(page_);
     did_parent_scroll_ = parent && lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
     if (did_parent_scroll_) lv_obj_remove_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    /* A slow swipe must not turn into a long press, which would cancel it, or lift a row of the app list. */
-    lv_indev_set_long_press_time(finger, NO_LONG_PRESS);
+    ui_hold_off_long_press(finger);
 }
 
 /* Gives back what follow() took. */
@@ -28,7 +27,7 @@ void FollowingPage::stop(lv_indev_t *finger)
     is_following_ = false;
     lv_obj_t *const parent = lv_obj_get_parent(page_);
     if (parent && did_parent_scroll_) lv_obj_add_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
-    if (finger) lv_indev_set_long_press_time(finger, USUAL_LONG_PRESS_MS);
+    if (finger) ui_allow_long_press(finger);
 }
 
 void FollowingPage::touched(lv_indev_t *finger)

@@ -55,6 +55,68 @@ TEST(swipe_does_not_go_back_when_it_is_steep_or_to_the_left)
     EXPECT_EQ(page.times_back, 1);
 }
 
+TEST(swipe_to_the_left_clicks_nothing_it_began_on)
+{
+    SwipedPage page;
+    for (const uint32_t ms : { 100, 600, 1500 }) page.swipe(280, -150, 0, ms);
+    page.swipe(280, -10);
+    EXPECT_EQ(page.taps, 0);
+    EXPECT_EQ(page.times_back, 0);
+    EXPECT_EQ(page.x(), 0);
+    EXPECT_EQ(page.felt(), 0);
+}
+
+TEST(swipe_to_the_left_that_is_hardly_one_is_still_a_tap)
+{
+    SwipedPage page;
+    page.swipe(280, -9);
+    EXPECT_EQ(page.taps, 1);
+    page.swipe(280, -12, 8);            /* a finger that rolls */
+    EXPECT_EQ(page.taps, 2);
+}
+
+TEST(tap_and_long_press_work_after_a_swipe_to_the_left)
+{
+    SwipedPage page;
+    int long_presses = 0;
+    count(page.button, LV_EVENT_LONG_PRESSED, long_presses);
+    page.swipe(280, -150, 0, 900);
+    EXPECT_EQ(long_presses, 0);
+    page.swipe(280, 0, 0, 100);
+    EXPECT_EQ(page.taps, 1);
+    page.swipe(280, 0, 0, 600);
+    EXPECT_EQ(long_presses, 1);
+}
+
+TEST(swipe_to_the_left_that_turns_round_takes_the_page_along)
+{
+    SwipedPage page;
+    page.screen.press(page.screen.finger, 200, 250);
+    page.screen.slide(page.screen.finger, -60, 0, 100);
+    page.screen.slide(page.screen.finger, 200, 0, 200);
+    page.screen.lift(page.screen.finger);
+    page.screen.run(300);
+    EXPECT_EQ(page.times_back, 1);
+    EXPECT_EQ(page.taps, 0);
+}
+
+/* Its release, which allows the long press again, goes nowhere. */
+TEST(page_deleted_under_a_swipe_to_the_left_leaves_the_long_press_as_it_was)
+{
+    {
+        SwipedPage page;
+        page.screen.press(page.screen.finger, 280, 250);
+        page.screen.slide(page.screen.finger, -100, 0, 100);
+        lv_obj_delete(page.root);
+        page.root = nullptr;
+    }
+    SwipedPage page;
+    int long_presses = 0;
+    count(page.button, LV_EVENT_LONG_PRESSED, long_presses);
+    page.swipe(280, 0, 0, 600);
+    EXPECT_EQ(long_presses, 1);
+}
+
 /* It has done nothing for a second: the finger rests, or scrolls. */
 TEST(swipe_that_did_not_begin_within_a_second_is_none)
 {

@@ -47,7 +47,9 @@ std::optional<SwipePath> SwipePath::begin(lv_indev_t *finger, lv_obj_t *root, lv
 SwipeProgress SwipePath::progress_at(lv_point_t point) const
 {
     SwipeProgress progress;
-    progress.inward = LV_MAX((point.x - start_.x) * static_cast<int32_t>(from_), 0);
+    const int32_t along = (point.x - start_.x) * static_cast<int32_t>(from_);
+    progress.inward = LV_MAX(along, 0);
+    progress.outward = LV_MAX(-along, 0);
     progress.vertical = LV_ABS(point.y - start_.y);
     progress.of_256 = LV_CLAMP(0, progress.inward * 256 / far_enough_, 256);
     progress.goes_back = progress.of_256 == 256 && progress.inward >= progress.vertical * 2;
