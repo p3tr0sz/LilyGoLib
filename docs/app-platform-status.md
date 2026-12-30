@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. Open: the full check of all of them, `unit/card-lock` (an unmount on the Ultra takes no bus lock), and Power, which comes last. Power comes last |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. The full check of all of them passed on e95e29e7 (2026-12-30), which is in `dev`. In work: `unit/card-lock` and `unit/web-card-lock` (nobody touches the card without a lock), and Power, which comes last. Power comes last |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -83,10 +83,13 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **Merged: `unit/m5-display-test`** (6e4542b0): an app hears BOOT and Power through its description (change 9), and Display Test in `apps/display-test/` is the first; `ui_display_test.cpp` is gone. An app under a cover (ring page, power menu, low
    battery, a message, the clock page) or while a passkey waits for BOOT hears no button, and none for half a second after. Two reviews, nothing serious; 34 planted faults of the reviewer and the author noticed after the repairs. LVGL 958 on 9.6.
    On the pager Backspace leaves the app too. Its web tests, pictures and firmware run in the full check. **For the watch:** click, double click and long press of BOOT, a click of Power, a passkey approval with `twatch_ultra_fido`.
+   **Full check of Alarm, Help, the step sensor, SD Card, Display Test and `unit/alarm-days`** (`main/checks/milestone-5-apps`, e95e29e7, 2026-12-30): all passed; LVGL 1002 on both versions, API 768 on the simulator and 451 on the mock, UI 244 and 254. 18 pictures
+   differ as expected: monitor-3, sensor-0, settings-1, help-0 to help-10, sd-card-0 to sd-card-2, steps-0. In the first run presence-4 to presence-7 differed too, scrolled by another amount; a second run on the same program had them as before.
+   For the watch: `device/run/milestone-5-apps-e95e29e7.bin`, MD5 f5f9219d.
    **Merged: `unit/alarm-days`**, decided by the user on 2026-12-29: a "Once" alarm that is off comes on when it gets days, and it is said when it rings. The watch cannot tell "has rung" from "switched off by hand". One review, nothing serious.
    **Open question to the user, small:** once an alarm is on, a further change of its days says nothing, so after "Friday" and then "Monday" the first message is out of date, and a day that is taken away again leaves the alarm on without a word. Say after each change when it rings?
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, with `feat/app-platform` at the same commit.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, and to e95e29e7 on 2026-12-30, each time with `feat/app-platform` at the same commit.
 
 **Decided on 2026-12-29:** "Yes merge and push fully checked versions": a version that passed the full check goes into `dev` and to GitHub without asking; nothing unchecked, no force, no pull request. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
@@ -492,6 +495,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Back swipe and wiring, eefa980 | 4,640,473 | 115,336 | 3,333,989 | 97,180 |
 | Page and title bar, c6ad750 | 4,635,469 | 115,352 | 3,334,545 | 97,212 |
 | Steps, Timer, SD Card step 1, 32f299a | 4,654,405 | 115,432 | 3,341,877 | 97,372 |
+| Alarm, Help, SD Card, Display Test, step sensor, e95e29e7 | 4,679,321 | 115,064 | 3,362,261 | 97,404 |
 
 ## Contract changes
 
