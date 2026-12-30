@@ -124,13 +124,22 @@ lv_obj_t *app_list_row_create(lv_obj_t *parent, const lv_image_dsc_t *image, con
 }
 
 /* LVGL ends a text in dots once the height is set, and how many lines it takes shows in the layout. */
-void app_list_row_shorten_hint(lv_obj_t *row)
+static void shorten_hint(lv_obj_t *row)
 {
     const int32_t most = APP_LIST_MOST_HINT_LINES * lv_font_get_line_height(&lv_font_montserrat_14);
     lv_obj_t *hint = lv_obj_get_child(lv_obj_get_child(row, 2), 1);
     if (!hint || lv_obj_get_height(hint) <= most) return;
     lv_label_set_long_mode(hint, LV_LABEL_LONG_DOT);
     lv_obj_set_height(hint, most);
+}
+
+void app_list_shorten_hints(lv_obj_t *list)
+{
+    lv_obj_update_layout(list);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {
+        lv_obj_t *row = lv_obj_get_child(list, i);
+        if (lv_obj_get_user_data(row)) shorten_hint(row);       /* only a row that stands for something */
+    }
 }
 
 #endif /* FACTORY_WATCH_UI */

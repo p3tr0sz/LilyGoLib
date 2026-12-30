@@ -587,10 +587,8 @@ static lv_obj_t *create_track_row(lv_obj_t *parent, size_t index)
     lv_obj_set_style_border_width(row, 1, LV_STATE_FOCUSED);
     lv_obj_set_style_border_color(row, UI_COLOR_ACCENT, LV_STATE_FOCUSED);
     lv_obj_set_style_border_opa(row, LV_OPA_80, LV_STATE_FOCUSED);
-    lv_obj_set_style_pad_left(row, 8, 0);
-    lv_obj_set_style_pad_right(row, 8, 0);
-    lv_obj_set_style_pad_top(row, 4, 0);
-    lv_obj_set_style_pad_bottom(row, 4, 0);
+    lv_obj_set_style_pad_hor(row, 8, 0);
+    lv_obj_set_style_pad_ver(row, 4, 0);
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);

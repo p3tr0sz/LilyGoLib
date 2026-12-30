@@ -16,4 +16,4 @@ lv_obj_t *app_list_row_create(lv_obj_t *parent, const lv_image_dsc_t *image, con
 /* A text at the right end, behind all that is in the row. */
 lv_obj_t *app_list_add_end_label(lv_obj_t *row, const char *text);
 /* A hint is only that: it ends in dots after its second line. For a row that is laid out. */
-void app_list_row_shorten_hint(lv_obj_t *row);
+void app_list_shorten_hints(lv_obj_t *list);
