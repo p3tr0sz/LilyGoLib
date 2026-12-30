@@ -1411,7 +1411,7 @@ static void ui_poll_timer_callback(lv_timer_t *t)
         }
 
         /* Display-off timeout — use custom tick, not LVGL activity */
-        if (clock_display_off_tick != 0 && lv_tick_get() > clock_display_off_tick) {
+        if (clock_display_off_tick != 0 && lv_tick_get() > clock_display_off_tick && display_may_go_dark()) {
             bool disp_on = hw_get_disp_is_on();
             if (disp_on) {
                 brightness_level = hw_get_disp_backlight();
