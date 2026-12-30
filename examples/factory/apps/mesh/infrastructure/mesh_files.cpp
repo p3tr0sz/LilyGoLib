@@ -11,6 +11,7 @@ public:
     explicit ConfigFile(const char *name) : name_(name) {}
 
     bool read(std::string &text) const override { return hw_config_read(name_, text); }
+    bool exists() const override { return hw_config_exists(name_); }
     bool set_aside() const override { return hw_config_set_aside(name_); }
     bool write(const std::string &text) const override { return hw_config_write(name_, text); }
 
@@ -20,7 +21,7 @@ private:
 
 }   // namespace
 
-const TextFile &names_file()
+const TextFile &settings_file()
 {
     static const ConfigFile file("mesh.json");
     return file;

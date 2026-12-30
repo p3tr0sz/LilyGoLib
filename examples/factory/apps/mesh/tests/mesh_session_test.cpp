@@ -200,9 +200,9 @@ TEST(mesh_session_with_new_names_says_them_once)
     EXPECT_EQ(mesh.radio.sent.size(), 2u);
     const auto packet = opened(mesh.radio.sent.back());
     EXPECT_TRUE(packet && read_node_info(packet->data.payload, 1) == names_from("Anna", "AN", 1));
-    mesh.names_file.can_write = false;
+    mesh.settings_file.can_write = false;
     EXPECT_FALSE(session->rename("Ben", "BE"));
-    mesh.names_file.has_no_memory = true;
+    mesh.settings_file.has_no_memory = true;
     EXPECT_FALSE(session->rename("Cleo", "CL"));
     EXPECT_STREQ(session->names().long_name, "Cleo");
 }

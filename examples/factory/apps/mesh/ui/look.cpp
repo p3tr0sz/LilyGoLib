@@ -1,5 +1,6 @@
 #include "look.h"
 
+#include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"
 #include "ui_kit/made.h"
 #include "ui_kit/theme.h"
@@ -19,9 +20,10 @@ lv_color_t color_of(Delivery delivery)
     return UI_COLOR_TEXT_SECONDARY;
 }
 
-lv_color_t color_of(Reception reception)
+lv_color_t color_of(const Node &node)
 {
-    switch (reception) {
+    if (node.is_ignored) return UI_COLOR_TEXT_SECONDARY;
+    switch (reception_of(node)) {
     case Reception::Good: return lv_color_hex(0x00D4AA);
     case Reception::Fair: return lv_color_hex(0xFFB800);
     case Reception::Weak: break;
@@ -43,6 +45,11 @@ lv_obj_t *create_whole_text(lv_obj_t *card, const char *text)
     lv_obj_set_style_text_font(label, ui_body_font(), 0);
     lv_obj_set_style_text_color(label, UI_COLOR_TEXT_PRIMARY, 0);
     return label;
+}
+
+lv_obj_t *create_switch(lv_obj_t *card, const char *icon, const char *title, bool is_on)
+{
+    return ui_row_control(ui_made(ui_create_card_switch(card, icon, title, is_on, nullptr)));
 }
 
 }   // namespace mesh

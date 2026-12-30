@@ -27,6 +27,8 @@ private:
     static void typed_cb(lv_event_t *event);
     static void nodes_cb(lv_event_t *event);
     static void names_cb(lv_event_t *event);
+    static void silent_cb(lv_event_t *event);
+    static void ignore_cb(lv_event_t *event);
 
     void show();
     void show_changes();
@@ -34,6 +36,7 @@ private:
     void draw_messages();
     void draw_nodes();
     void send();
+    void ignore_or_not(lv_obj_t *ignored);
     void open_nodes(lv_obj_t *from);
     void open_message(const RowKey &key, lv_obj_t *row);
     void open_node(const RowKey &key, lv_obj_t *row);
@@ -42,6 +45,7 @@ private:
     bool is_dark_ = false;
     ScreenKeyboard keyboard_;
     lv_obj_t *status_ = nullptr, *text_ = nullptr, *nodes_link_ = nullptr, *names_link_ = nullptr;
+    NodeNumber opened_node_ = 0;    /* the one on one_page_ */
     std::optional<uint32_t> drawn_messages_, drawn_nodes_, linked_nodes_;       /* versions of the session */
     RowList messages_{ [this](const RowKey &key, lv_obj_t *row) { open_message(key, row); } };
     RowList nodes_{ [this](const RowKey &key, lv_obj_t *row) { open_node(key, row); } };

@@ -1,7 +1,8 @@
 /**
  * @file  node_list.h
  * @brief The other nodes that were heard. When it is full, one makes room: the one heard longest ago of those
- *        without a name, so that a crowd of strangers does not push out the nodes a person knows.
+ *        without a name, so that a crowd of strangers does not push out the nodes a person knows. One that is ignored stays, or it
+ *        would be heard again.
  */
 #pragma once
 
@@ -16,6 +17,7 @@ struct Node {
     NodeNumber number;              /* 0: an empty place */
     NodeNames names;
     bool has_said_names;            /* false: they are made of its number */
+    bool is_ignored;                /* a person wants nothing of it */
     std::optional<uint32_t> asked_at_ms;    /* for its names, since the app was opened */
     int16_t rssi_dbm;               /* of its last packet, or of the node that passed that one on */
     int8_t snr_db;
@@ -26,7 +28,7 @@ struct Node {
 
 class NodeList {
 public:
-    static constexpr size_t MOST = 64;
+    static constexpr size_t MOST = 64, MOST_IGNORED = 32;       /* the others are for nodes that are heard */
 
     /* `places`: MOST of them, empty. They outlive the list. */
     explicit NodeList(Node *places) : places_(places) {}
@@ -35,6 +37,12 @@ public:
     Node &heard(NodeNumber number);
 
     const Node *find(NodeNumber number) const;
+    bool is_ignored(NodeNumber number) const;
+
+    /* false: there is no such node, or there are MOST_IGNORED already. */
+    bool ignore(NodeNumber number);
+    void listen_to(NodeNumber number);
+
     size_t count() const;
 
     /* The one heard last is number 0. nullptr: there are fewer. */

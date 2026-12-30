@@ -12,14 +12,17 @@ namespace mesh {
 
 static constexpr std::string_view NODE = "node", MESSAGE = "message";
 static constexpr size_t NODE_PARTS = 9, MESSAGE_PARTS = 6;
+static constexpr int HAS_SAID_NAMES = 1, IS_IGNORED = 2;
 static constexpr int NOT_KNOWN = -1;            /* as the number of hops */
+
+static int signs_of(const Node &node) { return (node.has_said_names ? HAS_SAID_NAMES : 0) | (node.is_ignored ? IS_IGNORED : 0); }
 
 static void append_node(std::string &text, const Node &node)
 {
     char line[160];
     snprintf(line, sizeof(line), "node\t%08x\t%lld\t%d\t%d\t%d\t%d\t%s\t%s\n", static_cast<unsigned>(node.number),
              static_cast<long long>(node.heard_at), node.rssi_dbm, node.snr_db, node.hops ? *node.hops : NOT_KNOWN,
-             node.has_said_names, node.names.short_name, node.names.long_name);
+             signs_of(node), node.names.short_name, node.names.long_name);
     text += line;
 }
 
@@ -66,14 +69,15 @@ static void read_node(std::string_view line, NodeList &nodes)
 {
     const auto parts = parts_of<NODE_PARTS>(line);
     if (!parts) return;
-    const auto &[kind, number, heard_at, rssi, snr, hops, has_said_names, short_name, long_name] = *parts;
+    const auto &[kind, number, heard_at, rssi, snr, hops, signs, short_name, long_name] = *parts;
     if (kind != NODE || !is_node(hex_of(number))) return;
     Node &node = nodes.heard(hex_of(number));
     node.heard_at = time_of(heard_at);
     node.rssi_dbm = static_cast<int16_t>(number_of(rssi));
     node.snr_db = static_cast<int8_t>(number_of(snr));
     if (number_of(hops) >= 0 && number_of(hops) <= MOST_HOPS) node.hops = static_cast<uint8_t>(number_of(hops));
-    node.has_said_names = number_of(has_said_names) != 0;
+    node.has_said_names = number_of(signs) & HAS_SAID_NAMES;
+    if (number_of(signs) & IS_IGNORED) nodes.ignore(node.number);
     copy_readable(short_name, node.names.short_name, sizeof(node.names.short_name));
     copy_readable(long_name, node.names.long_name, sizeof(node.names.long_name));
 }

@@ -88,6 +88,7 @@ public:
         to = text;
         return !text.empty();
     }
+    bool exists() const override { return is_damaged || !text.empty(); }
     bool set_aside() const override
     {
         if (can_be_set_aside) is_damaged = false;
@@ -121,7 +122,7 @@ struct FakeMesh {
 
     MeshParts parts()
     {
-        return { radio, names_file, history_file, kept, mesh_test_clock, [] { return std::optional<int64_t>(1767139200); },
+        return { radio, settings_file, history_file, kept, mesh_test_clock, [] { return std::optional<int64_t>(1767139200); },
                  mesh_test_random, TEST_MAC, memory };
     }
 
@@ -134,7 +135,7 @@ struct FakeMesh {
 
     FakeAppMemory memory{ BUFFERS };
     FakeRadio radio;
-    FakeFile names_file, history_file;
+    FakeFile settings_file, history_file;
     KeptValues kept;
 };
 

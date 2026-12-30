@@ -73,7 +73,8 @@ RowTexts node_row(const Node &node, TimeOfDay now)
     write_hops(node, hops);
     snprintf(row.title, sizeof(row.title), "%s", node.names.long_name);
     snprintf(row.detail, sizeof(row.detail), "%s%s%s", hops, DOT, time);
-    snprintf(row.value, sizeof(row.value), "%d dBm", node.rssi_dbm);
+    if (node.is_ignored) snprintf(row.value, sizeof(row.value), "Ignored");
+    else snprintf(row.value, sizeof(row.value), "%d dBm", node.rssi_dbm);
     return row;
 }
 

@@ -10,8 +10,8 @@ import { OtherNode } from './other_node.mjs';
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
 const WRITE_ROW = [250, 175];
-const NODES_ROW = [250, 256], NAMES_ROW = [250, 345];  // with the page scrolled to its end
-const FIRST_NODE = [250, 130];
+const NODES_ROW = [250, 95], NAMES_ROW = [250, 185], SILENT_SWITCH = [430, 273];  // with the page scrolled to its end
+const FIRST_NODE = [250, 130], IGNORE_SWITCH = [430, 100];
 
 const checks = new Checks();
 const anna = new OtherNode(0xa1b2c3d4, "Anna's node", 'ANNA');
@@ -49,12 +49,16 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
   });
   await changes(watch, 'Write opens the page for typing', () => watch.tap(...WRITE_ROW));
   await goesBack(watch);
-  await watch.swipe(490, 330, 490, 130);
-  await sleep(SETTLED_MS);
+  for (let i = 0; i < 2; i++) {
+    await watch.swipe(490, 330, 490, 130);
+    await sleep(SETTLED_MS);
+  }
+  await changes(watch, 'Silent switches on', () => watch.tap(...SILENT_SWITCH));
   await changes(watch, 'My name opens its page', () => watch.tap(...NAMES_ROW));
   await goesBack(watch);
   await changes(watch, 'Nodes opens its page', () => watch.tap(...NODES_ROW));
   await changes(watch, 'A node opens its page', () => watch.tap(...FIRST_NODE));
+  await changes(watch, 'Ignore switches on', () => watch.tap(...IGNORE_SWITCH));
   await goesBack(watch);
   await goesBack(watch);
   checks.check('Mesh is still open', await watch.openApp() === 'Mesh', await watch.openApp());

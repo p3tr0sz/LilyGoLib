@@ -1,6 +1,7 @@
 #include "node_list.h"
 
 #include <algorithm>
+#include <tuple>
 
 namespace mesh {
 
@@ -11,10 +12,29 @@ const Node *NodeList::find(NodeNumber number) const
     return number && found != end ? found : nullptr;
 }
 
+bool NodeList::is_ignored(NodeNumber number) const
+{
+    const Node *const node = find(number);
+    return node && node->is_ignored;
+}
+
+bool NodeList::ignore(NodeNumber number)
+{
+    Node *const node = const_cast<Node *>(find(number));
+    const auto ignored = std::count_if(places_, places_ + MOST, [](const Node &other) { return other.is_ignored; });
+    if (!node || (!node->is_ignored && ignored >= static_cast<ptrdiff_t>(MOST_IGNORED))) return false;
+    return node->is_ignored = true;
+}
+
+void NodeList::listen_to(NodeNumber number)
+{
+    if (Node *const node = const_cast<Node *>(find(number))) node->is_ignored = false;
+}
+
 /* An empty place has no name and the order 0, so it is taken before any node has to go. */
 static bool goes_before(const Node &a, const Node &b)
 {
-    return a.has_said_names != b.has_said_names ? !a.has_said_names : a.order < b.order;
+    return std::make_tuple(a.is_ignored, a.has_said_names, a.order) < std::make_tuple(b.is_ignored, b.has_said_names, b.order);
 }
 
 Node &NodeList::heard(NodeNumber number)

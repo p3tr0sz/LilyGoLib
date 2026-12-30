@@ -28,17 +28,19 @@ void History::tick()
 }
 
 /* What could not be written is tried again with the next message, or at the end. */
-void History::save_now()
+bool History::save_now()
 {
     saved_at_ms_ = now_();
     const bool has_news = has_new_message_ || has_new_node_;
     has_new_message_ = has_new_node_ = false;
-    if (!is_known_ || !has_news) return;
+    if (!is_known_) return false;
+    if (!has_news) return true;
     has_new_node_ = true;
     try {
         has_new_node_ = !file_.write(history_text(nodes, messages));
     } catch (const std::bad_alloc &) {
     }
+    return !has_new_node_;
 }
 
 }   // namespace mesh

@@ -14,6 +14,8 @@
 
 namespace mesh {
 
+static constexpr char NOT_SAVED[] = "This was not saved";
+
 AppInstance create_mesh_screen(const MeshParts &parts)
 {
     auto screen = std::make_unique<MeshScreen>(parts);
@@ -38,6 +40,9 @@ void MeshScreen::build(lv_obj_t *root)
     names_link_ = ui_create_link_row(card, LV_SYMBOL_EDIT, "My name", "", names_cb, this);
 
     session_.open();
+    lv_obj_t *const silent = create_switch(card, LV_SYMBOL_MUTE, "Silent", session_.presence() == Presence::Silent);
+    lv_obj_add_event_cb(silent, silent_cb, LV_EVENT_VALUE_CHANGED, this);
+    ui_made(ui_create_note(card, "Silent only listens and answers nobody. Others see this watch when you write."));
     show();
     timer_ = ui_start_timer(tick_cb, MeshSession::TICK_MS, this);
 }
@@ -93,9 +98,9 @@ void MeshScreen::draw_messages()
 {
     drawn_messages_ = session_.messages_version();
     ui_set_link_value(names_link_, session_.names().short_name);
-    const Conversation &messages = session_.messages();
-    messages_.draw(messages.count(), "Nothing heard yet. Whoever is on the public channel nearby is shown here.", [&](size_t index) {
-        const Message &message = messages.newest(index);
+    MeshSession::ShownMessages messages;
+    messages_.draw(session_.shown_messages(messages), "Nothing heard yet. Whoever is on the public channel nearby is shown here.", [&](size_t index) {
+        const Message &message = *messages[index];
         return ShownRow{ { message.from, message.id }, icon_of(message), color_of(message.delivery),
                          message_row(message, session_.names_of(message.from), session_.time_of_day()) };
     });
@@ -106,8 +111,30 @@ void MeshScreen::draw_nodes()
     drawn_nodes_ = session_.nodes_version();
     nodes_.draw(session_.nodes().count(), "No other node heard yet.", [&](size_t index) {
         const Node &node = *session_.nodes().by_age(index);
-        return ShownRow{ { node.number, 0 }, LV_SYMBOL_WIFI, color_of(reception_of(node)), node_row(node, session_.time_of_day()) };
+        return ShownRow{ { node.number, 0 }, LV_SYMBOL_WIFI, color_of(node), node_row(node, session_.time_of_day()) };
     });
+}
+
+void MeshScreen::silent_cb(lv_event_t *event)
+{
+    MeshScreen &self = *static_cast<MeshScreen *>(lv_event_get_user_data(event));
+    const bool is_silent = lv_obj_has_state(lv_event_get_current_target_obj(event), LV_STATE_CHECKED);
+    if (!self.session_.set_presence(is_silent ? Presence::Silent : Presence::Announced)) ui_toast(NOT_SAVED);
+}
+
+void MeshScreen::ignore_cb(lv_event_t *event)
+{
+    static_cast<MeshScreen *>(lv_event_get_user_data(event))->ignore_or_not(lv_event_get_current_target_obj(event));
+}
+
+/* The switch goes back when there is no room for one more. */
+void MeshScreen::ignore_or_not(lv_obj_t *ignored)
+{
+    const Kept kept = lv_obj_has_state(ignored, LV_STATE_CHECKED) ? session_.ignore(opened_node_) : session_.listen_to(opened_node_);
+    if (kept == Kept::NotSaved) ui_toast(NOT_SAVED);
+    if (kept != Kept::TooMany) return;
+    lv_obj_remove_state(ignored, LV_STATE_CHECKED);
+    ui_toast("Too many are ignored");
 }
 
 static const char *what_happened(SendResult result)
@@ -157,8 +184,12 @@ void MeshScreen::open_node(const RowKey &key, lv_obj_t *row)
 {
     const Node *const node = session_.nodes().find(key.node);
     if (!node) return;
+    opened_node_ = key.node;
     one_page_.open(row, "Node", [&](lv_obj_t *page) {
-        lv_obj_t *const card = ui_made(ui_create_card(page, nullptr));
+        lv_obj_t *card = ui_made(ui_create_card(page, nullptr));
+        lv_obj_add_event_cb(create_switch(card, LV_SYMBOL_CLOSE, "Ignore", node->is_ignored), ignore_cb, LV_EVENT_VALUE_CHANGED, this);
+        ui_made(ui_create_note(card, "Hides what it writes, and it gets no answer."));
+        card = ui_made(ui_create_card(page, nullptr));
         create_whole_text(card, node->names.long_name);
         add_details(card, node_details(*node, session_.time_of_day()));
     });

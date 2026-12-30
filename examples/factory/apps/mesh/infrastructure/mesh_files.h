@@ -8,7 +8,7 @@
 
 namespace mesh {
 
-const TextFile &names_file();           /* mesh.json */
+const TextFile &settings_file();           /* mesh.json */
 const TextFile &history_file();         /* mesh-history.txt */
 
 }   // namespace mesh

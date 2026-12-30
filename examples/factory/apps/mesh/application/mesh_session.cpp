@@ -2,7 +2,6 @@
 
 #include "apps/mesh/domain/confirmation.h"
 #include "apps/mesh/domain/node_info.h"
-#include "names_text.h"
 
 #include <new>
 
@@ -24,7 +23,7 @@ static std::string_view view_of(const uint8_t *bytes, size_t size)
 }
 
 MeshSession::MeshSession(const MeshParts &parts)
-    : parts_(parts), number_(node_number(parts.mac)), names_(names_from("", "", number_)),
+    : parts_(parts), number_(node_number(parts.mac)), settings_{ names_from("", "", number_), Presence::Announced },
       history_(parts.memory, parts.history_file, parts.now), use_(kept_radio_use(parts.kept)),
       transmitter_(parts.radio, plan_, use_.duty_cycle, parts.now, parts.random)
 {
@@ -36,18 +35,33 @@ MeshSession::~MeshSession()
     history_.save_now();
 }
 
-void MeshSession::load_names()
+/* When there are some that cannot be read, the watch may have been silent, so it is until a person says something else. */
+void MeshSession::load_settings()
 {
+    settings_.presence = Presence::Silent;
     try {
         std::string text;
-        if (parts_.names_file.read(text)) names_ = names_in_text(text, number_);
+        if (parts_.settings_file.read(text)) settings_ = settings_in_text(text, number_);
+        else if (!parts_.settings_file.exists()) settings_.presence = Presence::Announced;
+        else parts_.settings_file.set_aside();
+        can_save_settings_ = true;
     } catch (const std::bad_alloc &) {
+    }
+}
+
+bool MeshSession::save_settings()
+{
+    if (!can_save_settings_) return false;
+    try {
+        return parts_.settings_file.write(settings_text(settings_));
+    } catch (const std::bad_alloc &) {
+        return false;
     }
 }
 
 void MeshSession::open()
 {
-    load_names();
+    load_settings();
     history_.load();
     problem_ = parts_.radio.start(settings_of(plan_)) ? std::nullopt : std::optional(RadioState::Refused);
     nodes_version_++;
@@ -76,7 +90,7 @@ void MeshSession::tick()
 RadioState MeshSession::radio_state() const
 {
     if (problem_) return *problem_;
-    if (transmitter_.is_idle()) return RadioState::Listening;
+    if (transmitter_.is_idle()) return presence() == Presence::Silent ? RadioState::Silent : RadioState::Listening;
     if (transmitter_.is_on_air()) return RadioState::OnAir;
     return transmitter_.has_used_its_time() ? RadioState::HasUsedItsTime : RadioState::WaitingToSend;
 }
@@ -137,23 +151,29 @@ void MeshSession::delivered(uint32_t id, Delivery delivery)
 bool MeshSession::rename(const char *long_name, const char *short_name)
 {
     const NodeNames wanted = names_from(long_name, short_name, number_);
-    if (wanted == names_) return true;
-    names_ = wanted;
+    if (wanted == settings_.names) return true;
+    settings_.names = wanted;
     name_put_off_at_ms_ = parts_.now();
     waiting_name_.reset();                  /* that is the old one */
     use_.has_said_name = false;             /* also kept: the app may be closed before it is said */
     keep_radio_use(parts_.kept, use_);
     messages_version_++;
-    try {
-        return parts_.names_file.write(names_text(names_));
-    } catch (const std::bad_alloc &) {
-        return false;
+    return save_settings();
+}
+
+bool MeshSession::set_presence(Presence presence)
+{
+    settings_.presence = presence;
+    if (presence == Presence::Silent) {
+        is_name_owed_ = false;
+        done(transmitter_.drop(unasked_));
     }
+    return save_settings();
 }
 
 NodeNames MeshSession::names_of(NodeNumber number) const
 {
-    if (number == number_) return names_;
+    if (number == number_) return names();
     const Node *const node = history_.nodes.find(number);
     return node ? node->names : names_by_number(number);
 }
@@ -178,13 +198,22 @@ void MeshSession::ask_for_names(Node &of)
     if (say_name(of.number, true)) asked_at_ms_ = of.asked_at_ms = now;
 }
 
-/* Only when there is time to spare. The number of the packet, nothing when there is none. */
+/* The number of the packet, nothing when it is not sent. Only for a watch that is not silent and has time to spare. */
 std::optional<uint32_t> MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
 {
     if (!transmitter_.has_time_to_spare()) return std::nullopt;
     uint8_t info[LONGEST_NODE_INFO];
-    const size_t size = write_own_node_info(number_, names_, info, sizeof(info));
-    return send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 });
+    const size_t size = write_own_node_info(number_, names(), info, sizeof(info));
+    return send_unasked(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 }, USUAL_HOPS);
+}
+
+/* All that the watch says by itself goes through here. */
+std::optional<uint32_t> MeshSession::send_unasked(NodeNumber to, const DataMessage &data, uint8_t hops)
+{
+    if (presence() == Presence::Silent) return std::nullopt;
+    const std::optional<uint32_t> id = send(to, data, hops);
+    if (id) unasked_ = *id;
+    return id;
 }
 
 void MeshSession::name_is_done(bool was_sent)
@@ -199,6 +228,37 @@ void MeshSession::name_is_done(bool was_sent)
     use_.said_name_at_ms = parts_.now();
 }
 
+/* ---- who is ignored ---- */
+
+Kept MeshSession::keep_who_is_ignored()
+{
+    history_.node_changed();
+    nodes_version_++;
+    messages_version_++;
+    return history_.save_now() ? Kept::Yes : Kept::NotSaved;
+}
+
+Kept MeshSession::ignore(NodeNumber number)
+{
+    return history_.nodes.ignore(number) ? keep_who_is_ignored() : Kept::TooMany;
+}
+
+Kept MeshSession::listen_to(NodeNumber number)
+{
+    history_.nodes.listen_to(number);
+    return keep_who_is_ignored();
+}
+
+size_t MeshSession::shown_messages(ShownMessages &shown) const
+{
+    size_t count = 0;
+    for (size_t i = 0; i < messages().count(); i++) {
+        const Message &message = messages().newest(i);
+        if (!nodes().is_ignored(message.from)) shown[count++] = &message;
+    }
+    return count;
+}
+
 /* ---- what others say ---- */
 
 void MeshSession::heard(LoraPacket &packet)
@@ -206,6 +266,7 @@ void MeshSession::heard(LoraPacket &packet)
     const std::optional<PacketHeader> header = read_header(packet.bytes.data(), packet.length);
     if (!header) return;
     if (header->from == number_) return delivered(header->id, Delivery::PassedOn);
+    if (history_.nodes.is_ignored(header->from)) return;
     const std::optional<ChannelPacket> opened = open_packet(channel_, packet.bytes.data(), packet.length);
     if (!opened) return;
     if (wants_confirmation(*opened, number_)) confirm(*opened);
@@ -230,7 +291,7 @@ void MeshSession::remember_node(const ChannelPacket &packet, const LoraPacket &s
 void MeshSession::confirm(const ChannelPacket &packet)
 {
     if (!transmitter_.has_time_to_spare(PARTS_BEFORE_CONFIRMING)) return;
-    send(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
+    send_unasked(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
 }
 
 void MeshSession::read(const ChannelPacket &packet)
@@ -263,7 +324,9 @@ void MeshSession::read_names(const ChannelPacket &packet)
     node.names = *names;
     node.has_said_names = true;
     messages_version_++;                /* the messages show the names too */
-    if (packet.data.wants_response && is_for_us(packet.header) && may_say_name()) is_name_owed_ = true;
+    if (packet.data.wants_response && is_for_us(packet.header) && may_say_name()) {
+        is_name_owed_ = presence() == Presence::Announced;
+    }
 }
 
 }   // namespace mesh

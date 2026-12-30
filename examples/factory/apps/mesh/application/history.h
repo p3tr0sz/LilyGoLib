@@ -28,7 +28,7 @@ public:
     void node_changed() { has_new_node_ = true; }       /* no reason to write before the end */
 
     void tick();
-    void save_now();        /* at the end. Does nothing when nothing has changed */
+    bool save_now();        /* at the end. true: all there is stands in the file */
 
 private:
     BufferObjects<Node> node_places_;

@@ -15,7 +15,10 @@
 #include "history.h"
 #include "mesh_status.h"
 #include "radio_use.h"
+#include "settings_text.h"
 #include "transmitter.h"
+
+#include <array>
 
 namespace mesh {
 
@@ -24,7 +27,7 @@ typedef TimeOfDay (*TimeOfDaySource)();     /* in seconds since 1970, as the wat
 /* What the app gets from outside. All of it outlives the session. */
 struct MeshParts {
     LoraRadio &radio;
-    const TextFile &names_file, &history_file;
+    const TextFile &settings_file, &history_file;
     KeptValues &kept;
     Clock now;
     TimeOfDaySource time_of_day;
@@ -32,6 +35,8 @@ struct MeshParts {
     MacAddress mac;
     const AppMemory &memory;        /* with NODES and MESSAGES */
 };
+
+enum class Kept : uint8_t { Yes, NotSaved, TooMany };       /* NotSaved: it holds until the app closes */
 
 enum class SendResult : uint8_t { Queued, Empty, TooLong, TooManyWaiting, RadioIsOff };
 
@@ -58,9 +63,21 @@ public:
 
     SendResult send_text(std::string_view text);
 
-    const NodeNames &names() const { return names_; }
+    const NodeNames &names() const { return settings_.names; }
     /* The others hear it a moment later. false: they hold until the app closes, but could not be saved. */
     bool rename(const char *long_name, const char *short_name);
+
+    /* Silent: at once, also what the watch wanted to say by itself and has not begun yet. false: as with rename(). */
+    bool set_presence(Presence presence);
+    Presence presence() const { return settings_.presence; }
+
+    /* Nothing of that node is shown or answered. What it has said before comes back with listen_to(). */
+    Kept ignore(NodeNumber number);
+    Kept listen_to(NodeNumber number);
+
+    /* The newest first, without those of nodes that are ignored. Returns how many. */
+    typedef std::array<const Message *, Conversation::MOST> ShownMessages;
+    size_t shown_messages(ShownMessages &shown) const;
 
     NodeNumber number() const { return number_; }
     /* Of any node, this watch too. */
@@ -76,9 +93,12 @@ public:
     uint32_t messages_version() const { return messages_version_; }
 
 private:
-    void load_names();
+    void load_settings();
+    bool save_settings();
+    Kept keep_who_is_ignored();
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
+    std::optional<uint32_t> send_unasked(NodeNumber to, const DataMessage &data, uint8_t hops);
     void confirm(const ChannelPacket &packet);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
@@ -98,7 +118,9 @@ private:
     const RadioPlan plan_ = long_fast_in_europe();
     const Channel channel_ = public_channel();
     const NodeNumber number_;
-    NodeNames names_;
+    Settings settings_;
+    bool can_save_settings_ = false;                                /* false: they could not be read for lack of memory */
+    uint32_t unasked_ = 0;                                          /* the last packet no person asked for */
     History history_;
     RadioUse use_;
     Transmitter transmitter_;

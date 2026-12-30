@@ -83,4 +83,12 @@ TEST(mesh_reception_goes_by_the_noise)
     node.snr_db = -14;
     EXPECT_TRUE(reception_of(node) == Reception::Weak);
 }
+
+TEST(mesh_row_of_an_ignored_node_says_so)
+{
+    Node node = {};
+    node.is_ignored = true;
+    const RowTexts row = node_row(node, std::nullopt);
+    EXPECT_STREQ(row.value, "Ignored");
+}
 #endif

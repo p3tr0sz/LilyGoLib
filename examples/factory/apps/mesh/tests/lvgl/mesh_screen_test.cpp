@@ -102,12 +102,57 @@ TEST(mesh_screen_gives_the_watch_new_names)
     app.click_row("My name");
     app.type("Name", "Anna's watch");
     app.type("Short", "ANNA");
-    EXPECT_EQ(app.mesh.names_file.text, "{\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
-    app.mesh.names_file.can_write = false;
+    EXPECT_EQ(app.mesh.settings_file.text, "{\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
+    app.mesh.settings_file.can_write = false;
     app.type("Short", "AW");
     EXPECT_TRUE(find_text(lv_layer_top(), "The name was not saved") != nullptr);
     app.go_back();
     EXPECT_EQ(app.value("My name"), "AW  " LV_SYMBOL_RIGHT);
+}
+
+static void flip(OpenMesh &app, const char *title)
+{
+    lv_obj_t *const flipped = app.field(title);
+    lv_obj_set_state(flipped, LV_STATE_CHECKED, !lv_obj_has_state(flipped, LV_STATE_CHECKED));
+    lv_obj_send_event(flipped, LV_EVENT_VALUE_CHANGED, nullptr);
+    app.run(100);
+}
+
+TEST(mesh_screen_switches_the_silence_on)
+{
+    OpenMesh app;
+    flip(app, "Silent");
+    app.run(5000);
+    EXPECT_TRUE(app.shows("Silent on LongFast, 869.525 MHz"));
+    EXPECT_TRUE(app.mesh.radio.sent.empty());
+    app.close();
+    app.open_again();
+    EXPECT_TRUE(lv_obj_has_state(app.field("Silent"), LV_STATE_CHECKED));
+    app.mesh.settings_file.can_write = false;
+    flip(app, "Silent");
+    EXPECT_TRUE(find_text(lv_layer_top(), "This was not saved") != nullptr);
+}
+
+TEST(mesh_screen_ignores_a_node_and_listens_to_it_again)
+{
+    OpenMesh app;
+    app.hear_text("Hello");
+    app.click_row("Nodes");
+    app.click_found("Node c3d4");
+    flip(app, "Ignore");
+    app.go_back();
+    EXPECT_TRUE(app.shows("Ignored"));
+    app.go_back();
+    EXPECT_FALSE(app.shows("Hello"));
+    app.hear_text("Again");
+    EXPECT_FALSE(app.shows("Again"));
+    app.click_row("Nodes");
+    app.click_found("Node c3d4");
+    EXPECT_TRUE(lv_obj_has_state(app.field("Ignore"), LV_STATE_CHECKED));
+    flip(app, "Ignore");
+    app.go_back();
+    app.go_back();
+    EXPECT_TRUE(app.shows("Hello"));
 }
 
 TEST(mesh_screen_draws_nothing_in_the_dark)

@@ -66,4 +66,21 @@ TEST(mesh_history_passes_over_lines_without_sense)
                  lists.nodes, lists.messages);
     EXPECT_EQ(lists.text(), "");
 }
+
+TEST(mesh_history_text_knows_who_is_ignored)
+{
+    std::vector<Node> places(NodeList::MOST), again(NodeList::MOST);
+    std::vector<Message> none(Conversation::MOST);
+    NodeList nodes(places.data()), read(again.data());
+    Conversation messages(none.data());
+    nodes.heard(10).has_said_names = true;
+    nodes.heard(11);
+    nodes.heard(12);
+    nodes.ignore(10);
+    nodes.ignore(11);
+    read_history(history_text(nodes, messages), read, messages);
+    EXPECT_TRUE(read.is_ignored(10) && read.find(10)->has_said_names);
+    EXPECT_TRUE(read.is_ignored(11) && !read.find(11)->has_said_names);
+    EXPECT_FALSE(read.is_ignored(12));
+}
 #endif

@@ -5,7 +5,7 @@
  *   node     a1b2c3d4  1767139200  -87  6  0  1  ANNA  Anna's node
  *   message  a1b2c3d4  0badcafe  1767139200  0  Hello
  *
- * A line that makes no sense is passed over, so a file that was cut off gives what is left of it.
+ * The number before the names of a node: 1 when it has said them, 2 more when it is ignored. A line that makes no sense is passed over, so a file that was cut off gives what is left of it.
  */
 #pragma once
 

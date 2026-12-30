@@ -48,6 +48,12 @@ std::optional<Finished> Transmitter::give_up_one()
     return finish(false);
 }
 
+std::optional<Finished> Transmitter::drop(uint32_t id)
+{
+    if (is_idle() || is_on_air() || first().packet.id != id) return std::nullopt;
+    return finish(false);
+}
+
 std::optional<Finished> Transmitter::tick()
 {
     if (is_idle() || step_ != Step::Waiting) return std::nullopt;

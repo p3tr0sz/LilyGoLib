@@ -31,7 +31,7 @@ static uint32_t random_number()
 
 MeshParts this_watch(const AppMemory &memory)
 {
-    return { lora_radio(), names_file(), history_file(), kept_values(), milliseconds_since_start, time_of_day_now, random_number,
+    return { lora_radio(), settings_file(), history_file(), kept_values(), milliseconds_since_start, time_of_day_now, random_number,
              mac_address(), memory };
 }
 

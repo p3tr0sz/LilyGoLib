@@ -50,6 +50,9 @@ public:
     /* For when the radio is off: the packet that waits longest is dropped. Nothing: there is none. */
     std::optional<Finished> give_up_one();
 
+    /* The packet with this number, unless it is on air or others wait before it. Nothing: it was not dropped. */
+    std::optional<Finished> drop(uint32_t id);
+
     /* For what no person has asked for: nothing else waits, and less than one of so many parts of what an hour allows is used. */
     bool has_time_to_spare(uint32_t parts = 2) const;
 

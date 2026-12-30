@@ -150,4 +150,16 @@ TEST(mesh_transmitter_gives_up_everything_one_by_one)
     EXPECT_EQ(sender.log, "lost1 lost2 ");
     EXPECT_FALSE(sender.transmitter.give_up_one().has_value());
 }
+
+TEST(mesh_transmitter_drops_the_packet_that_waits_first)
+{
+    Sender sender;
+    EXPECT_FALSE(sender.transmitter.drop(1).has_value());
+    sender.add(1);
+    sender.add(2);
+    EXPECT_FALSE(sender.transmitter.drop(2).has_value());
+    sender.note(sender.transmitter.drop(1));
+    sender.run(1000);
+    EXPECT_EQ(sender.log, "lost1 sent2 ");
+}
 #endif

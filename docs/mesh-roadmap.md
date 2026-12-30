@@ -40,7 +40,7 @@ Stages 3 to 5 are not scheduled.
 | `apps/mesh/domain/` | The protocol: plain C++, no hardware, no LVGL. AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same |
 | `apps/mesh/application/` | One node: `Transmitter` (listens before it talks, stays below the duty cycle), `MeshSession` (what is heard and sent), `History` |
 | `apps/mesh/ui/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own |
-| `<flash>/config/mesh.json`, `mesh-history.txt` | The names; the last 40 messages and 64 nodes. A history that cannot be read becomes `mesh-history.txt.bad`. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names and whether the watch is silent; the last 40 messages and 64 nodes. A history that cannot be read becomes `mesh-history.txt.bad`. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
 talk to the app in the simulator. `POST /api/_dev/lora` hands any packet to it.
@@ -102,6 +102,16 @@ and chance above, and is never 0.
 
 **Before sending.** A random number of slots of 4.5 symbols + 7.6 ms (44 ms), out of 2^3 at first and up to 2^8 when the channel
 was busy, then a look whether it is free.
+
+### What a person decides
+
+- **Silent** (a switch on the first page, kept): the watch sends only what is written on it. It neither says its name nor confirms
+  or answers anything, and what it wanted to say by itself is dropped unless it is on air. A text still carries the number of
+  the watch, so whoever hears it knows that there is a node. When the settings cannot be read, the watch is silent.
+- **Ignore** (a switch on the page of a node, kept with the history, 32 at most): what that node sends is not shown, not kept and
+  not answered. What it wrote before is hidden until it is listened to again. Numbers are not protected on the public
+  channel, so this keeps away a nuisance, not an attacker.
+- Position and telemetry are never sent, whoever asks. If a position is ever sent, a person has to allow it for each node.
 
 ### Where the watch differs on purpose
 
