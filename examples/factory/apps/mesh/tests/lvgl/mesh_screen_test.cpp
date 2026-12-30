@@ -208,6 +208,10 @@ TEST(mesh_screen_says_that_the_history_is_lost)
     app.mesh.history_file.is_damaged = true;
     app.open_again();
     EXPECT_TRUE(find_text(lv_layer_top(), "Older messages and nodes could not be read") != nullptr);
+    app.close();
+    lv_obj_clean(lv_layer_top());
+    app.open_again();
+    EXPECT_TRUE(find_text(lv_layer_top(), "Older messages and nodes could not be read") == nullptr);
 }
 
 TEST(mesh_screen_asks_who_is_here)

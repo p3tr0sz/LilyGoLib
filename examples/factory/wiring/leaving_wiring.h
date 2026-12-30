@@ -8,3 +8,6 @@
 #include "shell/leaving_watch.h"
 
 LeavingWatch &leaving_watch();
+
+/* What the steps and the mesh have not written yet. For whoever restarts the watch in another way. UI thread only. */
+void save_before_leaving();

@@ -6,11 +6,11 @@
 
 #if FACTORY_WEB
 
-#include "services/steps/steps.h"
+#include "wiring/leaving_wiring.h"
 
 void web_reboot(void)
 {
-    step_counter().save_now();
+    save_before_leaving();
     web_plat_reboot();
 }
 

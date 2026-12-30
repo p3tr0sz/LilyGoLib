@@ -74,6 +74,6 @@ TEST(mesh_watch_keeps_listening_only_when_its_file_says_so)
     file.text = "{\"silent\":true}";
     EXPECT_TRUE(listening_in(file) == Listening::WhileOpen);
     file.is_damaged = true;
-    EXPECT_TRUE(listening_in(file) == Listening::WhileOpen);
+    EXPECT_FALSE(listening_in(file).has_value());
 }
 #endif

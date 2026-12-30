@@ -8,6 +8,7 @@
 #include "node.h"
 #include "text_file.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -31,7 +32,7 @@ std::string settings_text(const Settings &settings);
  * before that: then it is. */
 Settings settings_in_text(std::string_view text, NodeNumber number);
 
-/* What a person has chosen last. May throw std::bad_alloc. */
-Listening listening_in(const TextFile &settings_file);
+/* What a person has chosen last. Nothing: there are settings, but they cannot be read. May throw std::bad_alloc. */
+std::optional<Listening> listening_in(const TextFile &settings_file);
 
 }   // namespace mesh

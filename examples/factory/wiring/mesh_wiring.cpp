@@ -13,7 +13,9 @@
 #include "web_tools.h"
 #endif
 
+#include <chrono>
 #include <new>
+#include <thread>
 
 namespace {
 
@@ -48,11 +50,17 @@ PartHold &radio()
     return hold;
 }
 
+/* lv_delay_ms() would keep the processor busy. */
+void wait_ms(uint32_t ms)
+{
+    std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+}
+
 /* Never destroyed: when the simulator quits, what it uses may have gone before. */
 mesh::BackgroundMesh &node()
 {
     static mesh::BackgroundMesh &node = *new mesh::BackgroundMesh({ mesh::can_be_a_node(), radio(), app_heap(), mesh::this_watch, notice(),
-                                                                    lv_delay_ms, lv_tick_get });
+                                                                    wait_ms, lv_tick_get });
     return node;
 }
 
@@ -67,8 +75,9 @@ void mesh_start()
 {
     static lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { node().poll(); }, mesh::MeshSession::TICK_MS, nullptr);
     LV_UNUSED(timer);
-    keep_lora_radio_on_in_sleep({ [] { return node().is_listening(); }, [] { return node().sleeps_on(); } });
+    keep_lora_radio_on_in_sleep({ [] { return node().is_needed_asleep(); }, [] { return node().sleeps_on(); } });
 }
 
 void mesh_save() { node().save(); }
 bool is_mesh_waiting_for_radio() { return node().is_waiting_for_radio(); }
+bool is_mesh_about_to_listen() { return node().is_about_to_listen(); }

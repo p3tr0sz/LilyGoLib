@@ -10,7 +10,7 @@
 
 LV_IMAGE_DECLARE(img_poweroff);
 
-static void save()
+void save_before_leaving()
 {
     step_counter().save_now();
     mesh_save();
@@ -19,7 +19,7 @@ static void save()
 /* Never destroyed, like the ring page: LVGL is gone before the statics go. */
 LeavingWatch &leaving_watch()
 {
-    static LeavingWatch &leaving = *new LeavingWatch({ power_switch(), save, lv_delay_ms,
+    static LeavingWatch &leaving = *new LeavingWatch({ power_switch(), save_before_leaving, lv_delay_ms,
                                                        ui_msg_pop_up, &lv_font_montserrat_18, img_poweroff });
     return leaving;
 }

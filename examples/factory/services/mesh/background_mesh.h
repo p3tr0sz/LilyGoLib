@@ -48,19 +48,31 @@ public:
     /* A person wants it, and somebody else has the radio. */
     bool is_waiting_for_radio() const { return !session_ && is_wanted_ && parts_.radio.is_held_by_another(); }
 
+    /* In a moment, or as soon as the other one has done. A watch that fell asleep now would not hear anything. */
+    bool is_about_to_listen() const;
+
+    /* Also while the radio is broken: sleeps_on() tries it again. */
+    bool is_needed_asleep() const { return session_ != nullptr; }
+
     /* While the watch sleeps, after the radio has woken it: does what there is to do. false: there is something to show. */
     bool sleeps_on();
 
 private:
+    enum class LookedUp : uint8_t { No, WhileHeldByAnother, Yes };      /* the other one may be the app, where a person chooses */
+
     void rest(uint32_t ms);
-    void look_up_whether_it_is_wanted();
+    bool is_resting() const { return parts_.now() - rests_since_ms_ < rest_ms_; }
+    bool look_up_whether_it_is_wanted();
+    void wait_for_the_other_one();
+    void try_broken_radio_again();
     void open();
     void close();
 
     const BackgroundParts parts_;
     AppBuffers buffers_;
     std::unique_ptr<MeshSession> session_;      /* while it listens. It uses buffers_ */
-    bool is_wanted_ = false, must_look_up_ = true;
+    bool is_wanted_ = false, is_radio_broken_ = false;
+    LookedUp looked_up_ = LookedUp::No;
     uint32_t rests_since_ms_, rest_ms_ = RESUMES_AFTER_MS;
 };
 

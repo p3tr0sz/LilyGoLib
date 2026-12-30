@@ -139,6 +139,23 @@ TEST(mesh_node_that_becomes_ignored_does_not_get_the_answer_that_waits)
     EXPECT_TRUE(mesh.radio.sent.empty());
 }
 
+TEST(mesh_node_gets_its_answer_when_another_one_becomes_ignored)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    run(*session, MeshSession::NAME_NOT_AGAIN_MS);
+    mesh.radio.hear(packet_of(BEN, 1, { TEXT, "Hello", false, 0 }));
+    run(*session, 10000);
+    mesh.radio.sent.clear();
+    mesh.radio.is_busy = true;
+    mesh.radio.hear(wanting_confirmation(packet_of(ANNA, 1, { TEXT, "Psst", false, 0 }, session->number())));
+    run(*session, 100);
+    session->ignore(BEN);
+    mesh.radio.is_busy = false;
+    run(*session, 60000);
+    EXPECT_EQ(mesh.radio.sent.size(), 1u);
+}
+
 TEST(mesh_node_that_cannot_be_ignored_or_kept_is_told)
 {
     FakeMesh mesh;

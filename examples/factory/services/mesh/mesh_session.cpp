@@ -70,10 +70,25 @@ bool MeshSession::save_settings()
 void MeshSession::open()
 {
     load_settings();
-    has_lost_history_ = !history_.load();
-    problem_ = parts_.radio.start(settings_of(plan_)) ? std::nullopt : std::optional(RadioState::Refused);
+    if (!history_.load() && history_.is_known()) {
+        use_.has_lost_history = true;
+        keep_radio_use(parts_.kept, use_);
+    }
+    start_radio();
     nodes_version_++;
     messages_version_++;
+}
+
+bool MeshSession::start_radio()
+{
+    problem_ = parts_.radio.start(settings_of(plan_)) ? std::nullopt : std::optional(RadioState::Refused);
+    return !problem_;
+}
+
+void MeshSession::lost_history_was_told()
+{
+    use_.has_lost_history = false;
+    keep_radio_use(parts_.kept, use_);
 }
 
 void MeshSession::tick()

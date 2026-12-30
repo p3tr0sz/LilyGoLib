@@ -11,7 +11,7 @@
 #include "web_tools.h"
 #include "services/firmware_update/firmware_update.h"
 #include "services/power/power.h"
-#include "services/steps/steps.h"
+#include "wiring/leaving_wiring.h"
 
 #if FACTORY_WEB
 
@@ -145,7 +145,7 @@ static void change_slot(web_req_t *r, SlotChange (FirmwareUpdate::*change)(), co
     web_plat_log("[web] OTA: restarting into the other slot");
     web_resp_ok(r);
     web_ui_run([] {                                             /* after about a second */
-        step_counter().save_now();
+        save_before_leaving();
         firmware_update().restart();
     }, 2000);
     publish();                                                  /* only the simulator comes here */

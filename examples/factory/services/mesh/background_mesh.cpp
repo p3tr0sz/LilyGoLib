@@ -19,30 +19,56 @@ void BackgroundMesh::poll()
     parts_.notice.poll();
     if (session_) {
         session_->tick();
-        if (!session_->has_problem()) return;
-        close();
-        return rest(TRY_AGAIN_MS);
+        return try_broken_radio_again();
     }
     if (!parts_.can_listen) return;
-    if (parts_.radio.is_held_by_another()) {
-        must_look_up_ = true;               /* that may be the app, where a person chooses */
-        return rest(RESUMES_AFTER_MS);
+    if (parts_.radio.is_held_by_another()) return wait_for_the_other_one();
+    if (is_resting()) return;
+    if (looked_up_ != LookedUp::Yes) {
+        if (!look_up_whether_it_is_wanted()) return rest(TRY_AGAIN_MS);
+        looked_up_ = LookedUp::Yes;
     }
-    if (parts_.now() - rests_since_ms_ < rest_ms_) return;
-    if (must_look_up_) look_up_whether_it_is_wanted();
-    if (is_wanted_ && !must_look_up_) open();
+    if (is_wanted_) open();
 }
 
-void BackgroundMesh::look_up_whether_it_is_wanted()
+/* false: nobody can tell at the moment. */
+bool BackgroundMesh::look_up_whether_it_is_wanted()
 {
     try {
-        is_wanted_ = listening_in(parts_.node(buffers_).settings_file) == Listening::Always;
-        must_look_up_ = false;
+        const std::optional<Listening> listening = listening_in(parts_.node(buffers_).settings_file);
+        if (listening) is_wanted_ = *listening == Listening::Always;
+        return listening.has_value();
     } catch (const std::bad_alloc &) {
-        rest(TRY_AGAIN_MS);
+        return false;
     }
 }
 
+/* The desktop gives the radio back only when it knows that somebody waits for it. */
+void BackgroundMesh::wait_for_the_other_one()
+{
+    if (looked_up_ != LookedUp::WhileHeldByAnother) look_up_whether_it_is_wanted();
+    looked_up_ = LookedUp::WhileHeldByAnother;
+    rest(RESUMES_AFTER_MS);
+}
+
+bool BackgroundMesh::is_about_to_listen() const
+{
+    if (!parts_.can_listen || session_) return false;
+    if (parts_.radio.is_held_by_another()) return is_wanted_;
+    return looked_up_ != LookedUp::Yes && rest_ms_ == RESUMES_AFTER_MS;
+}
+
+/* The node stays as it is meanwhile, so this works in the sleep of the watch too, when there are no files. */
+void BackgroundMesh::try_broken_radio_again()
+{
+    if (!session_->has_problem()) return;
+    if (is_radio_broken_ && is_resting()) return;
+    const bool has_just_broken = !is_radio_broken_;
+    is_radio_broken_ = has_just_broken || !session_->start_radio();
+    rest(TRY_AGAIN_MS);
+}
+
+/* Without the history it would show and answer those who are ignored. */
 void BackgroundMesh::open()
 {
     resource_error_t why_not = {};
@@ -56,7 +82,7 @@ void BackgroundMesh::open()
         }
     } catch (const std::bad_alloc &) {
     }
-    if (is_listening()) return;
+    if (session_ && session_->knows_history()) return;
     close();
     rest(TRY_AGAIN_MS);
 }
@@ -66,12 +92,13 @@ void BackgroundMesh::close()
     session_.reset();
     buffers_.free_all();
     parts_.radio.give_back();
+    is_radio_broken_ = false;
 }
 
 void BackgroundMesh::give_way()
 {
     close();
-    must_look_up_ = true;
+    looked_up_ = LookedUp::No;
     rest(RESUMES_AFTER_MS);
 }
 
@@ -91,6 +118,7 @@ bool BackgroundMesh::sleeps_on()
         if (session_->is_at_rest()) break;
         parts_.wait_ms(MeshSession::TICK_MS);
     }
+    if (session_) try_broken_radio_again();
     return true;
 }
 

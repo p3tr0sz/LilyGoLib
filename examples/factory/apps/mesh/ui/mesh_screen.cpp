@@ -51,7 +51,10 @@ void MeshScreen::build(lv_obj_t *root)
     session_.open();
     build_choices(card);
     seen();
-    if (session_.has_lost_history()) ui_toast("Older messages and nodes could not be read", 4000);
+    if (session_.has_lost_history()) {
+        ui_toast("Older messages and nodes could not be read", 4000);
+        session_.lost_history_was_told();
+    }
     show();
     timer_ = ui_start_timer(tick_cb, MeshSession::TICK_MS, this);
 }

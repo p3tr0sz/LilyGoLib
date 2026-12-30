@@ -15,6 +15,7 @@
 #include "ui_watch_shell.h"
 #include "wiring/ring_wiring.h"
 #include "wiring/dark_display_wiring.h"
+#include "wiring/mesh_wiring.h"
 #include "web_server.h"
 #include "services/display/display.h"
 #include "shell/app_host.h"
@@ -395,10 +396,9 @@ void watch_shell_wake(void)
 }
 
 /* ── Dark display ──
- * After the display timeout an open app keeps running with the backlight off
- * (no light sleep, so music, recording, scans and timers carry on); the next
- * touch or button turns it back on in the same app, and that touch presses
- * nothing. What must stay lit has a ScreenStaysOn (services/display/).
+ * After the display timeout an open app keeps running with the backlight off (no light sleep, so music, recording, scans and
+ * timers carry on); the next touch or button turns it back on in the same app, and that touch presses nothing. What must stay
+ * lit has a ScreenStaysOn (services/display/).
  * watch-ux-guidelines.md 9.1: screen time is the biggest cost. */
 
 /* What to come back to: never the dim clock, which has a touch of its own. */
@@ -439,13 +439,13 @@ void watch_shell_set_brightness(uint8_t level)
     hw_set_disp_backlight(level);
 }
 
-/* Light sleep would stop the app, or Wi-Fi under a connected desktop. */
+/* Light sleep would stop the app, Wi-Fi under a connected desktop, or a mesh that goes on in a moment. */
 static bool must_stay_awake(void)
 {
 #if FACTORY_WEB
     if (web_server_keep_awake()) return true;
 #endif
-    return view == WATCH_VIEW_APP;
+    return view == WATCH_VIEW_APP || is_mesh_about_to_listen();
 }
 
 void watch_shell_poll(void)

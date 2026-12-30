@@ -22,6 +22,8 @@
 #include "driver/rtc_io.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
+#include "soc/rtc.h"
+#include "soc/rtc_cntl_reg.h"
 #include <Preferences.h>
 
 #ifndef LILYGO_WATCH_ULTRA_SD_SPI_FREQ
@@ -791,6 +793,12 @@ static void disarmRadioWakeup()
     rtc_gpio_deinit((gpio_num_t)LORA_IRQ);
 }
 
+/* esp_sleep_get_wakeup_cause() names only one, and not the touch when a packet came with it. */
+static bool wasTouchedOrPressed()
+{
+    return REG_GET_FIELD(RTC_CNTL_SLP_WAKEUP_CAUSE_REG, RTC_CNTL_WAKEUP_CAUSE) & RTC_EXT1_TRIG_EN;
+}
+
 /* Sleeps until something else than the radio wakes the device, or the radio has something to show. */
 esp_err_t LilyGoUltra::sleepWithRadio(uint32_t timer_ms)
 {
@@ -809,9 +817,9 @@ esp_err_t LilyGoUltra::sleepWithRadio(uint32_t timer_ms)
         if (next_ms != UINT32_MAX) esp_sleep_enable_timer_wakeup((uint64_t)next_ms * 1000ULL);
 
         const esp_err_t result = esp_light_sleep_start();
-        const esp_sleep_wakeup_cause_t cause = esp_sleep_get_wakeup_cause();
+        const bool has_person = wasTouchedOrPressed();
         if (is_armed) disarmRadioWakeup();
-        if (result != ESP_OK || !is_radio_needed || cause == ESP_SLEEP_WAKEUP_EXT1) return result;
+        if (result != ESP_OK || !is_radio_needed || has_person) return result;
         takeSensorBus();
         const bool sleeps_on = _radio_in_sleep.sleeps_on();
         releaseSensorBus();

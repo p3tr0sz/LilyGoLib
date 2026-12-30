@@ -66,14 +66,19 @@ public:
 
     void open();        /* once */
 
-    /* There was one that could not be read: who was ignored is not known any more either. */
-    bool has_lost_history() const { return has_lost_history_; }
+    /* false: there are nodes and messages of before that cannot be read at the moment. Who is ignored is not known then. */
+    bool knows_history() const { return history_.is_known(); }
+
+    /* There was one that could not be read: who was ignored is not known any more either. True for each session until a person was told. */
+    bool has_lost_history() const { return use_.has_lost_history || !knows_history(); }
+    void lost_history_was_told();
 
     void tick();
     void tick_radio();      /* the same without the files, which cannot be written while the watch sleeps */
     bool save() { return history_.save_now(); }
 
-    bool has_problem() const { return problem_.has_value(); }       /* the radio is off, and stays off */
+    bool has_problem() const { return problem_.has_value(); }       /* the radio is off, and stays off until start_radio() */
+    bool start_radio();                                             /* open() does it too. false: it refuses */
     /* Until something is heard, or the time comes to say the name again, tick() has nothing to do. */
     bool is_at_rest() const { return transmitter_.is_idle(); }
 
@@ -160,7 +165,6 @@ private:
     std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_, announced_at_ms_;
     std::optional<uint32_t> waiting_name_;                          /* its packet, until it was sent or lost */
     uint32_t name_put_off_ms_ = 0;
-    bool has_lost_history_ = false;
     bool is_name_owed_ = false;                                     /* somebody asked for it */
     uint32_t nodes_version_ = 0, messages_version_ = 0;
 };

@@ -78,10 +78,11 @@ static Listening listening_in(std::string_view text)
     return behind(text, KEEP_LISTENING).substr(0, 4) == "true" ? Listening::Always : Listening::WhileOpen;
 }
 
-Listening listening_in(const TextFile &settings_file)
+std::optional<Listening> listening_in(const TextFile &settings_file)
 {
     std::string text;
-    return settings_file.read(text) ? listening_in(text) : Listening::WhileOpen;
+    if (settings_file.read(text)) return listening_in(text);
+    return settings_file.exists() ? std::nullopt : std::optional(Listening::WhileOpen);
 }
 
 Settings settings_in_text(std::string_view text, NodeNumber number)

@@ -54,8 +54,9 @@ Needs the second node, with the public channel, LongFast and EU_868.
 3. A new name of the watch arrives.
 4. LoRa Hub works as before after Mesh was open, and Mesh after LoRa Hub.
 5. The free internal RAM with the app open.
-6. With "Keep listening" on: a message lights the display and shows itself while the app is closed, also after the watch has slept
-   for a long time, and packets that are no message leave it dark.
+6. With "Keep listening" on: a message lights the display and shows itself while the app is closed (it did on 2026-12-30), also after the
+   watch has slept for more than 10 minutes, and with a card in the slot and without one: the card has no power then, and shares its
+   wires with the radio. Packets that are no message leave the display dark.
 7. How long the battery lasts with and without "Keep listening". By the data sheet the radio takes about 5 mA while it listens; what the watch
    takes in all is not measured yet.
 
@@ -143,8 +144,11 @@ was busy, then a look whether it is free.
   nothing is heard until they give it back; the mesh goes on 2 seconds later. The desktop does so only when it has been gone
   for a minute.
 - What still waits to be sent when the app closes is not sent, also with "Keep listening".
-- The watch asleep: only the T-Watch Ultra can keep its radio on. The T-Watch S3 and the T-LoRa-Pager hear nothing then. A touch while the
-  sleeping watch answers a packet, a second or two, may go unnoticed. In power off and deep sleep the radio is off.
+- The watch asleep: only the T-Watch Ultra can keep its radio on. The T-Watch S3 and the T-LoRa-Pager hear nothing then. A short touch while the
+  sleeping watch wakes for a packet and answers it, a second or two, may go unnoticed. In power off and deep sleep the radio is off.
+- A radio that breaks is tried again every 10 minutes, also asleep. When the watch has no memory for the node, or cannot read who is
+  ignored or whether it shall listen, it tries again after 10 minutes too, but only while it is awake: until then it
+  hears nothing.
 - With the watch asleep, its name is said late: with the next packet, or up to 10 minutes after it was due.
 - The 10 % of an hour count only what this app sent since the watch started: not what LoRa Hub, LoRaWAN or the desktop sent in
   the same hour, nor anything from before a restart.
