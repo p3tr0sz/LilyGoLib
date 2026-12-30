@@ -87,7 +87,8 @@ the phone app.
 **User** (the payload of node info): id "!a1b2c3d4" 1 L, long name 2 L, short name 3 L, MAC 4 L, hardware 5 V, licensed 6 V, role
 7 V, public key 8 L, cannot get direct messages 9 V. T-Watch Ultra is 114, T-Watch S3 51, T-LoRa-Pager 103. Role 1 is
 CLIENT_MUTE: passes nothing on. Long names are cut to 24 bytes by current firmware, short ones have 4. Said when a node starts
-and every 3 hours; one that wants a response gets one, not more often than every 10 minutes.
+and every 3 hours. One that wants a response gets one, but not when it was said in the last 10 minutes
+(2.7.27) or 30 minutes (2.8.4), and the same node is answered once in 12 hours. This watch waits 10 minutes.
 
 **Position** (not used yet): latitude 1 F, longitude 2 F, altitude 3 V, time 4 F.
 
@@ -101,7 +102,8 @@ was busy, then a look whether it is free.
 
 - **Its number is not the one Meshtastic would give it** but a hash of the address. Nodes that once stored a public key for a
   number drop node info for it without that key, so a watch that ran Meshtastic before would stay unknown.
-- **It has no public key, so nobody can send it a direct message.** It says so in its node info.
+- **It has no public key, so current firmware sends it no direct message.** It says so in its node info. One from old firmware,
+  hidden only with the key of the channel, is shown with "To you".
 - **It passes nothing on**, and says that too (CLIENT_MUTE).
 
 ## Known limits of the first round
@@ -111,7 +113,12 @@ was busy, then a look whether it is free.
 - The watch does not pass on packets of other nodes (stage 3).
 - LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open.
 - Nothing is heard while the app is closed.
-- What the watch sent in the hour before a restart is not counted in its 10 %.
+- The 10 % of an hour count only what this app sent since the watch started: not what LoRa Hub, LoRaWAN or the desktop sent in
+  the same hour, nor anything from before a restart.
+- Anybody can use the public key, so a stranger can pretend to be any node, or many. The watch asks for one missing name every 2
+  minutes at most, keeps half of its sending time for what a person types, and lets nodes without a name go first when its list
+  is full; a stranger who invents names as well can still fill it.
+- On a T-LoRa-Pager nothing is heard while the display is dark, because the board sleeps then.
 - Letters that the font of the watch does not have, such as emoji, are shown as boxes.
 
 ## Risks
