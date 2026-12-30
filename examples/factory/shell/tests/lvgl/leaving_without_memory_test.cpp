@@ -113,6 +113,18 @@ TEST(leaving_without_memory_says_so_for_long_enough_and_on_each_display)
     }
 }
 
+TEST(leaving_without_memory_for_another_wish_says_so_first)
+{
+    Recording watch;
+    watch.hold_with(FOR_A_TOAST, Leaving::Restart);
+    watch.screen.run(1000);
+    watch.hold_with(FOR_A_TOAST, Leaving::Sleep);
+    EXPECT_EQ(watch.story(), "");
+    EXPECT_TRUE(watch.shown().find("Hold again to sleep.") != std::string::npos);
+    watch.hold_with(FOR_A_TOAST, Leaving::Sleep);
+    EXPECT_EQ(watch.story(), " save 500ms sleep");
+}
+
 /* The old question does not name all, so it goes, and the person is told once. */
 TEST(leaving_without_memory_to_ask_anew_takes_the_question_away_and_says_so)
 {
@@ -130,6 +142,24 @@ TEST(leaving_without_memory_to_ask_anew_takes_the_question_away_and_says_so)
     EXPECT_EQ(watch.shown(), "");
     watch.hold_with(FOR_A_TOAST, Leaving::Restart);
     EXPECT_EQ(watch.story(), " save 300ms restart");
+}
+
+/* The question was answered, but something else began under the last screen. */
+TEST(leaving_without_memory_to_ask_after_the_answer_says_so)
+{
+    Recording watch;
+    watch.leave(Leaving::Restart);
+    std::optional<WorkInProgress> update;
+    std::optional<LvglShortage> shortage;
+    s_while_waiting = [&] {
+        update.emplace(RunningWork::Update);
+        shortage.emplace();
+        shortage->allow(FOR_A_TOAST);
+    };
+    watch.answer("Restart anyway");
+    shortage.reset();
+    EXPECT_EQ(watch.story(), " save 300ms");
+    EXPECT_EQ(watch.shown(), std::string(HOLD_AGAIN) + "|");
 }
 
 #endif /* LVGL_HOST_TEST */
