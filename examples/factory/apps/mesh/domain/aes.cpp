@@ -15,21 +15,35 @@ static constexpr uint8_t rotated(uint8_t value, int bits)
     return static_cast<uint8_t>((value << bits) | (value >> (8 - bits)));
 }
 
-/* Walks through the field with a generator and its inverse, so each value meets the one it is the inverse of. */
+static constexpr uint8_t product(uint8_t a, uint8_t b)
+{
+    uint8_t sum = 0;
+    for (; b; b >>= 1, a = doubled(a)) {
+        if (b & 1) sum ^= a;
+    }
+    return sum;
+}
+
+/* The field has 255 values besides 0, so value^254 times value is value^255, which is 1. 0 stays 0. */
+static constexpr uint8_t inverse_of(uint8_t value)
+{
+    uint8_t power = value, result = 1;
+    for (int exponent = 254; exponent; exponent >>= 1, power = product(power, power)) {
+        if (exponent & 1) result = product(result, power);
+    }
+    return result;
+}
+
+/* As FIPS 197 defines it, 5.1.1. */
 static constexpr std::array<uint8_t, 256> substitution_box()
 {
     std::array<uint8_t, 256> box = {};
-    uint8_t value = 1, inverse = 1;
-    do {
-        value = static_cast<uint8_t>(value ^ doubled(value));                       /* times 3 */
-        inverse = static_cast<uint8_t>(inverse ^ (inverse << 1));                   /* divided by 3 */
-        inverse = static_cast<uint8_t>(inverse ^ (inverse << 2));
-        inverse = static_cast<uint8_t>(inverse ^ (inverse << 4));
-        if (inverse & 0x80) inverse ^= 0x09;
-        box[value] = static_cast<uint8_t>(inverse ^ rotated(inverse, 1) ^ rotated(inverse, 2) ^ rotated(inverse, 3)
-                                          ^ rotated(inverse, 4) ^ 0x63);
-    } while (value != 1);
-    box[0] = 0x63;
+    for (size_t value = 0; value < box.size(); value++) {
+        const uint8_t inverse = inverse_of(static_cast<uint8_t>(value));
+        uint8_t result = 0x63 ^ inverse;
+        for (int bits = 1; bits <= 4; bits++) result ^= rotated(inverse, bits);
+        box[value] = result;
+    }
     return box;
 }
 
