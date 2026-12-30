@@ -29,5 +29,5 @@ export function totpCode(secretB32, epoch, digits, period) {
   const bin = ((mac[off] & 0x7f) * 0x1000000) + (mac[off + 1] << 16) + (mac[off + 2] << 8) + mac[off + 3];
   return String(bin % 10 ** digits).padStart(digits, '0');
 }
-export const totpNormSecret = (s) => [...(s || '')].filter((c) => c !== ' ' && c !== '-' && c !== '=').join('').toUpperCase();
+export const totpNormSecret = (s) => [...(s || '')].filter((c) => !' -=\t\r\n'.includes(c)).join('').toUpperCase();
 export const totpFieldOk = (s) => s.length <= TOTP_FIELD_MAX && ![...s].some((c) => c === '\t' || c === '\n' || c === '\r' || c.charCodeAt(0) < 0x20);

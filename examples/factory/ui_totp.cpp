@@ -16,7 +16,7 @@
 
 /* The account store + code computation (web_tool_totp.cpp). */
 extern bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining);
-extern bool totp_delete_index(int id);
+extern bool totp_delete_index(int id, const std::string &label);
 
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *list_cont = NULL;
@@ -31,7 +31,7 @@ static void delete_cb(lv_event_t *e)
 {
     intptr_t idx = (intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx >= (intptr_t)acc_labels.size()) return;
-    totp_delete_index((int)idx);
+    totp_delete_index((int)idx, acc_labels[idx]);
     rebuild_list();
 }
 

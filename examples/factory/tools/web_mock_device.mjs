@@ -188,20 +188,21 @@ const SCRIPT_MS_MAX = 8000, SCRIPT_SLEEP_MAX = 5000, SCRIPT_DEPTH_MAX = 24, SCRI
 
 // ---- TOTP authenticator (RFC 6238; mirrors web_tool_totp.cpp so both planes agree) ----
 const TOTP_DIR = '/sd/totp', TOTP_FILE = '/sd/totp/accounts.tsv', TOTP_MAX = 50;
+const TOTP_NOT_ALL = 'accounts.tsv on the card has a line that is no account, or more than 50 accounts. Nothing was changed.';
 async function totpLoad() {                        // null: there are some, and they could not be read
   const r = resolvePath(TOTP_FILE);
   if (r.error) return [];
   let all; try { all = (await fsp.readFile(r.abs)).toString('utf8'); } catch (e) { return e.code === 'ENOENT' ? [] : null; }
   const list = [];
-  for (const line of all.split('\n')) {
+  for (const line of all.split(/\r?\n/)) {
     if (!line) continue;
     const f = line.split('\t');
-    if (f.length < 5) continue;
+    if (f.length !== 5 || list.length === TOTP_MAX) list.fileHasMore = true;   // a save would lose it
+    if (f.length < 5 || list.length === TOTP_MAX) continue;
     let digits = parseInt(f[3], 10) || 6, period = parseInt(f[4], 10) || 30;
     if (digits < 6 || digits > 8) digits = 6;
     if (period < 1) period = 30;
     list.push({ issuer: f[0], account: f[1], secret: f[2], digits, period });
-    if (list.length >= TOTP_MAX) break;
   }
   return list;
 }
@@ -1768,6 +1769,7 @@ async function toolsRoute(req, res, url, path) {
     if (!sd.mounted) return fail(res, 503, 'sd_missing', 'SD card not mounted');
     const list = await totpLoad();
     if (!list) return fail(res, 500, 'read_failed', 'could not read the accounts, so none was changed');
+    if (list.fileHasMore) return fail(res, 409, 'conflict', TOTP_NOT_ALL);
     if (list.length >= TOTP_MAX) return fail(res, 409, 'full', 'too many accounts');
     list.push({ issuer, account, secret: norm, digits, period });
     if (!(await totpSave(list))) return fail(res, 500, 'write_failed', 'could not save the accounts');
@@ -1780,7 +1782,10 @@ async function toolsRoute(req, res, url, path) {
     if (!sd.mounted) return fail(res, 503, 'sd_missing', 'SD card not mounted');
     const list = await totpLoad();
     if (!list) return fail(res, 500, 'read_failed', 'could not read the accounts, so none was changed');
+    if (list.fileHasMore) return fail(res, 409, 'conflict', TOTP_NOT_ALL);
     if (id < 0 || id >= list.length) return fail(res, 404, 'not_found', 'no such account');
+    if (['issuer', 'account'].some((k) => typeof b[k] === 'string' && b[k] !== list[id][k]))
+      return fail(res, 409, 'conflict', 'The accounts have changed. Nothing was removed; look at the list again.');
     list.splice(id, 1);
     if (!(await totpSave(list))) return fail(res, 500, 'write_failed', 'could not save the accounts');
     return ok(res);

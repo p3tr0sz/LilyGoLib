@@ -10,7 +10,7 @@
  * Routes (docs/web-api.md, TOTP; cap "totp"):
  *   GET  /api/totp[?at=<epoch>]     list accounts with their current code + seconds remaining
  *   POST /api/totp/add              {issuer?, account?, secret, digits?, period?} -> {ok, id}
- *   POST /api/totp/delete           {id} -> {ok}
+ *   POST /api/totp/delete           {id, issuer?, account?} -> {ok}
  *   POST /api/totp/preview          {secret, at?, digits?, period?} -> {code, remaining_s}  (no storage)
  *
  * otpauth:// URIs are parsed in the browser into these fields, so the firmware stays field-only.
@@ -125,10 +125,12 @@ static Refusal change_accounts(const std::function<Refusal(std::vector<totp_acct
     return {};
 }
 
-static Refusal delete_account(int id)
+/* An id is only the place in the list, and the list can have changed since it was shown. */
+static Refusal delete_account(int id, const std::function<bool(const totp_acct &)> &is_the_one)
 {
-    return change_accounts([id](std::vector<totp_acct> &list) -> Refusal {
+    return change_accounts([&](std::vector<totp_acct> &list) -> Refusal {
         if (id < 0 || id >= (int)list.size()) return { 404, "not_found", "no such account" };
+        if (!is_the_one(list[id])) return { 409, "conflict", "The accounts have changed. Nothing was removed; look at the list again." };
         list.erase(list.begin() + id);
         return {};
     });
@@ -212,10 +214,14 @@ static bool totp_handle(web_req_t *r)
 
     if (tools_is(r, "POST", "/api/totp/delete")) {
         std::string body;
-        if (!tools_read_json(r, body, 512)) return true;
+        if (!tools_read_json(r, body)) return true;
         double idn = -1;
         if (!web_json_get_num(body, "id", &idn)) { web_resp_error(r, 400, "bad_request", "id"); return true; }
-        const Refusal refusal = delete_account((int)idn);
+        std::string issuer, account;            /* older pages send neither */
+        const bool has_issuer = web_json_get_str(body, "issuer", issuer), has_account = web_json_get_str(body, "account", account);
+        const Refusal refusal = delete_account((int)idn, [&](const totp_acct &a) {
+            return (!has_issuer || a.issuer == issuer) && (!has_account || a.account == account);
+        });
         if (refusal.status) { web_resp_error(r, refusal.status, refusal.code, refusal.message); return true; }
         web_resp_ok(r);
         return true;
@@ -251,6 +257,12 @@ static bool totp_handle(web_req_t *r)
 
 /* ---------------------------------------------------------------- native app helpers (ui_totp.cpp) */
 
+static std::string label_of(const totp_acct &a)
+{
+    const std::string label = a.issuer + (a.issuer.empty() || a.account.empty() ? "" : " - ") + a.account;
+    return label.empty() ? "(account)" : label;
+}
+
 /* List accounts with their current code and seconds remaining, for the on-device app. false: they could not be read. */
 bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining)
 {
@@ -259,10 +271,7 @@ bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes
     const bool is_read = load_accounts(list) != Loaded::Failed;
     long long epoch = tools_epoch();
     for (totp_acct &a : list) {
-        std::string label = a.issuer;
-        if (!a.account.empty()) label += (label.empty() ? "" : " - ") + a.account;
-        if (label.empty()) label = "(account)";
-        labels.push_back(label);
+        labels.push_back(label_of(a));
         char code[9] = {0};
         codes.push_back(totp_code(a.secret, epoch, a.digits, a.period, code) ? std::string(code) : std::string("------"));
         remaining.push_back((int)(a.period - (epoch % a.period)));
@@ -270,10 +279,10 @@ bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes
     return is_read;
 }
 
-/* Delete the account at a list index (same ordering as totp_list / GET /api/totp). */
-bool totp_delete_index(int id)
+/* Delete the account at a list index (same ordering as totp_list / GET /api/totp), if it still has this label. */
+bool totp_delete_index(int id, const std::string &label)
 {
-    return delete_account(id).status == 0;
+    return delete_account(id, [&label](const totp_acct &a) { return label_of(a) == label; }).status == 0;
 }
 
 static const char *const TOTP_CAPS[] = { "totp", NULL };

@@ -9,7 +9,7 @@
 #include "../services/locked_files/tests/full_card.h"
 
 bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining);
-bool totp_delete_index(int id);
+bool totp_delete_index(int id, const std::string &label);
 
 namespace {
 
@@ -47,7 +47,7 @@ TEST(accounts_that_cannot_be_read_are_not_replaced)
     EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", "{\"id\":0}"), 500);
     EXPECT_TRUE(answer_has("read_failed"));
     EXPECT_EQ(ask(web_tool_totp, "GET", "/api/totp"), 500);
-    EXPECT_FALSE(totp_delete_index(0));
+    EXPECT_FALSE(totp_delete_index(0, "Mail - me"));
     EXPECT_FALSE(totp_list(labels, codes, remaining));
     chmod(card.accounts.c_str(), 0600);
     EXPECT_TRUE(contents_of(card.accounts) == before);
@@ -72,6 +72,33 @@ TEST(accounts_tell_a_full_card_from_none)
     EXPECT_TRUE(answer_has("sd_missing"));
     EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", "{\"id\":0}"), 503);
     EXPECT_EQ(ask(web_tool_totp, "GET", "/api/totp"), 200);
+}
+
+/* The browser or the watch shows a list from before a change. */
+TEST(accounts_are_deleted_by_place_and_name)
+{
+    const Card card;
+    const std::string bank = "Bank\tme\tJBSWY3DPEHPK3PXP\t6\t30\n", mail = "Mail\tme\tJBSWY3DPEHPK3PXP\t6\t30\n";
+    mkdir(card.accounts_folder.c_str(), 0775);
+    put_file(card.accounts, bank + mail + bank);
+    for (const char *wrong : { "{\"id\":0,\"issuer\":\"Mail\",\"account\":\"me\"}", "{\"id\":0,\"issuer\":\"Mail\"}", "{\"id\":0,\"account\":\"you\"}" }) {
+        EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", wrong), 409);
+    }
+    EXPECT_FALSE(totp_delete_index(0, "Mail - me"));
+    EXPECT_TRUE(contents_of(card.accounts) == bank + mail + bank);
+    EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", "{\"id\":0,\"issuer\":\"Bank\",\"account\":\"me\"}"), 200);
+    EXPECT_TRUE(contents_of(card.accounts) == mail + bank);
+    EXPECT_TRUE(totp_delete_index(0, "Mail - me"));
+    EXPECT_TRUE(contents_of(card.accounts) == bank);
+    EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", "{\"id\":0}"), 200);      /* an older page */
+}
+
+/* A line end or a tab in it would end the line of the file. */
+TEST(accounts_take_a_secret_pasted_with_its_line_end)
+{
+    const Card card;
+    EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/add", "{\"issuer\":\"Mail\",\"secret\":\"jbsw y3dp\\tehpk3pxp\\n\"}"), 200);
+    EXPECT_TRUE(contents_of(card.accounts) == "Mail\t\tJBSWY3DPEHPK3PXP\t6\t30\n");
 }
 
 /* The watch stopped between the removal of the old file and the renaming of the new one. */
@@ -104,7 +131,7 @@ TEST(accounts_of_somebody_else_are_shown_and_not_changed)
         EXPECT_TRUE(answer_has("\"issuer\":\"Bank\""));
         EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/add", AN_ACCOUNT), 409);
         EXPECT_EQ(ask(web_tool_totp, "POST", "/api/totp/delete", "{\"id\":0}"), 409);
-        EXPECT_FALSE(totp_delete_index(0));
+        EXPECT_FALSE(totp_delete_index(0, "Bank - me"));
         EXPECT_TRUE(contents_of(card.accounts) == file);
     }
     put_file(card.accounts, bank + std::string(64 * 1024, '\n'));

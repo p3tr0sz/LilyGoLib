@@ -91,7 +91,8 @@ export function mount(el, ctx) {
   async function del(a) {
     const name = a.issuer || a.account || 'this account';
     if (!await confirmDialog(`Remove ${name}?`, 'Its secret is deleted from the watch. Make sure you can still sign in another way first.', 'Remove', true)) return;
-    try { await api.post('/api/totp/delete', { id: a.id }); await load(); } catch (e) { toast(errorText(e), 'error'); }
+    try { await api.post('/api/totp/delete', { id: a.id, issuer: a.issuer, account: a.account }); } catch (e) { toast(errorText(e), 'error'); }
+    await load();
   }
 
   function renderList() {

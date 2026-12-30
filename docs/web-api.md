@@ -310,7 +310,7 @@ Time-based one-time codes (RFC 6238 / RFC 4226, HMAC-SHA1). Secrets live on the 
 |---|---|---|
 | `GET /api/totp` | paired | `{epoch, accounts:[{id, issuer, account, digits, period, code, remaining_s}]}` — the current code for each stored account; the secret is never returned. `?at=<epoch>` computes at a given time (for testing against RFC vectors) |
 | `POST /api/totp/add` | paired | `{issuer?, account?, secret, digits?, period?}` → `{ok, id}`. `secret` is Base32 (spaces/dashes/case ignored); `digits` 6–8 (default 6), `period` 10–120 s (default 30). At least one of `issuer`/`account` is required. Bad Base32 → `400 bad_secret`; too many accounts → `409 full` |
-| `POST /api/totp/delete` | paired | `{id}` → `{ok}`. `404` if the id is out of range |
+| `POST /api/totp/delete` | paired | `{id, issuer?, account?}` → `{ok}`. `404` if the id is out of range. An id is only the place in the list: with `issuer` or `account`, `409 conflict` if the account there has another one, and nothing is removed. Adding and deleting also answer `409 conflict` while the file has a line that is no account, or more than 50 accounts |
 | `POST /api/totp/preview` | paired | `{secret, at?, digits?, period?}` → `{code, remaining_s}` without storing anything — used by the add form to confirm a secret produces the code the user's other app shows |
 
 ### Wardrive → WiGLE CSV (`wardrive`)
