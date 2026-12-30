@@ -6,7 +6,6 @@
 
 #include <lvgl.h>
 
-static constexpr uint32_t SHOWN_MS = 1400;
 static constexpr size_t ROOM = 8 * 1024;        /* also for drawing it once */
 
 static lv_obj_t *s_toast = nullptr;
@@ -22,9 +21,10 @@ static void add_text(lv_obj_t *toast, const char *text)
     lv_label_set_text(label, text);
     lv_obj_set_style_text_font(label, ui_caption_font(), 0);
     lv_obj_set_style_text_color(label, UI_COLOR_TEXT_PRIMARY, 0);
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
-void ui_toast(const char *text)
+void ui_toast(const char *text, uint32_t shown_ms)
 {
     if (!memory_has_room_for(HeapToAsk::kPsram, ROOM)) return;
     lv_obj_t *const last = s_toast;
@@ -42,5 +42,10 @@ void ui_toast(const char *text)
     lv_obj_add_event_cb(s_toast, toast_gone_cb, LV_EVENT_DELETE, nullptr);
     add_text(s_toast, text);
     if (last) lv_obj_delete(last);          /* not before, `text` may be from it */
-    lv_obj_delete_delayed(s_toast, SHOWN_MS);
+    lv_obj_delete_delayed(s_toast, shown_ms);
+}
+
+void ui_toast(const char *text)
+{
+    ui_toast(text, UI_TOAST_MS);
 }

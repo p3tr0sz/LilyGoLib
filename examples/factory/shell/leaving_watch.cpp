@@ -8,11 +8,20 @@
 
 void LeavingWatch::leave(Leaving how)
 {
-    const WorkSet accepted = is_told_to_hold_again(how) ? WorkSet::all() : WorkSet();
+    const bool is_second_hold = is_told_to_hold_again(how);
     unasked_.reset();
     stop_asking();
     how_ = how;
-    leave_unless(accepted);
+    if (leave_unless(WorkSet())) return;        /* the second hold asks too, when there is memory again */
+    if (!is_second_hold) return tell_to_hold_again();
+    (void)leave_unless(WorkSet::all());         /* never asks */
+}
+
+/* It counts as told also when there is no memory for the toast either. */
+void LeavingWatch::tell_to_hold_again()
+{
+    unasked_ = Unasked{ how_, lv_tick_get() };
+    ui_toast(hold_again_text(how_, parts_.power.kind()), HOLD_AGAIN_READ_MS);
 }
 
 bool LeavingWatch::is_told_to_hold_again(Leaving how) const
@@ -31,16 +40,22 @@ void LeavingWatch::switch_off_unasked(const lv_image_dsc_t &picture)
 
 /* Unless something runs that is not in `accepted`: that is what the person knows of. Work can start while the last screen is
  * shown, so it is asked for again right before the end. */
-void LeavingWatch::leave_unless(WorkSet accepted)
+bool LeavingWatch::leave_unless(WorkSet accepted)
 {
-    if (how_ == Leaving::PowerOff && !parts_.power.can_shut_down()) return say_still_on();
+    if (how_ == Leaving::PowerOff && !parts_.power.can_shut_down()) {
+        say_still_on();
+        return true;
+    }
     WorkSet running = running_work();
     if (!accepted.has_all_of(running)) return ask(running);
     say_goodbye(parts_.picture);
     running = running_work();
-    if (accepted.has_all_of(running)) return end();
+    if (accepted.has_all_of(running)) {
+        end();
+        return true;
+    }
     last_screen_.reset();
-    ask(running);
+    return ask(running);
 }
 
 void LeavingWatch::say_goodbye(const lv_image_dsc_t &picture)
@@ -81,16 +96,16 @@ void LeavingWatch::say_still_on()
     parts_.say(words.title, words.text);
 }
 
-void LeavingWatch::ask(WorkSet running)
+bool LeavingWatch::ask(WorkSet running)
 {
     if (!show_question(running)) {
         stop_asking();
-        unasked_ = Unasked{ how_, lv_tick_get() };      /* also when there is no memory for the toast either */
-        return ui_toast(hold_again_text(how_, parts_.power.kind()));
+        return false;
     }
     named_ = running;
     quiet_since_ms_.reset();
     stays_on_.emplace();
+    return true;
 }
 
 bool LeavingWatch::show_question(WorkSet running)
@@ -118,7 +133,7 @@ void LeavingWatch::stop_asking()
 void LeavingWatch::answered(size_t button)
 {
     stop_asking();
-    if (button == 0) leave_unless(named_);
+    if (button == 0 && !leave_unless(named_)) tell_to_hold_again();
 }
 
 /* For work that started since, or again, the question is asked anew instead of getting another text: a finger that is already on
@@ -129,7 +144,10 @@ void LeavingWatch::look_at_work()
 {
     if (!question_.is_on_top() || question_.unused_ms() >= UNANSWERED_MS) return stop_asking();
     const WorkSet running = running_work();
-    if (!named_.has_all_of(running)) return ask(running);
+    if (!named_.has_all_of(running)) {
+        if (!ask(running)) tell_to_hold_again();
+        return;
+    }
     if (!running.is_empty()) return quiet_since_ms_.reset();
     if (!quiet_since_ms_) quiet_since_ms_ = lv_tick_get();
     if (named_.is_empty() || lv_tick_elaps(*quiet_since_ms_) < FINISHED_AFTER_MS) return;

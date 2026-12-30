@@ -30,8 +30,9 @@ public:
     LeavingWatch &operator=(const LeavingWatch &) = delete;
 
     /* A question that is still open is about an earlier wish, and closes. It also does, and nothing ends, when something comes over
-     * it or the display goes dark. Without memory for one the person is told to hold again,
-     * and the same wish within HOLD_AGAIN_MS is not asked about: or a watch short of memory could not be ended at all. */
+     * it or the display goes dark. Without memory for one the person is told to hold again.
+     * When there is none for the same wish within HOLD_AGAIN_MS either, it goes through unasked: or a watch short of memory could
+     * not be ended at all. */
     void leave(Leaving how) override;
 
     /* For the low battery, with its own picture. It asks nobody: LowBattery (services/power/low_battery.h) has waited for what
@@ -45,21 +46,24 @@ private:
     static constexpr uint32_t FINISHED_AFTER_MS = 2000;     /* without any work: a transfer has gaps between its files */
     static constexpr uint32_t UNANSWERED_MS = 60 * 1000;    /* then nobody is there, and it only keeps the display lit */
     static constexpr uint32_t HOLD_AGAIN_MS = 10 * 1000;
+    static constexpr uint32_t HOLD_AGAIN_READ_MS = 4000;    /* three lines on a toast */
 
     struct Unasked {
         Leaving how;
         uint32_t at_ms;
     };
 
-    void leave_unless(WorkSet accepted);
+    /* false: there was no memory to ask, and the watch is on. */
+    [[nodiscard]] bool leave_unless(WorkSet accepted);
     void say_goodbye(const lv_image_dsc_t &picture);
     void end();
     void end_in_power_off();
     void say_still_on();
 
-    void ask(WorkSet running);
+    [[nodiscard]] bool ask(WorkSet running);            /* false: no memory, and no question is open */
     bool show_question(WorkSet running);
     bool is_told_to_hold_again(Leaving how) const;
+    void tell_to_hold_again();
     void stop_asking();
     void answered(size_t button);
     void look_at_work();

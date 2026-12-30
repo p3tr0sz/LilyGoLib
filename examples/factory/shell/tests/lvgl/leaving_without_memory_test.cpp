@@ -1,14 +1,15 @@
 #if defined(LVGL_HOST_TEST)
 /**
  * @file  leaving_without_memory_test.cpp
- * @brief A watch that has no memory to ask whether to cut something off: the second hold ends it, or nothing would.
+ * @brief A watch that has no memory to ask whether to cut something off: the second hold ends it if there is still none, or
+ *        nothing would.
  */
 #include "core/memory/tests/allocation_control.h"
 #include "scripted_power.h"
 
 namespace {
 
-constexpr char HOLD_AGAIN[] = "Not enough memory to ask.\nHold again to restart.";
+constexpr char HOLD_AGAIN[] = "Something is still running\nand will be cut off.\nHold again to restart.";
 constexpr size_t FOR_A_TOAST = 12 * 1024;           /* and not for the question */
 
 struct Recording : WatchToLeave {
@@ -57,8 +58,23 @@ TEST(leaving_without_memory_for_the_words_of_the_question_is_the_same)
     }
     EXPECT_EQ(watch.story(), "");
     EXPECT_EQ(watch.shown(), std::string(HOLD_AGAIN) + "|");
-    watch.leave(Leaving::Restart);
+    watch.hold_with(0, Leaving::Restart);
     EXPECT_EQ(watch.story(), " save 300ms restart");
+}
+
+/* The person may not have seen a word yet: there was no memory for the toast either. */
+TEST(leaving_asks_with_the_second_hold_when_there_is_memory_again)
+{
+    for (const size_t before : { size_t(0), FOR_A_TOAST }) {
+        Recording watch;
+        watch.hold_with(before, Leaving::PowerOff);
+        watch.screen.run(1000);
+        watch.leave(Leaving::PowerOff);
+        EXPECT_EQ(watch.story(), "");
+        EXPECT_TRUE(watch.shown().find("Power off now?") != std::string::npos);
+        watch.answer("Power off anyway");
+        EXPECT_EQ(watch.story(), " save 1000ms off");
+    }
 }
 
 TEST(leaving_asks_as_usual_when_the_second_hold_is_for_something_else_or_comes_late)
@@ -73,9 +89,28 @@ TEST(leaving_asks_as_usual_when_the_second_hold_is_for_something_else_or_comes_l
     watch.answer("Cancel");
     watch.hold_with(FOR_A_TOAST, Leaving::Restart);
     watch.screen.run(10 * 1000);
-    watch.leave(Leaving::Restart);
+    watch.hold_with(FOR_A_TOAST, Leaving::Restart);
     EXPECT_EQ(watch.story(), "");
-    EXPECT_TRUE(watch.shown().find("Restart now?") != std::string::npos);
+    EXPECT_EQ(watch.shown(), std::string(HOLD_AGAIN) + "|");
+}
+
+TEST(leaving_without_memory_says_so_for_long_enough_and_on_each_display)
+{
+    for (const Board board : ALL_BOARDS) {
+        Recording watch;
+        const OnBoard on(board);
+        watch.hold_with(FOR_A_TOAST, Leaving::Restart);
+        watch.screen.run(3500);
+        lv_obj_t *const text = find_text(lv_layer_top(), HOLD_AGAIN);
+        EXPECT_TRUE(text != nullptr);
+        if (!text) continue;
+        lv_area_t area;
+        lv_obj_get_coords(lv_obj_get_parent(text), &area);
+        EXPECT_TRUE(area.x1 >= 0 && area.x2 < lv_display_get_horizontal_resolution(nullptr));
+        EXPECT_TRUE(area.y1 >= 0);
+        watch.screen.run(1000);
+        EXPECT_EQ(watch.shown(), "");
+    }
 }
 
 /* The old question does not name all, so it goes, and the person is told once. */
@@ -91,9 +126,9 @@ TEST(leaving_without_memory_to_ask_anew_takes_the_question_away_and_says_so)
     }
     EXPECT_EQ(watch.shown(), std::string(HOLD_AGAIN) + "|");
     EXPECT_TRUE(display_may_go_dark());
-    watch.screen.run(3000);
+    watch.screen.run(5000);
     EXPECT_EQ(watch.shown(), "");
-    watch.leave(Leaving::Restart);
+    watch.hold_with(FOR_A_TOAST, Leaving::Restart);
     EXPECT_EQ(watch.story(), " save 300ms restart");
 }
 

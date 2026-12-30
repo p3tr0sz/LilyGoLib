@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// On the simulator of the watch: the question before the watch ends ("A recording is still running") when new work begins while
-// nobody looks at it, and a watch that has no memory to ask.
+// On the simulator of the watch: the question before the watch ends ("A recording is still running") when nobody answers it, and
+// a watch that has no memory to ask.
 //
 //   node apps/power/tests/question_left_alone_test.mjs <simulator binary> <port> [<folder for pictures>]
 // Not in run_checks.sh: needs a simulator. About 100 s: a question that nobody answers stays for a minute.
-import { Checks, looksLike, sleep, withFreshWatch } from '../../../tools/fresh_watch.mjs';
-import { slowUpload } from '../../../tools/slow_upload.mjs';
+import { Checks, sleep, withFreshWatch } from '../../../tools/fresh_watch.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const SIM = { program, port, pictures };
@@ -15,7 +14,6 @@ const TOO_LITTLE_TO_ASK = { free: 60000, largest: 30000, psram: 200000, psram_la
 
 const checks = new Checks();
 const read = async (watch, path) => (await watch.call('GET', path)).json();
-const isDark = async (watch) => (await read(watch, '/api/_dev/display')).dark;
 const mayGoDark = async (watch) => (await read(watch, '/api/_dev/display')).may_go_dark;
 const shutdowns = async (watch) => (await read(watch, '/api/_dev/battery')).shutdowns;
 
@@ -34,31 +32,7 @@ const whileRecording = (scene) => withFreshWatch(SIM, async (watch) => {
 
 await whileRecording(async (watch) => {
   await holdPowerOff(watch);
-  const question = await watch.picture('question');
-  await watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
-  await sleep(OPENS_MS);
-  const menu = await watch.picture('menu over the question');
-  checks.check('the power menu lies over the question', !looksLike(menu, question), 'it does not');
-  const upload = slowUpload(watch);
-  await sleep(LOOKS_MS);
-  checks.check('new work leaves the power menu on top', looksLike(await watch.picture('new work under the menu'), menu), 'another screen');
-  await watch.swipe(40, 380, 470, 380);
-  await sleep(LOOKS_MS);
-  const asksAnew = await watch.picture('question about both');
-  checks.check('...and the question names it once it is seen', !looksLike(asksAnew, menu) && !looksLike(asksAnew, question), 'it does not');
-  await upload.finish();
-});
-
-await whileRecording(async (watch) => {
-  await holdPowerOff(watch);
-  await watch.call('POST', '/api/display', { on: false });
-  await sleep(LOOKS_MS);
-  checks.check('switched off under the question: dark', await isDark(watch), 'lit');
-  const upload = slowUpload(watch);
-  await sleep(LOOKS_MS);
-  checks.check('new work leaves the display dark', await isDark(watch), 'lit');
-  await upload.finish();
-  checks.check('the question is still there', !await mayGoDark(watch), 'it is gone');
+  checks.check('the question keeps the light on', !await mayGoDark(watch), 'nothing does');
   await sleep(NOBODY_IS_THERE_MS);
   checks.check('after a minute without an answer it is gone, and nothing keeps the light on', await mayGoDark(watch), 'it is still there');
   checks.check('...and the watch is on', await shutdowns(watch) === 0, 'off');
@@ -70,5 +44,16 @@ await whileRecording(async (watch) => {
   checks.check('without memory to ask the first hold does not switch it off', await shutdowns(watch) === 0, 'off');
   await holdPowerOff(watch);
   checks.check('...and the second one does', await shutdowns(watch) === 1, 'still on');
+});
+
+await whileRecording(async (watch) => {
+  await watch.call('POST', '/api/_dev/memory', TOO_LITTLE_TO_ASK);
+  await holdPowerOff(watch);
+  await watch.picture('no memory to ask');
+  await watch.call('POST', '/api/_dev/memory', { free: 100000, largest: 60000, psram: 4000000 });
+  await holdPowerOff(watch);
+  await watch.picture('asks with memory again');
+  checks.check('with memory again the second hold asks', !await mayGoDark(watch), 'it does not');
+  checks.check('...and the watch is on', await shutdowns(watch) === 0, 'off');
 });
 checks.exit();

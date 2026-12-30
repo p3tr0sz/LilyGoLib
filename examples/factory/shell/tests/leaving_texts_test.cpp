@@ -68,12 +68,12 @@ TEST(leaving_question_names_everything_that_runs)
 TEST(leaving_toast_says_what_a_second_hold_does)
 {
     const auto text = [](Leaving how, PowerOffKind kind) { return std::string(hold_again_text(how, kind)); };
-    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::Shutdown), "Not enough memory to ask.\nHold again to power off.");
-    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::ShipMode), "Not enough memory to ask.\nHold again for ship mode.");
-    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::DeepSleep), "Not enough memory to ask.\nHold again to power off.");
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::Shutdown), "Something is still running\nand will be cut off.\nHold again to power off.");
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::ShipMode), "Something is still running\nand will be cut off.\nHold again for ship mode.");
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::DeepSleep), "Something is still running\nand will be cut off.\nHold again to power off.");
     for (const PowerOffKind kind : ALL_KINDS) {
-        EXPECT_EQ(text(Leaving::Restart, kind), "Not enough memory to ask.\nHold again to restart.");
-        EXPECT_EQ(text(Leaving::Sleep, kind), "Not enough memory to ask.\nHold again to sleep.");
+        EXPECT_EQ(text(Leaving::Restart, kind), "Something is still running\nand will be cut off.\nHold again to restart.");
+        EXPECT_EQ(text(Leaving::Sleep, kind), "Something is still running\nand will be cut off.\nHold again to sleep.");
     }
 }
 
