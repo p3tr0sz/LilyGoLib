@@ -26,6 +26,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -164,13 +165,17 @@ static bool field_ok(const std::string &s)
     return true;
 }
 
-static void load_accounts(std::vector<totp_acct> &out)
+enum class Loaded { Accounts, NoCard, Failed };     /* Accounts: also when there are none yet */
+
+static Loaded load_accounts(std::vector<totp_acct> &out)
 {
     out.clear();
-    std::string host;
-    if (web_fs_resolve(TOTP_FILE, host)) return;
-    std::string all;
-    if (!web_files.read(host, all, TOTP_FILE_MAX)) return;
+    std::string host, all;
+    const LockedFiles::Held same_card(web_files);
+    if (web_fs_resolve(TOTP_FILE, host)) return Loaded::NoCard;
+    if (!web_files.read_whole(host, all, TOTP_FILE_MAX)) {
+        return web_files.is_missing(host) ? Loaded::Accounts : Loaded::Failed;
+    }
     size_t pos = 0;
     while (pos < all.size() && out.size() < TOTP_MAX) {
         size_t nl = all.find('\n', pos);
@@ -194,6 +199,7 @@ static void load_accounts(std::vector<totp_acct> &out)
         if (a.period < 1) a.period = 30;
         out.push_back(a);
     }
+    return Loaded::Accounts;
 }
 
 static bool save_accounts(const std::vector<totp_acct> &list)
@@ -209,6 +215,32 @@ static bool save_accounts(const std::vector<totp_acct> &list)
                tools_int(a.digits) + "\t" + tools_int(a.period) + "\n";
     }
     return web_files.write(host, all);
+}
+
+struct Refusal { int status; const char *code, *message; };     /* status 0: none */
+
+/* What was not loaded would be lost with the save, so then nothing is saved. The lock is held from the load to the save, as
+ * the card could be changed between them, or the accounts by the app on the watch. A file from here has 17 KB at most. */
+static Refusal change_accounts(const std::function<Refusal(std::vector<totp_acct> &)> &change)
+{
+    const LockedFiles::Held held(web_files);
+    std::vector<totp_acct> list;
+    const Loaded loaded = load_accounts(list);
+    if (loaded == Loaded::NoCard) return { 503, "sd_missing", "SD card not mounted" };
+    if (loaded == Loaded::Failed) return { 500, "read_failed", "could not read the accounts, so none was changed" };
+    const Refusal refusal = change(list);
+    if (refusal.status) return refusal;
+    if (!save_accounts(list)) return { 500, "write_failed", "could not save the accounts" };
+    return {};
+}
+
+static Refusal delete_account(int id)
+{
+    return change_accounts([id](std::vector<totp_acct> &list) -> Refusal {
+        if (id < 0 || id >= (int)list.size()) return { 404, "not_found", "no such account" };
+        list.erase(list.begin() + id);
+        return {};
+    });
 }
 
 /* ---------------------------------------------------------------- routes */
@@ -242,7 +274,7 @@ static bool totp_handle(web_req_t *r)
     if (tools_is(r, "GET", "/api/totp")) {
         long long epoch = totp_at(r, tools_epoch());
         std::vector<totp_acct> list;
-        load_accounts(list);
+        if (load_accounts(list) == Loaded::Failed) { web_resp_error(r, 500, "read_failed", "could not read the accounts"); return true; }
         std::string j = "{\"epoch\":" + tools_int(epoch) + ",\"accounts\":[";
         for (size_t i = 0; i < list.size(); i++) {
             if (i) j += ',';
@@ -274,12 +306,15 @@ static bool totp_handle(web_req_t *r)
         for (char c : secret) { if (c == ' ' || c == '-' || c == '=' ) continue; norm += (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
         if (!base32_decode(norm, decoded)) { web_resp_error(r, 400, "bad_secret", "not a valid Base32 secret"); return true; }
         a.secret = norm;
-        std::vector<totp_acct> list;
-        load_accounts(list);
-        if (list.size() >= TOTP_MAX) { web_resp_error(r, 409, "full", "too many accounts"); return true; }
-        list.push_back(a);
-        if (!save_accounts(list)) { web_resp_error(r, 503, "sd_missing", "could not write to SD"); return true; }
-        std::string j = "{\"ok\":true,\"id\":" + tools_int((int)list.size() - 1) + "}";
+        int id = 0;
+        const Refusal refusal = change_accounts([&](std::vector<totp_acct> &list) -> Refusal {
+            if (list.size() >= TOTP_MAX) return { 409, "full", "too many accounts" };
+            id = (int)list.size();
+            list.push_back(a);
+            return {};
+        });
+        if (refusal.status) { web_resp_error(r, refusal.status, refusal.code, refusal.message); return true; }
+        std::string j = "{\"ok\":true,\"id\":" + tools_int(id) + "}";
         web_resp_json(r, 200, j);
         return true;
     }
@@ -289,12 +324,8 @@ static bool totp_handle(web_req_t *r)
         if (!tools_read_json(r, body, 512)) return true;
         double idn = -1;
         if (!web_json_get_num(body, "id", &idn)) { web_resp_error(r, 400, "bad_request", "id"); return true; }
-        int id = (int)idn;
-        std::vector<totp_acct> list;
-        load_accounts(list);
-        if (id < 0 || id >= (int)list.size()) { web_resp_error(r, 404, "not_found", "no such account"); return true; }
-        list.erase(list.begin() + id);
-        if (!save_accounts(list)) { web_resp_error(r, 503, "sd_missing", "could not write to SD"); return true; }
+        const Refusal refusal = delete_account((int)idn);
+        if (refusal.status) { web_resp_error(r, refusal.status, refusal.code, refusal.message); return true; }
         web_resp_ok(r);
         return true;
     }
@@ -329,12 +360,12 @@ static bool totp_handle(web_req_t *r)
 
 /* ---------------------------------------------------------------- native app helpers (ui_totp.cpp) */
 
-/* List accounts with their current code and seconds remaining, for the on-device app. */
-void totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining)
+/* List accounts with their current code and seconds remaining, for the on-device app. false: they could not be read. */
+bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining)
 {
     labels.clear(); codes.clear(); remaining.clear();
     std::vector<totp_acct> list;
-    load_accounts(list);
+    const bool is_read = load_accounts(list) != Loaded::Failed;
     long long epoch = tools_epoch();
     for (totp_acct &a : list) {
         std::string label = a.issuer;
@@ -345,16 +376,13 @@ void totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes
         codes.push_back(totp_code(a.secret, epoch, a.digits, a.period, code) ? std::string(code) : std::string("------"));
         remaining.push_back((int)(a.period - (epoch % a.period)));
     }
+    return is_read;
 }
 
 /* Delete the account at a list index (same ordering as totp_list / GET /api/totp). */
 bool totp_delete_index(int id)
 {
-    std::vector<totp_acct> list;
-    load_accounts(list);
-    if (id < 0 || id >= (int)list.size()) return false;
-    list.erase(list.begin() + id);
-    return save_accounts(list);
+    return delete_account(id).status == 0;
 }
 
 static const char *const TOTP_CAPS[] = { "totp", NULL };

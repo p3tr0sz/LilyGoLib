@@ -218,10 +218,11 @@ static std::string wigle_row(const wd_obs &o)
 static int write_wigle(const std::string &host, int *skipped)
 {
     const std::string fw = web_plat_fw_version();
-    if (!web_files.write(host, "WigleWifi-1.6,appRelease=" + fw + ",model=T-Watch-Ultra,release=" + fw +
-                               ",device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n"
-                               "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
-                               "AltitudeMeters,AccuracyMeters,Type\n")) return -1;
+    LockedFiles::NewFile csv(web_files, host);
+    if (!csv.append("WigleWifi-1.6,appRelease=" + fw + ",model=T-Watch-Ultra,release=" + fw +
+                    ",device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n"
+                    "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
+                    "AltitudeMeters,AccuracyMeters,Type\n")) return -1;
 
     /* Block by block, and none is written with s_mx held: the UI thread takes that one with the board lock. */
     int rows = 0, skip = 0;
@@ -238,8 +239,9 @@ static int write_wigle(const std::string &host, int *skipped)
             }
             has_more = next < s_obs.size();
         }
-        if (!block.empty() && !web_files.append(host, block)) return -1;
+        if (!csv.append(block)) return -1;
     }
+    if (!csv.finish()) return -1;
     if (skipped) *skipped = skip;
     return rows;
 }
@@ -308,16 +310,13 @@ static void post_export(web_req_t *r)
 
     /* Only ever write under /sd or /flash, and make the folder first. */
     std::string host;
-    if (web_fs_resolve(api_path.c_str(), host)) {
-        web_resp_error(r, 400, "bad_request", "path must be under /sd or /flash");
-        return;
-    }
+    if (!tools_resolve(r, api_path, host)) return;
     std::string slash = host.substr(0, host.find_last_of('/'));
     if (!slash.empty()) web_files.make_folder(slash);
 
     int skipped = 0;
     int rows = write_wigle(host, &skipped);
-    if (rows < 0) { web_resp_error(r, 503, "sd_missing", "could not write the CSV"); return; }
+    if (rows < 0) { web_resp_error(r, 500, "write_failed", "could not write the CSV"); return; }
 
     std::string j = "{\"ok\":true,\"path\":";
     web_json_str(j, api_path.c_str());

@@ -215,10 +215,10 @@ function totpCode(secretB32, epoch, digits, period) {
 }
 const totpNormSecret = (s) => [...(s || '')].filter((c) => c !== ' ' && c !== '-' && c !== '=').join('').toUpperCase();
 const totpFieldOk = (s) => s.length <= TOTP_FIELD_MAX && ![...s].some((c) => c === '\t' || c === '\n' || c === '\r' || c.charCodeAt(0) < 0x20);
-async function totpLoad() {
+async function totpLoad() {                        // null: there are some, and they could not be read
   const r = resolvePath(TOTP_FILE);
   if (r.error) return [];
-  let all; try { all = (await fsp.readFile(r.abs)).toString('utf8'); } catch { return []; }
+  let all; try { all = (await fsp.readFile(r.abs)).toString('utf8'); } catch (e) { return e.code === 'ENOENT' ? [] : null; }
   const list = [];
   for (const line of all.split('\n')) {
     if (!line) continue;
@@ -1703,8 +1703,10 @@ async function toolsRoute(req, res, url, path) {
     if (!scriptNameOk(name)) return fail(res, 400, 'bad_name', 'bad script name');
     const r = resolvePath(`${SCRIPT_DIR}/${name}`);
     if (r.error) return fail(res, 503, 'sd_missing', 'SD card not mounted');
-    try { const src = (await fsp.readFile(r.abs)).toString('utf8').slice(0, SCRIPT_SRC_MAX); return json(res, 200, { name, source: src }); }
-    catch { return fail(res, 404, 'not_found', 'no such script'); }
+    let src;
+    try { src = await fsp.readFile(r.abs); } catch (e) { if (e.code === 'ENOENT') return fail(res, 404, 'not_found', 'no such script'); }
+    if (!src || src.length > SCRIPT_SRC_MAX) return fail(res, 500, 'read_failed', 'could not read the script, or it is longer than 16 KB');
+    return json(res, 200, { name, source: src.toString('utf8') });
   }
   if (path === '/api/script/save' && m === 'POST') {
     const b = await readJSON(req);
@@ -1772,7 +1774,9 @@ async function toolsRoute(req, res, url, path) {
   if (path === '/api/totp' && m === 'GET') {
     const atq = url.searchParams.get('at');
     const epoch = atq && +atq > 0 ? +atq : nowEpoch();
-    const accounts = (await totpLoad()).map((a, id) => ({
+    const list = await totpLoad();
+    if (!list) return fail(res, 500, 'read_failed', 'could not read the accounts');
+    const accounts = list.map((a, id) => ({
       id, issuer: a.issuer, account: a.account, digits: a.digits, period: a.period,
       code: totpCode(a.secret, epoch, a.digits, a.period), remaining_s: a.period - (epoch % a.period),
     }));
@@ -1788,20 +1792,24 @@ async function toolsRoute(req, res, url, path) {
     if (!totpFieldOk(issuer) || !totpFieldOk(account)) return fail(res, 400, 'bad_request', 'issuer/account too long or has control chars');
     const norm = totpNormSecret(typeof b.secret === 'string' ? b.secret : '');
     if (!base32Decode(norm)) return fail(res, 400, 'bad_secret', 'not a valid Base32 secret');
+    if (!sd.mounted) return fail(res, 503, 'sd_missing', 'SD card not mounted');
     const list = await totpLoad();
+    if (!list) return fail(res, 500, 'read_failed', 'could not read the accounts, so none was changed');
     if (list.length >= TOTP_MAX) return fail(res, 409, 'full', 'too many accounts');
     list.push({ issuer, account, secret: norm, digits, period });
-    if (!(await totpSave(list))) return fail(res, 503, 'sd_missing', 'could not write to SD');
+    if (!(await totpSave(list))) return fail(res, 500, 'write_failed', 'could not save the accounts');
     return json(res, 200, { ok: true, id: list.length - 1 });
   }
   if (path === '/api/totp/delete' && m === 'POST') {
     const b = (await readJSON(req)) || {};
     if (typeof b.id !== 'number') return fail(res, 400, 'bad_request', 'id');
     const id = b.id | 0;
+    if (!sd.mounted) return fail(res, 503, 'sd_missing', 'SD card not mounted');
     const list = await totpLoad();
+    if (!list) return fail(res, 500, 'read_failed', 'could not read the accounts, so none was changed');
     if (id < 0 || id >= list.length) return fail(res, 404, 'not_found', 'no such account');
     list.splice(id, 1);
-    if (!(await totpSave(list))) return fail(res, 503, 'sd_missing', 'could not write to SD');
+    if (!(await totpSave(list))) return fail(res, 500, 'write_failed', 'could not save the accounts');
     return ok(res);
   }
   if (path === '/api/totp/preview' && m === 'POST') {
@@ -1948,7 +1956,7 @@ async function toolsRoute(req, res, url, path) {
     if (r.error) return fail(res, r.error === 'sd_missing' ? 503 : 400, r.error, 'path must be under /sd or /flash');
     const { csv, rows, skipped } = wardriveCsv();
     try { await fsp.mkdir(dirname(r.abs), { recursive: true }); await fsp.writeFile(r.abs, csv); }
-    catch { return fail(res, 503, 'sd_missing', 'could not write the CSV'); }
+    catch { return fail(res, 500, 'write_failed', 'could not write the CSV'); }
     publish('files.changed', { op: 'write', path: api });
     return json(res, 200, { ok: true, path: api, rows, skipped });
   }

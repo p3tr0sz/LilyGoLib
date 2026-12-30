@@ -62,13 +62,9 @@ static void auto_list_ids(std::vector<std::string> &ids)
     ids.clear();
     std::string host;
     if (web_fs_resolve(AUTO_DIR, host) != 0) return;
-    std::vector<std::string> names;
-    web_files.names_in(host, names);
-    for (const std::string &nm : names) {
-        if (nm.size() <= 5 || nm.compare(nm.size() - 5, 5, ".json") != 0) continue;
-        std::string id = nm.substr(0, nm.size() - 5);
-        struct stat st;
-        if (auto_id_ok(id) && web_files.look_at(host + "/" + nm, st) && S_ISREG(st.st_mode)) ids.push_back(id);
+    for (const LockedFiles::Entry &file : web_files.saved_in(host, ".json")) {
+        const std::string id = file.name.substr(0, file.name.size() - 5);
+        if (auto_id_ok(id)) ids.push_back(id);
     }
     std::sort(ids.begin(), ids.end());
 }
@@ -79,6 +75,7 @@ static void auto_list(std::string &out)
     out = "{\"dir\":\"" AUTO_DIR "\",\"rules\":[";
     std::vector<std::string> ids;
     auto_list_ids(ids);
+    const char *between = "";
     for (size_t i = 0; i < ids.size(); i++) {
         std::string text;
         if (!auto_read_file(ids[i], text)) continue;
@@ -86,7 +83,8 @@ static void auto_list(std::string &out)
         bool enabled = true;
         web_json_get_str(text, "on", on);
         web_json_get_bool(text, "enabled", &enabled);
-        if (i) out += ',';
+        out += between;
+        between = ",";
         out += "{\"id\":";
         web_json_str(out, ids[i].c_str());
         out += ",\"enabled\":";
@@ -397,8 +395,10 @@ void automation_list_rules(std::vector<std::string> &ids, std::vector<std::strin
 bool automation_set_enabled(const std::string &id, bool enabled)
 {
     if (!auto_id_ok(id)) return false;
-    std::string rule;
-    if (!auto_read_file(id, rule) || rule.empty()) return false;
+    std::string host, rule;
+    if (web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host)) return false;
+    /* A part of it must not be saved as if it were all. */
+    if (!web_files.read_whole(host, rule, AUTO_RULE_MAX) || !web_json_is_object(rule)) return false;
     /* Rebuild the object with "enabled" overridden (keys re-emitted verbatim). */
     std::vector<std::string> keys;
     web_json_object_keys(rule, keys);
@@ -416,8 +416,6 @@ bool automation_set_enabled(const std::string &id, bool enabled)
     }
     if (!wrote) { if (!first) out += ","; out += "\"enabled\":"; out += enabled ? "true" : "false"; }
     out += "}";
-    std::string host;
-    if (web_fs_resolve(std::string(AUTO_DIR "/" + id + ".json").c_str(), host)) return false;
     if (!web_files.write(host, out)) return false;
     s_rules_dirty = true;
     return true;
@@ -454,7 +452,12 @@ static bool automation_handle(web_req_t *r)
             return true;
         }
         std::string text;
-        if (!auto_read_file(id, text) || text.empty()) { web_resp_error(r, 404, "not_found", "no such rule"); return true; }
+        if (!web_files.read_whole(host, text, AUTO_RULE_MAX)) {
+            if (web_files.is_missing(host)) web_resp_error(r, 404, "not_found", "no such rule");
+            else web_resp_error(r, 500, "read_failed", "could not read the rule, or it is longer than 8 KB");
+            return true;
+        }
+        if (text.empty()) { web_resp_error(r, 404, "not_found", "no such rule"); return true; }
         std::string j = "{\"id\":";
         web_json_str(j, id.c_str());
         j += ",\"rule\":";

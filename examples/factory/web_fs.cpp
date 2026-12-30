@@ -22,7 +22,7 @@
 
 #define FS_CHUNK    16384
 
-const LockedFiles web_files(web_plat_io_lock, web_plat_io_unlock);
+const LockedFiles web_files(web_plat_io_lock, web_plat_io_unlock, [] { usleep(1000); });
 
 /* ---------------------------------------------------------------- paths */
 

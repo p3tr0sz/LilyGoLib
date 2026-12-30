@@ -5,7 +5,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 ## Conventions
 
 - JSON in and out, UTF-8. File contents are raw bytes.
-- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `busy` 503 (a radio, a tool or the card is in use on the watch).
+- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `write_failed` 500 (such as a full card; what was there before is unchanged), `read_failed` 500 (it is there and could not be read whole), `busy` 503 (a radio, a tool or the card is in use on the watch).
 - **public** routes work before pairing; all others need the session cookie, else `401 unpaired`.
 - A route listed for a later phase answers `404 not_found` until its capability is in `/api/caps`.
 

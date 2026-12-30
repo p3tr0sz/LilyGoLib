@@ -136,17 +136,12 @@ static int vcmp(const char *a, const char *b)
     return 0;
 }
 
-static bool read_file(const std::string &path, std::string &out, size_t max)
-{
-    return web_files.read(path, out, max + 1) && out.size() <= max;
-}
-
 /* The desktop's version in <dir>/manifest.json, when it is for API 1. */
 static bool desktop_version(const std::string &dir, char *out, size_t n)
 {
     std::string m, v;
     double api = 0;
-    if (!read_file(dir + "/manifest.json", m, 256 * 1024)) return false;
+    if (!web_files.read_whole(dir + "/manifest.json", m, 256 * 1024)) return false;
     if (!web_json_get_num(m, "api", &api) || api != 1 || !web_json_get_str(m, "version", v)) return false;
     snprintf(out, n, "%s", v.c_str());
     return true;
@@ -525,7 +520,7 @@ static bool install_zip_steps(const std::string &zip_path)
     /* Every file the manifest lists, with its size. */
     std::string m;
     char ver[24];
-    if (!read_file(stage + "/manifest.json", m, 256 * 1024) || !desktop_version(stage, ver, sizeof(ver))) {
+    if (!web_files.read_whole(stage + "/manifest.json", m, 256 * 1024) || !desktop_version(stage, ver, sizeof(ver))) {
         set_state(D_ERROR, "the desktop in the ZIP is not for this watch (API 1)");
         return false;
     }

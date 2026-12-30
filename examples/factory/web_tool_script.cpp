@@ -686,13 +686,9 @@ void script_list_names(std::vector<std::string> &out)
     out.clear();
     std::string host;
     if (web_fs_resolve(SCRIPT_DIR, host) != 0) return;
-    std::vector<std::string> names;
-    web_files.names_in(host, names);
-    for (const std::string &nm : names) {
-        struct stat st;
-        if (script_name_ok(nm) && web_files.look_at(host + "/" + nm, st) && S_ISREG(st.st_mode)) out.push_back(nm);
+    for (const LockedFiles::Entry &file : web_files.saved_in(host, ".scr")) {
+        if (script_name_ok(file.name)) out.push_back(file.name);
     }
-    std::sort(out.begin(), out.end());
 }
 
 /* Read a named script's source (sandboxed to /sd/scripts). false if the name is bad or unreadable. */
@@ -710,18 +706,14 @@ static void scripts_list(std::string &out)
     out = "{\"dir\":\"" SCRIPT_DIR "\",\"scripts\":[";
     std::string host;
     if (web_fs_resolve(SCRIPT_DIR, host) == 0) {
-        std::vector<std::string> names;
-        web_files.names_in(host, names);
-        std::sort(names.begin(), names.end());
         const char *between = "";
-        for (const std::string &nm : names) {
-            struct stat st;
-            if (!script_name_ok(nm) || !web_files.look_at(host + "/" + nm, st) || !S_ISREG(st.st_mode)) continue;
+        for (const LockedFiles::Entry &file : web_files.saved_in(host, ".scr")) {
+            if (!script_name_ok(file.name)) continue;
             out += between;
             between = ",";
             out += "{\"name\":";
-            web_json_str(out, nm.c_str());
-            out += ",\"size\":" + tools_int((long)st.st_size) + "}";
+            web_json_str(out, file.name.c_str());
+            out += ",\"size\":" + tools_int(file.bytes) + "}";
         }
     }
     out += "]}";
@@ -763,7 +755,11 @@ static bool scripts_handle(web_req_t *r)
         std::string host;
         if (web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host)) { web_resp_error(r, 503, "sd_missing", "SD card not mounted"); return true; }
         std::string src;
-        if (!web_files.read(host, src, SCRIPT_SRC_MAX)) { web_resp_error(r, 404, "not_found", "no such script"); return true; }
+        if (!web_files.read_whole(host, src, SCRIPT_SRC_MAX)) {     /* the page would save a part of it as if it were all */
+            if (web_files.is_missing(host)) web_resp_error(r, 404, "not_found", "no such script");
+            else web_resp_error(r, 500, "read_failed", "could not read the script, or it is longer than 16 KB");
+            return true;
+        }
         std::string j = "{\"name\":";
         web_json_str(j, name.c_str());
         j += ",\"source\":";

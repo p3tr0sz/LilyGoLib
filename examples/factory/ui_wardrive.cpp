@@ -78,7 +78,7 @@ static void export_cb(lv_event_t *e)
     int rows = wardrive_export(path, &skipped);
     if (!msg_label) return;
     if (rows < 0) {
-        lv_label_set_text(msg_label, "Export failed — is the SD card present?");
+        lv_label_set_text(msg_label, "Export failed. Is the SD card in, and not full?");
     } else {
         std::string m = "Saved " + std::to_string(rows) + (rows == 1 ? " network\n" : " networks\n") + path;
         if (skipped) m += "\n(" + std::to_string(skipped) + " without a fix skipped)";

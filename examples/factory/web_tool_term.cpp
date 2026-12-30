@@ -79,13 +79,11 @@ static int cmd_ls(const std::string &cwd, const std::string &arg, std::string &o
     struct stat st;
     if (!web_files.look_at(host, st)) { out_line(out, "ls: " + api + ": no such path"); return 1; }
     if (!S_ISDIR(st.st_mode)) { out_line(out, api); return 0; }        /* a file: echo it, like ls of a file */
+    std::vector<LockedFiles::Entry> entries;
+    if (!web_files.entries_in(host, entries)) { out_line(out, "ls: " + api + ": cannot open"); return 1; }
     std::vector<std::string> names;
-    if (!web_files.names_in(host, names)) { out_line(out, "ls: " + api + ": cannot open"); return 1; }
-    for (std::string &name : names) {
-        struct stat es;
-        const bool is_there = web_files.look_at(host + "/" + name, es);
-        if (is_there && S_ISDIR(es.st_mode)) name += "/";
-        else name += "\t" + tools_int(is_there ? (long)es.st_size : 0) + " B";
+    for (const LockedFiles::Entry &entry : entries) {
+        names.push_back(entry.name + (entry.is_folder ? "/" : "\t" + tools_int(std::max(entry.bytes, 0L)) + " B"));
     }
     std::sort(names.begin(), names.end());
     if (names.empty()) out_line(out, "(empty)");
