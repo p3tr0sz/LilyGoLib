@@ -1,0 +1,234 @@
+#include "mesh_session.h"
+
+#include "apps/mesh/domain/node_info.h"
+#include "names_text.h"
+
+#include <new>
+
+namespace mesh {
+
+static constexpr uint8_t HOPS = 3;                  /* as every node does unless it is told otherwise */
+static constexpr size_t LONGEST_NODE_INFO = 100;
+static constexpr int MOST_EVENTS_A_TICK = 4;
+
+static LoraSettings settings_of(const RadioPlan &plan)
+{
+    return { plan.frequency_khz, plan.modem.bandwidth_khz, plan.modem.spreading_factor, plan.modem.coding_rate,
+             plan.modem.preamble_symbols, plan.modem.sync_word, plan.region.most_power_dbm };
+}
+
+static std::string_view view_of(const uint8_t *bytes, size_t size)
+{
+    return { reinterpret_cast<const char *>(bytes), size };
+}
+
+MeshSession::MeshSession(const MeshParts &parts)
+    : parts_(parts), number_(node_number(parts.mac)), names_(names_by_number(number_)),
+      history_(parts.memory, parts.history_file, parts.now), use_(kept_radio_use(parts.kept)),
+      transmitter_(parts.radio, plan_, use_.duty_cycle, parts.now, parts.random)
+{
+}
+
+MeshSession::~MeshSession()
+{
+    parts_.radio.stop();
+    history_.save_now();
+}
+
+void MeshSession::load_names()
+{
+    try {
+        std::string text;
+        if (parts_.names_file.read(text)) names_ = names_in_text(text, number_);
+    } catch (const std::bad_alloc &) {
+    }
+}
+
+void MeshSession::open()
+{
+    load_names();
+    history_.load();
+    problem_ = parts_.radio.start(settings_of(plan_)) ? std::nullopt : std::optional(RadioState::Refused);
+    nodes_version_++;
+    messages_version_++;
+}
+
+void MeshSession::tick()
+{
+    history_.tick();
+    if (problem_) return;
+    const bool was_on_air = transmitter_.is_on_air();
+    for (int i = 0; i < MOST_EVENTS_A_TICK; i++) {
+        const LoraEvent event = parts_.radio.poll(heard_);
+        if (event == LoraEvent::Nothing) break;
+        if (event == LoraEvent::Heard) heard(heard_);
+        if (event == LoraEvent::Broken) return radio_is_broken();
+        done(transmitter_.radio_said(event));
+    }
+    if (is_name_due()) say_name(EVERYBODY, false);
+    done(transmitter_.tick());
+    if (was_on_air != transmitter_.is_on_air()) keep_radio_use(parts_.kept, use_);
+}
+
+RadioState MeshSession::radio_state() const
+{
+    if (problem_) return *problem_;
+    if (transmitter_.is_idle()) return RadioState::Listening;
+    if (transmitter_.is_on_air()) return RadioState::OnAir;
+    return transmitter_.has_used_its_time() ? RadioState::HasUsedItsTime : RadioState::WaitingToSend;
+}
+
+void MeshSession::radio_is_broken()
+{
+    problem_ = RadioState::Broken;
+    while (!transmitter_.is_idle()) done(transmitter_.give_up_one());
+}
+
+/* ---- sending ---- */
+
+std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data)
+{
+    OutgoingPacket packet;
+    packet.id = ids_.next(parts_.random());
+    PacketHeader header = {};
+    header.to = to;
+    header.from = number_;
+    header.id = packet.id;
+    header.hop_limit = header.hop_start = HOPS;
+    header.relayed_by = relay_byte(number_);
+    packet.length = seal(channel_, header, data, packet.bytes.data());
+    if (!packet.length || !transmitter_.add(packet)) return std::nullopt;
+    return packet.id;
+}
+
+SendResult MeshSession::send_text(std::string_view text)
+{
+    if (problem_) return SendResult::RadioIsOff;
+    if (text.find_first_not_of(' ') == std::string_view::npos) return SendResult::Empty;
+    if (text.size() > LONGEST_TEXT) return SendResult::TooLong;
+    const std::optional<uint32_t> id = send(EVERYBODY, { static_cast<uint32_t>(Port::Text), text, false, 0 });
+    if (!id) return SendResult::TooManyWaiting;
+    history_.messages.add(Conversation::message(number_, *id, parts_.time_of_day().value_or(0), Delivery::Waiting, text));
+    history_.message_changed();
+    messages_version_++;
+    return SendResult::Queued;
+}
+
+/* When no message has that number, it was the name of this watch. */
+void MeshSession::done(const std::optional<Finished> &finished)
+{
+    if (!finished) return;
+    keep_radio_use(parts_.kept, use_);
+    delivered(finished->id, finished->was_sent ? Delivery::Sent : Delivery::NotSent);
+}
+
+void MeshSession::delivered(uint32_t id, Delivery delivery)
+{
+    if (!history_.messages.delivered(number_, id, delivery)) return;
+    history_.message_changed();
+    messages_version_++;
+}
+
+/* ---- the name of this watch ---- */
+
+bool MeshSession::rename(const char *long_name, const char *short_name)
+{
+    const NodeNames wanted = names_from(long_name, short_name, number_);
+    if (wanted == names_) return true;
+    names_ = wanted;
+    renamed_at_ms_ = parts_.now();
+    use_.has_said_name = false;             /* also kept: the app may be closed before it is said */
+    keep_radio_use(parts_.kept, use_);
+    messages_version_++;
+    try {
+        return parts_.names_file.write(names_text(names_));
+    } catch (const std::bad_alloc &) {
+        return false;
+    }
+}
+
+NodeNames MeshSession::names_of(NodeNumber number) const
+{
+    if (number == number_) return names_;
+    const Node *const node = history_.nodes.find(number);
+    return node ? node->names : names_by_number(number);
+}
+
+bool MeshSession::is_name_due() const
+{
+    if (use_.has_said_name) return parts_.now() - use_.said_name_at_ms >= NAME_SAID_EVERY_MS;
+    return !renamed_at_ms_ || parts_.now() - *renamed_at_ms_ >= NEW_NAME_AFTER_MS;
+}
+
+bool MeshSession::may_say_name() const
+{
+    return !use_.has_said_name || parts_.now() - use_.said_name_at_ms >= NAME_NOT_AGAIN_MS;
+}
+
+/* Counts as said when it is in the queue: one that is lost on the way comes again in time. */
+bool MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
+{
+    uint8_t info[LONGEST_NODE_INFO];
+    const size_t size = write_own_node_info(number_, names_, info, sizeof(info));
+    if (!send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 })) return false;
+    if (to == EVERYBODY) {
+        use_.has_said_name = true;
+        use_.said_name_at_ms = parts_.now();
+        keep_radio_use(parts_.kept, use_);
+    }
+    return true;
+}
+
+/* ---- what others say ---- */
+
+void MeshSession::heard(LoraPacket &packet)
+{
+    const std::optional<PacketHeader> header = read_header(packet.bytes.data(), packet.length);
+    if (!header) return;
+    if (header->from == number_) return delivered(header->id, Delivery::PassedOn);
+    if (!seen_.is_new(header->from, header->id)) return;
+    remember_node(*header, packet);
+    if (const auto opened = open_packet(channel_, packet.bytes.data(), packet.length)) read(*opened);
+}
+
+void MeshSession::remember_node(const PacketHeader &header, const LoraPacket &packet)
+{
+    Node &node = history_.nodes.heard(header.from);
+    node.rssi_dbm = packet.rssi_dbm;
+    node.snr_db = packet.snr_db;
+    node.hops = hops_taken(header);
+    node.heard_at = parts_.time_of_day().value_or(0);
+    nodes_version_++;
+}
+
+void MeshSession::read(const ChannelPacket &packet)
+{
+    if (packet.data.port == static_cast<uint32_t>(Port::NodeInfo)) read_names(packet);
+    if (packet.data.port == static_cast<uint32_t>(Port::Text)) read_text(packet);
+}
+
+/* Not a reaction, which is only a sign for another message. */
+void MeshSession::read_text(const ChannelPacket &packet)
+{
+    if (!is_for_us(packet.header) || packet.data.payload.empty() || packet.data.emoji) return;
+    history_.messages.add(Conversation::message(packet.header.from, packet.header.id, parts_.time_of_day().value_or(0),
+                                                Delivery::Heard, packet.data.payload));
+    history_.message_changed();
+    messages_version_++;
+    Node &node = history_.nodes.heard(packet.header.from);
+    if (!node.has_said_names && !node.was_asked) node.was_asked = say_name(node.number, true);
+}
+
+/* Also when it was said to somebody else. */
+void MeshSession::read_names(const ChannelPacket &packet)
+{
+    const std::optional<NodeNames> names = read_node_info(packet.data.payload, packet.header.from);
+    if (!names) return;
+    Node &node = history_.nodes.heard(packet.header.from);
+    node.names = *names;
+    node.has_said_names = true;
+    messages_version_++;                /* the messages show the names too */
+    if (packet.data.wants_response && is_for_us(packet.header) && may_say_name()) say_name(EVERYBODY, false);
+}
+
+}   // namespace mesh

@@ -1,0 +1,50 @@
+#if defined(LIFECYCLE_HOST_TEST)
+/**
+ * @file  node_list_test.cpp
+ * @brief Which node goes when the list is full.
+ */
+#include "apps/mesh/domain/node_list.h"
+
+#include "tools/host_test.h"
+
+#include <vector>
+
+using namespace mesh;
+
+TEST(mesh_node_list_begins_with_the_one_heard_last)
+{
+    std::vector<Node> places(NodeList::MOST);
+    NodeList nodes(places.data());
+    EXPECT_EQ(nodes.count(), 0u);
+    EXPECT_TRUE(nodes.by_age(0) == nullptr);
+    for (const NodeNumber number : { 10, 20, 30, 10 }) nodes.heard(number);
+    EXPECT_EQ(nodes.count(), 3u);
+    EXPECT_EQ(nodes.by_age(0)->number, 10u);
+    EXPECT_EQ(nodes.by_age(1)->number, 30u);
+    EXPECT_EQ(nodes.by_age(2)->number, 20u);
+    EXPECT_TRUE(nodes.by_age(3) == nullptr);
+}
+
+TEST(mesh_node_list_knows_what_it_was_told)
+{
+    std::vector<Node> places(NodeList::MOST);
+    NodeList nodes(places.data());
+    nodes.heard(10).snr_db = 5;
+    EXPECT_EQ(nodes.heard(10).snr_db, 5);
+    EXPECT_STREQ(nodes.find(10)->names.short_name, "000a");
+    EXPECT_TRUE(nodes.find(11) == nullptr);
+    EXPECT_TRUE(nodes.find(0) == nullptr);
+}
+
+TEST(mesh_full_node_list_drops_the_one_heard_longest_ago)
+{
+    std::vector<Node> places(NodeList::MOST);
+    NodeList nodes(places.data());
+    for (NodeNumber number = 1; number <= NodeList::MOST; number++) nodes.heard(number).snr_db = 1;
+    nodes.heard(1);
+    EXPECT_EQ(nodes.heard(1000).snr_db, 0);
+    EXPECT_EQ(nodes.count(), NodeList::MOST);
+    EXPECT_TRUE(nodes.find(1) != nullptr);
+    EXPECT_TRUE(nodes.find(2) == nullptr);
+}
+#endif

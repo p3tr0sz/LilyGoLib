@@ -1,0 +1,148 @@
+/**
+ * @file  fake_mesh.h
+ * @brief A radio that does what the test says, files that stay in memory, a clock the test moves, and an open session with all of it.
+ */
+#pragma once
+
+#include "apps/mesh/application/mesh_session.h"
+#include "core/app/tests/fake_app_memory.h"
+
+#include <deque>
+#include <memory>
+#include <new>
+#include <vector>
+
+namespace mesh {
+
+inline uint32_t s_mesh_test_ms = 0;
+inline uint32_t mesh_test_clock() { return s_mesh_test_ms; }
+
+class FakeRadio final : public LoraRadio {
+public:
+    bool start(const LoraSettings &wanted) override
+    {
+        settings = wanted;
+        return is_on = can_start;
+    }
+    void stop() override { is_on = false; }
+    LoraEvent poll(LoraPacket &heard) override
+    {
+        if (events.empty()) return LoraEvent::Nothing;
+        const LoraEvent event = events.front();
+        events.pop_front();
+        if (event == LoraEvent::Heard) {
+            heard = air.front();
+            air.pop_front();
+        }
+        return event;
+    }
+    bool is_receiving() override { return is_busy; }
+    bool look_at_channel() override
+    {
+        looks++;
+        if (answers) events.push_back(LoraEvent::ChannelFree);
+        return can_look;
+    }
+    bool send(const uint8_t *bytes, size_t length) override
+    {
+        if (!can_send) return false;
+        sent.emplace_back(bytes, bytes + length);
+        if (answers) events.push_back(LoraEvent::Sent);
+        return true;
+    }
+
+    void hear(const std::vector<uint8_t> &bytes)
+    {
+        LoraPacket packet = {};
+        std::copy(bytes.begin(), bytes.end(), packet.bytes.begin());
+        packet.length = bytes.size();
+        packet.rssi_dbm = -90;
+        packet.snr_db = 6;
+        air.push_back(packet);
+        events.push_back(LoraEvent::Heard);
+    }
+
+    LoraSettings settings = {};
+    std::deque<LoraEvent> events;
+    std::deque<LoraPacket> air;
+    std::vector<std::vector<uint8_t>> sent;
+    int looks = 0;
+    bool is_on = false, can_start = true, can_look = true, can_send = true, is_busy = false;
+    bool answers = true;            /* the channel is free, and what is sent goes out */
+};
+
+class FakeFile final : public TextFile {
+public:
+    bool read(std::string &to) const override
+    {
+        if (has_no_memory) throw std::bad_alloc();
+        to = text;
+        return !text.empty();
+    }
+    bool write(const std::string &from) const override
+    {
+        if (has_no_memory) throw std::bad_alloc();
+        writes++;
+        if (can_write) text = from;
+        return can_write;
+    }
+
+    mutable std::string text;
+    mutable int writes = 0;
+    bool can_write = true, has_no_memory = false;
+};
+
+inline constexpr MacAddress TEST_MAC = { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 };
+
+/* What outlives the app: the test may open one session after the other. */
+struct FakeMesh {
+    static constexpr auto BUFFERS = declared_buffers(NODES, MESSAGES);
+
+    FakeMesh() { s_mesh_test_ms = 1000; }
+
+    MeshParts parts()
+    {
+        return { radio, names_file, history_file, kept, mesh_test_clock, [] { return std::optional<int64_t>(1767139200); },
+                 [] { return uint32_t(0); }, TEST_MAC, memory };
+    }
+
+    std::unique_ptr<MeshSession> open()
+    {
+        auto session = std::make_unique<MeshSession>(parts());
+        session->open();
+        return session;
+    }
+
+    FakeAppMemory memory{ BUFFERS };
+    FakeRadio radio;
+    FakeFile names_file, history_file;
+    KeptValues kept;
+};
+
+inline void run(MeshSession &session, uint32_t ms)
+{
+    for (uint32_t done = 0; done < ms; done += MeshSession::TICK_MS) {
+        s_mesh_test_ms += MeshSession::TICK_MS;
+        session.tick();
+    }
+}
+
+inline std::vector<uint8_t> packet_of(NodeNumber from, uint32_t id, const DataMessage &data, NodeNumber to = EVERYBODY)
+{
+    PacketHeader header = {};
+    header.to = to;
+    header.from = from;
+    header.id = id;
+    header.hop_limit = 2;
+    header.hop_start = 3;
+    std::vector<uint8_t> bytes(LONGEST_PACKET);
+    bytes.resize(seal(public_channel(), header, data, bytes.data()));
+    return bytes;
+}
+
+inline std::optional<ChannelPacket> opened(std::vector<uint8_t> &bytes)
+{
+    return open_packet(public_channel(), bytes.data(), bytes.size());
+}
+
+}   // namespace mesh

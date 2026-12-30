@@ -1,0 +1,20 @@
+/**
+ * @file  look.h
+ * @brief The colours and signs of this app, the same on every board.
+ */
+#pragma once
+
+#include "apps/mesh/domain/shown_texts.h"
+
+#include <lvgl.h>
+
+namespace mesh {
+
+lv_color_t color_of(Delivery delivery);
+lv_color_t color_of(Reception reception);
+const char *icon_of(const Message &message);
+
+/* In the size of the rows, on as many lines as it needs. */
+lv_obj_t *create_whole_text(lv_obj_t *card, const char *text);
+
+}   // namespace mesh

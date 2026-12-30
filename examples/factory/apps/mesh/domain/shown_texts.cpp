@@ -1,0 +1,113 @@
+#include "shown_texts.h"
+
+#include <cstdio>
+
+namespace mesh {
+
+static constexpr int64_t MINUTE_S = 60, HOUR_S = 60 * MINUTE_S, DAY_S = 24 * HOUR_S;
+static constexpr int8_t GOOD_SNR_DB = -7, FAIR_SNR_DB = -13;
+static constexpr char DOT[] = " \xC2\xB7 ";
+
+typedef char ShortText[24];
+
+/* "14:32" of today, or how many days ago. */
+static void write_time(int64_t at, TimeOfDay now, ShortText &text)
+{
+    const int64_t days = now ? *now / DAY_S - at / DAY_S : 0;
+    if (at <= 0) snprintf(text, sizeof(text), "time not known");
+    else if (days == 1) snprintf(text, sizeof(text), "yesterday");
+    else if (days > 1 && days < 1000) snprintf(text, sizeof(text), "%d days ago", static_cast<int>(days));
+    else if (days >= 1000) snprintf(text, sizeof(text), "long ago");
+    else snprintf(text, sizeof(text), "%02d:%02d", static_cast<int>(at % DAY_S / HOUR_S), static_cast<int>(at % HOUR_S / MINUTE_S));
+}
+
+static void write_hops(const Node &node, ShortText &text)
+{
+    if (!node.hops) snprintf(text, sizeof(text), "hops not known");
+    else if (*node.hops == 0) snprintf(text, sizeof(text), "direct");
+    else snprintf(text, sizeof(text), *node.hops == 1 ? "%u hop" : "%u hops", static_cast<unsigned>(*node.hops));
+}
+
+static const char *short_word(Delivery delivery)
+{
+    switch (delivery) {
+    case Delivery::Heard: break;
+    case Delivery::Waiting: return "Waiting";
+    case Delivery::Sent: return "Sent";
+    case Delivery::PassedOn: return "Heard";
+    case Delivery::NotSent: return "Not sent";
+    }
+    return "";
+}
+
+static const char *long_words(Delivery delivery)
+{
+    switch (delivery) {
+    case Delivery::Heard: return "Received";
+    case Delivery::Waiting: return "Waiting to be sent";
+    case Delivery::Sent: return "Sent, not confirmed";
+    case Delivery::PassedOn: return "Passed on by a node";
+    case Delivery::NotSent: break;
+    }
+    return "Not sent";
+}
+
+RowTexts message_row(const Message &message, const NodeNames &who, TimeOfDay now)
+{
+    RowTexts row;
+    ShortText time;
+    write_time(message.at, now, time);
+    snprintf(row.title, sizeof(row.title), "%s", message.text);
+    snprintf(row.detail, sizeof(row.detail), "%s%s%s", message.delivery == Delivery::Heard ? who.short_name : "You", DOT, time);
+    snprintf(row.value, sizeof(row.value), "%s", short_word(message.delivery));
+    return row;
+}
+
+RowTexts node_row(const Node &node, TimeOfDay now)
+{
+    RowTexts row;
+    ShortText time, hops;
+    write_time(node.heard_at, now, time);
+    write_hops(node, hops);
+    snprintf(row.title, sizeof(row.title), "%s", node.names.long_name);
+    snprintf(row.detail, sizeof(row.detail), "%s%s%s", hops, DOT, time);
+    snprintf(row.value, sizeof(row.value), "%d dBm", node.rssi_dbm);
+    return row;
+}
+
+std::array<Detail, 3> message_details(const Message &message, const NodeNames &who, TimeOfDay now)
+{
+    std::array<Detail, 3> details = { { { "From", "" }, { "Time", "" }, { "State", "" } } };
+    ShortText time;
+    write_time(message.at, now, time);
+    snprintf(details[0].value, sizeof(details[0].value), "%s", who.long_name);
+    snprintf(details[1].value, sizeof(details[1].value), "%s", time);
+    snprintf(details[2].value, sizeof(details[2].value), "%s", long_words(message.delivery));
+    return details;
+}
+
+std::array<Detail, 6> node_details(const Node &node, TimeOfDay now)
+{
+    std::array<Detail, 6> details = { { { "Short", "" }, { "Number", "" }, { "Signal", "" }, { "Over noise", "" }, { "Way", "" },
+                                        { "Heard", "" } } };
+    NodeIdText id;
+    ShortText time, hops;
+    write_node_id(node.number, id);
+    write_hops(node, hops);
+    write_time(node.heard_at, now, time);
+    snprintf(details[0].value, sizeof(details[0].value), "%s", node.names.short_name);
+    snprintf(details[1].value, sizeof(details[1].value), "%s", id);
+    snprintf(details[2].value, sizeof(details[2].value), "%d dBm", node.rssi_dbm);
+    snprintf(details[3].value, sizeof(details[3].value), "%d dB", node.snr_db);
+    snprintf(details[4].value, sizeof(details[4].value), "%s", hops);
+    snprintf(details[5].value, sizeof(details[5].value), "%s", time);
+    return details;
+}
+
+Reception reception_of(const Node &node)
+{
+    if (node.snr_db >= GOOD_SNR_DB) return Reception::Good;
+    return node.snr_db >= FAIR_SNR_DB ? Reception::Fair : Reception::Weak;
+}
+
+}   // namespace mesh

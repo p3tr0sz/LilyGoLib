@@ -1,0 +1,75 @@
+/**
+ * @file  open_mesh.h
+ * @brief The app on real LVGL with a radio that hears what the test says, and what a person does on it.
+ */
+#pragma once
+
+#include "apps/mesh/tests/fake_mesh.h"
+#include "apps/mesh/ui/screens.h"
+#include "ui_kit/cards.h"
+#include "ui_kit/tests/lvgl/app_on_page.h"
+#include "ui_kit/tests/lvgl/back_button.h"
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
+
+namespace mesh {
+
+constexpr NodeNumber ANNA = 0xa1b2c3d4;
+
+class OpenMesh : public AppOnPage {
+public:
+    OpenMesh() : OpenMesh(true) {}
+    explicit OpenMesh(bool radio_can_start)
+    {
+        mesh.radio.can_start = radio_can_start;
+        open_again();
+    }
+    ~OpenMesh() { close(); }        /* it uses the members below */
+
+    void open_again()
+    {
+        MeshParts parts = mesh.parts();
+        parts.now = lv_tick_get;
+        AppInstance app = create_mesh_screen(parts);
+        power = app.power;
+        open(std::move(app.screen));
+    }
+
+    void hear_text(const std::string &text, NodeNumber from = ANNA)
+    {
+        mesh.radio.hear(packet_of(from, ++last_id_, { static_cast<uint32_t>(Port::Text), text, false, 0 }));
+        run(100);
+    }
+
+    lv_obj_t *text(const char *text) { return find_text(whole_page(), text); }
+    bool shows(const char *text) { return this->text(text) != nullptr; }
+    void click(lv_obj_t *widget)
+    {
+        lv_obj_send_event(widget, LV_EVENT_CLICKED, nullptr);
+        run(100);
+    }
+    void click_row(const char *title) { click(lv_obj_get_parent(text(title))); }
+    void click_found(const char *title) { click(lv_obj_get_parent(lv_obj_get_parent(text(title)))); }    /* a row with two lines */
+    std::string value(const char *title) { return whole_text(ui_row_control(lv_obj_get_parent(text(title)))); }
+    lv_obj_t *field(const char *title) { return ui_row_control(lv_obj_get_parent(text(title))); }
+
+    void type(const char *title, const char *typed)
+    {
+        lv_textarea_set_text(field(title), typed);
+        lv_obj_send_event(field(title), LV_EVENT_READY, nullptr);
+        run(100);
+    }
+
+    void go_back()
+    {
+        lv_obj_send_event(last_back_button(), LV_EVENT_CLICKED, nullptr);
+        run(400);
+    }
+
+    FakeMesh mesh;
+    PowerListener *power = nullptr;
+
+private:
+    uint32_t last_id_ = 0;
+};
+
+}   // namespace mesh

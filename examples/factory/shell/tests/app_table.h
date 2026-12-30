@@ -236,4 +236,7 @@ inline const std::vector<Row> TABLE = {
     { "steps", "Steps", Category::Sensors, SIM | WATCH, NOTHING, Holds::None, {},
       "img_watch_steps", nullptr,
       "The steps of today and of the last seven days." },
+    { "mesh", "Mesh", Category::RF, SIM | WATCH, { Part::LoraRadio }, Holds::LoraRadio, {},
+      "img_radio", nullptr,
+      "Read and write messages on a Meshtastic mesh over LoRa." },
 };

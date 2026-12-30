@@ -1,0 +1,61 @@
+#if defined(LIFECYCLE_HOST_TEST)
+/**
+ * @file  history_test.cpp
+ * @brief When the history is written, and when it must not be.
+ */
+#include "apps/mesh/application/history.h"
+
+#include "fake_mesh.h"
+#include "tools/host_test.h"
+
+using namespace mesh;
+
+static void add_message(History &history)
+{
+    history.messages.add(Conversation::message(10, 1, 0, Delivery::Heard, "Hello"));
+    history.message_changed();
+}
+
+TEST(mesh_history_waits_for_more_before_it_writes)
+{
+    FakeMesh mesh;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    s_mesh_test_ms += 2 * History::SAVED_EVERY_MS;
+    history.tick();
+    EXPECT_EQ(mesh.history_file.writes, 0);
+    add_message(history);
+    history.tick();
+    EXPECT_EQ(mesh.history_file.writes, 1);
+    add_message(history);
+    history.tick();
+    EXPECT_EQ(mesh.history_file.writes, 1);
+    s_mesh_test_ms += History::SAVED_EVERY_MS;
+    history.tick();
+    EXPECT_EQ(mesh.history_file.writes, 2);
+}
+
+TEST(mesh_history_that_could_not_be_read_is_not_overwritten)
+{
+    FakeMesh mesh;
+    mesh.history_file.text = "node\t0000000a\t0\t0\t0\t0\t1\tA\tAnna\n";
+    mesh.history_file.has_no_memory = true;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    mesh.history_file.has_no_memory = false;
+    add_message(history);
+    history.save_now();
+    EXPECT_EQ(mesh.history_file.writes, 0);
+}
+
+TEST(mesh_history_without_memory_to_write_goes_on)
+{
+    FakeMesh mesh;
+    History history(mesh.memory, mesh.history_file, mesh_test_clock);
+    history.load();
+    mesh.history_file.has_no_memory = true;
+    add_message(history);
+    history.save_now();
+    EXPECT_EQ(history.messages.count(), 1u);
+}
+#endif
