@@ -29,6 +29,7 @@ step hold_rows node "$T/hold_rows_test.mjs" "$PROGRAM" 8181
 [ -f "$T/low_battery_test.mjs" ] && step low_battery node "$T/low_battery_test.mjs" "$PROGRAM" 8193
 [ -f "$T/steps_screen_test.mjs" ] && step steps_screen node "$T/steps_screen_test.mjs" "$PROGRAM" 8194
 [ -f "$T/steps_saved_at_the_end_test.mjs" ] && step steps_saved node "$T/steps_saved_at_the_end_test.mjs" "$PROGRAM" 8195
+[ -f "$T/face_corners_test.mjs" ] && step face_corners node "$T/face_corners_test.mjs" "$PROGRAM" 8194
 step app_list_drag node "$T/app_list_drag_test.mjs" "$PROGRAM" 8182
 [ -f "$T/lvgl_memory_test.mjs" ] && step lvgl_memory node "$T/lvgl_memory_test.mjs" "$PROGRAM" 8187
 [ -f "$T/app_leaks_test.mjs" ] && step app_leaks node "$T/app_leaks_test.mjs" "$PROGRAM" 8188
