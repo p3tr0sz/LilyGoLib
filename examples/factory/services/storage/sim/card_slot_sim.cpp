@@ -95,14 +95,21 @@ public:
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
 
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
+        if (simulated_card().is_in_use) return false;
         take(simulated_card().try_ms);
         mounted_hz_ = simulated_card().is_in && hz <= simulated_card().works_up_to_hz ? hz : 0;
         if (mounted_hz_ > 0) mkdir(folder_of_card(), 0775);
+        return true;
     }
 
-    void unmount() override { mounted_hz_ = 0; }
+    bool unmount() override
+    {
+        if (mounted_hz_ > 0 && simulated_card().is_in_use) return false;
+        mounted_hz_ = 0;
+        return true;
+    }
 
 private:
     SimulatedTestFile speed_test_file_;
@@ -125,7 +132,7 @@ static SimulatedSlot &simulated_slot()
 
 void take_out_simulated_card()
 {
-    simulated_card().is_in = false;
+    simulated_card().is_in = simulated_card().is_in_use = false;
     simulated_slot().unmount();
 }
 

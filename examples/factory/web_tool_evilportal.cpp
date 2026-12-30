@@ -514,26 +514,15 @@ static void handle_captive_request(web_req_t *r)
 
 #ifdef ARDUINO
     if (logpath[0]) {
-        web_plat_io_lock();
-        FILE *f = fopen(logpath, "a");
-        web_plat_io_unlock();
-        if (!f) web_ui_call([] { set_error("Could not append to the SD capture log"); });
-        else {
-            fprintf(f, "%lld", (long long)cap.ts);
-            const char *fields[] = {cap.username, cap.password};
-            for (const char *field : fields) {
-                fputc(',', f);
-                if (*field == '=' || *field == '+' || *field == '-' || *field == '@') fputc('\'', f);
-                fputc('"', f);
-                for (const char *q = field; *q; q++) {
-                    if (*q == '"') fputc('"', f);
-                    fputc(*q, f);
-                }
-                fputc('"', f);
-            }
-            fputc('\n', f);
-            fclose(f);
+        std::string line = tools_int(cap.ts);
+        for (const char *field : { cap.username, cap.password }) {
+            line += ',';
+            if (*field == '=' || *field == '+' || *field == '-' || *field == '@') line += '\'';
+            line += '"';
+            for (const char *q = field; *q; q++) line.append(*q == '"' ? 2 : 1, *q);
+            line += '"';
         }
+        if (!web_files.append(logpath, line + "\n")) web_ui_call([] { set_error("Could not append to the SD capture log"); });
     }
 #endif
     serve_captive_html(r, SUCCESS_HTML);

@@ -7,6 +7,7 @@
 #include "services/storage/card_slot.h"
 
 #include <algorithm>
+#include <functional>
 #include <mutex>
 #include <vector>
 
@@ -116,15 +117,11 @@ public:
         fault_ms_ = ms;
     }
 
-    bool is_mounted() override
-    {
-        const std::lock_guard<std::mutex> lock(bus);
-        return mounted_hz > 0;
-    }
+    bool is_mounted() override { return mounted_hz > 0; }
     std::optional<bool> is_mounted_now() override
     {
         const std::unique_lock<std::mutex> lock(bus, std::try_to_lock);
-        if (!lock) return std::nullopt;
+        if (!lock || is_bus_busy) return std::nullopt;
         return mounted_hz > 0;
     }
     CardKind kind() override { return what_kind; }
@@ -136,32 +133,46 @@ public:
     }
     std::optional<CardSpace> space_if_known() override
     {
+        if (is_bus_busy) return std::nullopt;
         sectors_read++;
         if (!has_free_count) return std::nullopt;
         return CardSpace{ how_large, how_large / 4 };
     }
     std::optional<uint32_t> bus_speed_hz() override
     {
+        if (is_bus_busy) return std::nullopt;
         sectors_read++;
         return std::min<uint32_t>(mounted_hz, 20000000);
     }
     SpeedTestFile &speed_test_file() override { return file_in_use_; }
 
     uint32_t usual_speed_hz() const override { return usual_hz; }
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
+        if (is_bus_busy) return false;
         tries.push_back(hz);
         if (goes_in_a_try) is_in = goes_in_a_try = false;
         mounted_hz = is_in && hz <= works_up_to_hz ? hz : 0;
+        return true;
     }
-    void unmount() override
+    bool unmount() override
     {
+        if (before_an_unmount) before_an_unmount();
+        const std::unique_lock<std::mutex> lock(bus, std::try_to_lock);
+        if (!lock || is_bus_busy || busy_unmounts > 0) {
+            if (busy_unmounts > 0) busy_unmounts--;
+            refused_unmounts++;
+            return false;
+        }
         unmounts++;
         file_was_there = file_was_there || file.is_there();
         mounted_hz = 0;
+        return true;
     }
 
     std::mutex bus;                                 /* for a test in which another task has it */
+    bool is_bus_busy = false;                       /* for one without a task. Whoever needs the bus gives up, as on the watch */
+    std::function<void()> before_an_unmount;
     bool can_see = true, is_in = true;
     int failed_reads = 0;                           /* of the pin, from now on: it says that there is none */
     bool goes_in_a_try = false;                     /* taken out while the next speed is tried */
@@ -173,7 +184,8 @@ public:
     FakeTestFile file;
 
     Speeds tries;
-    int unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
+    int busy_unmounts = 0;                          /* from now on: another task takes the bus right before them */
+    int unmounts = 0, refused_unmounts = 0, sectors_read = 0, counts = 0, reads_of_pin = 0;
     bool file_was_there = false;                    /* at an unmount: too late to remove it */
     bool asked_blindly = false;
 

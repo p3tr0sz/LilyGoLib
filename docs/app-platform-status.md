@@ -708,11 +708,34 @@ With a real card: none yet.
 - Found by the reviews of milestone 5, older: `ui_kit/card.cpp:17` and the label in `ui_kit/pills.cpp:29` use a widget without asking whether it was made. If exactly that one is refused, the program crashes. It takes another
   task that uses up the memory after the shell has asked for its room. Every app with a card; for a small unit of its own. The colour of a pressed round button or pill stays that of the old accent when the theme changes
   while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
-- Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
-  which the unmount on the Ultra does not take (`src/LilyGoWatchUltra.cpp:611`). Since the loop follows up a slot that looked empty (`CardStorage::poll()`), one look is enough to get there when the card is pulled out while music
-  plays from it. The cure, the bus lock around the unmount as on the pager, is a small unit of its own.
-  The same can happen when the card goes while USB Disk, BadUSB or NES reads it.
-- Found by the reviews of `unit/m5-sd-card`, older: light sleep and music mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
+- Repaired by `unit/card-lock`, only read, not seen on a watch: an unmount hit a read of the music player or of USB Disk. Unmounting and mounting take the lock of the SPI bus now, waiting 100 ms at most and a second around a sleep. If
+  the lock does not come, a mounted card stays mounted: the loop tries again, the desktop says "busy", and light sleep leaves the card its power. A card that could not be mounted for that reason does not count as failed.
+  **For the watch:** pull the card out during a song; light sleep and deep sleep during a song; open Music during a song from the card, and after the card was out and in again.
+- Repaired by `unit/web-card-lock`, only read, not seen on a watch: an unmount could hit the server's task inside a file. Terminal, Scripts, Automation, TOTP, Wardrive and the log of Evil Portal used the card with no lock at all, and four
+  functions of `web_core.cpp`, `web_desktop.cpp` and `web_fs.cpp` closed a file without one. Each access has the board lock now, most of them through `services/locked_files/`, and `tools/web_card_lock_test.py` looks for a new one without it: it knows the
+  usual ways, follows calls within a file only, and says at its top what it does not see. A script, rule, account or CSV that did not fit on the card is now an error (`write_failed`); before, the answer was "ok".
+  These files are now written beside the old one and swapped in, as in `hw_config.cpp`, so a full card or a stop of the watch leaves the old or the new one whole; a `.tmp` of 0 bytes, which a stop during the writing leaves on FAT, counts as not there.
+  Accounts and rules that could not be read, or not all of them, are never saved again from what was read: before, one failed read while an account was added or deleted lost all others. A script longer than 16 KB is refused; before,
+  its first 16 KB ran.
+- Found by `unit/web-card-lock`, older, only read: these send their answer with a mutex held, so a slow browser can hold up whoever wants that mutex, as it was in Wardrive: `handle_pair` (`web_core.cpp`), and routes of Deauth Flood,
+  LoRa, NFC, Presence, Recorder and Sentinel; the list is `SENDS_WITH_A_MUTEX` in `tools/web_card_lock_test.py`. For a unit of its own.
+- Found by `unit/web-card-lock`, not repaired: a file that the Files app writes at the same moment as its own tool uses the same `.tmp`. The desktop cannot delete a script that it cannot open, such as one longer than 16 KB: Files can.
+- Found by `unit/card-lock` and its review, older, only read:
+  - BadUSB and NES read the card without any lock, so an unmount can still hit them inside a read. No build of ours has the USB keyboard of BadUSB, and none was found to have the emulator (nofrendo). BadUSB needs the lock of
+    the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
+  - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends. The same holds for every
+    file of the web server that is open between two of its blocks: an upload, a download, a page of the desktop, the ZIP of the desktop, a recording, a capture of the sniffer and a file from another watch.
+  - USB Disk: if the card is changed for another one, of whatever size, the computer can write blocks of the old one, which it kept, to the new one. `USB_MSC.cpp` takes the size once, when USB Disk starts, and never compares it.
+  - `sdcard_uninit()` of the Arduino library uses `card->spi` once more after it has freed the card (`sd_diskio.cpp:724`), in every unmount.
+  - Music stays open, the web server is off, and the card is taken out and put in again: songs fail until Music is opened again.
+  - `isCardReady()` of the board library says no when the bus is busy for 100 ms: the player then skips a song, and USB Disk says that there is no card.
+  - When a card could not be mounted only because the bus was busy, the pages do not say so: SD Card says "Mount failed" or "Not mounted", the old file page "No SD card detected", and the desktop `sd_missing`. Trying again helps.
+  - Mounting from the service first tries the lock of the bus and gives it back, then the board library takes it (`BoardSlot::mount_at()`). If another task takes it between the two and keeps it for over 100 ms, the card still counts
+    as failed until it is taken out or somebody mounts it.
+  - Music and the radio list wait for a busy bus for a second at most, and are then without the songs and stations of the card; only the log says why. A LoRaWAN join keeps the bus for longer.
+  - Deep sleep could hang during a song from the card, as `hw_sleep()` deleted the player's task inside a transfer. It ends the song first now, but only for 300 ms: a player that hangs in a read of a bad card for longer is still
+    deleted there.
+- Found by the reviews of `unit/m5-sd-card`, older: light sleep and the lists of music and radio, if the card is not mounted, mount it past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
   (about 2.4 s with a dead card, a guess until a watch has measured it); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no
   valid stored count.
 - Found by the reviews of `unit/m5-sd-card`, step 2, only read, not seen on a watch:
@@ -720,7 +743,6 @@ With a real card: none yet.
     empty slot, the loop looks again half a second later and unmounts (`CardStorage::poll()`). In SD Card the results of the old card stay as well if the new one has the same size.
   - If only `usedBytes()` fails after a good total, the whole card counts as free until the next reading (`services/storage/esp/card_slot_esp.cpp`, `space()`).
   - A fault of the I2C bus that lasts longer than 700 ms can still unmount a card that is in use: the pin then says twice, half a second apart, that the slot is empty.
-  - A lock of the SPI bus that is held longer than 100 ms looks like "not mounted" (`hw_sd_ready()`), and ends a speed test as failed.
   - Where the pin that sees the card is broken, SD Card says "No card" and offers no way to mount.
 - Older than `unit/m5-alarm`, in `services/clock/`: a snooze of a second alarm replaces the first one, and the toast does not say so; a restart during a snooze loses it, and a "Once" alarm is off by then. Both are in `clock.h`.
 - When the watch does not know the time, a new alarm shows "On" without saying when it rings (`unit/m5-alarm`, as before).
@@ -812,9 +834,6 @@ With a real card: none yet.
   (Deauth Flood, Beacon Spam, Evil Portal).
 - QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
   it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
-- Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
-  `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
-  display or the radio on the shared bus. Read in the code only.
 - Some answers of the web server say "ok" although nothing happened, older than `unit/exclusive-mode`: `web_ui_call()`
   gives up when the UI task is busy for 3 to 10 s, and its `false` is ignored. `handle_sd_mount()` in `web_core.cpp`
   then answers "ok" and publishes a card that was not mounted; 38 calls in the web files ignore

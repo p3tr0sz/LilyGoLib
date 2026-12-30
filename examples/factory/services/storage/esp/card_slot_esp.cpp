@@ -4,7 +4,8 @@
  *        too. A board without a slot has one that is always empty.
  *
  * Others mount the card past this file, always at its usual speed: the board library when the watch starts and after each
- * light sleep, and hal_interface.cpp before it plays or lists music. So nothing about the card is remembered here.
+ * light sleep, and hal_interface.cpp before it lists music, if the card is not mounted or does not answer. So nothing about
+ * the card is remembered here.
  */
 #ifdef ARDUINO
 #include "../card_slot.h"
@@ -55,7 +56,7 @@ constexpr uint32_t USUAL_SPEED_HZ = 0;
 
 #if defined(HAS_SD_CARD_SOCKET)
 
-constexpr uint32_t BUS_WAIT_MS = 100;           /* for the lock of the bus, as hw_is_sd_insert() */
+constexpr uint32_t BUS_WAIT_MS = 100;           /* for the lock of the bus */
 
 class CardSectors final : public SectorReader {
 public:
@@ -102,9 +103,8 @@ public:
     std::optional<bool> is_mounted_now() override
     {
         if (!instance.lockSPI(0)) return std::nullopt;
-        const bool is_mounted = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;     /* as hw_is_sd_insert() */
         instance.unlockSPI();
-        return is_mounted;
+        return is_mounted();
     }
 
     CardKind kind() override
@@ -154,23 +154,27 @@ public:
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
 
-    void mount_at(uint32_t hz) override
+    bool mount_at(uint32_t hz) override
     {
         if (hw_get_device_online() & HW_SD_UNAVAILABLE) {
             LILYGO_LOG_PRINTLN("[SD] mount skipped, unavailable with detected hardware");
-            return;
+            return true;
         }
+        if (!instance.lockSPI(pdMS_TO_TICKS(BUS_WAIT_MS))) return false;
+        instance.unlockSPI();                   /* installSD() takes it itself, and does not say which of the two failed */
         const bool is_mounted = instance.installSD(hz);
         LILYGO_LOG_PRINTF("[SD] mount %s, freq:%lu\n", is_mounted ? "success" : "failed", (unsigned long)hz);
+        return true;
     }
 
-    void unmount() override
+    bool unmount() override
     {
         LILYGO_LOG_PRINTLN("[SD] unmount requested");
 #if defined(ARDUINO_TWATCH_BASE)
         SD.end();
+        return true;
 #else
-        instance.uninstallSD();
+        return instance.uninstallSD(pdMS_TO_TICKS(BUS_WAIT_MS));
 #endif
     }
 
@@ -193,8 +197,8 @@ public:
     std::optional<uint32_t> bus_speed_hz() override { return std::nullopt; }
     SpeedTestFile &speed_test_file() override { return speed_test_file_; }
     uint32_t usual_speed_hz() const override { return USUAL_SPEED_HZ; }
-    void mount_at(uint32_t) override {}
-    void unmount() override {}
+    bool mount_at(uint32_t) override { return true; }
+    bool unmount() override { return true; }
 
 private:
     CardTestFile speed_test_file_{ "/sd" };

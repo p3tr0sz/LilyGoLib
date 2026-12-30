@@ -19,7 +19,6 @@
 #if FACTORY_WEB
 
 #include "web_internal.h"
-#include <dirent.h>
 #include <sys/stat.h>
 #include <string.h>
 #include <stdlib.h>
@@ -78,21 +77,14 @@ static int cmd_ls(const std::string &cwd, const std::string &arg, std::string &o
     int e = web_fs_resolve(api.c_str(), host);
     if (e) { out_line(out, "ls: " + api + ": " + (e == 503 ? "not mounted" : "no such path")); return 1; }
     struct stat st;
-    if (stat(host.c_str(), &st) != 0) { out_line(out, "ls: " + api + ": no such path"); return 1; }
+    if (!web_files.look_at(host, st)) { out_line(out, "ls: " + api + ": no such path"); return 1; }
     if (!S_ISDIR(st.st_mode)) { out_line(out, api); return 0; }        /* a file: echo it, like ls of a file */
-    DIR *d = opendir(host.c_str());
-    if (!d) { out_line(out, "ls: " + api + ": cannot open"); return 1; }
+    std::vector<LockedFiles::Entry> entries;
+    if (!web_files.entries_in(host, entries)) { out_line(out, "ls: " + api + ": cannot open"); return 1; }
     std::vector<std::string> names;
-    while (struct dirent *ent = readdir(d)) {
-        if (!strcmp(ent->d_name, ".") || !strcmp(ent->d_name, "..")) continue;
-        std::string full = host + "/" + ent->d_name;
-        struct stat es;
-        bool dir = (stat(full.c_str(), &es) == 0) && S_ISDIR(es.st_mode);
-        long sz = dir ? 0 : ((stat(full.c_str(), &es) == 0) ? (long)es.st_size : 0);
-        names.push_back(dir ? (std::string(ent->d_name) + "/")
-                            : (std::string(ent->d_name) + "\t" + tools_int(sz) + " B"));
+    for (const LockedFiles::Entry &entry : entries) {
+        names.push_back(entry.name + (entry.is_folder ? "/" : "\t" + tools_int(std::max(entry.bytes, 0L)) + " B"));
     }
-    closedir(d);
     std::sort(names.begin(), names.end());
     if (names.empty()) out_line(out, "(empty)");
     for (const std::string &n : names) out_line(out, n);
@@ -106,18 +98,10 @@ static int cmd_cat(const std::string &cwd, const std::string &arg, std::string &
     int e = web_fs_resolve(api.c_str(), host);
     if (e) { out_line(out, "cat: " + api + ": " + (e == 503 ? "not mounted" : "no such file")); return 1; }
     struct stat st;
-    if (stat(host.c_str(), &st) != 0 || S_ISDIR(st.st_mode)) { out_line(out, "cat: " + api + ": not a file"); return 1; }
-    FILE *f = fopen(host.c_str(), "rb");
-    if (!f) { out_line(out, "cat: " + api + ": cannot open"); return 1; }
+    if (!web_files.look_at(host, st) || S_ISDIR(st.st_mode)) { out_line(out, "cat: " + api + ": not a file"); return 1; }
     std::string buf;
-    char chunk[512];
-    size_t n;
-    while ((n = fread(chunk, 1, sizeof(chunk), f)) > 0) {
-        buf.append(chunk, n);
-        if (buf.size() >= TERM_CAT_MAX) { buf.resize(TERM_CAT_MAX); break; }
-    }
+    if (!web_files.read(host, buf, TERM_CAT_MAX)) { out_line(out, "cat: " + api + ": cannot open"); return 1; }
     long total = st.st_size;
-    fclose(f);
     if (out.size() + buf.size() < TERM_OUT_MAX) out += buf;
     if (!buf.empty() && buf.back() != '\n') out += '\n';
     if (total > (long)TERM_CAT_MAX) out_line(out, "… (truncated at " + tools_int(TERM_CAT_MAX) + " B of " + tools_int(total) + ")");
@@ -187,7 +171,7 @@ int term_exec(std::string &cwd, const std::string &line, std::string &out)
         std::string host;
         int e = web_fs_resolve(api.c_str(), host);
         struct stat st;
-        if (e || stat(host.c_str(), &st) != 0 || !S_ISDIR(st.st_mode)) { out_line(out, "cd: " + api + ": no such directory"); return 1; }
+        if (e || !web_files.look_at(host, st) || !S_ISDIR(st.st_mode)) { out_line(out, "cd: " + api + ": no such directory"); return 1; }
         cwd = api;
     }
     else if (cmd == "ls" || cmd == "dir") return cmd_ls(cwd, rest, out);

@@ -5,7 +5,7 @@ The HTTP and WebSocket API the watch serves to its web desktop (`web-roadmap.md`
 ## Conventions
 
 - JSON in and out, UTF-8. File contents are raw bytes.
-- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `busy` 503 (a radio or tool is in use on the watch).
+- Errors: HTTP status + `{"error":"<code>","message":"..."}`. Codes: `bad_request` 400, `unpaired` 401, `pairing_closed` 403, `not_found` 404, `conflict` 409, `too_large` 413, `locked` 429, `sd_missing` 503, `write_failed` 500 (such as a full card; what was there before is unchanged), `read_failed` 500 (it is there and could not be read whole), `busy` 503 (a radio, a tool or the card is in use on the watch).
 - **public** routes work before pairing; all others need the session cookie, else `401 unpaired`.
 - A route listed for a later phase answers `404 not_found` until its capability is in `/api/caps`.
 
@@ -67,8 +67,8 @@ The watch keeps its desktop on the card up to date by itself (`web-roadmap.md`, 
 | Route | Auth | Answer |
 |---|---|---|
 | `GET /api/sd` | paired | `{present, mounted, fs:"FAT32", card:"SDHC", total, free, error}`. `error` is `null` or a code such as `not_fat32`, `mount_failed`, `io_error` |
-| `POST /api/sd/unmount` | paired | `{ok}`, safe to remove. A later insert mounts again |
-| `POST /api/sd/mount` | paired | `{ok}` or `503 sd_missing` |
+| `POST /api/sd/unmount` | paired | `{ok}`, safe to remove. A later insert mounts again. `503 busy`: the watch is using the card right now, for example for music; it stays mounted and is not safe to remove, try again |
+| `POST /api/sd/mount` | paired | `{ok}` or `503 sd_missing`, also when the watch is using the bus of the card right now |
 
 Insert, removal, mount and unmount publish `sd.changed` with the same object as `GET /api/sd`.
 
@@ -310,7 +310,7 @@ Time-based one-time codes (RFC 6238 / RFC 4226, HMAC-SHA1). Secrets live on the 
 |---|---|---|
 | `GET /api/totp` | paired | `{epoch, accounts:[{id, issuer, account, digits, period, code, remaining_s}]}` — the current code for each stored account; the secret is never returned. `?at=<epoch>` computes at a given time (for testing against RFC vectors) |
 | `POST /api/totp/add` | paired | `{issuer?, account?, secret, digits?, period?}` → `{ok, id}`. `secret` is Base32 (spaces/dashes/case ignored); `digits` 6–8 (default 6), `period` 10–120 s (default 30). At least one of `issuer`/`account` is required. Bad Base32 → `400 bad_secret`; too many accounts → `409 full` |
-| `POST /api/totp/delete` | paired | `{id}` → `{ok}`. `404` if the id is out of range |
+| `POST /api/totp/delete` | paired | `{id, issuer?, account?}` → `{ok}`. `404` if the id is out of range. An id is only the place in the list: with `issuer` or `account`, `409 conflict` if the account there has another one, and nothing is removed. Adding and deleting also answer `409 conflict` while the file has a line that is no account, or more than 50 accounts |
 | `POST /api/totp/preview` | paired | `{secret, at?, digits?, period?}` → `{code, remaining_s}` without storing anything — used by the add form to confirm a secret produces the code the user's other app shows |
 
 ### Wardrive → WiGLE CSV (`wardrive`)

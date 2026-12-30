@@ -549,13 +549,15 @@ bool LilyGoDeck::installSD(uint32_t spiFrequency)
     return mounted;
 }
 
-void LilyGoDeck::uninstallSD()
+bool LilyGoDeck::uninstallSD(TickType_t ticksToWait)
 {
-    if (lockSPI()) {
-        SD.end();
-        unlockSPI();
+    if (!lockSPI(ticksToWait)) {
+        return false;
     }
+    SD.end();
+    unlockSPI();
     devicesProbe &= ~HW_SD_ONLINE;
+    return true;
 }
 
 bool LilyGoDeck::isCardReady()

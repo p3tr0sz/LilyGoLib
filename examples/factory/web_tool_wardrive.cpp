@@ -13,7 +13,6 @@
 #if FACTORY_WEB
 
 #include "web_internal.h"
-#include <sys/stat.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -25,6 +24,7 @@
 
 #define WD_MAX          512     /* most APs kept in one session (RAM bound) */
 #define WD_LIST_MAX     400     /* most networks returned in one GET (response bound) */
+#define WD_BLOCK_BYTES  4096    /* of the CSV, written at once */
 #define WD_ACCURACY_M   "10.0"  /* nominal horizontal accuracy written to the CSV (v1: no HDOP) */
 
 /* One observed access point, deduped by BSSID. The stored location is the one where the AP was
@@ -126,13 +126,20 @@ static std::string status_json_locked(bool with_list)
     return j + "}";
 }
 
+/* A copy to send: nothing is sent with s_mx held, as a slow browser would stop the UI thread with it. */
+static std::string status_json(bool with_list)
+{
+    std::lock_guard<std::mutex> lk(s_mx);
+    return status_json_locked(with_list);
+}
+
 static void finish_scan(void)
 {
-    std::unique_lock<std::mutex> lk(s_mx);
-    s_scanning = false;
-    const std::string status = status_json_locked(false);
-    lk.unlock();
-    web_events_publish("wardrive", status.c_str());
+    {
+        std::lock_guard<std::mutex> lk(s_mx);
+        s_scanning = false;
+    }
+    web_events_publish("wardrive", status_json(false).c_str());
 }
 
 /* The scan task: one Wi-Fi scan, read the current GNSS fix, then merge both into the catalogue. */
@@ -192,38 +199,49 @@ static void wardrive_task(void *arg)
     finish_scan();
 }
 
+static std::string wigle_row(const wd_obs &o)
+{
+    char when[24] = "";
+    time_t t = (time_t)o.first_seen;
+    struct tm *g = gmtime(&t);
+    if (g) strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", g);
+    return csv_field(o.bssid) + "," + csv_field(o.ssid) + "," +
+           csv_field(wigle_auth(o.auth)) + "," + when + "," +
+           tools_int(o.channel) + "," + tools_int(o.best_rssi) + "," +
+           tools_num(o.lat, 6) + "," + tools_num(o.lon, 6) + "," +
+           (o.has_alt ? tools_num(o.alt, 1) : std::string("")) + "," +
+           WD_ACCURACY_M + ",WIFI\n";
+}
+
 /* Write the catalogue (networks with a fix) as a WiGLE-1.6 CSV at host. Returns rows written, or
  * -1 on an IO error; *skipped gets the count of fix-less networks left out. */
 static int write_wigle(const std::string &host, int *skipped)
 {
-    FILE *f = fopen(host.c_str(), "wb");
-    if (!f) return -1;
+    const std::string fw = web_plat_fw_version();
+    LockedFiles::NewFile csv(web_files, host);
+    if (!csv.append("WigleWifi-1.6,appRelease=" + fw + ",model=T-Watch-Ultra,release=" + fw +
+                    ",device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n"
+                    "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
+                    "AltitudeMeters,AccuracyMeters,Type\n")) return -1;
 
-    const char *fw = web_plat_fw_version();
-    fprintf(f, "WigleWifi-1.6,appRelease=%s,model=T-Watch-Ultra,release=%s,"
-               "device=twatch-ultra,display=,board=esp32s3,brand=LilyGo\n",
-            fw, fw);
-    fprintf(f, "MAC,SSID,AuthMode,FirstSeen,Channel,RSSI,CurrentLatitude,CurrentLongitude,"
-               "AltitudeMeters,AccuracyMeters,Type\n");
-
+    /* Block by block, and none is written with s_mx held: the UI thread takes that one with the board lock. */
     int rows = 0, skip = 0;
-    std::lock_guard<std::mutex> lk(s_mx);
-    for (const wd_obs &o : s_obs) {
-        if (!o.has_fix) { skip++; continue; }
-        char when[24] = "";
-        time_t t = (time_t)o.first_seen;
-        struct tm *g = gmtime(&t);
-        if (g) strftime(when, sizeof(when), "%Y-%m-%d %H:%M:%S", g);
-        std::string line = csv_field(o.bssid) + "," + csv_field(o.ssid) + "," +
-                           csv_field(wigle_auth(o.auth)) + "," + when + "," +
-                           tools_int(o.channel) + "," + tools_int(o.best_rssi) + "," +
-                           tools_num(o.lat, 6) + "," + tools_num(o.lon, 6) + "," +
-                           (o.has_alt ? tools_num(o.alt, 1) : std::string("")) + "," +
-                           WD_ACCURACY_M + ",WIFI\n";
-        fwrite(line.data(), 1, line.size(), f);
-        rows++;
+    size_t next = 0;
+    for (bool has_more = true; has_more;) {
+        std::string block;
+        {
+            std::lock_guard<std::mutex> lk(s_mx);
+            for (; next < s_obs.size() && block.size() < WD_BLOCK_BYTES; next++) {
+                const wd_obs &o = s_obs[next];
+                if (!o.has_fix) { skip++; continue; }
+                block += wigle_row(o);
+                rows++;
+            }
+            has_more = next < s_obs.size();
+        }
+        if (!csv.append(block)) return -1;
     }
-    fclose(f);
+    if (!csv.finish()) return -1;
     if (skipped) *skipped = skip;
     return rows;
 }
@@ -232,47 +250,52 @@ static int write_wigle(const std::string &host, int *skipped)
 
 static void get_status(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    web_resp_json(r, 200, status_json_locked(true));
+    web_resp_json(r, 200, status_json(true));
 }
 
 static void post_start(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    s_running = true;
-    s_started = tools_epoch();
-    s_obs.clear();
-    s_ts = 0;
-    web_resp_json(r, 200, status_json_locked(false));
+    wardrive_start();
+    web_resp_json(r, 200, status_json(false));
 }
 
 static void post_stop(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    s_running = false;
-    web_resp_json(r, 200, status_json_locked(false));
+    wardrive_stop();
+    web_resp_json(r, 200, status_json(false));
 }
 
 static void post_clear(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    if (s_scanning) { web_resp_error(r, 409, "busy", "a scan is in progress"); return; }
-    s_obs.clear();
-    s_ts = 0;
-    web_resp_json(r, 200, status_json_locked(false));
+    bool is_scanning;
+    {
+        std::lock_guard<std::mutex> lk(s_mx);
+        is_scanning = s_scanning;
+        if (!is_scanning) { s_obs.clear(); s_ts = 0; }
+    }
+    if (is_scanning) web_resp_error(r, 409, "busy", "a scan is in progress");
+    else web_resp_json(r, 200, status_json(false));
 }
 
 static void post_scan(web_req_t *r)
 {
     if (tools_scans_paused(r)) return;
-    bool spawn = false;
-    {
-        std::lock_guard<std::mutex> lk(s_mx);
-        if (!s_running) { web_resp_error(r, 409, "not_running", "start a session first"); return; }
-        if (!s_scanning) { s_scanning = true; spawn = true; }
-    }
-    if (spawn) web_spawn(wardrive_task, NULL);
+    bool is_running;
+    wardrive_counts(&is_running, NULL, NULL, NULL, NULL);
+    if (!is_running) { web_resp_error(r, 409, "not_running", "start a session first"); return; }
+    wardrive_scan_async();                  /* nothing when one is running already */
     web_resp_json(r, 202, "{\"ok\":true}");
+}
+
+static std::string usual_export_path(void)
+{
+    time_t t;
+    { std::lock_guard<std::mutex> lk(s_mx); t = (time_t)(s_started ? s_started : tools_epoch()); }
+    char path[80] = "/sd/wardrive/wardrive.csv";
+    struct tm *g = gmtime(&t);
+    if (g) snprintf(path, sizeof(path), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
+                    g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
+    return path;
 }
 
 static void post_export(web_req_t *r)
@@ -283,30 +306,17 @@ static void post_export(web_req_t *r)
     std::string api_path;
     web_json_get_str(body, "path", api_path);
 
-    char def[80];
-    if (api_path.empty()) {
-        long long base = 0;
-        { std::lock_guard<std::mutex> lk(s_mx); base = s_started ? s_started : tools_epoch(); }
-        time_t t = (time_t)base;
-        struct tm *g = gmtime(&t);
-        if (g) snprintf(def, sizeof(def), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
-                        g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
-        else   snprintf(def, sizeof(def), "/sd/wardrive/wardrive.csv");
-        api_path = def;
-    }
+    if (api_path.empty()) api_path = usual_export_path();
 
     /* Only ever write under /sd or /flash, and make the folder first. */
     std::string host;
-    if (web_fs_resolve(api_path.c_str(), host)) {
-        web_resp_error(r, 400, "bad_request", "path must be under /sd or /flash");
-        return;
-    }
+    if (!tools_resolve(r, api_path, host)) return;
     std::string slash = host.substr(0, host.find_last_of('/'));
-    if (!slash.empty()) mkdir(slash.c_str(), 0777);
+    if (!slash.empty()) web_files.make_folder(slash);
 
     int skipped = 0;
     int rows = write_wigle(host, &skipped);
-    if (rows < 0) { web_resp_error(r, 503, "sd_missing", "could not write the CSV"); return; }
+    if (rows < 0) { web_resp_error(r, 500, "write_failed", "could not write the CSV"); return; }
 
     std::string j = "{\"ok\":true,\"path\":";
     web_json_str(j, api_path.c_str());
@@ -357,20 +367,12 @@ bool wardrive_scan_async(void)
 /* Export to the default /sd/wardrive path. Returns rows written (-1 on IO error); fills path_out. */
 int wardrive_export(std::string &path_out, int *skipped)
 {
-    long long base;
-    { std::lock_guard<std::mutex> lk(s_mx); base = s_started ? s_started : tools_epoch(); }
-    char def[80];
-    time_t t = (time_t)base;
-    struct tm *g = gmtime(&t);
-    if (g) snprintf(def, sizeof(def), "/sd/wardrive/wardrive-%04d%02d%02d-%02d%02d%02d.csv",
-                    g->tm_year + 1900, g->tm_mon + 1, g->tm_mday, g->tm_hour, g->tm_min, g->tm_sec);
-    else   snprintf(def, sizeof(def), "/sd/wardrive/wardrive.csv");
-    path_out = def;
+    path_out = usual_export_path();
 
     std::string host;
     if (web_fs_resolve(path_out.c_str(), host)) return -1;
     std::string slash = host.substr(0, host.find_last_of('/'));
-    if (!slash.empty()) mkdir(slash.c_str(), 0777);
+    if (!slash.empty()) web_files.make_folder(slash);
     return write_wigle(host, skipped);
 }
 

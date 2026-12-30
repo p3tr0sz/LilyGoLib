@@ -3,9 +3,11 @@
  * @brief The SD card: whether one is in, mounting it, how large and how fast it is, and a test of its speed.
  *
  * UI thread only, all of it. That thread has the board lock, so nobody who takes it is inside a file of the card
- * meanwhile; one that reads or writes a long file is between two of its blocks. Four do not take it and may be: the audio
- * thread, which plays from the card, and USB Disk have the lock of the SPI bus alone; the task of BadUSB, which reads its
- * script, and on a board with a keyboard that of the NES emulator, with the game and its settings, have none. Reading and
+ * meanwhile; one that reads or writes a long file is between two of its blocks. The audio thread, which plays from the
+ * card, and USB Disk do not take it. They have the lock of the SPI bus, and an unmount waits for that one, up to 100 ms.
+ * Two have neither, and an unmount can hit them inside a read or a write: the task of BadUSB, which reads its script, and
+ * on a board with a keyboard that of the NES emulator, with the game and its settings. No task of the web server does;
+ * tools/web_card_lock_test.py looks for the usual ways to forget the lock there, and says what it cannot see. Reading and
  * writing files is not here: that is stdio on "/sd".
  *
  * What takes long is done in steps, so that the thread draws and hears a person between them: CardMount and SpeedTest.
@@ -78,7 +80,8 @@ protected:
 class CardStorage {
 public:
     /* Quick, twice a second is fine. A card that was taken out is unmounted here, but not before two looks at least 0.5 s
-     * and at most 5 s apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same. */
+     * and at most 5 s apart have seen an empty slot, and none between them a card: a pin that cannot be read says the same.
+     * While another task keeps the bus it stays mounted, and in doubt. */
     virtual CardState look() = 0;
 
     /* From the loop, in every round: the second of these looks, when nobody else comes back for it. It does nothing while there
@@ -102,8 +105,9 @@ public:
     virtual std::optional<CardSpace> space_if_known() = 0;
 
     /* A person wants it: keep_mounted() leaves the card alone from now on, until it is taken out or somebody mounts it. A
-     * file that is open on the card is lost for whoever has it. */
-    virtual void unmount() = 0;
+     * file that is open on the card is lost for whoever has it. false: another task kept the bus, and the card stays
+     * mounted. The file of a SpeedTest is gone then too, and the test ends as one that failed. */
+    virtual bool unmount() = 0;
 
     /* look() for the web server, once a second: it also mounts a card that was put in, in one go as mount_card(), unless a
      * person unmounted it or it failed. */
@@ -112,7 +116,8 @@ public:
     /* Only for CardMount and SpeedTest. keep_mounted() mounts nothing between begin_mount() and end_mount(). */
     virtual uint32_t usual_speed_hz() const = 0;    /* of this board; 0: it has no slot */
     virtual void begin_mount() = 0;
-    virtual void mount_at(uint32_t hz) = 0;         /* nothing if it is mounted already, at whatever speed */
+    virtual bool mount_at(uint32_t hz) = 0;         /* nothing if it is mounted already, at whatever speed. false: another
+                                                     * task kept the bus, so this says nothing about the card */
     virtual void end_mount(bool has_failed) = 0;
     virtual SpeedTestFile &speed_test_file() = 0;
 
@@ -120,7 +125,7 @@ protected:
     ~CardStorage() = default;
 };
 
-enum class MountState : uint8_t { Trying, Mounted, Failed, NoCard };
+enum class MountState : uint8_t { Trying, Mounted, Failed, NoCard };     /* Failed also when another task keeps the bus */
 
 enum class MountEffort : uint8_t {
     EverySpeed,
@@ -224,6 +229,7 @@ struct SimulatedCard {
     uint32_t room_blocks = UINT32_MAX;              /* for a SpeedTest, then it is full */
     bool can_be_read = true;                        /* by a SpeedTest */
     bool has_free_count = true;                     /* stored, for space_if_known() */
+    bool is_in_use = false;                         /* another task keeps the bus, so it is neither mounted nor unmounted */
 };
 
 SimulatedCard &simulated_card();

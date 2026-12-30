@@ -15,8 +15,8 @@
 #include <vector>
 
 /* The account store + code computation (web_tool_totp.cpp). */
-extern void totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining);
-extern bool totp_delete_index(int id);
+extern bool totp_list(std::vector<std::string> &labels, std::vector<std::string> &codes, std::vector<int> &remaining);
+extern bool totp_delete_index(int id, const std::string &label);
 
 static lv_obj_t *page_container = NULL;
 static lv_obj_t *list_cont = NULL;
@@ -31,7 +31,7 @@ static void delete_cb(lv_event_t *e)
 {
     intptr_t idx = (intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx >= (intptr_t)acc_labels.size()) return;
-    totp_delete_index((int)idx);
+    if (!totp_delete_index((int)idx, acc_labels[idx])) ui_toast("The account was not deleted");
     rebuild_list();
 }
 
@@ -47,13 +47,13 @@ static void rebuild_list(void)
 {
     if (!list_cont) return;
     lv_obj_clean(list_cont);
-    totp_list(acc_labels, acc_codes, acc_remaining);
+    const bool is_read = totp_list(acc_labels, acc_codes, acc_remaining);
 
     if (acc_labels.empty()) {
         lv_obj_t *hint = lv_label_create(list_cont);
         lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(hint, lv_pct(100));
-        lv_label_set_text(hint, "No accounts yet.\nAdd one from the web Authenticator app;\ncodes then appear here.");
+        lv_label_set_text(hint, !is_read ? "Could not read the accounts\non the card." : "No accounts yet.\nAdd one from the web Authenticator app;\ncodes then appear here.");
         return;
     }
     for (size_t i = 0; i < acc_labels.size(); i++) {

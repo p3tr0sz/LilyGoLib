@@ -288,12 +288,10 @@ static bool pcap_open(const std::string &host_path)
         0xff, 0xff, 0x00, 0x00, 127, 0, 0, 0
     };
     web_plat_io_lock();
-    size_t wrote = fwrite(hdr, 1, sizeof(hdr), f);
+    const bool ok = fwrite(hdr, 1, sizeof(hdr), f) == sizeof(hdr);
+    if (!ok) fclose(f);
     web_plat_io_unlock();
-    if (wrote != sizeof(hdr)) {
-        fclose(f);
-        return false;
-    }
+    if (!ok) return false;
     std::lock_guard<std::mutex> lk(s_file_mx);
     s_pcap = f;
     return true;
