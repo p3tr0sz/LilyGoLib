@@ -10,6 +10,8 @@ bool PolledLoraRadio::begin(Doing what, bool has_begun)
 
 bool PolledLoraRadio::start(const LoraSettings &settings)
 {
+    settings_ = settings;
+    asked_at_ms_ = now_();
     if (chip_.set(settings) && begin(Doing::Listening, chip_.listen())) return true;
     chip_.put_back();
     doing_ = Doing::Nothing;
@@ -42,46 +44,60 @@ LoraEvent PolledLoraRadio::say_broken()
     return LoraEvent::Broken;
 }
 
-LoraEvent PolledLoraRadio::poll_listening(LoraPacket &heard)
+LoraEvent PolledLoraRadio::break_off()
 {
-    const LoraSigns signs = chip_.signs();
+    chip_.put_back();
+    return say_broken();
+}
+
+bool PolledLoraRadio::needs_settings_again() const
+{
+    return !packet_has_begun_ && (has_taken_longer_than(LONGEST_SILENCE_MS) || now_() - asked_at_ms_ > LONGEST_UNASKED_MS);
+}
+
+LoraEvent PolledLoraRadio::poll_listening(const LoraSigns &signs, LoraPacket &heard)
+{
     if (signs.packet_ended) return listen_after(chip_.read(heard) ? LoraEvent::Heard : LoraEvent::Nothing);
     if (signs.packet_begins && !packet_has_begun_) {
         packet_has_begun_ = true;
         since_ms_ = now_();
     }
+    if (needs_settings_again()) return chip_.set(settings_) ? listen_after(LoraEvent::Nothing) : break_off();
     /* A header whose packet never ends: the chip would say for ever that it is receiving. */
     if (packet_has_begun_ && has_taken_longer_than(LONGEST_PACKET_MS)) return listen_after(LoraEvent::Nothing);
     return LoraEvent::Nothing;
 }
 
+LoraEvent PolledLoraRadio::poll_looking(const LoraSigns &signs)
+{
+    if (signs.channel_busy) return listen_after(LoraEvent::ChannelBusy);
+    if (signs.channel_seen) return listen_after(LoraEvent::ChannelFree);
+    return has_taken_longer_than(LONGEST_LOOK_MS) ? listen_after(LoraEvent::ChannelBusy) : LoraEvent::Nothing;
+}
+
+LoraEvent PolledLoraRadio::poll_sending(const LoraSigns &signs)
+{
+    if (signs.sent) return listen_after(LoraEvent::Sent);
+    return has_taken_longer_than(LONGEST_SENDING_MS) ? listen_after(LoraEvent::NotSent) : LoraEvent::Nothing;
+}
+
 LoraEvent PolledLoraRadio::poll(LoraPacket &heard)
 {
-    switch (doing_) {
-    case Doing::Nothing:
-        return LoraEvent::Nothing;
-    case Doing::Broken:
-        return say_broken();
-    case Doing::Listening:
-        return poll_listening(heard);
-    case Doing::LookingAtChannel: {
-        const LoraSigns signs = chip_.signs();
-        if (signs.channel_busy) return listen_after(LoraEvent::ChannelBusy);
-        if (signs.channel_seen) return listen_after(LoraEvent::ChannelFree);
-        return has_taken_longer_than(LONGEST_LOOK_MS) ? listen_after(LoraEvent::ChannelBusy) : LoraEvent::Nothing;
-    }
-    case Doing::Sending:
-        if (chip_.signs().sent) return listen_after(LoraEvent::Sent);
-        return has_taken_longer_than(LONGEST_SENDING_MS) ? listen_after(LoraEvent::NotSent) : LoraEvent::Nothing;
-    }
-    return LoraEvent::Nothing;
+    if (doing_ == Doing::Broken) return say_broken();
+    if (doing_ == Doing::Nothing) return LoraEvent::Nothing;
+    const std::optional<LoraSigns> signs = chip_.signs();
+    if (!signs) return break_off();
+    const LoraEvent event = doing_ == Doing::Listening ? poll_listening(*signs, heard)
+                            : doing_ == Doing::LookingAtChannel ? poll_looking(*signs) : poll_sending(*signs);
+    asked_at_ms_ = now_();
+    return event;
 }
 
 bool PolledLoraRadio::is_receiving()
 {
     if (doing_ != Doing::Listening) return false;
-    const LoraSigns signs = chip_.signs();
-    return signs.packet_begins || signs.packet_ended;
+    const std::optional<LoraSigns> signs = chip_.signs();
+    return signs && (signs->packet_begins || signs->packet_ended);
 }
 
 bool PolledLoraRadio::look_at_channel()

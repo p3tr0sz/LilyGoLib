@@ -122,6 +122,52 @@ TEST(lora_radio_gives_up_a_packet_that_never_ends)
     EXPECT_FALSE(it.radio.is_receiving());
 }
 
+TEST(lora_radio_whose_chip_does_not_answer_is_broken)
+{
+    for (int doing = 0; doing < 3; doing++) {
+        Radio it;
+        it.start();
+        if (doing == 1) it.radio.look_at_channel();
+        if (doing == 2) it.radio.send(BYTES, 1);
+        it.chip.log.clear();
+        it.chip.answers = false;
+        EXPECT_FALSE(it.radio.is_receiving());
+        EXPECT_TRUE(it.poll() == LoraEvent::Broken);
+        EXPECT_EQ(it.chip.log, "back ");
+        EXPECT_TRUE(it.poll() == LoraEvent::Nothing);
+    }
+}
+
+TEST(lora_radio_gets_its_settings_again_after_a_long_silence)
+{
+    Radio it;
+    it.start();
+    for (uint32_t passed = 0; passed < PolledLoraRadio::LONGEST_SILENCE_MS; passed += 1000) {
+        s_lora_test_ms += 1000;
+        it.poll();
+    }
+    EXPECT_EQ(it.chip.log, "");
+    s_lora_test_ms += 1000;
+    it.poll();
+    EXPECT_EQ(it.chip.log, "set listen ");
+    it.poll();
+    EXPECT_EQ(it.chip.log, "set listen ");
+}
+
+TEST(lora_radio_gets_its_settings_again_when_the_board_has_slept)
+{
+    Radio it;
+    it.start();
+    s_lora_test_ms += PolledLoraRadio::LONGEST_UNASKED_MS + 1;
+    it.chip.now = ended();
+    EXPECT_TRUE(it.poll() == LoraEvent::Heard);         /* what was heard before that is not lost */
+    it.chip.log.clear();
+    s_lora_test_ms += PolledLoraRadio::LONGEST_UNASKED_MS + 1;
+    it.chip.can_set = false;
+    EXPECT_TRUE(it.poll() == LoraEvent::Broken);
+    EXPECT_EQ(it.chip.log, "set back ");
+}
+
 TEST(lora_radio_says_whether_the_channel_is_free)
 {
     for (const bool is_busy : { false, true }) {

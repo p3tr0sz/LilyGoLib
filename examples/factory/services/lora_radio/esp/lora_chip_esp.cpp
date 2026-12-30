@@ -12,6 +12,8 @@
 #include "hal_interface.h"
 
 #include <algorithm>
+#include <cmath>
+#include <new>
 
 namespace {
 
@@ -19,8 +21,9 @@ namespace {
 
 constexpr int8_t MOST_POWER_DBM = 22;
 constexpr float CURRENT_LIMIT_MA = 140;         /* as in hw_sx1262.cpp */
-constexpr size_t USUAL_PREAMBLE = 8;            /* what RadioLib starts with; the other users never set it */
+constexpr uint8_t USUAL_PREAMBLE = 8;           /* what RadioLib starts with; the other users never set it */
 constexpr uint8_t CHECKSUM_BYTES = 2;
+constexpr uint32_t ANSWERS_WITHIN_MS = 500;     /* RadioLib waits a second for a busy chip, and getIrqFlags() keeps that to itself */
 
 class SpiLock {
 public:
@@ -32,62 +35,78 @@ public:
 
 bool has_worked(int16_t state) { return state == RADIOLIB_ERR_NONE; }
 
+/* RadioLib takes memory for each command. Whoever polls is called by LVGL, which passes no exception on. */
+template <typename Commands> bool have_worked(Commands commands)
+{
+    const SpiLock lock;
+    try {
+        return commands();
+    } catch (const std::bad_alloc &) {
+        return false;
+    }
+}
+
 class Sx1262Chip final : public LoraChip {
 public:
     bool set(const LoraSettings &settings) override
     {
-        const SpiLock lock;
-        return has_worked(radio.standby()) && set_modem(settings) && set_packets(settings.preamble_symbols)
-               && has_worked(radio.setOutputPower(std::min(settings.power_dbm, MOST_POWER_DBM)))
-               && has_worked(radio.setCurrentLimit(CURRENT_LIMIT_MA));
+        return have_worked([&] {
+            return has_worked(radio.standby()) && set_modem(settings) && set_packets(settings.preamble_symbols)
+                   && has_worked(radio.setOutputPower(std::min(settings.power_dbm, MOST_POWER_DBM)))
+                   && has_worked(radio.setCurrentLimit(CURRENT_LIMIT_MA));
+        });
     }
 
+    /* As hw_set_radio_default(). set() gives up at the first command that a chip does not answer: each takes a second then. */
     void put_back() override
     {
-        {
-            const SpiLock lock;
-            radio.standby();
-            set_packets(USUAL_PREAMBLE);
-        }
-        hw_set_radio_default();
+        radio_params_t usual;
+        hw_get_radio_params(usual);
+        set({ static_cast<uint32_t>(lroundf(usual.freq * 1000)), static_cast<uint16_t>(usual.bandwidth), usual.sf,
+              static_cast<uint8_t>(usual.cr), USUAL_PREAMBLE, usual.syncWord, static_cast<int8_t>(usual.power) });
         int16_t state;
         hw_get_radio_tx_done(state);        /* our interrupts left a mark that LoRa Hub would take for a packet */
     }
 
     bool listen() override
     {
-        const SpiLock lock;
-        return has_worked(radio.startReceive());
+        return have_worked([] { return has_worked(radio.startReceive()); });
     }
 
     bool look_at_channel() override
     {
-        const SpiLock lock;
-        return has_worked(radio.startChannelScan());
+        return have_worked([] { return has_worked(radio.startChannelScan()); });
     }
 
     bool send(const uint8_t *bytes, size_t length) override
     {
-        const SpiLock lock;
-        return has_worked(radio.startTransmit(bytes, length));
+        return have_worked([&] { return has_worked(radio.startTransmit(bytes, length)); });
     }
 
-    LoraSigns signs() override
+    /* Without memory to ask there are no signs this time: that is no fault of the chip. */
+    std::optional<LoraSigns> signs() override
     {
-        const SpiLock lock;
-        const uint32_t flags = radio.getIrqFlags();
-        return { (flags & RADIOLIB_SX126X_IRQ_HEADER_VALID) != 0, (flags & RADIOLIB_SX126X_IRQ_RX_DONE) != 0,
-                 (flags & RADIOLIB_SX126X_IRQ_CAD_DONE) != 0, (flags & RADIOLIB_SX126X_IRQ_CAD_DETECTED) != 0,
-                 (flags & RADIOLIB_SX126X_IRQ_TX_DONE) != 0 };
+        uint32_t flags = 0;
+        bool has_answered = true;
+        have_worked([&] {
+            const uint32_t asked_at = millis();
+            flags = radio.getIrqFlags();
+            return has_answered = millis() - asked_at < ANSWERS_WITHIN_MS;
+        });
+        if (!has_answered) return std::nullopt;
+        return LoraSigns{ (flags & RADIOLIB_SX126X_IRQ_HEADER_VALID) != 0, (flags & RADIOLIB_SX126X_IRQ_RX_DONE) != 0,
+                          (flags & RADIOLIB_SX126X_IRQ_CAD_DONE) != 0, (flags & RADIOLIB_SX126X_IRQ_CAD_DETECTED) != 0,
+                          (flags & RADIOLIB_SX126X_IRQ_TX_DONE) != 0 };
     }
 
     bool read(LoraPacket &packet) override
     {
-        const SpiLock lock;
-        packet.length = std::min(radio.getPacketLength(), packet.bytes.size());
-        packet.rssi_dbm = static_cast<int16_t>(radio.getRSSI());
-        packet.snr_db = static_cast<int8_t>(radio.getSNR());
-        return packet.length > 0 && has_worked(radio.readData(packet.bytes.data(), packet.length));
+        return have_worked([&] {
+            packet.length = std::min(radio.getPacketLength(), packet.bytes.size());
+            packet.rssi_dbm = static_cast<int16_t>(radio.getRSSI());
+            packet.snr_db = static_cast<int8_t>(radio.getSNR());
+            return packet.length > 0 && has_worked(radio.readData(packet.bytes.data(), packet.length));
+        });
     }
 
 private:
@@ -119,7 +138,7 @@ public:
     bool listen() override { return false; }
     bool look_at_channel() override { return false; }
     bool send(const uint8_t *, size_t) override { return false; }
-    LoraSigns signs() override { return {}; }
+    std::optional<LoraSigns> signs() override { return std::nullopt; }
     bool read(LoraPacket &) override { return false; }
 };
 

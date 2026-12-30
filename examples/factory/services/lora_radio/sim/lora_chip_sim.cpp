@@ -27,7 +27,7 @@ public:
     bool look_at_channel() override { return begin(Doing::Looking); }
     bool send(const uint8_t *, size_t) override { return begin(Doing::Sending); }
 
-    LoraSigns signs() override
+    std::optional<LoraSigns> signs() override
     {
         const uint32_t passed_ms = milliseconds_since_start() - since_ms_;
         LoraSigns signs = {};

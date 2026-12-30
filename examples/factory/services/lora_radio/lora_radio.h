@@ -1,7 +1,8 @@
 /**
  * @file  lora_radio.h
  * @brief The LoRa radio for an app that exchanges packets of bytes: it listens all the time, except while it sends or looks whether
- *        the channel is free. Nothing here waits: whoever uses it asks poll() every few dozen milliseconds what has happened.
+ *        the channel is free. Nothing here waits for the air: whoever uses it asks poll() every few dozen milliseconds what has
+ *        happened. A chip that has stopped to answer holds up the caller for a few seconds, once.
  *
  * Only for the owner of lora_radio_part (core/lifecycle/watch_parts.h). LoRa Hub, LoRaWAN and the desktop's LoRa do not use it
  * yet, they have the functions of hal_interface.h. UI thread only, all of it.
@@ -24,7 +25,7 @@ struct LoraSettings {
 
 constexpr size_t LONGEST_LORA_PACKET = 255;
 
-/* One that was heard whole: the checksum was right. */
+/* One that was heard whole: the checksum was right, or its header said that it has none. */
 struct LoraPacket {
     std::array<uint8_t, LONGEST_LORA_PACKET> bytes;
     size_t length;
@@ -39,7 +40,7 @@ enum class LoraEvent : uint8_t {
     ChannelBusy,
     Sent,               /* and listens again */
     NotSent,            /* the radio did not say in time that it is done */
-    Broken,             /* it cannot be made to listen any more, and is off */
+    Broken,             /* it does not answer, or cannot be made to listen any more, and is off */
 };
 
 class LoraRadio {

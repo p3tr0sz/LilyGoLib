@@ -23,7 +23,7 @@ public:
     bool listen() override { return says("listen", can_listen); }
     bool look_at_channel() override { return says("look", can_look); }
     bool send(const uint8_t *, size_t length) override { return says("send" + std::to_string(length), can_send); }
-    LoraSigns signs() override { return now; }
+    std::optional<LoraSigns> signs() override { return answers ? std::optional(now) : std::nullopt; }
     bool read(LoraPacket &packet) override
     {
         packet = {};
@@ -35,7 +35,7 @@ public:
     std::string log;            /* "set listen " */
     LoraSettings settings = {};
     LoraSigns now = {};
-    bool can_set = true, can_listen = true, can_look = true, can_send = true, is_damaged = false;
+    bool can_set = true, can_listen = true, can_look = true, can_send = true, is_damaged = false, answers = true;
 
 private:
     bool says(const std::string &what, bool result)

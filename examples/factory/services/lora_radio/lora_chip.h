@@ -6,6 +6,8 @@
 
 #include "lora_radio.h"
 
+#include <optional>
+
 /* What the chip has noticed since the last command. */
 struct LoraSigns {
     bool packet_begins;         /* a header was understood; the rest is on its way */
@@ -22,7 +24,7 @@ public:
     virtual bool listen() = 0;
     virtual bool look_at_channel() = 0;
     virtual bool send(const uint8_t *bytes, size_t length) = 0;
-    virtual LoraSigns signs() = 0;
+    virtual std::optional<LoraSigns> signs() = 0;               /* nothing: it does not answer */
     virtual bool read(LoraPacket &packet) = 0;                  /* false: damaged */
 
 protected:
