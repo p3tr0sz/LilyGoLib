@@ -18,15 +18,15 @@ constexpr uint8_t SUNDAYS = 1 << 0, MONDAYS = 1 << 1, SATURDAYS = 1 << 6;
 constexpr int SATURDAY_7_00 = FakeAlarms::SATURDAY + 7 * 60, SATURDAY_23_59 = FakeAlarms::SATURDAY + 23 * 60 + 59;
 
 struct Editor {
-    Editor(int now, const Alarm &alarm)
+    Editor(int now, const Alarm &alarm, size_t in_slot = 0) : slot(in_slot)
     {
         alarms.now = now;
-        alarms.slots[0] = alarm;
+        alarms.slots[slot] = alarm;
     }
 
     std::string said_after(uint8_t days)
     {
-        const Change change = editing.set_days(0, days);
+        const Change change = editing.set_days(slot, days);
         EXPECT_TRUE(change.is_saved);
         if (!change.rings_in_s) return "";
         RingsInText text;
@@ -34,6 +34,7 @@ struct Editor {
         return text;
     }
 
+    const size_t slot;
     FakeAlarms alarms;
     AlarmEditing editing{ alarms, [] { return std::optional<int64_t>(); } };
 };
@@ -74,5 +75,15 @@ TEST(days_of_an_alarm_that_is_off_and_stays_off_say_nothing)
     Editor editor(SATURDAY_7_00, { 9, 0, MONDAYS, false });
     EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS), "");
     EXPECT_EQ(editor.said_after(0), "");
+}
+
+/* FakeAlarms counts two minutes more for slot 2. */
+TEST(days_of_one_alarm_say_when_that_one_rings_and_not_a_sooner_one)
+{
+    Editor editor(SATURDAY_7_00, { 9, 0, 0, true }, 2);
+    editor.alarms.slots[0] = Alarm{ 8, 0, 0, true };
+    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 50 h 2 min");
+    EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS), "Rings in 26 h 2 min");
+    EXPECT_EQ(editor.said_after(0), "Rings in 2 h 2 min");
 }
 #endif /* LIFECYCLE_HOST_TEST */
