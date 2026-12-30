@@ -59,6 +59,19 @@ std::string what_is_cut_off(WorkSet running)
     return text + (count > 1 ? " are" : " is") + " still running and will be cut off.";
 }
 
+/* Two lines, or it is wider than a small display. */
+#define NO_MEMORY_TO_ASK "Not enough memory to ask.\n"
+const char *hold_again_text(Leaving how, PowerOffKind kind)
+{
+    switch (how) {
+    case Leaving::PowerOff: break;
+    case Leaving::Restart: return NO_MEMORY_TO_ASK "Hold again to restart.";
+    case Leaving::Sleep: return NO_MEMORY_TO_ASK "Hold again to sleep.";
+    }
+    return kind == PowerOffKind::ShipMode ? NO_MEMORY_TO_ASK "Hold again for ship mode." : NO_MEMORY_TO_ASK "Hold again to power off.";
+}
+#undef NO_MEMORY_TO_ASK
+
 StillOnWords still_on_words(PowerOffKind kind)
 {
     if (kind == PowerOffKind::ShipMode) return { "Ship mode unavailable", "Disconnect USB-C, then try again." };

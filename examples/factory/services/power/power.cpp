@@ -4,8 +4,6 @@
 
 namespace {
 
-constexpr RunningWork ALL_WORK[] = { RunningWork::Update, RunningWork::Transfer, RunningWork::Recording };
-
 std::atomic<unsigned> s_running[sizeof(ALL_WORK) / sizeof(ALL_WORK[0])];
 std::atomic<unsigned> s_holders { 0 };
 

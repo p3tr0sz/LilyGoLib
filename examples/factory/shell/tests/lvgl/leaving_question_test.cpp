@@ -176,18 +176,4 @@ TEST(leaving_question_outlives_the_page_it_was_asked_from)
     ui_set_default_group(watch.screen.group);       /* as the shell does for its launcher */
 }
 
-TEST(leaving_without_memory_for_the_question_keeps_the_watch_on)
-{
-    WatchToLeave watch;
-    const WorkInProgress recording(RunningWork::Recording);
-    {
-        LvglShortage shortage;
-        watch.leaving.leave(Leaving::PowerOff);
-        EXPECT_EQ(shortage.refused(), 0);
-    }
-    watch.screen.run(1000);
-    EXPECT_EQ(watch.story(), "");
-    EXPECT_TRUE(display_may_go_dark());
-}
-
 #endif /* LVGL_HOST_TEST */

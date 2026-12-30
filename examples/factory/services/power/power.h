@@ -19,11 +19,18 @@ BatteryReading read_battery();
 
 /* What would be cut off if the power went now. */
 enum class RunningWork : uint8_t { Update, Transfer, Recording };
+constexpr RunningWork ALL_WORK[] = { RunningWork::Update, RunningWork::Transfer, RunningWork::Recording };
 
 /* Which of them go on at the same time. */
 class WorkSet {
 public:
     WorkSet() = default;
+    static WorkSet all()
+    {
+        WorkSet all;
+        for (const RunningWork work : ALL_WORK) all.add(work);
+        return all;
+    }
     void add(RunningWork work) { bits_ |= bit(work); }
     void add(WorkSet other) { bits_ |= other.bits_; }
     bool has(RunningWork work) const { return bits_ & bit(work); }

@@ -2,13 +2,22 @@
 
 #include "last_screen.h"
 #include "leaving_texts.h"
-#include "ui_kit/try_build.h"
+#include "ui_kit/toast.h"
+
+#include <new>
 
 void LeavingWatch::leave(Leaving how)
 {
+    const WorkSet accepted = is_told_to_hold_again(how) ? WorkSet::all() : WorkSet();
+    unasked_.reset();
     stop_asking();
     how_ = how;
-    leave_unless(WorkSet());
+    leave_unless(accepted);
+}
+
+bool LeavingWatch::is_told_to_hold_again(Leaving how) const
+{
+    return unasked_ && unasked_->how == how && lv_tick_elaps(unasked_->at_ms) < HOLD_AGAIN_MS;
 }
 
 void LeavingWatch::switch_off_unasked(const lv_image_dsc_t &picture)
@@ -72,23 +81,31 @@ void LeavingWatch::say_still_on()
     parts_.say(words.title, words.text);
 }
 
-/* Without memory for the question the watch stays on, and a toast says why. */
 void LeavingWatch::ask(WorkSet running)
 {
-    const WarningWords words = warning_words(how_, parts_.power.kind());
-    try {
-        const std::string text = what_is_cut_off(running);
-        if (!question_.open(words.title, text.c_str(), { words.leave_anyway, "Cancel" }, MessageStyle::AdvisesAgainst)) return;
-        look_timer_ = ui_start_timer([](lv_timer_t *timer) {
-            static_cast<LeavingWatch *>(lv_timer_get_user_data(timer))->look_at_work();
-        }, LOOK_EVERY_MS, this);
-    } catch (const std::bad_alloc &) {
+    if (!show_question(running)) {
         stop_asking();
-        return ui_say_no_memory();
+        unasked_ = Unasked{ how_, lv_tick_get() };      /* also when there is no memory for the toast either */
+        return ui_toast(hold_again_text(how_, parts_.power.kind()));
     }
     named_ = running;
     quiet_since_ms_.reset();
     stays_on_.emplace();
+}
+
+bool LeavingWatch::show_question(WorkSet running)
+{
+    const WarningWords words = warning_words(how_, parts_.power.kind());
+    try {
+        const std::string text = what_is_cut_off(running);
+        if (!question_.open(words.title, text.c_str(), { words.leave_anyway, "Cancel" }, MessageStyle::AdvisesAgainst)) return false;
+        look_timer_ = ui_start_timer([](lv_timer_t *timer) {
+            static_cast<LeavingWatch *>(lv_timer_get_user_data(timer))->look_at_work();
+        }, LOOK_EVERY_MS, this);
+        return true;
+    } catch (const std::bad_alloc &) {
+        return false;
+    }
 }
 
 void LeavingWatch::stop_asking()
@@ -105,10 +122,12 @@ void LeavingWatch::answered(size_t button)
 }
 
 /* For work that started since, or again, the question is asked anew instead of getting another text: a finger that is already on
- * its button accepts only what it has read. */
+ * its button accepts only what it has read. Not while something lies over it or the display is dark: a new question would come over
+ * a ringing alarm, and light the display. Nothing is lost by waiting, as an answer accepts only what was named. */
 void LeavingWatch::look_at_work()
 {
-    if (!question_.is_open()) return stop_asking();
+    if (!question_.is_open() || question_.unused_ms() >= UNANSWERED_MS) return stop_asking();
+    if (!question_.is_on_top()) return quiet_since_ms_.reset();
     const WorkSet running = running_work();
     if (!named_.has_all_of(running)) return ask(running);
     if (!running.is_empty()) return quiet_since_ms_.reset();

@@ -29,7 +29,8 @@ public:
     LeavingWatch(const LeavingWatch &) = delete;
     LeavingWatch &operator=(const LeavingWatch &) = delete;
 
-    /* A question that is still open is about an earlier wish, and closes. */
+    /* A question that is still open is about an earlier wish, and closes. Without memory for one the person is told to hold again,
+     * and the same wish within HOLD_AGAIN_MS is not asked about: or a watch short of memory could not be ended at all. */
     void leave(Leaving how) override;
 
     /* For the low battery, with its own picture. It asks nobody: LowBattery (services/power/low_battery.h) has waited for what
@@ -39,6 +40,13 @@ public:
 private:
     static constexpr uint32_t LOOK_EVERY_MS = 250;
     static constexpr uint32_t FINISHED_AFTER_MS = 2000;     /* without any work: a transfer has gaps between its files */
+    static constexpr uint32_t UNANSWERED_MS = 60 * 1000;    /* then nobody is there, and it only keeps the display lit */
+    static constexpr uint32_t HOLD_AGAIN_MS = 10 * 1000;
+
+    struct Unasked {
+        Leaving how;
+        uint32_t at_ms;
+    };
 
     void leave_unless(WorkSet accepted);
     void say_goodbye(const lv_image_dsc_t &picture);
@@ -47,6 +55,8 @@ private:
     void say_still_on();
 
     void ask(WorkSet running);
+    bool show_question(WorkSet running);
+    bool is_told_to_hold_again(Leaving how) const;
     void stop_asking();
     void answered(size_t button);
     void look_at_work();
@@ -55,6 +65,7 @@ private:
     Leaving how_ = Leaving::PowerOff;
     OwnedObject last_screen_;
 
+    std::optional<Unasked> unasked_;        /* the last wish that there was no memory to ask about */
     WorkSet named_;                         /* what the open question says; nothing when it says that all has finished */
     std::optional<uint32_t> quiet_since_ms_;
     std::optional<ScreenStaysOn> stays_on_;

@@ -34,6 +34,7 @@ TEST(work_set_knows_what_is_in_it)
     WorkSet all = set_of({ RunningWork::Transfer });
     all.add(two);
     EXPECT_TRUE(all == set_of({ RunningWork::Update, RunningWork::Transfer, RunningWork::Recording }));
+    EXPECT_TRUE(WorkSet::all() == all);
 }
 
 TEST(running_work_is_told_until_the_last_of_its_kind_has_ended)

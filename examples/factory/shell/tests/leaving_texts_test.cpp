@@ -65,6 +65,18 @@ TEST(leaving_question_names_everything_that_runs)
               "An update, a file transfer and a recording are still running and will be cut off.");
 }
 
+TEST(leaving_toast_says_what_a_second_hold_does)
+{
+    const auto text = [](Leaving how, PowerOffKind kind) { return std::string(hold_again_text(how, kind)); };
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::Shutdown), "Not enough memory to ask.\nHold again to power off.");
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::ShipMode), "Not enough memory to ask.\nHold again for ship mode.");
+    EXPECT_EQ(text(Leaving::PowerOff, PowerOffKind::DeepSleep), "Not enough memory to ask.\nHold again to power off.");
+    for (const PowerOffKind kind : ALL_KINDS) {
+        EXPECT_EQ(text(Leaving::Restart, kind), "Not enough memory to ask.\nHold again to restart.");
+        EXPECT_EQ(text(Leaving::Sleep, kind), "Not enough memory to ask.\nHold again to sleep.");
+    }
+}
+
 TEST(leaving_message_says_why_the_watch_is_still_on)
 {
     EXPECT_EQ(std::string(still_on_words(PowerOffKind::ShipMode).text), "Disconnect USB-C, then try again.");

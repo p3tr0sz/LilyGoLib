@@ -29,6 +29,9 @@ std::string what_is_cut_off(WorkSet running);
 /* In its place when all of that has ended while the person was thinking. */
 constexpr char NOTHING_IS_CUT_OFF[] = "It has finished. Nothing will be cut off.";
 
+/* Of a toast, when there is no memory to ask. */
+const char *hold_again_text(Leaving how, PowerOffKind kind);
+
 struct StillOnWords {
     const char *title;
     const char *text;
