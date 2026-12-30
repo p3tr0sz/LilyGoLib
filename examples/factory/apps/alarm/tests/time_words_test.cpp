@@ -52,8 +52,22 @@ TEST(rings_in_has_hours_from_the_sixtieth_minute_on)
     EXPECT_EQ(rings_in(59 * 60 + 1), "Rings in 1 h 0 min");
     EXPECT_EQ(rings_in(3600), "Rings in 1 h 0 min");
     EXPECT_EQ(rings_in(8 * 3600 + 12 * 60), "Rings in 8 h 12 min");
-    EXPECT_EQ(rings_in(7 * 24 * 3600), "Rings in 168 h 0 min");
-    EXPECT_EQ(rings_in(UINT32_MAX), "Rings in 1193046 h 29 min");
+    EXPECT_EQ(rings_in(47 * 3600 + 59 * 60), "Rings in 47 h 59 min");
+}
+
+/* A second more than 47:59 is a minute more, and with it 48 hours. */
+TEST(rings_in_has_days_and_whole_hours_from_the_forty_eighth_hour_on)
+{
+    constexpr uint32_t A_MINUTE = 60, AN_HOUR = 3600, A_DAY = 24 * AN_HOUR;
+    EXPECT_EQ(rings_in(2 * A_DAY - A_MINUTE + 1), "Rings in 2 days");
+    EXPECT_EQ(rings_in(2 * A_DAY - A_MINUTE / 2), "Rings in 2 days");
+    EXPECT_EQ(rings_in(2 * A_DAY), "Rings in 2 days");
+    EXPECT_EQ(rings_in(2 * A_DAY + 59 * A_MINUTE), "Rings in 2 days");
+    EXPECT_EQ(rings_in(2 * A_DAY + 59 * A_MINUTE + 1), "Rings in 2 days 1 h");
+    EXPECT_EQ(rings_in(6 * A_DAY + 21 * AN_HOUR + 21 * A_MINUTE), "Rings in 6 days 21 h");
+    EXPECT_EQ(rings_in(7 * A_DAY - A_MINUTE), "Rings in 6 days 23 h");
+    EXPECT_EQ(rings_in(7 * A_DAY), "Rings in 7 days");
+    EXPECT_EQ(rings_in(UINT32_MAX), "Rings in 49710 days 6 h");
 }
 
 TEST(rings_again_in_counts_the_same_way)
@@ -62,6 +76,6 @@ TEST(rings_again_in_counts_the_same_way)
     EXPECT_EQ(rings_again_in(8 * 60 + 1), "Rings again in 9 min");
     EXPECT_EQ(rings_again_in(8 * 60), "Rings again in 8 min");
     EXPECT_EQ(rings_again_in(0), "Rings again in 1 min");
-    EXPECT_EQ(rings_again_in(UINT32_MAX), "Rings again in 1193046 h 29 min");
+    EXPECT_EQ(rings_again_in(UINT32_MAX), "Rings again in 49710 days 6 h");
 }
 #endif /* LIFECYCLE_HOST_TEST */

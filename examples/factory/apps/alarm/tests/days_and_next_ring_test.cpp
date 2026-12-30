@@ -44,18 +44,18 @@ struct Editor {
 TEST(days_of_an_alarm_later_today_say_today_tomorrow_or_the_day_that_is_next)
 {
     Editor editor(SATURDAY_7_00, { 9, 0, 0, true });
-    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 50 h 0 min");
+    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 2 days 2 h");
     EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS), "Rings in 26 h 0 min");
     EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS | SATURDAYS), "Rings in 2 h 0 min");
     EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS), "Rings in 26 h 0 min");
-    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 50 h 0 min");
+    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 2 days 2 h");
     EXPECT_EQ(editor.said_after(0), "Rings in 2 h 0 min");
 }
 
 TEST(days_of_an_alarm_whose_time_is_over_today_say_next_week_and_without_the_last_one_tomorrow)
 {
     Editor editor(SATURDAY_7_00, { 6, 0, 0, true });
-    EXPECT_EQ(editor.said_after(SATURDAYS), "Rings in 167 h 0 min");
+    EXPECT_EQ(editor.said_after(SATURDAYS), "Rings in 6 days 23 h");
     EXPECT_EQ(editor.said_after(0), "Rings in 23 h 0 min");
 }
 
@@ -82,7 +82,7 @@ TEST(days_of_one_alarm_say_when_that_one_rings_and_not_a_sooner_one)
 {
     Editor editor(SATURDAY_7_00, { 9, 0, 0, true }, 2);
     editor.alarms.slots[0] = Alarm{ 8, 0, 0, true };
-    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 50 h 2 min");
+    EXPECT_EQ(editor.said_after(MONDAYS), "Rings in 2 days 2 h");
     EXPECT_EQ(editor.said_after(MONDAYS | SUNDAYS), "Rings in 26 h 2 min");
     EXPECT_EQ(editor.said_after(0), "Rings in 2 h 2 min");
 }
