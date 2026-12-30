@@ -88,7 +88,11 @@ public:
         to = text;
         return !text.empty();
     }
-    bool exists() const override { return is_damaged || !text.empty(); }
+    bool set_aside() const override
+    {
+        if (can_be_set_aside) is_damaged = false;
+        return !is_damaged;
+    }
     bool write(const std::string &from) const override
     {
         if (has_no_memory) throw std::bad_alloc();
@@ -99,7 +103,8 @@ public:
 
     mutable std::string text;
     mutable int writes = 0;
-    bool can_write = true, has_no_memory = false, is_damaged = false;
+    mutable bool is_damaged = false;
+    bool can_write = true, has_no_memory = false, can_be_set_aside = true;
 };
 
 inline constexpr MacAddress TEST_MAC = { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 };

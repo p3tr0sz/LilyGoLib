@@ -16,6 +16,7 @@ struct Node {
     NodeNumber number;              /* 0: an empty place */
     NodeNames names;
     bool has_said_names;            /* false: they are made of its number */
+    std::optional<uint32_t> asked_at_ms;    /* for its names, since the app was opened */
     int16_t rssi_dbm;               /* of its last packet, or of the node that passed that one on */
     int8_t snr_db;
     std::optional<uint8_t> hops;    /* 0: heard directly */

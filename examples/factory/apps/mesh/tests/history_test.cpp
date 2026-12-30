@@ -48,15 +48,21 @@ TEST(mesh_history_that_could_not_be_read_is_not_overwritten)
     EXPECT_EQ(mesh.history_file.writes, 0);
 }
 
-TEST(mesh_history_in_a_file_that_cannot_be_read_is_not_overwritten)
+TEST(mesh_history_in_a_damaged_file_is_set_aside_before_a_new_one_is_written)
 {
     FakeMesh mesh;
     mesh.history_file.is_damaged = true;
+    mesh.history_file.can_be_set_aside = false;
     History history(mesh.memory, mesh.history_file, mesh_test_clock);
     history.load();
     add_message(history);
     history.save_now();
     EXPECT_EQ(mesh.history_file.writes, 0);
+    mesh.history_file.can_be_set_aside = true;
+    history.load();
+    add_message(history);
+    history.save_now();
+    EXPECT_EQ(mesh.history_file.writes, 1);
 }
 
 TEST(mesh_history_that_could_not_be_written_is_tried_again_at_the_end)

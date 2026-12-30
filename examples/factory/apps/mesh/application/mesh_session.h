@@ -3,7 +3,7 @@
  * @brief One opening of the app: this watch is a node of the mesh from open() on. It keeps what others say, sends what a person
  *        types, and tells the others its name.
  *
- * UI thread only. All of the radio is asked in tick(); nothing waits.
+ * UI thread only. All of the radio is asked in tick(), which does not wait for the air.
  */
 #pragma once
 
@@ -42,7 +42,8 @@ public:
     static constexpr uint32_t NAME_NOT_AGAIN_MS = 10 * 60 * 1000;      /* also when the app is opened again, or somebody asks */
 
     static constexpr uint32_t ASKS_EVERY_MS = 2 * 60 * 1000;           /* for a name, whoever it is that has none */
-    static constexpr uint32_t NEW_NAME_AFTER_MS = 5 * 1000;            /* the person may change the other one too */
+    static constexpr uint32_t SAME_NODE_AGAIN_MS = 30 * 60 * 1000;     /* current firmware answers the same node once in 12 hours */
+    static constexpr uint32_t NAME_PUT_OFF_MS = 5 * 1000;              /* a new one: the person may change the other one too. A lost one */
 
     explicit MeshSession(const MeshParts &parts);
 
@@ -85,8 +86,9 @@ private:
     void radio_is_broken();
     bool is_name_due() const;
     bool may_say_name() const;
-    void ask_for_names(NodeNumber of);
-    void say_name(NodeNumber to, bool asks_for_theirs);
+    void ask_for_names(Node &of);
+    void name_is_done(bool was_sent);
+    std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> send(NodeNumber to, const DataMessage &data);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
 
@@ -102,7 +104,9 @@ private:
     PacketIds ids_;
     LoraPacket heard_ = {};
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
-    std::optional<uint32_t> renamed_at_ms_, asked_at_ms_;
+    std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_;
+    std::optional<uint32_t> waiting_name_;                          /* its packet, until it was sent or lost */
+    bool is_name_owed_ = false;                                     /* somebody asked for it */
     uint32_t nodes_version_ = 0, messages_version_ = 0;
 };
 

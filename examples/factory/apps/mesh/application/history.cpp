@@ -17,7 +17,7 @@ void History::load()
         std::string text;
         const bool was_read = file_.read(text);
         if (was_read) read_history(text, nodes, messages);
-        is_known_ = was_read || !file_.exists();
+        is_known_ = was_read || file_.set_aside();
     } catch (const std::bad_alloc &) {
     }
 }

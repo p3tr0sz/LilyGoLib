@@ -13,8 +13,14 @@ using namespace mesh;
 
 namespace {
 
+constexpr uint32_t LONGEST_BUSY_WAIT_MS = 15000;
+
 struct Sender {
-    Sender() { s_mesh_test_ms = 1000; }
+    Sender()
+    {
+        s_mesh_test_ms = 1000;
+        s_mesh_test_random = 1;
+    }
 
     void add(uint32_t id, size_t length = 20)
     {
@@ -43,7 +49,7 @@ struct Sender {
     FakeRadio radio;
     RadioPlan plan = long_fast_in_europe();
     DutyCycle duty;
-    Transmitter transmitter{ radio, plan, duty, mesh_test_clock, [] { return uint32_t(0); } };
+    Transmitter transmitter{ radio, plan, duty, mesh_test_clock, mesh_test_random };
     std::string log;
 };
 
@@ -69,12 +75,13 @@ TEST(mesh_transmitter_waits_while_somebody_else_talks)
     EXPECT_EQ(sender.radio.looks, 0);
     sender.radio.is_busy = false;
     sender.radio.answers = false;
-    sender.run(50);
+    sender.run(LONGEST_BUSY_WAIT_MS);
+    EXPECT_EQ(sender.radio.looks, 1);
     sender.radio.events.push_back(LoraEvent::ChannelBusy);
-    sender.radio.answers = true;
     sender.run(50);
     EXPECT_TRUE(sender.radio.sent.empty());
-    sender.run(1000);
+    sender.radio.answers = true;
+    sender.run(LONGEST_BUSY_WAIT_MS);
     EXPECT_EQ(sender.log, "sent1 ");
 }
 
@@ -87,7 +94,7 @@ TEST(mesh_transmitter_tries_again_when_the_radio_refuses)
     EXPECT_EQ(sender.log, "");
     EXPECT_EQ(sender.duty.used_ms(s_mesh_test_ms), 0u);
     sender.radio.can_send = true;
-    sender.run(1000);
+    sender.run(LONGEST_BUSY_WAIT_MS);
     EXPECT_EQ(sender.log, "sent1 ");
 }
 
@@ -123,7 +130,8 @@ TEST(mesh_transmitter_counts_the_time_of_a_packet_the_radio_lost)
     Sender sender;
     sender.radio.answers = false;
     sender.add(1);
-    sender.run(50);
+    sender.run(1000);
+    EXPECT_EQ(sender.radio.looks, 1);
     sender.radio.events.push_back(LoraEvent::ChannelFree);
     sender.run(50);
     EXPECT_TRUE(sender.transmitter.is_on_air());

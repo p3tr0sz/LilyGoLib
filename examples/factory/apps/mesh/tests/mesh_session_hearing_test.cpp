@@ -95,7 +95,12 @@ TEST(mesh_node_without_a_name_is_asked_for_it_now_and_then)
     EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
     run(*listener.session, MeshSession::ASKS_EVERY_MS);
     listener.hear(packet_of(ANNA, 3, { TEXT, "Hello!", false, 0 }));
-    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
+    listener.hear(packet_of(ANNA + 1, 4, { TEXT, "Hi", false, 0 }));
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);             /* that is somebody else */
+    run(*listener.session, MeshSession::SAME_NODE_AGAIN_MS);
+    listener.hear(packet_of(ANNA, 5, { TEXT, "Hello?!", false, 0 }));
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 3u);
     const auto packet = opened(listener.mesh.radio.sent[0]);
     EXPECT_TRUE(packet && packet->header.to == ANNA && packet->data.port == NODE_INFO && packet->data.wants_response);
 }
@@ -120,6 +125,21 @@ TEST(mesh_question_for_the_name_is_answered_every_ten_minutes_at_most)
     listener.hear_names(3, true, listener.session->number());
     listener.hear_names(4, true);
     EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
+}
+
+TEST(mesh_question_for_the_name_is_answered_after_what_waits)
+{
+    Listener listener;
+    run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
+    listener.session->send_text("One");
+    listener.session->send_text("Two");
+    listener.hear_names(1, true);
+    run(*listener.session, 5000);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 3u);
+    const auto packet = opened(listener.mesh.radio.sent.back());
+    EXPECT_TRUE(packet && packet->data.port == NODE_INFO && packet->header.to == EVERYBODY);
+    run(*listener.session, 60000);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 3u);
 }
 
 TEST(mesh_other_packets_only_show_that_the_node_is_there)

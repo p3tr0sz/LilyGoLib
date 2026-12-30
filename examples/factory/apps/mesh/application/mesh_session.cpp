@@ -65,7 +65,9 @@ void MeshSession::tick()
         if (event == LoraEvent::Broken) return radio_is_broken();
         done(transmitter_.radio_said(event));
     }
-    if (is_name_due()) say_name(EVERYBODY, false);
+    if (is_name_due()) {
+        if (const auto id = say_name(EVERYBODY, false)) waiting_name_ = id;
+    }
     done(transmitter_.tick());
     if (was_on_air != transmitter_.is_on_air()) keep_radio_use(parts_.kept, use_);
 }
@@ -114,10 +116,10 @@ SendResult MeshSession::send_text(std::string_view text)
     return SendResult::Queued;
 }
 
-/* When no message has that number, it was the name of this watch. */
 void MeshSession::done(const std::optional<Finished> &finished)
 {
     if (!finished) return;
+    if (finished->id == waiting_name_) name_is_done(finished->was_sent);
     keep_radio_use(parts_.kept, use_);
     delivered(finished->id, finished->was_sent ? Delivery::Sent : Delivery::NotSent);
 }
@@ -136,7 +138,8 @@ bool MeshSession::rename(const char *long_name, const char *short_name)
     const NodeNames wanted = names_from(long_name, short_name, number_);
     if (wanted == names_) return true;
     names_ = wanted;
-    renamed_at_ms_ = parts_.now();
+    name_put_off_at_ms_ = parts_.now();
+    waiting_name_.reset();                  /* that is the old one */
     use_.has_said_name = false;             /* also kept: the app may be closed before it is said */
     keep_radio_use(parts_.kept, use_);
     messages_version_++;
@@ -156,8 +159,8 @@ NodeNames MeshSession::names_of(NodeNumber number) const
 
 bool MeshSession::is_name_due() const
 {
-    if (use_.has_said_name) return parts_.now() - use_.said_name_at_ms >= NAME_SAID_EVERY_MS;
-    return !renamed_at_ms_ || parts_.now() - *renamed_at_ms_ >= NEW_NAME_AFTER_MS;
+    if (name_put_off_at_ms_ && parts_.now() - *name_put_off_at_ms_ < NAME_PUT_OFF_MS) return false;
+    return !use_.has_said_name || is_name_owed_ || parts_.now() - use_.said_name_at_ms >= NAME_SAID_EVERY_MS;
 }
 
 bool MeshSession::may_say_name() const
@@ -166,26 +169,33 @@ bool MeshSession::may_say_name() const
 }
 
 /* Strangers decide how often somebody without a name writes, so only the time decides how often the watch asks. */
-void MeshSession::ask_for_names(NodeNumber of)
+void MeshSession::ask_for_names(Node &of)
 {
-    if (asked_at_ms_ && parts_.now() - *asked_at_ms_ < ASKS_EVERY_MS) return;
-    if (!transmitter_.has_time_to_spare()) return;
-    asked_at_ms_ = parts_.now();
-    say_name(of, true);
+    const uint32_t now = parts_.now();
+    if (asked_at_ms_ && now - *asked_at_ms_ < ASKS_EVERY_MS) return;
+    if (of.asked_at_ms && now - *of.asked_at_ms < SAME_NODE_AGAIN_MS) return;
+    if (say_name(of.number, true)) asked_at_ms_ = of.asked_at_ms = now;
 }
 
-/* Only when there is time to spare. Counts as said when it is in the queue: one that is lost on the way comes again in time. */
-void MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
+/* Only when there is time to spare. The number of the packet, nothing when there is none. */
+std::optional<uint32_t> MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
 {
-    if (!transmitter_.has_time_to_spare()) return;
+    if (!transmitter_.has_time_to_spare()) return std::nullopt;
     uint8_t info[LONGEST_NODE_INFO];
     const size_t size = write_own_node_info(number_, names_, info, sizeof(info));
-    if (!send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 })) return;
-    if (to == EVERYBODY) {
-        use_.has_said_name = true;
-        use_.said_name_at_ms = parts_.now();
-        keep_radio_use(parts_.kept, use_);
+    return send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 });
+}
+
+void MeshSession::name_is_done(bool was_sent)
+{
+    waiting_name_.reset();
+    if (!was_sent) {
+        name_put_off_at_ms_ = parts_.now();
+        return;
     }
+    is_name_owed_ = false;
+    use_.has_said_name = true;
+    use_.said_name_at_ms = parts_.now();
 }
 
 /* ---- what others say ---- */
@@ -230,8 +240,8 @@ void MeshSession::read_text(const ChannelPacket &packet)
                                                 packet.data.payload));
     history_.message_changed();
     messages_version_++;
-    const Node *const node = history_.nodes.find(header.from);
-    if (node && !node->has_said_names) ask_for_names(node->number);
+    Node &node = history_.nodes.heard(header.from);
+    if (!node.has_said_names) ask_for_names(node);
 }
 
 /* Also when it was said to somebody else. */
@@ -243,7 +253,7 @@ void MeshSession::read_names(const ChannelPacket &packet)
     node.names = *names;
     node.has_said_names = true;
     messages_version_++;                /* the messages show the names too */
-    if (packet.data.wants_response && is_for_us(packet.header) && may_say_name()) say_name(EVERYBODY, false);
+    if (packet.data.wants_response && is_for_us(packet.header) && may_say_name()) is_name_owed_ = true;
 }
 
 }   // namespace mesh

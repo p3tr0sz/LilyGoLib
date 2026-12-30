@@ -36,11 +36,11 @@ Stages 3 to 5 are not scheduled.
 
 | Where | What |
 |---|---|
-| `services/lora_radio/` | The radio for an app that exchanges packets of bytes. It is polled, waits for nothing, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
+| `services/lora_radio/` | The radio for an app that exchanges packets of bytes. It is polled, does not wait for the air, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
 | `apps/mesh/domain/` | The protocol: plain C++, no hardware, no LVGL. AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same |
 | `apps/mesh/application/` | One node: `Transmitter` (listens before it talks, stays below the duty cycle), `MeshSession` (what is heard and sent), `History` |
 | `apps/mesh/ui/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own |
-| `<flash>/config/mesh.json`, `mesh-history.txt` | The names; the last 40 messages and 64 nodes. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names; the last 40 messages and 64 nodes. A history that cannot be read becomes `mesh-history.txt.bad`. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
 talk to the app in the simulator. `POST /api/_dev/lora` hands any packet to it.
@@ -116,7 +116,7 @@ was busy, then a look whether it is free.
 - The 10 % of an hour count only what this app sent since the watch started: not what LoRa Hub, LoRaWAN or the desktop sent in
   the same hour, nor anything from before a restart.
 - Anybody can use the public key, so a stranger can pretend to be any node, or many. The watch asks for one missing name every 2
-  minutes at most, keeps half of its sending time for what a person types, and lets nodes without a name go first when its list
+  minutes at most while the app stays open, the same node every 30 minutes, keeps half of its sending time for what a person types, and lets nodes without a name go first when its list
   is full; a stranger who invents names as well can still fill it.
 - On a T-LoRa-Pager nothing is heard while the display is dark, because the board sleeps then.
 - Letters that the font of the watch does not have, such as emoji, are shown as boxes.

@@ -36,6 +36,43 @@ TEST(mesh_session_does_not_say_its_name_each_time_it_is_opened)
     EXPECT_FALSE(mesh.radio.is_on);
 }
 
+/* Closed before it was on air, then while it was. */
+TEST(mesh_session_says_its_name_again_when_it_did_not_go_out)
+{
+    FakeMesh mesh;
+    mesh.open()->tick();
+    EXPECT_TRUE(mesh.radio.sent.empty());
+    {
+        auto session = mesh.open();
+        mesh.radio.answers = false;
+        run(*session, 1000);
+        mesh.radio.events.push_back(LoraEvent::ChannelFree);
+        run(*session, 50);
+        EXPECT_EQ(mesh.radio.sent.size(), 1u);
+    }
+    mesh.radio.answers = true;
+    auto session = mesh.open();
+    run(*session, 10000);
+    EXPECT_EQ(mesh.radio.sent.size(), 2u);
+    run(*session, HOUR_MS);
+    EXPECT_EQ(mesh.radio.sent.size(), 2u);
+}
+
+TEST(mesh_session_whose_name_was_lost_says_it_a_little_later)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    mesh.radio.answers = false;
+    run(*session, 1000);
+    mesh.radio.events.push_back(LoraEvent::ChannelFree);
+    mesh.radio.events.push_back(LoraEvent::NotSent);
+    mesh.radio.answers = true;
+    run(*session, MeshSession::NAME_PUT_OFF_MS - 1000);
+    EXPECT_EQ(mesh.radio.sent.size(), 1u);
+    run(*session, 3000);
+    EXPECT_EQ(mesh.radio.sent.size(), 2u);
+}
+
 TEST(mesh_session_keeps_the_air_time_of_what_is_on_air_when_it_closes)
 {
     FakeMesh mesh;
