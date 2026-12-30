@@ -54,6 +54,9 @@ inline const lv_image_dsc_t &picture_of_test()
     return image;
 }
 
+/* Longer than the question hears nothing at first (ui_kit/hasty_press.h). */
+constexpr uint32_t QUESTION_IS_READ_MS = 600;
+
 /* With the page of an app that has a button, and a finger, an encoder and keys. */
 struct WatchToLeave : AppBelow {
     WatchToLeave()
@@ -65,7 +68,7 @@ struct WatchToLeave : AppBelow {
     void leave(Leaving how)
     {
         leaving.leave(how);
-        screen.run(50);
+        screen.run(QUESTION_IS_READ_MS);
     }
     /* Of the question. */
     static lv_obj_t *button_of(const char *word)
@@ -78,7 +81,7 @@ struct WatchToLeave : AppBelow {
         lv_obj_t *const pressed = button_of(word);
         EXPECT_TRUE(pressed != nullptr);
         if (pressed) tap(pressed);
-        screen.run(50);
+        screen.run(QUESTION_IS_READ_MS);
     }
     static std::string shown() { return texts_in(lv_layer_top()); }
     static const std::string &story() { return s_power.story; }

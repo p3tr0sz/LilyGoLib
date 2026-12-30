@@ -16,9 +16,9 @@ const RECORDING = { path: '/sd/long.wav', max_s: 60 };
 const APP = { name: 'Power', open: (watch) => watch.launch('Power'), off: [200, 110], sleep: [200, 210], restart: [200, 310] };
 const MENU = {
   name: 'Power menu', open: (watch) => watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' }),
-  off: [250, 121], restart: [250, 209], sleep: [250, 297],
+  off: [250, 117], sleep: [250, 205], restart: [250, 293],
 };
-const ANYWAY = [250, 267], CANCEL = [250, 348];        // of the question
+const CANCEL = [250, 267], ANYWAY = [250, 348];        // of the question
 
 const checks = new Checks();
 

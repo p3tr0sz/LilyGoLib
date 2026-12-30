@@ -27,6 +27,10 @@ lv_color_t ui_secondary_text_color();
 #define UI_COLOR_WARNING      lv_color_hex(0xFF6B35)
 #define UI_COLOR_ERROR        lv_color_hex(0xFF4444)    /* words that say what went wrong */
 #define UI_COLOR_DANGER       lv_color_hex(0xE5484D)    /* a control that deletes or cancels */
+/* Of the three ways to end the watch, in every theme and wherever they are offered. */
+#define UI_COLOR_POWER_OFF    UI_COLOR_DANGER
+#define UI_COLOR_SLEEP        lv_color_hex(0x2B7DE9)
+#define UI_COLOR_RESTART      UI_COLOR_WARNING
 #define UI_COLOR_TEXT_PRIMARY  lv_color_white()
 #define UI_COLOR_TEXT_SECONDARY ui_secondary_text_color()
 #define UI_COLOR_DIVIDER      lv_color_hex(0x333333)

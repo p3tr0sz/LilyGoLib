@@ -18,7 +18,7 @@ struct LeavingParts {
     void (*wait_ms)(uint32_t ms);                       /* while the last screen is read; LVGL does nothing meanwhile */
     void (*say)(const char *title, const char *text);   /* a message, when the watch is still on */
     const lv_font_t *font;                              /* of the last screen */
-    const lv_image_dsc_t &picture;                      /* on it */
+    const lv_image_dsc_t &picture;                      /* on it, but for sleep */
 };
 
 /* One for the whole watch, and never destroyed: the question belongs to nobody's page. UI thread only. */

@@ -26,7 +26,7 @@ TEST(leaving_shows_what_comes_saves_and_goes)
     s_power.story.clear();
     watch.leave(Leaving::Sleep);
     EXPECT_EQ(watch.story(), " save 500ms sleep");
-    EXPECT_EQ(s_power.on_top, "Entering deep sleep...|");
+    EXPECT_EQ(s_power.on_top, "Going to sleep...|");
 }
 
 TEST(leaving_covers_the_page_before_anything_is_saved)

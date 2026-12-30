@@ -29,7 +29,7 @@ LastWords last_words(Leaving how, PowerOffKind kind)
     switch (how) {
     case Leaving::PowerOff: break;
     case Leaving::Restart: return { "Restarting...", 300 };
-    case Leaving::Sleep: return { "Entering deep sleep...", 500 };
+    case Leaving::Sleep: return { "Going to sleep...", 500 };
     }
     return last_words_of_power_off(kind);
 }

@@ -37,7 +37,8 @@ void LeavingWatch::leave_unless(WorkSet accepted)
 void LeavingWatch::say_goodbye(const lv_image_dsc_t &picture)
 {
     const LastWords words = last_words(how_, parts_.power.kind());
-    last_screen_ = show_last_screen(words.text, parts_.font, picture);
+    last_screen_ = how_ == Leaving::Sleep ? show_sleep_screen(words.text, parts_.font)
+                                          : show_last_screen(words.text, parts_.font, picture);
     parts_.save();
     parts_.wait_ms(words.shown_ms);
 }
@@ -77,7 +78,7 @@ void LeavingWatch::ask(WorkSet running)
     const WarningWords words = warning_words(how_, parts_.power.kind());
     try {
         const std::string text = what_is_cut_off(running);
-        if (!question_.open(words.title, text.c_str(), { words.leave_anyway, "Cancel" })) return;
+        if (!question_.open(words.title, text.c_str(), { words.leave_anyway, "Cancel" }, MessageStyle::AdvisesAgainst)) return;
         look_timer_ = ui_start_timer([](lv_timer_t *timer) {
             static_cast<LeavingWatch *>(lv_timer_get_user_data(timer))->look_at_work();
         }, LOOK_EVERY_MS, this);

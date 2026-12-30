@@ -20,7 +20,7 @@ public:
     PowerListener &power() { return usb_watch_; }
 
 private:
-    void add_row(lv_obj_t *root, const char *symbol, const char *title, Leaving how, const char *hint);
+    void add_row(lv_obj_t *root, const char *symbol, lv_color_t color, const char *title, Leaving how);
     void show(bool can_shut_down);
 
     const PowerSwitch &power_;
@@ -33,15 +33,16 @@ void WatchScreen::build(lv_obj_t *root)
 {
     const PowerOffKind kind = power_.kind();
     if (kind == PowerOffKind::ShipMode) ship_mode_line_ = ui_made(ui_create_note(root, ""));
-    add_row(root, LV_SYMBOL_POWER, power_off_row(kind), Leaving::PowerOff, power_off_hint(kind));
-    if (offers_sleep(kind)) add_row(root, LV_SYMBOL_PAUSE, "Sleep", Leaving::Sleep, SLEEP_HINT);
-    add_row(root, LV_SYMBOL_REFRESH, "Restart", Leaving::Restart, RESTART_HINT);
+    add_row(root, LV_SYMBOL_POWER, UI_COLOR_POWER_OFF, power_off_row(kind), Leaving::PowerOff);
+    if (offers_sleep(kind)) add_row(root, LV_SYMBOL_PAUSE, UI_COLOR_SLEEP, "Sleep", Leaving::Sleep);
+    add_row(root, LV_SYMBOL_REFRESH, UI_COLOR_RESTART, "Restart", Leaving::Restart);
+    lv_obj_set_style_text_align(ui_made(ui_create_note(root, HOLD_LINE)), LV_TEXT_ALIGN_CENTER, 0);
     usb_watch_.start();
 }
 
-void WatchScreen::add_row(lv_obj_t *root, const char *symbol, const char *title, Leaving how, const char *hint)
+void WatchScreen::add_row(lv_obj_t *root, const char *symbol, lv_color_t color, const char *title, Leaving how)
 {
-    leave_on_hold(ui_made(ui_create_menu_row(root, symbol, title, nullptr, nullptr)), how, hint, leaver_);
+    leave_on_hold_as_the_page_says(ui_made(ui_create_action_row(root, symbol, color, title)), how, leaver_);
 }
 
 void WatchScreen::show(bool can_shut_down)

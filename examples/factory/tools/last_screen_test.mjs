@@ -22,8 +22,8 @@ const holdAt = (x, y) => (watch) => watch.hold(x, y);
 const WAYS = [
   { name: 'Power, Power off', open: openPower, act: holdAt(200, 110) },
   { name: 'Power, Restart', open: openPower, act: holdAt(200, 310) },
-  { name: 'Power menu on the face, Power off', open: openMenu, act: holdAt(250, 121) },
-  { name: 'Power menu on the face, Restart', open: openMenu, act: holdAt(250, 209) },
+  { name: 'Power menu on the face, Power off', open: openMenu, act: holdAt(250, 117) },
+  { name: 'Power menu on the face, Restart', open: openMenu, act: holdAt(250, 293) },
 ];
 
 const checks = new Checks();
@@ -55,7 +55,7 @@ await withFreshWatch(SIM, async (watch) => {
   checks.check('a message is open', (await watch.resources()).message_open, 'none');
   await openMenu(watch);
   await sleep(OPENS_MS);
-  await holdAt(250, 121)(watch);
+  await holdAt(250, 117)(watch);
   await sleep(EVERY_TIMER_HAS_RUN_MS);
   checks.check('Power off over a message: the same last screen', looksLike(await watch.picture('last screen over a message'), lastScreens['Power off'][0]),
     'another one');
@@ -83,7 +83,7 @@ await withFreshWatch(SIM, async (watch) => {
   await watch.call('POST', '/api/_dev/battery', { mv: 4000, refuse_shutdown: true });
   await openMenu(watch);
   await sleep(OPENS_MS);
-  await holdAt(250, 121)(watch);
+  await holdAt(250, 117)(watch);
   await sleep(EVERY_TIMER_HAS_RUN_MS);
   checks.check('refused from the power menu: a message says so', (await watch.resources()).message_open, 'none is open');
   await watch.tap(250, 340);

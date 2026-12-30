@@ -285,32 +285,6 @@ static void power_menu_close(void)
     }
 }
 
-static const char *power_menu_primary_label(bool compact)
-{
-    switch (hw_get_power_off_mode()) {
-    case HW_POWER_OFF_SHIP_MODE:
-        return compact ? "Ship\nMode" : "Ship Mode";
-    case HW_POWER_OFF_DEEP_SLEEP:
-        return compact ? "Deep\nSleep" : "Deep Sleep";
-    case HW_POWER_OFF_SHUTDOWN:
-    default:
-        return compact ? "Power\nOff" : "Power Off";
-    }
-}
-
-static lv_color_t power_menu_primary_color()
-{
-    switch (hw_get_power_off_mode()) {
-    case HW_POWER_OFF_SHIP_MODE:
-        return lv_color_hex(0xE39A18);
-    case HW_POWER_OFF_DEEP_SLEEP:
-        return lv_color_hex(0x2B7DE9);
-    case HW_POWER_OFF_SHUTDOWN:
-    default:
-        return lv_color_hex(0xD94B4B);
-    }
-}
-
 static void power_menu_action_cb(lv_event_t *e)
 {
     const power_menu_action_t action = (power_menu_action_t)(intptr_t)lv_event_get_user_data(e);
@@ -326,33 +300,12 @@ static void power_menu_action_cb(lv_event_t *e)
 
 #if FACTORY_WATCH_UI
 /* Watch power menu: full screen, one large row per action, swipe right to cancel. */
-static void power_menu_add_row(lv_obj_t *parent, const char *symbol, const char *text,
-                               lv_color_t color, bool filled, power_menu_action_t action)
+static void power_menu_add_row(lv_obj_t *parent, const char *symbol, lv_color_t color, const char *text, power_menu_action_t action)
 {
-    lv_obj_t *row = lv_obj_create(parent);
-    lv_obj_set_size(row, LV_PCT(100), 76);
-    lv_obj_set_style_bg_color(row, filled ? color : UI_COLOR_CARD_BG, 0);
-    lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_opa(row, LV_OPA_70, LV_STATE_PRESSED);
-    lv_obj_set_style_border_width(row, 0, 0);
-    lv_obj_set_style_radius(row, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_pad_hor(row, 28, 0);
-    lv_obj_set_style_pad_column(row, 20, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *row = ui_create_action_row(parent, symbol, color, text);
+    lv_obj_set_height(row, 76);
     lv_obj_add_event_cb(row, power_menu_action_cb, LV_EVENT_CLICKED, (void *)(intptr_t)action);
-    ui_act_on_hold(row);
-
-    lv_obj_t *icon = lv_label_create(row);
-    lv_label_set_text(icon, symbol);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(icon, filled ? lv_color_white() : color, 0);
-
-    lv_obj_t *label = lv_label_create(row);
-    lv_label_set_text(label, text);
-    lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
-    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    ui_act_on_hold_as_the_page_says(row);
 }
 
 static void show_power_menu(void)
@@ -379,14 +332,10 @@ static void show_power_menu(void)
     lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
     lv_obj_set_style_text_color(title, UI_COLOR_TEXT_SECONDARY, 0);
 
-    power_menu_add_row(overlay, LV_SYMBOL_POWER, power_menu_primary_label(false),
-                       power_menu_primary_color(), true, POWER_MENU_SHUTDOWN);
-    power_menu_add_row(overlay, LV_SYMBOL_REFRESH, "Restart", UI_COLOR_ACCENT, false,
-                       POWER_MENU_RESTART);
-    if (hw_get_power_off_mode() != HW_POWER_OFF_DEEP_SLEEP) {
-        power_menu_add_row(overlay, LV_SYMBOL_PAUSE, "Sleep", lv_color_hex(0x2B7DE9), false,
-                           POWER_MENU_SLEEP);
-    }
+    /* As in the Power app. */
+    power_menu_add_row(overlay, LV_SYMBOL_POWER, UI_COLOR_POWER_OFF, "Power off", POWER_MENU_SHUTDOWN);
+    power_menu_add_row(overlay, LV_SYMBOL_PAUSE, UI_COLOR_SLEEP, "Sleep", POWER_MENU_SLEEP);
+    power_menu_add_row(overlay, LV_SYMBOL_REFRESH, UI_COLOR_RESTART, "Restart", POWER_MENU_RESTART);
 
     lv_obj_t *hint = lv_label_create(overlay);
     lv_label_set_text(hint, "Hold to confirm, swipe right to cancel");
@@ -401,6 +350,32 @@ static void show_power_menu(void)
     ui_enable_edge_swipe_back(overlay, cancel);
 }
 #else
+static const char *power_menu_primary_label(bool compact)
+{
+    switch (hw_get_power_off_mode()) {
+    case HW_POWER_OFF_SHIP_MODE:
+        return compact ? "Ship\nMode" : "Ship Mode";
+    case HW_POWER_OFF_DEEP_SLEEP:
+        return compact ? "Deep\nSleep" : "Deep Sleep";
+    case HW_POWER_OFF_SHUTDOWN:
+    default:
+        return compact ? "Power\nOff" : "Power Off";
+    }
+}
+
+static lv_color_t power_menu_primary_color()
+{
+    switch (hw_get_power_off_mode()) {
+    case HW_POWER_OFF_SHIP_MODE:
+        return lv_color_hex(0xE39A18);
+    case HW_POWER_OFF_DEEP_SLEEP:
+        return UI_COLOR_SLEEP;
+    case HW_POWER_OFF_SHUTDOWN:
+    default:
+        return lv_color_hex(0xD94B4B);
+    }
+}
+
 static lv_obj_t *power_menu_create_button(lv_obj_t *parent, const char *symbol, const char *text,
         lv_color_t color, power_menu_action_t action)
 {
@@ -489,7 +464,7 @@ static void show_power_menu(void)
     power_menu_create_button(row, LV_SYMBOL_POWER, power_menu_primary_label(compact_240),
                              power_menu_primary_color(), POWER_MENU_SHUTDOWN);
     if (hw_get_power_off_mode() != HW_POWER_OFF_DEEP_SLEEP) {
-        power_menu_create_button(row, LV_SYMBOL_PAUSE, "Sleep", lv_color_hex(0x2B7DE9), POWER_MENU_SLEEP);
+        power_menu_create_button(row, LV_SYMBOL_PAUSE, "Sleep", UI_COLOR_SLEEP, POWER_MENU_SLEEP);
     }
     power_menu_create_button(row, LV_SYMBOL_REFRESH, "Restart", lv_color_hex(0x5B5B62), POWER_MENU_RESTART);
 

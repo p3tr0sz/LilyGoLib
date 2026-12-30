@@ -57,6 +57,18 @@ TEST(leaving_goes_on_when_the_person_wants_it_anyway)
     EXPECT_TRUE(display_may_go_dark());
 }
 
+TEST(leaving_question_does_not_take_a_second_tap_for_an_answer)
+{
+    WatchToLeave watch;
+    const WorkInProgress recording(RunningWork::Recording);
+    watch.leaving.leave(Leaving::Restart);
+    watch.screen.run(100);
+    watch.answer("Restart anyway");
+    EXPECT_EQ(watch.shown(), RECORDING);
+    watch.answer("Restart anyway");
+    EXPECT_EQ(watch.story(), RESTARTED);
+}
+
 TEST(leaving_asks_again_for_what_started_while_the_question_was_open)
 {
     AskedWatch watch;

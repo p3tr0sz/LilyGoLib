@@ -3,8 +3,10 @@
  * @file  power_screen_test.cpp
  * @brief With LVGL's own events: what the Power app offers on each kind of board, and that only a hold is taken for a wish.
  */
+#include "apps/power/ui/power_words.h"
 #include "open_power.h"
 #include "tools/host_test.h"
+#include "ui_kit/theme.h"
 
 using namespace power;
 
@@ -13,13 +15,12 @@ namespace {
 struct Offer {
     const char *title, *hint, *asks;
 };
-constexpr Offer ON_WATCH[] = { { "Power off", "Hold to power off", " off" }, { "Sleep", "Hold to sleep", " sleep" },
+constexpr Offer ON_BOARD[] = { { "Power Off", "Hold to power off", " off" }, { "Sleep", "Hold to sleep", " sleep" },
                                { "Restart", "Hold to restart", " restart" } };
-constexpr Offer ON_BOARD[] = { { "Power Off", "Hold to power off", " off" }, ON_WATCH[1], ON_WATCH[2] };
 
-void expect_offers(Board board, const Offer (&offers)[3])
+void expect_offers(Board board)
 {
-    for (const Offer &offer : offers) {
+    for (const Offer &offer : ON_BOARD) {
         OpenPower app(board);
         app.tap(offer.title);
         EXPECT_EQ(app.leaver.asked, "");
@@ -33,14 +34,39 @@ void expect_offers(Board board, const Offer (&offers)[3])
 
 TEST(power_asks_to_leave_only_after_a_hold_on_the_watch)
 {
-    expect_offers(Board::Ultra, ON_WATCH);
+    const struct {
+        const char *title, *symbol, *asks;
+        lv_color_t color;
+    } rows[] = { { "Power off", LV_SYMBOL_POWER, " off", UI_COLOR_POWER_OFF }, { "Sleep", LV_SYMBOL_PAUSE, " sleep", UI_COLOR_SLEEP },
+                 { "Restart", LV_SYMBOL_REFRESH, " restart", UI_COLOR_RESTART } };
+    int32_t above = -1;
+    for (const auto &row : rows) {
+        OpenPower app(Board::Ultra);
+        EXPECT_TRUE(lv_obj_get_y(app.control(row.title)) > above);
+        above = lv_obj_get_y(app.control(row.title));
+        lv_obj_t *const icon = find_text(app.control(row.title), row.symbol);
+        EXPECT_TRUE(icon && lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), row.color));
+        app.tap(row.title);
+        EXPECT_EQ(app.leaver.asked, "");
+        app.hold(row.title);
+        EXPECT_EQ(app.leaver.asked, row.asks);
+    }
+}
+
+TEST(power_says_all_the_time_that_a_row_of_the_watch_has_to_be_held_and_covers_none_with_a_toast)
+{
+    OpenPower app(Board::Ultra);
+    EXPECT_TRUE(lv_obj_get_y(find_text(app.page(), HOLD_LINE)) > lv_obj_get_y(app.control("Restart")));
+    const uint32_t shown = lv_obj_get_child_count(lv_layer_top()) + lv_obj_get_child_count(lv_layer_sys());
+    app.tap("Restart");
+    EXPECT_EQ(lv_obj_get_child_count(lv_layer_top()) + lv_obj_get_child_count(lv_layer_sys()), shown);
 }
 
 /* Also when the finger is on the words, which lie on a part of their own there. */
 TEST(power_asks_to_leave_only_after_a_hold_on_a_small_board)
 {
-    expect_offers(Board::S3, ON_BOARD);
-    expect_offers(Board::Pager, ON_BOARD);
+    expect_offers(Board::S3);
+    expect_offers(Board::Pager);
 }
 
 TEST(power_asks_once_however_long_the_hold_is)
@@ -73,12 +99,14 @@ TEST(power_takes_a_hold_with_the_encoder_and_with_a_key)
 
 TEST(power_has_no_second_way_to_sleep_where_power_off_is_one)
 {
-    for (const Board board : { Board::Ultra, Board::S3 }) {
-        OpenPower app(board, PowerOffKind::DeepSleep);
-        EXPECT_FALSE(app.says("Sleep"));
-        app.tap(board == Board::Ultra ? "Power off" : "Deep Sleep");
-        EXPECT_TRUE(app.is_toast("Hold to power off, BOOT wakes"));
+    {
+        OpenPower watch(Board::Ultra, PowerOffKind::DeepSleep);
+        EXPECT_FALSE(watch.says("Sleep"));
     }
+    OpenPower app(Board::S3, PowerOffKind::DeepSleep);
+    EXPECT_FALSE(app.says("Sleep"));
+    app.tap("Deep Sleep");
+    EXPECT_TRUE(app.is_toast("Hold to power off, BOOT wakes"));
 }
 
 TEST(power_says_nothing_of_usb_where_it_does_not_matter)

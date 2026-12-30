@@ -5,7 +5,7 @@ import { looksLike, sleep } from './fresh_watch.mjs';
 const WIDTH = 502, EDGE_ROWS = 20, BETWEEN_THE_SLOTS = [200, 300];
 const HANDLE_PIXELS = 400;                             // at the lower edge of the face, for the list
 const PART_OF_A_SWIPE_MS = 170;                        // of 350
-const SLEEP_BUTTON = [250, 294];                       // of the power menu
+const SLEEP_BUTTON = [250, 205];                       // of the power menu
 
 async function touchesOverAStopwatch(dark, watch) {
   await dark.open('Stopwatch');

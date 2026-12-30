@@ -16,14 +16,15 @@ struct Delete {
     AppPage app;
 
     explicit Delete(const char *hint)
+        : Delete([hint](lv_obj_t *control) { hint ? ui_act_on_hold(control, hint) : ui_act_on_hold(control); }) {}
+    template <typename MakeHeld> explicit Delete(MakeHeld make_held)
     {
         s_actions = s_felt = 0;
         ui_set_feedback([](Feedback kind) { s_felt += kind == Feedback::Success ? 1 : 100; });
         app.screen.run(3000);           /* the toast of the last test */
         lv_obj_set_size(app.button, 200, 80);
         lv_obj_add_event_cb(app.button, [](lv_event_t *) { s_actions++; }, LV_EVENT_CLICKED, nullptr);
-        if (hint) ui_act_on_hold(app.button, hint);
-        else ui_act_on_hold(app.button);
+        make_held(app.button);
         app.screen.run(50);
     }
     ~Delete() { ui_set_feedback(nullptr); }
@@ -64,6 +65,19 @@ TEST(control_to_be_held_acts_and_is_felt_once_with_a_finger_and_with_an_encoder)
         EXPECT_EQ(s_felt, 1);
         EXPECT_FALSE(Delete::shows("Hold to delete"));
     }
+}
+
+TEST(control_on_a_page_that_says_so_itself_shows_no_toast_and_acts_after_a_hold)
+{
+    Delete button(ui_act_on_hold_as_the_page_says);
+    const uint32_t above = lv_obj_get_child_count(lv_layer_top());
+    button.hold(button.app.screen.finger, 50);
+    button.app.screen.run(50);
+    EXPECT_EQ(lv_obj_get_child_count(lv_layer_top()), above);
+    EXPECT_EQ(s_actions, 0);
+    button.hold(button.app.screen.finger, 1500);
+    EXPECT_EQ(s_actions, 1);
+    EXPECT_EQ(s_felt, 1);
 }
 
 TEST(control_to_be_held_does_nothing_while_its_page_moves_with_the_finger)

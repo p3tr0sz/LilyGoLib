@@ -52,7 +52,7 @@ void BoardScreen::add_others(lv_obj_t *root)
     const PowerOffKind kind = power_.kind();
     if (offers_sleep(kind)) {
         const ActionTexts texts = { LV_SYMBOL_PAUSE, "Sleep", sleep_detail(kind) };
-        leave_on_hold(create_other_button(root, texts, lv_color_hex(0x2B7DE9)).button, Leaving::Sleep, SLEEP_HINT, leaver_);
+        leave_on_hold(create_other_button(root, texts, UI_COLOR_SLEEP).button, Leaving::Sleep, SLEEP_HINT, leaver_);
     }
     const ActionTexts texts = { LV_SYMBOL_REFRESH, "Restart", RESTART_DETAIL };
     leave_on_hold(create_other_button(root, texts, UI_COLOR_ACCENT).button, Leaving::Restart, RESTART_HINT, leaver_);

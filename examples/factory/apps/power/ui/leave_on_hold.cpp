@@ -25,4 +25,10 @@ void leave_on_hold(lv_obj_t *control, Leaving how, const char *hint, WatchLeaver
     ui_act_on_hold(control, hint);
 }
 
+void leave_on_hold_as_the_page_says(lv_obj_t *control, Leaving how, WatchLeaver &leaver)
+{
+    lv_obj_add_event_cb(control, callback_for(how), LV_EVENT_CLICKED, &leaver);
+    ui_act_on_hold_as_the_page_says(control);
+}
+
 }   // namespace power

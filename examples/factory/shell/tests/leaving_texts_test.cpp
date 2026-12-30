@@ -40,7 +40,7 @@ TEST(leaving_last_screen_says_what_the_board_does)
     expect_last_words(Leaving::PowerOff, PowerOffKind::DeepSleep, "Entering deep sleep...", 600);
     for (const PowerOffKind kind : ALL_KINDS) {
         expect_last_words(Leaving::Restart, kind, "Restarting...", 300);
-        expect_last_words(Leaving::Sleep, kind, "Entering deep sleep...", 500);
+        expect_last_words(Leaving::Sleep, kind, "Going to sleep...", 500);
     }
 }
 

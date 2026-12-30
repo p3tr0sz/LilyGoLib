@@ -49,7 +49,7 @@ lv_color_t color_of(PowerOffKind kind)
     switch (kind) {
     case PowerOffKind::Shutdown: break;
     case PowerOffKind::ShipMode: return lv_color_hex(0xFFB020);
-    case PowerOffKind::DeepSleep: return lv_color_hex(0x2B7DE9);
+    case PowerOffKind::DeepSleep: return UI_COLOR_SLEEP;
     }
     return lv_color_hex(0xE05252);
 }
