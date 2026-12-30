@@ -1,6 +1,8 @@
 # Mesh app roadmap (Meshtastic-compatible mode)
 
-Status: **planned, nothing implemented.** Decisions below were agreed on 2026-11-28.
+Status: **stages 0 to 2 are written (branch `feat/mesh-app`, 2026-12-30), and not yet tried on the air.** The code passes its
+tests on the computer and in the simulator; whether the watch and a real node hear each other is still open, see "To check on
+the watch". Decisions below were agreed on 2026-11-28.
 
 A new "Mesh" app on the T-Watch Ultra that interoperates with Meshtastic nodes over
 LoRa. It is separate from LoRa Hub (raw point-to-point packets) and LoRaWAN (sensor
@@ -30,79 +32,90 @@ uplinks through a gateway); neither of those can talk to Meshtastic.
 
 Stages 3 to 5 are not scheduled.
 
-## Stage 0: protocol reference and core
+## What is there
 
-**Confirmed from the official docs**
+| Where | What |
+|---|---|
+| `services/lora_radio/` | The radio for an app that exchanges packets of bytes. It is polled, waits for nothing, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
+| `apps/mesh/domain/` | The protocol: plain C++, no hardware, no LVGL. AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same |
+| `apps/mesh/application/` | One node: `Transmitter` (listens before it talks, stays below the duty cycle), `MeshSession` (what is heard and sent), `History` |
+| `apps/mesh/ui/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names; the last 40 messages and 64 nodes. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
-- Sync word `0x2B`; preamble 16 symbols below 1 GHz.
-- LongFast: 250 kHz, SF11, coding rate 4/5.
-- EU_868: 869.4 to 869.65 MHz, LongFast centre 869.525 MHz, 10% duty cycle over a rolling hour, max 27 dBm.
-- Packet: 16-byte raw header, then up to 239 bytes of payload; 255 bytes total.
-  - Header: destination (4, little-endian), sender (4), packet id (4), flags (1), channel hash (1), next-hop (1), relay node (1).
-  - Flags: bits 0-2 hop limit, bit 3 want-ack, bit 4 via-MQTT, bits 5-7 hop start.
-  - Channel hash: XOR of the channel name bytes with the XOR of the key bytes.
-- Channel encryption: AES-CTR, 16- or 32-byte key. Nonce: packet id as 64 bits, sender node number, block counter.
-- A one-byte key of `1` means the published default key; `2` to `255` add (value minus one) to its last byte.
-- Broadcast address `0xFFFFFFFF`; default hop limit 3; node info announced every 3 hours.
-- Listen-before-talk (channel activity detection, then a random back-off).
+`node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
+talk to the app in the simulator. `POST /api/_dev/lora` hands any packet to it.
 
-**Still to confirm (not in the docs)**
+## To check on the watch
 
-- The 16 bytes of the default channel key.
-- Byte order of packet id and sender inside the nonce.
-- The channel-name hash and the formula that turns it into a frequency slot.
-- Protobuf field numbers and types for `Data`, `User`, `Position`, and the port numbers.
-- How the node number is derived from the MAC address, and the `!xxxxxxxx` id format.
-- CRC and explicit-header settings on air.
-- Back-off slot time and contention-window sizes.
-- Packet id generation rules.
+Needs the second node, with the public channel, LongFast and EU_868.
 
-**Work**
+1. A message of the phone app appears on the watch, and its node in the list under its name.
+2. A message of the watch appears in the phone app, under the name of the watch. The watch says "Heard" when a node passed it on.
+3. A new name of the watch arrives.
+4. LoRa Hub works as before after Mesh was open, and Mesh after LoRa Hub.
+5. The free internal RAM with the app open.
 
-- Fill the list above and record it in this file.
-- `mesh_proto.*`: header pack/unpack, channel hash, frequency slot, AES-CTR, a minimal protobuf varint reader and writer for the handful of messages needed. No LVGL or hardware includes, so it builds for the watch, the simulator and a desktop test.
-- AES-CTR through mbedtls on the watch, with a host branch for the simulator (there is no AES-CTR helper in the firmware today).
-- Desktop test with packets captured from the real node as fixed vectors.
+## Protocol reference
 
-## Stage 1: listen
+Read from the Meshtastic firmware 2.7.27 (`master`) and 2.8.4 (`develop`), its protobuf definitions and the documentation, for
+values and formats only. A newer firmware may differ.
 
-**Radio layer**
+**On the air.** LongFast: 250 kHz, SF11, coding rate 4/5, preamble 16 symbols, sync word `0x2B`, explicit header, CRC, no
+inverted IQ. EU_868: 869.4 to 869.65 MHz, 10 % of a rolling hour, at most 27 dBm (the SX1262 gives 22).
 
-- Add preamble length to the radio settings (fixed at 8 today; Meshtastic needs 16). On the LR1121 the setting must be re-applied after every reconfigure.
-- Add a binary-safe receive path. The current one was written for LoRa Hub's text chat: it terminates the buffer as a string and drops anything within 200 ms of a send. Whether it reports the length correctly for binary payloads is unverified.
+**Frequency.** The region is cut into slots as wide as the bandwidth. Slot = djb2 of the channel name (5381, times 33 plus each
+byte, 32 bits) modulo the number of slots; the frequency is the middle of it. An empty name counts as the name of the preset,
+"LongFast". That gives 869.525 MHz in EU_868, 433.875 in EU_433 and 906.875 in the US.
 
-**App**
+**Header.** 16 bytes, numbers with the lowest byte first: to (4), from (4), packet id (4), flags (1), channel hash (1), next hop
+(1), relayed by (1). Flags: bits 0-2 hop limit, 3 wants an acknowledgement, 4 came over MQTT, 5-7 hop start. Who sends first sets
+hop start and hop limit to 3, next hop to 0 and "relayed by" to the last byte of its own number (0 becomes 0xFF). To everybody
+is `0xFFFFFFFF`, and then nobody acknowledges.
 
-- `ui_mesh.cpp`, registered next to LoRa Hub in the RF category, with a single idempotent release helper called from both the back handler and the exit callback (the pattern used by the Sub-G and nRF24 tools).
-- Screens: message list, node list (name, signal, last heard), built from the existing signal-row building block.
-- Radio polled on a timer, as LoRa Hub does.
+**Channel hash.** XOR of all bytes of the name and of the key: `0x08` for the public channel. Direct messages with public keys
+carry 0.
 
-**Radio ownership**
+**Encryption.** AES in counter mode over the `Data` message only. The first block: packet id (4, lowest byte first), 4 zeros,
+from (4, lowest byte first), counter (4, highest byte first, from 0). The default key is `d4f1bb3a20290759f0bcffabcf4e6901`; a
+key of one byte n is that one with n - 1 added to its last byte.
 
-- Add the Mesh app's name to the web desktop LoRa tool's list of apps that take the radio.
-- Fix the existing name mismatch in that list while there: it checks for "LoRa" and "Walkie", but the watch reports "LoRa Hub" and "Walkie Talkie", so the desktop does not let go of the radio for those two. Not yet reproduced on the watch.
+**Data** (protobuf; V varint, L bytes, F fixed 32): port 1 V, payload 2 L, wants a response 3 V, dest 4 F, source 5 F, request id
+6 F, reply id 7 F, emoji 8 F, permissions 9 V (bit 0: may go to MQTT; bit 1: wants a response, again). Permissions are sent even
+when 0. Ports: text 1, position 3, node info 4, routing 5, admin 6, telemetry 67, traceroute 70. A text has up to 200 bytes in
+the phone app.
 
-**Limits**
+**User** (the payload of node info): id "!a1b2c3d4" 1 L, long name 2 L, short name 3 L, MAC 4 L, hardware 5 V, licensed 6 V, role
+7 V, public key 8 L, cannot get direct messages 9 V. T-Watch Ultra is 114, T-Watch S3 51, T-LoRa-Pager 103. Role 1 is
+CLIENT_MUTE: passes nothing on. Long names are cut to 24 bytes by current firmware, short ones have 4. Said when a node starts
+and every 3 hours; one that wants a response gets one, not more often than every 10 minutes.
 
-- The simulator has no LoRa radio at this level, so the app's screens can be exercised there but reception cannot. Stage 0's desktop test and the watch are the only checks.
+**Position** (not used yet): latitude 1 F, longitude 2 F, altitude 3 V, time 4 F.
 
-## Stage 2: talk
+**Numbers.** A node number is the end of the MAC address; 0 to 9 are reserved. A packet id has a counter in its lowest 10 bits
+and chance above, and is never 0.
 
-- Node identity derived from the watch's MAC; long and short names editable on the watch and kept in `<flash>/config/mesh.json`.
-- Send text using the full-screen keyboard.
-- Node info broadcast on open and every 3 hours.
-- Listen-before-talk and a rolling duty-cycle budget for EU_868, so the watch cannot exceed 10% airtime.
-- Message history and node list kept across restarts.
+**Before sending.** A random number of slots of 4.5 symbols + 7.6 ms (44 ms), out of 2^3 at first and up to 2^8 when the channel
+was busy, then a look whether it is free.
+
+### Where the watch differs on purpose
+
+- **Its number is not the one Meshtastic would give it** but a hash of the address. Nodes that once stored a public key for a
+  number drop node info for it without that key, so a watch that ran Meshtastic before would stay unknown.
+- **It has no public key, so nobody can send it a direct message.** It says so in its node info.
+- **It passes nothing on**, and says that too (CLIENT_MUTE).
 
 ## Known limits of the first round
 
-- Direct messages from recent Meshtastic firmware use public-key encryption and will not be readable. Channel messages are unaffected.
-- The watch does not relay other nodes' packets (stage 3).
-- LoRa Hub, Walkie, LoRaWAN and the desktop LoRa tool cannot use the radio while Mesh is open.
-- No reception while the app is closed.
+- Direct messages of recent firmware use public-key encryption and cannot be read. Messages of the channel are not affected.
+- Only the public channel, and only EU_868 with LongFast. **Whoever is nearby can read it: its key is published.**
+- The watch does not pass on packets of other nodes (stage 3).
+- LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open.
+- Nothing is heard while the app is closed.
+- What the watch sent in the hour before a restart is not counted in its 10 %.
+- Letters that the font of the watch does not have, such as emoji, are shown as boxes.
 
 ## Risks
 
-- **Internal RAM.** About 29 KB is free with Wi-Fi up. Running only while the app is open keeps Mesh from competing with Wi-Fi setup and Bluetooth.
+- **Internal RAM.** About 29 KB is free with Wi-Fi up. The lists of the app (16 KB) are declared as large, so they go to PSRAM. Running only while the app is open keeps Mesh from competing with Wi-Fi setup and Bluetooth.
 - **Stage 4.** The phone app expects the full device API (configuration, channels, node database, message queue), and Bluetooth plus mesh plus Wi-Fi together may not fit; Wi-Fi may have to be off while paired.
 - **Protocol drift.** Meshtastic changes between firmware versions; the constants in this file should carry the firmware version they were checked against.

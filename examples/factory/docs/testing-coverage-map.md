@@ -426,6 +426,15 @@ full runs. See the `web-testing-gotchas` memory.
   the screen of the watch and opens and closes the app 20 times. It has no GNSS, so no "Location".
 - **Only the watch:** "Location", and the codes of a connected Wi-Fi network.
 
+### Mesh (`apps/mesh/`, `services/lora_radio/`)
+
+- **Computer:** `tools/run_app_tests.sh mesh` checks the protocol against published examples (FIPS 197, packets of the
+  Meshtastic test programs) and against openssl, damaged and cut-off packets, when it sends and holds back, both files,
+  and with an LVGL folder the screens. `services/lora_radio/tests/` has a radio chip that refuses or never answers.
+- **Simulator:** `node apps/mesh/tests/mesh_screen_test.mjs <simulator binary> <port>` lets another node, written in
+  JavaScript with its own AES, talk to the app.
+- **Watch, open:** everything on the air, see "To check on the watch" in `docs/mesh-roadmap.md`.
+
 ### BLE Scanner (`apps/ble-scan/`)
 - **Host (seconds):** `run_checks.sh` tests the device list, the texts, the options, when the next scan comes, closing
   from every state, and the desktop's report (`tests/`), against a Bluetooth scanner that hears what the test says.
