@@ -96,7 +96,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Scripts (seconds, `node --test`, in `run_checks.sh`):** `tools/soak_test.mjs` on a watch that is away, answers in part,
   is busy or restarts; the memory part of the API test on a watch that does something wrong.
 - **Simulator (`web_api_test_memory.mjs`, part of `web_api_test.mjs`):** `POST /api/_dev/memory` sets the free RAM and
-  makes an allocation fail; a leak of 1 KB in the ledger, the notice waiting for another message, a short soak run. The
+  makes an allocation fail; a leak of 1 KB in the ledger, the notice waiting for another message and letting the display go dark, a short soak run. The
   mock has only the report.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).

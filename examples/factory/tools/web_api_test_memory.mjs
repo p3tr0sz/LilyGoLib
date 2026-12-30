@@ -126,6 +126,8 @@ async function testLowMemory(watch) {
   const shown = await until(() => messageOpen(watch), (open) => open);
   check('memory: low memory is told when that one is closed', shown && (await told()) === before + 1,
     { shown, before, now: await told() });
+  const { json: display } = await call('GET', '/api/_dev/display');
+  check('memory: that message does not keep the display lit, as nobody may be there', display?.may_go_dark === true, display);
   await closeMessage(watch);
   await twoChecks();
   check('memory: low memory is told once', !(await messageOpen(watch)) && (await told()) === before + 1,

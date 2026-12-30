@@ -639,6 +639,8 @@ With a real card: none yet.
 - `unit/m5-power`, measured in the simulator by its reviewer, older: Settings saves brightness and the like only when it is left with its back button (`ui_sys.cpp`, `hw_set_user_setting()`), so a change is lost when the
   watch is switched off, restarted or put to sleep from the power menu while Settings is open. For the rewrite of Settings.
 - `unit/m5-power`, read only: work that begins after the last look, while the watch already ends, is cut off without a word. In the simulator that is a moment, on a real board 1 to 2 s (saving the steps, stopping the radios, the power chip).
+- Read by the reviewer of `unit/m5-power`: the question about the Wi-Fi network of an NFC tag (`ui_nfc_question.cpp`) keeps the display lit until it is answered, however long. So it was on the watch; since `unit/m5-power` the clock page of the
+  pager stays lit under it too. It is meant to (`tools/dark_lit_scenes.mjs`), as somebody holds the tag. A limit, like the minute of the question before the watch ends, would be a small change of its own.
 - Older than `unit/m5-power`, measured by its reviewer: when a message is drawn on a small board, the round corners of its card take about 24 KB (S3) or 42 KB (pager), but only 16 KB is asked for (`ui_kit/message_view.h`). With 20 KB free LVGL 9.5.0 of the
   simulator stands still on the S3; 9.6.0 goes on, with requests that are refused. The cure is the one of `hold_fill_room()` in `ui_kit/hold_to_confirm.cpp`: ask for what the corners take. For a small unit of its own.
 - Older than `unit/m5-power`, found by its reviewer, read only: a key of a real pager or T-Deck cannot hold a control. LVGL sees it pressed for one read only (`keypad_read()` in `src/display/LV_Helper_v9.cpp`), so what needs a hold
