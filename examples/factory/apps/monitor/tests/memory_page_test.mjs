@@ -20,7 +20,7 @@ const PAGE_ROOM = 192 * 1024;                     // kMemoryPageRoom
 const COPY_ROOM = 32 * 1024;                      // what services/memory asks for before it copies
 
 const MOST_ROWS = 16 + 64;                        // failures and apps
-const SCREEN_WIDTH = 502, TITLE_HEIGHT = 57, GRAPH_TOP = 160, GRAPH_END = 290, MESSAGE_TOP = 290;
+const SCREEN_WIDTH = 502, TITLE_HEIGHT = 79, GRAPH_TOP = 160, GRAPH_END = 290, MESSAGE_TOP = 290;
 
 const checks = new Checks();
 const faults = new SimulatorFaults();

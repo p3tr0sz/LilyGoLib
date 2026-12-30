@@ -10,7 +10,8 @@ import { Checks, looksLike, sleep, withFreshWatch } from './fresh_watch.mjs';
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
 const HANDLE_X = 390;
-const ROWS_Y = [146, 242, 338];                        // Stopwatch, Timer and Alarm, with the list at its top
+const ROWS_Y = [140, 262];                             // Stopwatch and Timer, with the list at its top
+const BELOW_THEM = 330;                                // over Alarm, and above where the list scrolls by itself
 const MOST_OF_A_SWIPE_MS = 280;                        // of 350: the row has moved
 const PAST_IT = 30;                                    // a row moves once it passes the middle of the next
 const checks = new Checks();
@@ -19,8 +20,9 @@ const checks = new Checks();
 // row was lifted and put down: that scrolls the list to its top and changes the row's shade.
 async function arrangeClockApps(watch) {
   const settled = async (touch) => { await touch; await sleep(SETTLED_MS); };
-  for (let i = 0; i < 5; i++) await settled(watch.swipe(250, 380, 250, 30));
-  await settled(watch.tap(250, 150));
+  await settled(watch.swipe(250, 380, 250, 40));       // the face -> the categories
+  await settled(watch.swipe(250, 380, 250, 100));
+  await settled(watch.tap(250, 172));
   await settled(watch.swipe(250, 380, 250, 30));
   const without = await watch.picture('category');
   await settled(watch.tap(250, 340));
@@ -51,7 +53,7 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
     checks.check('...and can be undone', looksLike(await drag('undone', ROWS_Y[1], HANDLE_X, ROWS_Y[0] - PAST_IT), before), 'the screen is not as before');
   }
 
-  await watch.swipe(HANDLE_X, ROWS_Y[0], HANDLE_X, ROWS_Y[2] + PAST_IT);
+  await watch.swipe(HANDLE_X, ROWS_Y[0], HANDLE_X, BELOW_THEM);
   await sleep(MOST_OF_A_SWIPE_MS);
   await watch.call('POST', '/api/display', { on: false });
   await sleep(SETTLED_MS);

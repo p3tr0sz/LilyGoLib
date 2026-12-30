@@ -28,7 +28,7 @@ const APPS = ['Airspace', 'Alarm', 'Authenticator', 'Automation', 'BLE HID', 'BL
 const ANIMATED = ['music-eyes'];
 const MAX_SCROLLS = 12;
 const SETTLE_MS = 1500;
-const TITLE_ROWS = 57, SCROLLBAR_COLUMN = 488, MAX_SHIFT = 60;
+const TITLE_ROWS = 79, SCROLLBAR_COLUMN = 488, MAX_SHIFT = 60;
 const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? args[args.indexOf(name) + 1] : fallback);
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));

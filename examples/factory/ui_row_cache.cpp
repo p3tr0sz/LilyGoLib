@@ -59,10 +59,14 @@ static row_picture_t *row_picture(lv_obj_t *row)
     return holder ? (row_picture_t *)lv_obj_get_user_data(holder) : NULL;
 }
 
+/* NULL also for a picture of when the row had another size: copying it would read past its end. */
 static lv_draw_buf_t *row_buffer(lv_obj_t *row)
 {
     row_picture_t *picture = row_picture(row);
-    return picture ? picture->buffer : NULL;
+    if (!picture) return NULL;
+    lv_draw_buf_t *buffer = picture->buffer;
+    const bool is_as_large = buffer->header.w == lv_area_get_width(&row->coords) && buffer->header.h == lv_area_get_height(&row->coords);
+    return is_as_large ? buffer : NULL;
 }
 
 /* Writes one line's runs to `out` (or only counts them when out is NULL). */
@@ -239,10 +243,9 @@ void ui_row_cache_draw_event(lv_event_t *e)
         /* Position first: it rules out nearly every row of a long list for free. */
         if (row->coords.y2 < layer->_clip_area.y1 || row->coords.y1 > layer->_clip_area.y2) continue;
         if (!lv_obj_has_flag(row, ROW_SHOWN_FLAG) || lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN)) continue;
-        row_picture_t *picture = row_picture(row);
-        if (!picture) continue;
-        if (picture_blit(layer, picture, &row->coords)) continue;
-        lv_draw_buf_t *buffer = picture->buffer;
+        lv_draw_buf_t *buffer = row_buffer(row);
+        if (!buffer) continue;
+        if (picture_blit(layer, row_picture(row), &row->coords)) continue;
         lv_draw_image_dsc_t dsc;
         lv_draw_image_dsc_init(&dsc);
         dsc.src = buffer;

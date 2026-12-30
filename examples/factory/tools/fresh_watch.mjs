@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { encodePng } from './png_rgb.mjs';
 
 const TOOLS = dirname(fileURLToPath(import.meta.url));
-const TITLE_HEIGHT = 57;                               // shows the clock
+const TITLE_HEIGHT = 79;                               // shows the clock
 const HOLD_MS = 4000, LIFTED_MS = 700;                 // five times what a hold needs, and what lifting the finger takes
 const ENDING_MS = 100;                                 // from the last connection of a simulator that ends to its end
 

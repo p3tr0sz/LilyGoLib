@@ -41,7 +41,7 @@ const corners = (topLeft, topRight) => ({ face_slots: [topLeft, topRight, OTHER,
 // What the corner shows, without the rest of the face, whose clock goes on.
 async function corner(watch, name, [x, y]) {
   const width = 502, half = 30, pixels = await watch.picture(name);
-  const top = y - 57 - half, rows = [];                // picture() leaves the title bar out
+  const top = y - 79 - half, rows = [];                // picture() leaves the title bar out
   for (let row = Math.max(top, 0); row < top + 2 * half; row++) {
     rows.push(pixels.subarray((row * width + x - half) * 2, (row * width + x + half) * 2));
   }

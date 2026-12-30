@@ -382,10 +382,20 @@ static void app_list_picture_tick(lv_timer_t *timer)
     if (ui_row_cache_capture(wanted)) ui_row_cache_show(wanted, true);
 }
 
+static void app_list_shorten_hints(void)
+{
+    lv_obj_update_layout(list_ui.scroll);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(list_ui.scroll); i++) {
+        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
+        if (lv_obj_get_user_data(row)) app_list_row_shorten_hint(row);
+    }
+}
+
 static void app_list_set_arranging(bool on)
 {
     if (!list_ui.scroll || !arrange.arrange_row) return;
     arrange.arranging = on;
+    app_list_drop_pictures();   /* beside the handle a hint may need another line */
     uint32_t children = lv_obj_get_child_count(list_ui.scroll);
     for (uint32_t i = 0; i < children; i++) {
         lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
@@ -393,6 +403,7 @@ static void app_list_set_arranging(bool on)
         lv_obj_set_flag(lv_obj_get_child(row, -1), LV_OBJ_FLAG_HIDDEN, !on);
         if (!open_category) lv_obj_set_flag(lv_obj_get_child(row, -2), LV_OBJ_FLAG_HIDDEN, on);     /* how many apps */
     }
+    app_list_shorten_hints();
     lv_label_set_text(arrange.arrange_label, on ? "Done" : open_category ? "Arrange apps" : "Arrange categories");
     lv_obj_set_style_bg_color(arrange.arrange_row, on ? UI_COLOR_ACCENT : UI_COLOR_CARD_BG, 0);
     lv_obj_set_style_text_color(arrange.arrange_label, on ? lv_color_black() : UI_COLOR_TEXT_PRIMARY, 0);
@@ -472,11 +483,7 @@ static void app_list_fill(void)
         lv_label_set_text(list_ui.title_label, "Apps");
         lv_obj_remove_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
     }
-    lv_obj_update_layout(list_ui.scroll);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(list_ui.scroll); i++) {
-        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
-        if (lv_obj_get_user_data(row)) app_list_row_shorten_hint(row);
-    }
+    app_list_shorten_hints();
     lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
     lv_obj_update_layout(list_ui.scroll);
     app_list_measure_bar();     /* the list's length changed */
