@@ -126,13 +126,20 @@ static std::string status_json_locked(bool with_list)
     return j + "}";
 }
 
+/* A copy to send: nothing is sent with s_mx held, as a slow browser would stop the UI thread with it. */
+static std::string status_json(bool with_list)
+{
+    std::lock_guard<std::mutex> lk(s_mx);
+    return status_json_locked(with_list);
+}
+
 static void finish_scan(void)
 {
-    std::unique_lock<std::mutex> lk(s_mx);
-    s_scanning = false;
-    const std::string status = status_json_locked(false);
-    lk.unlock();
-    web_events_publish("wardrive", status.c_str());
+    {
+        std::lock_guard<std::mutex> lk(s_mx);
+        s_scanning = false;
+    }
+    web_events_publish("wardrive", status_json(false).c_str());
 }
 
 /* The scan task: one Wi-Fi scan, read the current GNSS fix, then merge both into the catalogue. */
@@ -241,46 +248,40 @@ static int write_wigle(const std::string &host, int *skipped)
 
 static void get_status(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    web_resp_json(r, 200, status_json_locked(true));
+    web_resp_json(r, 200, status_json(true));
 }
 
 static void post_start(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    s_running = true;
-    s_started = tools_epoch();
-    s_obs.clear();
-    s_ts = 0;
-    web_resp_json(r, 200, status_json_locked(false));
+    wardrive_start();
+    web_resp_json(r, 200, status_json(false));
 }
 
 static void post_stop(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    s_running = false;
-    web_resp_json(r, 200, status_json_locked(false));
+    wardrive_stop();
+    web_resp_json(r, 200, status_json(false));
 }
 
 static void post_clear(web_req_t *r)
 {
-    std::lock_guard<std::mutex> lk(s_mx);
-    if (s_scanning) { web_resp_error(r, 409, "busy", "a scan is in progress"); return; }
-    s_obs.clear();
-    s_ts = 0;
-    web_resp_json(r, 200, status_json_locked(false));
+    bool is_scanning;
+    {
+        std::lock_guard<std::mutex> lk(s_mx);
+        is_scanning = s_scanning;
+        if (!is_scanning) { s_obs.clear(); s_ts = 0; }
+    }
+    if (is_scanning) web_resp_error(r, 409, "busy", "a scan is in progress");
+    else web_resp_json(r, 200, status_json(false));
 }
 
 static void post_scan(web_req_t *r)
 {
     if (tools_scans_paused(r)) return;
-    bool spawn = false;
-    {
-        std::lock_guard<std::mutex> lk(s_mx);
-        if (!s_running) { web_resp_error(r, 409, "not_running", "start a session first"); return; }
-        if (!s_scanning) { s_scanning = true; spawn = true; }
-    }
-    if (spawn) web_spawn(wardrive_task, NULL);
+    bool is_running;
+    wardrive_counts(&is_running, NULL, NULL, NULL, NULL);
+    if (!is_running) { web_resp_error(r, 409, "not_running", "start a session first"); return; }
+    wardrive_scan_async();                  /* nothing when one is running already */
     web_resp_json(r, 202, "{\"ok\":true}");
 }
 
