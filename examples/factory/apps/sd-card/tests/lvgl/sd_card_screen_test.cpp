@@ -217,10 +217,13 @@ TEST(sd_card_page_mounts_a_card_and_begins_at_its_top_then)
     EXPECT_EQ(lv_obj_get_scroll_y(open.app.page()), 0);
 }
 
-TEST(sd_card_page_has_nothing_to_tap_while_it_mounts_and_does_not_move)
+TEST(sd_card_page_has_nothing_to_tap_while_it_mounts_and_moves_by_one_line_at_most)
 {
-    for (const Board board : { Board::UltraOnItsSide, Board::Pager }) {      /* where each text of the row has one line */
-        const int32_t frame = board == Board::Pager ? 2 : 0;        /* of the row with the focus, as when the wheel turns */
+    for (const Board board : { Board::Ultra, Board::Pager }) {
+        /* On the watch the text of a mount takes a second line. On the pager only the frame of the row with the focus comes and
+         * goes, as when the wheel turns. */
+        const int32_t second_line = lv_font_get_line_height(&lv_font_montserrat_32) + 4;
+        const int32_t farthest = board == Board::Pager ? 2 : second_line;
         const OnBoard with(board);
         OpenDead open;
         lv_group_focus_obj(open.app.button("Mount card"));
@@ -230,7 +233,7 @@ TEST(sd_card_page_has_nothing_to_tap_while_it_mounts_and_does_not_move)
         for (int round = 0; round < 1000 && open.app.value("Card") != "Mount failed"; round++) {
             EXPECT_FALSE(open.app.shows("Mount card"));
             EXPECT_TRUE(open.app.percent_in(open.app.status_card()) >= 0);
-            EXPECT_TRUE(farthest_move(before, places_in(open.app.status_card())) <= frame);
+            EXPECT_TRUE(farthest_move(before, places_in(open.app.status_card())) <= farthest);
             open.app.run(5);
         }
         EXPECT_TRUE(open.app.shows("Mount card"));

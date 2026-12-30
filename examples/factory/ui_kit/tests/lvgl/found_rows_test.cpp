@@ -40,15 +40,16 @@ TEST(signal_row_has_an_icon_two_lines_and_the_value)
     }
 }
 
-TEST(signal_row_ends_a_long_name_in_dots_before_the_value)
+TEST(signal_row_goes_on_with_a_long_name_in_the_next_line)
 {
     CardOnPage on;
     lv_obj_t *const row = add_lamp(on, "A lamp with a name that is much too long", "seen 4s ago");
     lv_obj_t *const name = lv_obj_get_child(lv_obj_get_child(row, 1), 0);
     EXPECT_TRUE(on.place_of(name).x2 < on.place_of(lv_obj_get_child(row, 2)).x1);
-    EXPECT_TRUE(ends_in_dots(name));
+    EXPECT_FALSE(ends_in_dots(name));
+    EXPECT_TRUE(on.place_of(name).y2 < on.place_of(lv_obj_get_child(lv_obj_get_child(row, 1), 1)).y1);
     const lv_area_t place = on.place_of(row);
-    EXPECT_EQ(lv_area_get_height(&place), 88);
+    EXPECT_TRUE(lv_area_get_height(&place) > 88);
 }
 
 TEST(signal_row_may_do_without_icon_detail_and_value)

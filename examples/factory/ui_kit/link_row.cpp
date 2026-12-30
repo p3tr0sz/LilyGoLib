@@ -12,7 +12,6 @@ lv_obj_t *ui_create_link_row(lv_obj_t *card, const char *icon, const char *title
 {
     lv_obj_t *const row = ui_made(ui_create_card_info(card, icon, title, nullptr));
     lv_obj_set_style_text_color(value_of(row), UI_COLOR_TEXT_SECONDARY, 0);
-    lv_label_set_long_mode(value_of(row), LV_LABEL_LONG_DOT);
     ui_set_link_value(row, value);
     ui_make_row_tappable(row, cb, user_data);
     return row;

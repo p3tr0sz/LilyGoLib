@@ -20,13 +20,11 @@ static lv_obj_t *add_lines(lv_obj_t *row)
     return lines;
 }
 
-/* As high as one line: LVGL ends a long text in dots then. */
 static void add_line(lv_obj_t *lines, const char *text, const lv_font_t *font, lv_color_t color)
 {
     lv_obj_t *const line = lv_label_create(lines);
     lv_label_set_text(line, text);
-    lv_label_set_long_mode(line, LV_LABEL_LONG_DOT);
-    lv_obj_set_size(line, LV_PCT(100), lv_font_get_line_height(font));
+    lv_obj_set_width(line, LV_PCT(100));
     lv_obj_set_style_text_font(line, font, 0);
     lv_obj_set_style_text_color(line, color, 0);
 }
@@ -50,7 +48,9 @@ lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char
     }
 
     const int32_t second_line = has_detail ? LINE_GAP + lv_font_get_line_height(ui_caption_font()) : 0;
-    lv_obj_set_style_pad_ver(row, ui_row_padding(lv_font_get_line_height(font) + second_line), 0);
+    const RowPadding padding = ui_row_padding(lv_font_get_line_height(font) + second_line);
+    lv_obj_set_style_pad_top(row, padding.above, 0);
+    lv_obj_set_style_pad_bottom(row, padding.below, 0);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
     ui_make_row_tappable(row, cb, user_data);
     return row;

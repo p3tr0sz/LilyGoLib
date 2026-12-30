@@ -1,6 +1,7 @@
 #include "value_row.h"
 
 #include "cards.h"
+#include "fit_beside_title.h"
 #include "tappable_row.h"
 #include "theme.h"
 
@@ -81,18 +82,13 @@ static lv_obj_t *add_label_before(lv_obj_t *control, const lv_font_t *font)
     return label;
 }
 
-/* One line, which a long value ends in dots: LVGL only does that in a height that is set. */
 static lv_obj_t *add_value(lv_obj_t *control, const lv_font_t *font)
 {
     lv_obj_t *const value = add_label_before(control, font);
-    lv_obj_set_flex_grow(value, 1);
-    lv_obj_set_style_text_align(value, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_height(value, lv_font_get_line_height(font));
-    lv_label_set_long_mode(value, LV_LABEL_LONG_DOT);
     return value;
 }
 
-/* A label of its own, or the dots of a long value would take it away. */
+/* A label of its own: a long value may take a line without it. */
 static void add_arrow(lv_obj_t *control, const lv_font_t *font)
 {
     lv_obj_t *const arrow = add_label_before(control, font);
@@ -106,6 +102,7 @@ void ui_make_value_row(lv_obj_t *row, lv_obj_t *title, lv_obj_t *control)
     const lv_font_t *const font = lv_obj_get_style_text_font(title ? title : row, LV_PART_MAIN);
     lv_obj_t *const value = add_value(control, font);
     show(value, control);
+    ui_fit_beside_title(value);
     lv_obj_add_event_cb(control, changed_cb, LV_EVENT_VALUE_CHANGED, value);    /* also for a text that the app sets */
     add_arrow(control, font);
     lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);

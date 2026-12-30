@@ -21,9 +21,13 @@ constexpr CardSizes UI_WATCH_CARD{ 16, 4, 88, 12, 12, 64, 36 }, UI_SMALL_CARD{ 1
 
 inline const CardSizes &ui_card_sizes() { return ui_is_small_screen() ? UI_SMALL_CARD : UI_WATCH_CARD; }
 
-/* Above and below what is in a row, so that it is as high as the others. */
-inline int32_t ui_row_padding(int32_t content_height)
+struct RowPadding {
+    int32_t above, below;
+};
+
+/* Around what is in a row, so that it is as high as the others: to the pixel, also around an odd height. */
+inline RowPadding ui_row_padding(int32_t content_height)
 {
-    const int32_t spare = (ui_card_sizes().row_height - content_height) / 2;
-    return spare > 8 ? spare : 8;
+    const int32_t spare = ui_card_sizes().row_height - content_height;
+    return spare > 16 ? RowPadding{ spare / 2, spare - spare / 2 } : RowPadding{ 8, 8 };
 }

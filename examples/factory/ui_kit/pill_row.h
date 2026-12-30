@@ -9,5 +9,5 @@
 constexpr int32_t UI_PILL_ROW_HEIGHT = 88, UI_PILL_ROW_DISC = 52;
 
 lv_obj_t *ui_create_pill_row(lv_obj_t *parent);
-/* In what is left of the row, on one line. */
+/* In what is left of the row, which grows when the text needs more than one line. */
 lv_obj_t *ui_add_pill_row_text(lv_obj_t *row, const char *text);

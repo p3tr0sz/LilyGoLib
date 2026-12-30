@@ -62,14 +62,27 @@ TEST(dropdown_row_of_the_watch_shows_the_choice_and_an_arrow_before_its_hidden_c
     EXPECT_EQ(value_in(row), "1");
 }
 
-TEST(choice_that_is_too_long_ends_in_dots_before_the_arrow)
+TEST(choice_that_is_too_long_is_whole_below_the_title_and_beside_the_arrow)
 {
     ChoosingApp app;
     lv_obj_t *const row = app.add_dropdown("Default (the network that was used last)", 0);
     lv_obj_t *const value = lv_obj_get_child(row, -3), *const arrow = lv_obj_get_child(row, -2);
     EXPECT_TRUE(CardOnPage::place_of(value).x2 < CardOnPage::place_of(arrow).x1);
-    EXPECT_TRUE(ends_in_dots(value));
-    EXPECT_TRUE(CardOnPage::place_of(value).x1 > CardOnPage::place_of(lv_obj_get_child(row, 1)).x2);
+    EXPECT_FALSE(ends_in_dots(value));
+    EXPECT_TRUE(CardOnPage::place_of(value).y1 > CardOnPage::place_of(lv_obj_get_child(row, 1)).y2);
+    EXPECT_TRUE(CardOnPage::place_of(arrow).x2 <= CardOnPage::place_of(row).x2);
+}
+
+TEST(choice_comes_back_beside_the_title_once_it_is_short)
+{
+    ChoosingApp app;
+    lv_obj_t *const row = app.add_dropdown("Default (the network that was used last)\n6", 0);
+    lv_obj_t *const title = lv_obj_get_child(row, 1), *const value = lv_obj_get_child(row, -3);
+    lv_dropdown_set_selected(ui_row_control(row), 1);
+    lv_obj_send_event(ui_row_control(row), LV_EVENT_VALUE_CHANGED, nullptr);
+    app.screen.run(100);
+    EXPECT_TRUE(CardOnPage::place_of(value).x1 > CardOnPage::place_of(title).x2);
+    EXPECT_TRUE(CardOnPage::place_of(value).y1 < CardOnPage::place_of(title).y2);
 }
 
 TEST(tapped_choice_is_told_once_and_its_page_goes)

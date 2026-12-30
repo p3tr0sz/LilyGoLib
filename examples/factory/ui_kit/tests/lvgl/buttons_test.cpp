@@ -68,7 +68,8 @@ TEST(pill_with_a_symbol_is_one_too)
     AppPage app;
     lv_obj_t *pill = ui_create_icon_pill(app.content, LV_SYMBOL_OK, nullptr, nullptr);
     EXPECT_STREQ(lv_label_get_text(lv_obj_get_child(pill, 0)), LV_SYMBOL_OK);
-    EXPECT_EQ(lv_obj_get_style_height(pill, LV_PART_MAIN), 82);
+    lv_obj_update_layout(pill);
+    EXPECT_EQ(lv_obj_get_height(pill), 82);
 }
 
 TEST(round_button_is_round_and_answers_a_tap)

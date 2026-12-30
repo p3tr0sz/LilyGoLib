@@ -315,11 +315,10 @@ static void show_power_menu(void)
     power_menu_overlay = lv_obj_create(lv_layer_top());
     keep_display_lit_while_shown(power_menu_overlay);
     lv_obj_t *overlay = power_menu_overlay;
+    lv_obj_remove_style_all(overlay);
     lv_obj_set_size(overlay, LV_PCT(100), LV_PCT(100));
     lv_obj_set_style_bg_color(overlay, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(overlay, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(overlay, 0, 0);
-    lv_obj_set_style_radius(overlay, 0, 0);
     lv_obj_set_style_pad_hor(overlay, 40, 0);
     lv_obj_set_style_pad_ver(overlay, 16, 0);
     lv_obj_set_style_pad_row(overlay, 12, 0);
@@ -339,9 +338,10 @@ static void show_power_menu(void)
 
     lv_obj_t *hint = lv_label_create(overlay);
     lv_label_set_text(hint, "Hold to confirm, swipe right to cancel");
+    lv_obj_set_width(hint, LV_PCT(100));
+    lv_obj_set_style_text_align(hint, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(hint, UI_FONT_CAPTION, 0);
     lv_obj_set_style_text_color(hint, UI_COLOR_TEXT_SECONDARY, 0);
-
     /* The back swipe cancels through this hidden target. */
     lv_obj_t *cancel = lv_obj_create(overlay);
     lv_obj_add_flag(cancel, LV_OBJ_FLAG_HIDDEN);

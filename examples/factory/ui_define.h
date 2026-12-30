@@ -121,27 +121,23 @@ uint32_t ui_category_color(const char *category);
  * Each holds only those glyphs and falls back to LVGL's built-in font, so plain
  * text is unchanged. Other boards keep the built-ins. */
 #if FACTORY_WATCH_UI
-/* Nothing that has to be read is under 22 px (watch-ux-guidelines.md 4.1,
- * Apple's 12 pt minimum), so the sizes apps chose for small screens map to the
- * smallest readable ones: 10 to 16 and 20 -> 22, 18 -> 24. */
-LV_FONT_DECLARE(font_latin_20)
-LV_FONT_DECLARE(font_latin_22)
+/* One size up from what the names say: on the wrist 22 px (Apple's 12 pt minimum,
+ * watch-ux-guidelines.md 4.1) proved small. So nothing is under 24 px: up to
+ * 22 -> 24, 18 and 24 -> 28, 28 -> 32. */
 LV_FONT_DECLARE(font_latin_24)
-#define lv_font_montserrat_10 font_latin_22
-#define lv_font_montserrat_12 font_latin_22
-#define lv_font_montserrat_14 font_latin_22
-#define lv_font_montserrat_16 font_latin_22
-#define lv_font_montserrat_18 font_latin_24
-#define lv_font_montserrat_20 font_latin_22   /* 20 px is under the floor too */
-LV_FONT_DECLARE(font_latin_22)
-#define lv_font_montserrat_22 font_latin_22
-LV_FONT_DECLARE(font_latin_24)
-#define lv_font_montserrat_24 font_latin_24
 LV_FONT_DECLARE(font_latin_28)
-#define lv_font_montserrat_28 font_latin_28
 LV_FONT_DECLARE(font_latin_32)
-#define lv_font_montserrat_32 font_latin_32
 LV_FONT_DECLARE(font_latin_48)
+#define lv_font_montserrat_10 font_latin_24
+#define lv_font_montserrat_12 font_latin_24
+#define lv_font_montserrat_14 font_latin_24
+#define lv_font_montserrat_16 font_latin_24
+#define lv_font_montserrat_18 font_latin_28
+#define lv_font_montserrat_20 font_latin_24
+#define lv_font_montserrat_22 font_latin_24
+#define lv_font_montserrat_24 font_latin_28
+#define lv_font_montserrat_28 font_latin_32
+#define lv_font_montserrat_32 font_latin_32
 #define lv_font_montserrat_48 font_latin_48
 #endif
 
@@ -166,11 +162,10 @@ LV_FONT_DECLARE(font_latin_48)
  * The watch shell's screen is ~315 ppi, so it uses larger type and touch
  * targets. On other boards each font token is the size it replaces. */
 #if FACTORY_WATCH_UI
-/* watch-ux-guidelines.md 4.1: nothing that has to be read under 22 px (Apple's
- * 12 pt minimum); body text as close to 32 px (17 pt) as rows allow. */
-#define UI_FONT_TINY          (&lv_font_montserrat_22)   /* was 10 px */
-#define UI_FONT_CAPTION       (&lv_font_montserrat_22)   /* was 12 px */
-#define UI_FONT_SMALL         (&lv_font_montserrat_24)   /* was 14 px */
+/* watch-ux-guidelines.md 4.1: body text is 32 px (17 pt). */
+#define UI_FONT_TINY          (&font_latin_24)
+#define UI_FONT_CAPTION       (&font_latin_24)
+#define UI_FONT_SMALL         (&font_latin_28)
 /* One side margin for every watch screen (app list, sheets; app pages have the same one from ui_kit/app_page.cpp): the
  * Ultra's display has rounded corners, so content stays this far from the edge. */
 #define UI_SCREEN_MARGIN      24
@@ -180,7 +175,7 @@ LV_FONT_DECLARE(font_latin_48)
 #define UI_FONT_SMALL         (&lv_font_montserrat_14)
 #endif
 #if FACTORY_WATCH_UI
-#define UI_FONT_BODY          (&lv_font_montserrat_28)
+#define UI_FONT_BODY          (&font_latin_32)
 #else
 #define UI_FONT_BODY          (MAIN_FONT)
 #endif
