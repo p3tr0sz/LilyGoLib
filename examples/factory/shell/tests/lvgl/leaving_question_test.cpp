@@ -116,6 +116,7 @@ TEST(leaving_does_not_call_a_gap_between_two_files_the_end)
     for (int file = 0; file < 5; file++) {
         watch.recording.reset();
         watch.screen.run(1500);
+        EXPECT_EQ(watch.shown(), RECORDING);
         watch.recording.emplace(RunningWork::Recording);
         watch.screen.run(500);
         EXPECT_EQ(watch.shown(), RECORDING);
