@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. The full check of all of them passed on e95e29e7 (2026-12-30), which is in `dev`. `unit/card-lock` and `unit/web-card-lock` (nobody touches the card without a lock) are merged on top, then `unit/alarm-says-when` and Power, the last one (`unit/m5-power`). The full check of these four is `main/checks/milestone-5-end`; when it has passed, the milestone is finished |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. The full check of all of them passed on e95e29e7 (2026-12-30), which is in `dev`. `unit/card-lock` and `unit/web-card-lock` (nobody touches the card without a lock) are merged on top, then `unit/alarm-says-when` and Power, the last one (`unit/m5-power`). The full check of all of it passed on f4901cc8 (2026-12-30), which is in `dev`. **Finished on 2026-12-30** |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -92,7 +92,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **Merged: `unit/alarm-days`**, decided by the user on 2026-12-29: a "Once" alarm that is off comes on when it gets days, and it is said when it rings. The watch cannot tell "has rung" from "switched off by hand". One review, nothing serious.
    **Decided by the user on 2026-12-30** (`unit/alarm-says-when`): after every change of the days of an alarm that is on, also when the last one is taken away, the watch says when it rings next, and the new message takes the place of the old one. One that is off and stays off says nothing. Our choice, not the user's: a tap on the days it has already says nothing, as before. Long times are shown in days and hours, proposed by the coordinator, the user said "proceed" on 2026-12-30.
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, and to e95e29e7 on 2026-12-30, each time with `feat/app-platform` at the same commit.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, to e95e29e7 on 2026-12-30 and to f4901cc8 the same day, each time with `feat/app-platform` at the same commit.
 
 **Merged: `unit/m5-power`** (f5aff5f2, 2026-12-30): Power in `apps/power/`; `shell/leaving_watch.*` is the one way out of the watch for the app, the power menu and the low battery, `services/power/` knows the running work. Every way out asks for a hold; if an update,
 a transfer or a recording runs, a question comes first. It is cancelled as soon as something covers it or the display goes dark: before, a double tap on Stop of an alarm over it switched the watch off. Without memory for the question a second hold goes through.
@@ -100,12 +100,22 @@ One review and two looks at the repairs, nothing serious. On 15d7dfbb: LVGL 1089
 **For the watch:** hold each of the three rows in the app and in the menu; the question during a recording, "Cancel" and "... anyway"; Sleep's last screen. Power off only with the user beside it.
 Kept by the user after seeing the pictures: "Power stays".
 
+**Full check of the end of milestone 5** (`main/checks/milestone-5-end`, f4901cc8, 2026-12-30): all passed; LVGL 1089 on both versions, API 777 on the simulator and 454 on the mock, UI 244 and 254. 19 pictures differ from the baseline as expected: the 18 of
+`milestone-5-apps` and power-0. For the watch: `device/run/milestone-5-end-f4901cc8.bin`, MD5 f2858ed1; installed on the user's watch on 2026-12-30 at 17:03, it started and answers with that version.
+
 **Decided on 2026-12-30, the look of Power on the Ultra** ("Yes do it"): the order Power off, Sleep, Restart in the app and in the menu; red, blue and orange icons on dark rows in both; in the question "Cancel" is the large button and "... anyway" is red text;
 the app always shows "Hold to confirm"; Sleep's last screen has the pause symbol and says "Going to sleep...". The other boards keep their look and get the new text. Built in `unit/m5-power` together with the repairs of its review.
 
 **Decided on 2026-12-29:** "Yes merge and push fully checked versions": a version that passed the full check goes into `dev` and to GitHub without asking; nothing unchecked, no force, no pull request. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
 ## Start here: the steps for the next session
+
+**After milestone 5 (2026-12-30): start here.** Every `unit/*` branch is merged, no work folder is open, `dev` and GitHub are at f4901cc8. First, small units of their own:
+- **Settings loses its changes** when the watch is ended from the power menu while Settings is open (measured; under "Known problems"). The user was told on 2026-12-30 that this comes first: save at each change.
+- The desktop's pin `web_desktop_pin.h` is older than `web/` (4 of 24 checks of `web_desktop_test.mjs` fail): `web_build.py --rescue` and a new build at the next release.
+- Seven web files send their answer with a mutex held; round corners of messages on small boards need more memory than is asked for; `is_known()` in `rings_in_s()`; `wiring/low_battery_wiring.cpp` decides without a test. All under "Known problems".
+- `esp.sh` takes the port from `WATCH_PORT`; it was /dev/cu.usbmodem144101 on 2026-12-30.
+Then M6: ask the user before it starts. The older steps follow.
 
 1. Read this file, then in the plan "Must-have: structure and code rules" and "The app contract". Agents get
    [`app-platform/agent-rules.md`](app-platform/agent-rules.md) as their first reading.
@@ -508,6 +518,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Page and title bar, c6ad750 | 4,635,469 | 115,352 | 3,334,545 | 97,212 |
 | Steps, Timer, SD Card step 1, 32f299a | 4,654,405 | 115,432 | 3,341,877 | 97,372 |
 | Alarm, Help, SD Card, Display Test, step sensor, e95e29e7 | 4,679,321 | 115,064 | 3,362,261 | 97,404 |
+| Card lock, Alarm messages, Power (end of milestone 5), f4901cc8 | 4,696,909 | 115,128 | 3,373,569 | 97,404 |
 
 ## Contract changes
 
