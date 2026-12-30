@@ -35,5 +35,5 @@ static constexpr AppCode CODE = in_this_build(create, &img_tools, board_has_vibr
 constexpr AppDescription vibration_app = {
     "vibration", "Vibration",
     "Choose how a tap feels.",
-    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
+    AppCategory::Hardware, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

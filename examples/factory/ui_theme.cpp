@@ -101,7 +101,7 @@ void ui_apply_style(uint8_t idx)
 }
 
 /* Per-category accent. Hues chosen to stay distinct and legible on the dark
- * card background; kept in APP_CATEGORY_ORDER spirit. */
+ * card background; kept in the order of APP_CATEGORIES. */
 uint32_t ui_category_color(const char *category)
 {
     if (!ui_style_has_category_colors() || !category) return ui_active_accent;
@@ -111,13 +111,15 @@ uint32_t ui_category_color(const char *category)
         { "RF",        0xFF8A3D },  /* orange  */
         { "IR",        0xFF5A5A },  /* red     */
         { "NFC",       0xB06CFF },  /* purple  */
-        { "USB",       0x2BC4C4 },  /* teal    */
         { "GNSS",      0x35C759 },  /* green   */
         { "Sensors",   0x9BD43B },  /* lime    */
         { "Media",     0xFF5FA2 },  /* pink    */
         { "Clock",     0xFFC24B },  /* amber   */
         { "Security",  0xFF3B6B },  /* crimson */
-        { "Tools",     0x8A93A6 },  /* slate   */
+        { "Storage",   0x2BC4C4 },  /* teal    */
+        { "Tools",     0xC79A6B },  /* bronze  */
+        { "Hardware",  0x4FB8A0 },  /* jade    */
+        { "System",    0x8A93A6 },  /* slate   */
     };
     for (auto &m : map) {
         if (strcmp(category, m.name) == 0) return m.color;

@@ -32,5 +32,5 @@ static constexpr AppCode CODE = in_this_build(create, &img_tools);
 constexpr AppDescription help_app = {
     "help", "Help",
     "What each app does — this screen.",
-    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
+    AppCategory::System, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

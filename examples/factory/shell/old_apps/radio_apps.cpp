@@ -45,7 +45,7 @@ static constexpr OldAppCode mi_light_bar_code = built_in<ui_xiaomi_lightbar_main
 constexpr AppDescription mi_light_bar_app = old_app(
     "mi-light-bar", "Mi Light Bar",
     "Control a Xiaomi monitor light bar over the radio.",
-    AppCategory::Tools, &img_led, mi_light_bar_code);
+    AppCategory::RF, &img_led, mi_light_bar_code);
 
 #if defined(EXCLUDE_SI4735_RADIO_WF)
 static constexpr OldAppCode fm_radio_code = LEFT_OUT;

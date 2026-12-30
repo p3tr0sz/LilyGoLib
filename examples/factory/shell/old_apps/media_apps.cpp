@@ -80,7 +80,7 @@ static constexpr OldAppCode i2s_test_code = built_in<ui_i2s_test_main>(nullptr, 
 constexpr AppDescription i2s_test_app = old_app(
     "i2s-test", "I2S Test",
     "Test the I2S audio output with tone playback.",
-    AppCategory::Media, &img_music, i2s_test_code);
+    AppCategory::Hardware, &img_music, i2s_test_code);
 
 extern app_t ui_music_eyes_main;
 static constexpr OldAppCode music_eyes_code = built_in<ui_music_eyes_main>(nullptr, listening_app_resources);
@@ -98,4 +98,4 @@ static constexpr OldAppCode nes_code = built_in<ui_nes_main>(nullptr, speaker_ap
 constexpr AppDescription nes_app = old_app(
     "nes", "NES",
     "Play .nes games from the SD card.",
-    AppCategory::Tools, &img_game, nes_code);
+    AppCategory::Media, &img_game, nes_code);

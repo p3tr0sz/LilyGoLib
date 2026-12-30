@@ -44,6 +44,8 @@ screen_web_server.cpp
 screen_web_server.h
 sim_lvgl_memory.cpp
 ui_app_list.cpp
+ui_app_list_row.cpp    split from ui_app_list.cpp: needs ui_icon_scaled() and the category colours of the old folder
+ui_app_list_row.h      the same
 ui_audio.cpp
 ui_automation.cpp
 ui_bad_usb.cpp

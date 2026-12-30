@@ -27,5 +27,5 @@ static constexpr AppCode CODE = in_this_build(create, &img_power);
 constexpr AppDescription power_app = {
     "power", "Power",
     "Power off, sleep or restart the watch.",
-    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
+    AppCategory::System, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available,
 };

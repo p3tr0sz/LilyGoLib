@@ -33,6 +33,6 @@ static constexpr auto BUFFERS = declared_buffers(sd_card::TEST_BLOCK);
 constexpr AppDescription sd_card_app = {
     "sd-card", "SD Card",
     "SD card status: capacity, free space and mount state.",
-    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available, nullptr,
+    AppCategory::Storage, CODE.icon, CODE.create, AppFrame::TitledPage, CODE.is_available, nullptr,
     BUFFERS.data(), BUFFERS.size(),
 };

@@ -21,7 +21,7 @@ static constexpr OldAppCode i2c_scan_code = built_in<ui_i2c_scanner_main>();
 constexpr AppDescription i2c_scan_app = old_app(
     "i2c-scan", "I2C Scanner",
     "Probe the I2C bus and list the device addresses that respond.",
-    AppCategory::Tools, &img_scan, i2c_scan_code);
+    AppCategory::Hardware, &img_scan, i2c_scan_code);
 
 #if defined(EXCLUDE_KEYBOARD)
 static constexpr OldAppCode keyboard_code = LEFT_OUT;
@@ -32,7 +32,7 @@ static constexpr OldAppCode keyboard_code = built_in<ui_keyboard_main>(board_has
 constexpr AppDescription keyboard_app = old_app(
     "keyboard", "Keyboard",
     "Test the built-in keyboard: shows each key you press.",
-    AppCategory::Tools, &img_keyboard, keyboard_code);
+    AppCategory::Hardware, &img_keyboard, keyboard_code);
 
 #if defined(EXCLUDE_TRACKBALL)
 static constexpr OldAppCode trackball_code = LEFT_OUT;
@@ -43,7 +43,7 @@ static constexpr OldAppCode trackball_code = built_in<ui_trackball_main>();
 constexpr AppDescription trackball_app = old_app(
     "trackball", "Trackball",
     "Test the trackball input.",
-    AppCategory::Tools, &img_track, trackball_code);
+    AppCategory::Hardware, &img_track, trackball_code);
 
 #if !defined(ARDUINO_T_LORA_PAGER) || defined(EXCLUDE_WS2812_STRIP)
 static constexpr OldAppCode led_strip_code = LEFT_OUT;
@@ -59,4 +59,4 @@ static constexpr OldAppCode led_strip_code = built_in<ui_ws2812_main>(has_no_lor
 constexpr AppDescription led_strip_app = old_app(
     "led-strip", "LED Strip",
     "Control an attached WS2812 LED strip: colour and effects.",
-    AppCategory::Tools, &img_led, led_strip_code);
+    AppCategory::Hardware, &img_led, led_strip_code);

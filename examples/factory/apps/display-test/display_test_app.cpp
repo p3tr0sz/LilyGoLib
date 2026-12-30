@@ -28,5 +28,5 @@ static constexpr AppCode CODE = in_this_build(create, &img_test);
 constexpr AppDescription display_test_app = {
     "display-test", "Display Test",
     "Test the screen: full colours, colour bars, grey steps and grids.",
-    AppCategory::Tools, CODE.icon, CODE.create, AppFrame::WholeScreen, CODE.is_available,
+    AppCategory::Hardware, CODE.icon, CODE.create, AppFrame::WholeScreen, CODE.is_available,
 };
