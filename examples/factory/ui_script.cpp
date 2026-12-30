@@ -50,7 +50,7 @@ static void log_append(const std::string &text)
 static void run_named(const std::string &name)
 {
     std::string src;
-    if (!script_read_file(name, src)) { log_append("script: cannot read " + name + "\n"); return; }
+    if (!script_read_file(name, src)) { log_append("script: cannot read " + name + ", or it is longer than 16 KB\n"); return; }
     log_append(std::string("$ run ") + name + "\n");
     std::string out;
     script_run(script_cwd, src, out);

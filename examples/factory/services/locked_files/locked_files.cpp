@@ -10,11 +10,16 @@
 
 namespace {
 
-constexpr size_t FILES_BETWEEN_PAUSES = 8;
-
 std::string unfinished(const std::string &path)
 {
     return path + ".tmp";
+}
+
+/* With the lock. */
+bool is_finished(const std::string &beside)
+{
+    struct stat found;
+    return stat(beside.c_str(), &found) == 0 && found.st_size > 0;
 }
 
 bool ends_with(const std::string &name, const std::string &ending)
@@ -61,6 +66,12 @@ LockedFiles::NewFile::NewFile(const LockedFiles &files, const std::string &path)
 {
     const Held held(files_);
     if (files_.is_being_written(path_)) return;
+    struct stat found;
+    if (stat(path_.c_str(), &found) == 0) {
+        if (S_ISDIR(found.st_mode)) return;                     /* finish() would remove an empty one */
+    } else if (errno != ENOENT || (is_finished(beside_) && rename(beside_.c_str(), path_.c_str()) != 0)) {
+        return;                                                 /* the .tmp may be the only copy: not to be written over */
+    }
     files_.being_written_.push_back(path_);
     file_ = fopen(beside_.c_str(), "wb");
     if (!file_) files_.being_written_.pop_back();
@@ -115,7 +126,7 @@ FILE *LockedFiles::open_to_read(const std::string &path) const
     const std::string beside = unfinished(path);
     const Held held(*this);
     FILE *file = fopen(path.c_str(), "rb");
-    if (!file && errno == ENOENT && !is_being_written(path)) file = fopen(beside.c_str(), "rb");
+    if (!file && errno == ENOENT && !is_being_written(path) && is_finished(beside)) file = fopen(beside.c_str(), "rb");
     return file;
 }
 
@@ -148,7 +159,8 @@ bool LockedFiles::is_missing(const std::string &path) const
     const std::string beside = unfinished(path);
     const Held held(*this);
     struct stat found;
-    return stat(path.c_str(), &found) != 0 && errno == ENOENT && stat(beside.c_str(), &found) != 0 && errno == ENOENT;
+    if (stat(path.c_str(), &found) == 0 || errno != ENOENT) return false;
+    return stat(beside.c_str(), &found) == 0 ? found.st_size == 0 : errno == ENOENT;
 }
 
 bool LockedFiles::write(const std::string &path, const std::string &text) const
@@ -202,7 +214,7 @@ std::vector<LockedFiles::Entry> LockedFiles::saved_in(const std::string &folder,
     for (const Entry &entry : all) {
         if (entry.is_folder || entry.bytes < 0) continue;
         if (ends_with(entry.name, ending)) saved.push_back(entry);
-        if (!ends_with(entry.name, unfinished(ending))) continue;
+        if (!ends_with(entry.name, unfinished(ending)) || entry.bytes == 0) continue;
         const std::string name = entry.name.substr(0, entry.name.size() - unfinished("").size());
         const auto has_that_name = [&name](const Entry &other) { return other.name == name; };
         const Held held(*this);

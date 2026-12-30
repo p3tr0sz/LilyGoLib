@@ -691,14 +691,15 @@ void script_list_names(std::vector<std::string> &out)
     }
 }
 
-/* Read a named script's source (sandboxed to /sd/scripts). false if the name is bad or unreadable. */
+/* Read a named script's source (sandboxed to /sd/scripts). false if the name is bad, or the
+ * script unreadable or too long: half a script is not run. */
 bool script_read_file(const std::string &name, std::string &src)
 {
     src.clear();
     if (!script_name_ok(name)) return false;
     std::string host;
     if (web_fs_resolve(std::string(SCRIPT_DIR "/" + name).c_str(), host) != 0) return false;
-    return web_files.read(host, src, SCRIPT_SRC_MAX);
+    return web_files.read_whole(host, src, SCRIPT_SRC_MAX);
 }
 
 static void scripts_list(std::string &out)

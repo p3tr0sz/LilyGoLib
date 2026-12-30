@@ -215,8 +215,7 @@ static void handle_list(web_req_t *r, const char *api_path, const std::string &h
     web_plat_io_lock();
     DIR *d = opendir(host.c_str());
     if (d) {
-        struct dirent *e;
-        while ((e = readdir(d))) {
+        while (struct dirent *e = readdir(d)) {
             if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
             size_t n = strlen(e->d_name);
             if (n > 4 && !strcmp(e->d_name + n - 4, ".tmp")) continue;
@@ -226,6 +225,7 @@ static void handle_list(web_req_t *r, const char *api_path, const std::string &h
     }
     web_plat_io_unlock();
     for (auto &n : names) {
+        if ((size_t)(&n - names.data()) % LockedFiles::FILES_BETWEEN_PAUSES == LockedFiles::FILES_BETWEEN_PAUSES - 1) usleep(1000);
         struct stat es;
         if (!stat_path(host + "/" + n, &es)) continue;
         bool dir = S_ISDIR(es.st_mode);

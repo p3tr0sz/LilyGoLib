@@ -52,7 +52,8 @@ SENDS_WITH_A_MUTEX = {
     "web_tool_recorder.cpp": {"stop_route"},
     "web_tool_sentinel.cpp": {"stop_monitor", "handle"},
 }
-WITHOUT_THE_LOCK = (ON_THE_UI_THREAD, ON_THE_FLASH, IN_THE_SIMULATOR, THE_LOCK_ITSELF)
+WITH_THE_LOCK_OF_THE_CALLER = {"locked_files.cpp": {"is_finished"}}
+WITHOUT_THE_LOCK = (ON_THE_UI_THREAD, ON_THE_FLASH, IN_THE_SIMULATOR, THE_LOCK_ITSELF, WITH_THE_LOCK_OF_THE_CALLER)
 
 CALLS = ("fopen freopen fdopen fread fwrite fclose fflush fseek fseeko ftell ftello rewind fgets fgetc getc fputs fputc putc "
          "fprintf vfprintf fscanf setvbuf opendir readdir closedir rewinddir stat lstat fstat statvfs rename unlink remove "
@@ -240,7 +241,8 @@ class NobodyTouchesAFileWithoutTheLock(unittest.TestCase):
         for places in WITHOUT_THE_LOCK:
             for name, functions in places.items():
                 with self.subTest(name):
-                    self.assertEqual(functions - {function for function, _ in faults_in((FACTORY / name).read_text())}, set())
+                    code = next(path for path in files() if path.name == name).read_text()
+                    self.assertEqual(functions - {function for function, _ in faults_in(code)}, set())
 
 
 FOR_MORE_THAN_ACCESS = {"locked_files.cpp": ("saved_in",), "web_tool_totp.cpp": ("load_accounts", "change_accounts")}

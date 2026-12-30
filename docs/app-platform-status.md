@@ -710,12 +710,12 @@ With a real card: none yet.
 - Repaired by `unit/web-card-lock`, only read, not seen on a watch: an unmount could hit the server's task inside a file. Terminal, Scripts, Automation, TOTP, Wardrive and the log of Evil Portal used the card with no lock at all, and four
   functions of `web_core.cpp`, `web_desktop.cpp` and `web_fs.cpp` closed a file without one. Each access has the board lock now, most of them through `services/locked_files/`, and `tools/web_card_lock_test.py` looks for a new one without it: it knows the
   usual ways, follows calls within a file only, and says at its top what it does not see. A script, rule, account or CSV that did not fit on the card is now an error (`write_failed`); before, the answer was "ok".
-  These files are now written beside the old one and swapped in, as in `hw_config.cpp`, so a full card or a stop of the watch leaves the old or the new one whole. Accounts and rules that cannot be read are never saved again
-  from what was read: before, one failed read while an account was added or deleted lost all others.
+  These files are now written beside the old one and swapped in, as in `hw_config.cpp`, so a full card or a stop of the watch leaves the old or the new one whole; a `.tmp` of 0 bytes, which a stop during the writing leaves on FAT, counts as not there.
+  Accounts and rules that could not be read, or not all of them, are never saved again from what was read: before, one failed read while an account was added or deleted lost all others. A script longer than 16 KB is refused; before,
+  its first 16 KB ran.
 - Found by `unit/web-card-lock`, older, only read: these send their answer with a mutex held, so a slow browser can hold up whoever wants that mutex, as it was in Wardrive: `handle_pair` (`web_core.cpp`), and routes of Deauth Flood,
   LoRa, NFC, Presence, Recorder and Sentinel; the list is `SENDS_WITH_A_MUTEX` in `tools/web_card_lock_test.py`. For a unit of its own.
-- Found by `unit/web-card-lock`, not repaired: if the watch stops while a file that was not there before is being written, its beginning is later read as if it were all. A file that the Files app writes at the same moment as its own
-  tool uses the same `.tmp`.
+- Found by `unit/web-card-lock`, not repaired: a file that the Files app writes at the same moment as its own tool uses the same `.tmp`. The desktop cannot delete a script that it cannot open, such as one longer than 16 KB: Files can.
 - Found by `unit/card-lock` and its review, older, only read:
   - BadUSB and NES read the card without any lock, so an unmount can still hit them inside a read. No build of ours has the USB keyboard of BadUSB, and none was found to have the emulator (nofrendo). BadUSB needs the lock of
     the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.

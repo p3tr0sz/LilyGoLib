@@ -45,7 +45,12 @@ static bool field_ok(const std::string &s)
     return true;
 }
 
-enum class Loaded { Accounts, NoCard, Failed };     /* Accounts: also when there are none yet */
+enum class Loaded {
+    All,            /* also when there are none yet */
+    Some,           /* the file has more in it than these accounts: somebody else wrote it, or it is damaged */
+    NoCard,
+    Failed,
+};
 
 static Loaded load_accounts(std::vector<totp_acct> &out)
 {
@@ -54,24 +59,27 @@ static Loaded load_accounts(std::vector<totp_acct> &out)
     const LockedFiles::Held same_card(web_files);
     if (web_fs_resolve(TOTP_FILE, host)) return Loaded::NoCard;
     if (!web_files.read_whole(host, all, TOTP_FILE_MAX)) {
-        return web_files.is_missing(host) ? Loaded::Accounts : Loaded::Failed;
+        return web_files.is_missing(host) ? Loaded::All : Loaded::Failed;
     }
+    Loaded loaded = Loaded::All;
     size_t pos = 0;
-    while (pos < all.size() && out.size() < TOTP_MAX) {
+    while (pos < all.size()) {
         size_t nl = all.find('\n', pos);
         std::string line = all.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
         pos = nl == std::string::npos ? all.size() : nl + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
         if (line.empty()) continue;
         std::string f_[5];
         int fi = 0;
-        size_t fp = 0;
+        size_t fp = 0, tab = 0;
         for (; fi < 5; fi++) {
-            size_t tab = line.find('\t', fp);
+            tab = line.find('\t', fp);
             f_[fi] = line.substr(fp, tab == std::string::npos ? std::string::npos : tab - fp);
             if (tab == std::string::npos) { fi++; break; }
             fp = tab + 1;
         }
-        if (fi < 5) continue;
+        if (fi < 5 || out.size() == TOTP_MAX) { loaded = Loaded::Some; continue; }
+        if (tab != std::string::npos) loaded = Loaded::Some;        /* a sixth field */
         totp_acct a;
         a.issuer = f_[0]; a.account = f_[1]; a.secret = f_[2];
         a.digits = atoi(f_[3].c_str()); a.period = atoi(f_[4].c_str());
@@ -79,7 +87,7 @@ static Loaded load_accounts(std::vector<totp_acct> &out)
         if (a.period < 1) a.period = 30;
         out.push_back(a);
     }
-    return Loaded::Accounts;
+    return loaded;
 }
 
 static bool save_accounts(const std::vector<totp_acct> &list)
@@ -108,6 +116,9 @@ static Refusal change_accounts(const std::function<Refusal(std::vector<totp_acct
     const Loaded loaded = load_accounts(list);
     if (loaded == Loaded::NoCard) return { 503, "sd_missing", "SD card not mounted" };
     if (loaded == Loaded::Failed) return { 500, "read_failed", "could not read the accounts, so none was changed" };
+    if (loaded == Loaded::Some) {
+        return { 409, "conflict", "accounts.tsv on the card has a line that is no account, or more than 50 accounts. Nothing was changed." };
+    }
     const Refusal refusal = change(list);
     if (refusal.status) return refusal;
     if (!save_accounts(list)) return { 500, "write_failed", "could not save the accounts" };
@@ -183,7 +194,7 @@ static bool totp_handle(web_req_t *r)
         if (!field_ok(a.issuer) || !field_ok(a.account)) { web_resp_error(r, 400, "bad_request", "issuer/account too long or has control chars"); return true; }
         /* Normalise + validate the secret: Base32 must decode, and we store the stripped upper form. */
         std::string decoded, norm;
-        for (char c : secret) { if (c == ' ' || c == '-' || c == '=' ) continue; norm += (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
+        for (char c : secret) { if (strchr(" -=\t\r\n", c)) continue; norm += (c >= 'a' && c <= 'z') ? (char)(c - 32) : c; }
         if (!base32_decode(norm, decoded)) { web_resp_error(r, 400, "bad_secret", "not a valid Base32 secret"); return true; }
         a.secret = norm;
         int id = 0;

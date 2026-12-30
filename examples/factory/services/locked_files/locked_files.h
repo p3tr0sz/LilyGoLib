@@ -8,9 +8,9 @@
  * already when it waits for that mutex, and each would wait for the other.
  *
  * A file is replaced as in hw_config.cpp: the new one is written beside it as <path>.tmp, then the old one is removed and
- * the new one renamed, as FAT cannot rename over a file. If the watch stops between those two, only the .tmp is there, whole,
- * and read() and saved_in() take it. If it stops earlier, the old file is there and nobody reads the .tmp; only where there
- * was no old file is the beginning of the new one then read as if it were all.
+ * the new one renamed, as FAT cannot rename over a file. If the watch stops between those two, only the .tmp is there, whole:
+ * read() and saved_in() take it, and the next NewFile gives it its name first. FAT writes the size of a file when it is
+ * closed, so a .tmp of a stop before that has 0 bytes, and one of 0 bytes counts as not there.
  */
 #pragma once
 
@@ -24,6 +24,7 @@
 class LockedFiles {
 public:
     static constexpr size_t BLOCK_BYTES = 16 * 1024;
+    static constexpr size_t FILES_BETWEEN_PAUSES = 8;           /* in a list */
 
     /* For the rest of the block. Nothing in there may wait for the UI thread or the network. The lock is recursive. */
     class Held {
@@ -38,7 +39,7 @@ public:
     };
 
     /* Takes the place of the file at `path` in finish(), and is gone without a trace if that is not called. While it exists,
-     * another one for the same path fails. */
+     * another one for the same path fails, and so does one for the path of a folder. */
     class NewFile {
     public:
         NewFile(const LockedFiles &files, const std::string &path);
