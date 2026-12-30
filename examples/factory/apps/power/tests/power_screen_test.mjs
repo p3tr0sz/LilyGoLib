@@ -18,7 +18,7 @@ const MENU = {
   name: 'Power menu', open: (watch) => watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' }),
   off: [250, 121], restart: [250, 209], sleep: [250, 297],
 };
-const ANYWAY = [250, 277], CANCEL = [250, 358];        // of the question
+const ANYWAY = [250, 267], CANCEL = [250, 348];        // of the question
 
 const checks = new Checks();
 

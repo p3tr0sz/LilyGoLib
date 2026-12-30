@@ -1,5 +1,7 @@
 #include "on_top.h"
 
+#include <initializer_list>
+
 /* As LVGL looks for what a finger presses (pointer_search_obj() in lv_indev.c). What is new counts at once, not from the next
  * frame. */
 static lv_obj_t *pressed_by_finger_at(lv_display_t *display, lv_point_t point)

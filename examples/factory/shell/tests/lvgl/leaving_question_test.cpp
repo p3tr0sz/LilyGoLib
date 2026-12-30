@@ -71,7 +71,7 @@ TEST(leaving_asks_again_for_what_started_while_the_question_was_open)
 TEST(leaving_question_names_new_work_and_a_finger_on_its_button_does_not_accept_that)
 {
     AskedWatch watch;
-    const lv_point_t button = middle_of(button_saying(lv_layer_top(), "Restart anyway"));
+    const lv_point_t button = middle_of(watch.button_of("Restart anyway"));
     watch.screen.press(watch.screen.finger, button.x, button.y);
     watch.update.emplace(RunningWork::Update);
     watch.screen.run(300);
@@ -155,12 +155,12 @@ TEST(leaving_asks_about_the_last_wish_only)
 TEST(leaving_question_outlives_the_page_it_was_asked_from)
 {
     AskedWatch watch;
-    lv_obj_clean(watch.page());
-    watch.button = nullptr;
+    watch.close([] {});                     /* as the shell closes an app from outside */
     watch.screen.run(500);
     EXPECT_EQ(watch.shown(), RECORDING);
     watch.answer("Restart anyway");
     EXPECT_EQ(watch.story(), RESTARTED);
+    ui_set_default_group(watch.screen.group);       /* as the shell does for its launcher */
 }
 
 TEST(leaving_without_memory_for_the_question_keeps_the_watch_on)

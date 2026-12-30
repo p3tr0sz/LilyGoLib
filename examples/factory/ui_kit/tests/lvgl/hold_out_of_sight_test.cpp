@@ -13,6 +13,12 @@
 static constexpr uint32_t ALMOST_MS = 770;      /* after press(), which takes 20 ms: the action is due with the next reports */
 static ScriptedInput ScriptedScreen::*const INPUTS[] = { &ScriptedScreen::finger, &ScriptedScreen::encoder, &ScriptedScreen::keyboard };
 
+/* A message gives the encoder and the keys back to the default group. Made before the message, so it goes after it. */
+struct KeysComeBack {
+    explicit KeysComeBack(PageWithHold &page) { lv_group_set_default(page.screen.group); }
+    ~KeysComeBack() { lv_group_set_default(nullptr); }
+};
+
 static void press_control(PageWithHold &page, ScriptedInput ScriptedScreen::*input)
 {
     lv_group_focus_obj(page.control);
@@ -70,6 +76,7 @@ TEST(control_under_a_message_does_not_act)
         press_control(page, input);
         page.screen.run(300);
         int answers = 0;
+        const KeysComeBack after_message(page);
         MessageBox message([&answers](size_t) { answers++; });
         EXPECT_TRUE(message.open("Rain soon", "", { "OK" }));
         expect_nothing_comes(page, input);
@@ -86,6 +93,7 @@ TEST(control_covered_or_hidden_right_before_the_hold_is_full_does_not_act)
         press_control(page, &ScriptedScreen::finger);
         page.screen.run(ALMOST_MS);
         EXPECT_EQ(0, actions);
+        const KeysComeBack after_message(page);
         MessageBox message;
         if (is_covered) message.open("Rain soon", "", { "OK" });
         else lv_obj_add_flag(page.root, LV_OBJ_FLAG_HIDDEN);
@@ -108,6 +116,7 @@ TEST(control_covered_right_before_the_finger_is_lifted_shows_no_hint)
 {
     PageWithHold page;
     press_control(page, &ScriptedScreen::finger);
+    const KeysComeBack after_message(page);
     MessageBox message;
     EXPECT_TRUE(message.open("Rain soon", "", { "OK" }));
     page.screen.finger.down = false;                        /* the next report is the release */

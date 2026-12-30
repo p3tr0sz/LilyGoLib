@@ -56,6 +56,7 @@ TEST(power_takes_a_hold_with_the_encoder_and_with_a_key)
 {
     for (ScriptedInput ScriptedScreen::*const input : { &ScriptedScreen::encoder, &ScriptedScreen::keyboard }) {
         OpenPower app(Board::Pager);
+        app.screen().keyboard.key = LV_KEY_ENTER;           /* a test before may have left another one */
         lv_group_focus_obj(app.control("Restart"));
         app.screen().press(app.screen().*input);
         app.run(100);

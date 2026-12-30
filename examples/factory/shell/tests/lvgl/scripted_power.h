@@ -67,11 +67,17 @@ struct WatchToLeave : AppBelow {
         leaving.leave(how);
         screen.run(50);
     }
+    /* Of the question. */
+    static lv_obj_t *button_of(const char *word)
+    {
+        lv_obj_t *const label = find_text(lv_layer_top(), word);
+        return label ? lv_obj_get_parent(label) : nullptr;
+    }
     void answer(const char *word)
     {
-        lv_obj_t *const button = button_saying(lv_layer_top(), word);
-        EXPECT_TRUE(button != nullptr);
-        if (button) tap(button);
+        lv_obj_t *const pressed = button_of(word);
+        EXPECT_TRUE(pressed != nullptr);
+        if (pressed) tap(pressed);
         screen.run(50);
     }
     static std::string shown() { return texts_in(lv_layer_top()); }
