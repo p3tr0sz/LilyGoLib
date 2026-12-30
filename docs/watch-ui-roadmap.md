@@ -351,10 +351,10 @@ Asked for: the app list's order is the person's, set by dragging, and kept throu
 
 Asked for: no long lists, so the "Extra fast" display speed can go.
 
-- **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, USB, GNSS, Sensors, Media, Clock, Security, Tools). A row shows the icon of the category's first app, its apps' names on one line and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
+- **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, GNSS, Sensors, Media, Clock, Security, Storage, Tools, Hardware, System; `core/app/app_category.h`). A row shows the icon of the category's first app, its apps' names on up to two lines and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
 - **Back:** swipe right, or tap the title bar ("< WiFi"), goes from a category to the categories; swipe right there goes to the face. Leaving an app returns to its category. The list reopens on the categories after the screen was off or the list was closed.
 - **Only one level exists at a time:** the rows of the other level are deleted, so the list holds at most 12 rows (it held 48 plus their pictures).
-- **Order:** "Arrange apps" and the long-press drag work inside a category. The category's apps take the new order among themselves, and an app that is not there at the moment (a sensor unplugged, the other USB mode) keeps its place behind the app it followed (`core/app/app_arranging.cpp`, host-tested). The categories' own order is fixed.
+- **Order:** "Arrange apps" and the long-press drag work inside a category. "Arrange categories" does the same for the categories (`category_order.json`). The category's apps take the new order among themselves, and an app that is not there at the moment (a sensor unplugged, the other USB mode) keeps its place behind the app it followed (`core/app/app_arranging.cpp`, host-tested). The categories' own order is fixed.
 - **Display speed:** "Extra fast" (84-row strips, 68.9 KB of internal RAM) is withdrawn; a watch that saved it runs Fast (55.8 KB).
 - **Checked in the simulator:** both levels, both ways back, opening an app and coming back, reordering and reopening. **Not checked on the watch:** scroll speed at Balanced, which decides whether Fast can go too.
 
