@@ -29,7 +29,7 @@ TEST(alarm_switch_saves_at_once_and_says_when_it_rings)
     open.app.tap_switch();
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 7, 30, WEEKDAYS, true }));
-    EXPECT_EQ(open.app.toast(), "Rings in 69 h 21 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h");
     EXPECT_TRUE(open.app.list() == Words{ "07:30 Weekdays On" });
     open.app.run(OpenApp::TOAST_MS);
     open.app.tap_switch();
@@ -91,8 +91,8 @@ static std::string preset_shown(OpenApp &app)
 TEST(alarm_repeat_takes_a_preset_and_shows_its_days)
 {
     static const struct { const char *name; uint8_t days; const char *said; } PRESETS[] = {
-        { "Weekdays", WEEKDAYS, "Rings in 69 h 21 min" }, { "Every day", 0x7F, "Rings in 21 h 21 min" },
-        { "Weekdays", WEEKDAYS, "Rings in 69 h 21 min" }, { "Weekends", WEEKENDS, "Rings in 21 h 21 min" },
+        { "Weekdays", WEEKDAYS, "Rings in 2 days 21 h" }, { "Every day", 0x7F, "Rings in 21 h 21 min" },
+        { "Weekdays", WEEKDAYS, "Rings in 2 days 21 h" }, { "Weekends", WEEKENDS, "Rings in 21 h 21 min" },
         { "Once", 0, "Rings in 21 h 21 min" },
     };
     OpenAlarm open({ Alarm{ 7, 30, 0b0101010, true } });
@@ -133,9 +133,9 @@ TEST(alarm_that_rang_once_comes_on_with_its_first_day_and_stays_on_with_the_next
     open.app.open_row(0);
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Friday"));
-    EXPECT_EQ(open.app.toast(), "Rings in 165 h 21 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 6 days 21 h");
     open.app.tap(open.app.row_with(open.app.second_page(), "Monday"));
-    EXPECT_EQ(open.app.toast(), "Rings in 69 h 21 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h");
     open.app.back();
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_TRUE(open.app.list() == Words{ "07:30 Mon Fri On" });
@@ -145,8 +145,8 @@ TEST(alarm_that_rang_once_comes_on_with_its_first_day_and_stays_on_with_the_next
 TEST(alarm_days_changed_quickly_leave_only_the_message_of_the_last_change)
 {
     static const struct { const char *day, *said; } TAPS[] = {
-        { "Friday", "Rings in 165 h 21 min" }, { "Monday", "Rings in 69 h 21 min" }, { "Saturday", "Rings in 21 h 21 min" },
-        { "Saturday", "Rings in 69 h 21 min" }, { "Monday", "Rings in 165 h 21 min" }, { "Friday", "Rings in 21 h 21 min" },
+        { "Friday", "Rings in 6 days 21 h" }, { "Monday", "Rings in 2 days 21 h" }, { "Saturday", "Rings in 21 h 21 min" },
+        { "Saturday", "Rings in 2 days 21 h" }, { "Monday", "Rings in 6 days 21 h" }, { "Friday", "Rings in 21 h 21 min" },
     };
     OpenAlarm open({ Alarm{ 7, 30, 0, true } });
     open.app.open_row(0);
