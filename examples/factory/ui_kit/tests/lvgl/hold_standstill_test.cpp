@@ -6,6 +6,7 @@
  */
 #include "tools/host_test.h"
 
+#include "ui_kit/tests/lvgl/lvgl_memory.h"
 #include "ui_kit/tests/lvgl/page_with_hold.h"
 
 #include <initializer_list>
@@ -199,6 +200,28 @@ TEST(fill_starts_empty_after_an_earlier_hold)
     page.screen.lift(page.screen.finger);
     page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
     EXPECT_TRUE(fill_shows(page, 10));
+}
+
+/* The simulator stood still for ever then: LVGL waits for memory for the round corners. */
+TEST(fill_is_left_out_when_there_is_no_memory_for_its_round_corners_and_the_hold_counts)
+{
+    PageWithHold page;
+    lv_obj_set_style_radius(page.control, LV_RADIUS_CIRCLE, 0);
+    page.screen.run(50);
+    LvglShortage shortage;
+    for (const bool is_enough : { false, true }) {
+        actions = 0;
+        shortage.allow(is_enough ? 1024 * 1024 : 2 * CONTROL_W * CONTROL_H / 2 * 4);
+        page.screen.press(page.screen.finger, MIDDLE_X, MIDDLE_Y);
+        page.screen.run(300);
+        EXPECT_EQ(page.fill_is_shown(), is_enough);
+        page.screen.run(700);
+        page.screen.lift(page.screen.finger);
+        page.screen.run(50);
+        EXPECT_EQ(actions, 1);
+        EXPECT_EQ(shortage.refused(), 0);
+        EXPECT_FALSE(lv_obj_get_style_clip_corner(page.control, LV_PART_MAIN));
+    }
 }
 
 #endif /* LVGL_HOST_TEST */

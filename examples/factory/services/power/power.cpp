@@ -4,11 +4,31 @@
 
 namespace {
 
+std::atomic<unsigned> s_running[sizeof(ALL_WORK) / sizeof(ALL_WORK[0])];
 std::atomic<unsigned> s_holders { 0 };
+
+std::atomic<unsigned> &count_of(RunningWork work) { return s_running[static_cast<size_t>(work)]; }
 
 }   // namespace
 
-PowerStaysOn::PowerStaysOn()
+WorkInProgress::WorkInProgress(RunningWork work) : work_(work)
+{
+    count_of(work_)++;
+}
+
+WorkInProgress::~WorkInProgress()
+{
+    count_of(work_)--;
+}
+
+WorkSet running_work()
+{
+    WorkSet running;
+    for (const RunningWork work : ALL_WORK) if (count_of(work) > 0) running.add(work);
+    return running;
+}
+
+PowerStaysOn::PowerStaysOn(RunningWork work) : warns_(work)
 {
     s_holders++;
 }

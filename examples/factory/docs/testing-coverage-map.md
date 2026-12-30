@@ -96,7 +96,7 @@ full runs. See the `web-testing-gotchas` memory.
 - **Scripts (seconds, `node --test`, in `run_checks.sh`):** `tools/soak_test.mjs` on a watch that is away, answers in part,
   is busy or restarts; the memory part of the API test on a watch that does something wrong.
 - **Simulator (`web_api_test_memory.mjs`, part of `web_api_test.mjs`):** `POST /api/_dev/memory` sets the free RAM and
-  makes an allocation fail; a leak of 1 KB in the ledger, the notice waiting for another message, a short soak run. The
+  makes an allocation fail; a leak of 1 KB in the ledger, the notice waiting for another message and letting the display go dark, a short soak run. The
   mock has only the report.
 - **Only the watch:** the hook that sees real failures, memory really used up, the history after light sleep, the FAT file
   system of the log, and what an app really leaves behind (`tools/soak_test.mjs`, hours, `-D LILYGO_DISP_PERF` build).
@@ -377,6 +377,17 @@ full runs. See the `web-testing-gotchas` memory.
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
   power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the
   simulator (libgmalloc). It lies over an open message. A power-off that is refused and a deep sleep that fails lead back to Power.
+- **Leaving the watch** (Power, the power menu and the low battery): `shell/leaving_watch.*` and `last_screen.*` in
+  `shell/tests/lvgl/leaving_watch_test.cpp` and `leaving_question_test.cpp`, with LVGL's own events over a power chip that the test scripts:
+  the question when something runs, work that starts or ends while it is open or under the last screen, a chip that refuses, ship mode with
+  USB in; `leaving_question_covered_test.cpp`: something over the question or a dark display, and a second tap on that; `leaving_question_left_alone_test.cpp`: nobody there; `leaving_without_memory_test.cpp`;
+  `last_screen_test.cpp`: how it looks. That "Cancel" is the large button and that a hasty press counts for nothing: `ui_kit/tests/lvgl/message_advises_against_test.cpp`. The words are in `shell/tests/leaving_texts_test.cpp`, what counts as running in `services/power/tests/running_work_test.cpp`, the pages of
+  the app for each kind of board in `apps/power/tests/lvgl/`. That a hold ends when its control is hidden or covered: `ui_kit/tests/lvgl/hold_out_of_sight_test.cpp`.
+  **Simulator:** `apps/power/tests/power_screen_test.mjs <simulator binary> <port>` with a real upload and a recording of the desktop, from Power and from the menu;
+  `apps/power/tests/question_covered_test.mjs` with an alarm, the low battery, the power menu and a dark display over the question, and two taps 100 to 1000 ms apart on "Stop", "Snooze" and "Not now";
+  `apps/power/tests/question_left_alone_test.mjs` with nobody there and no memory to ask;
+  `tools/running_work_test.mjs` starts each writer that runs there and looks what it says that it is. `tools/running_work_kinds_test.py` (in `run_checks.sh`) reads the same for all in the source.
+  **Not tested:** Track Log while it records (the simulator has no fix, so only its text is read), sending to a real second watch, and every end of a real watch.
 - **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
   (`run_checks.sh`); what is believed of the power chip is `battery_reading.*` and how long a file from another watch keeps the power on
   is `power_while_growing.*`, both there too; the page is `shell/low_battery_page.*`, with LVGL's own events. `tools/low_battery_test.mjs <simulator binary>

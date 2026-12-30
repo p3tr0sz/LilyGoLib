@@ -169,7 +169,7 @@ Decided by the user on 2026-12-26 at 11:05, all as recommended:
   percentage for the same light (level 153: 58 %, was 60 %). Three reviews.
 - `unit/lit-apps` (3549fc2): Authenticator and Compass stay lit (the user, 2026-12-27; no board built here has a magnetometer, so
   Compass is in no firmware). And a use after free, older than all three: "Powering off..." and "Restarting..." cleaned the screen while the
-  timers of the shell went on with what was on it. The last screen is a new one now (`ui_last_screen.*`). It was found because `hold_rows`
+  timers of the shell went on with what was on it. The last screen is a new one now (`shell/last_screen.*`). It was found because `hold_rows`
   crashed once in the checks. The backtrace of that crash is lost, so that this was its cause is likely, not proven.
 
 **On the watch (2026-12-27, build 84320d6): the user went through the steps by hand, "all good"**: a dark app and a touch, also during the fade; buttons
@@ -644,8 +644,17 @@ With a real card: none yet.
   reaches the app below as a long press, as the half second after a cover is over by then. The repair: the shell drops a long press that began under a
   cover. For the first app with buttons that is used on such a board.
 - Simulator only: it aborts when it is quit while an app that owns a timer is open (Stopwatch, Display Test).
-- Older than `unit/low-battery`, read only: "Power off" and "Restart" during a recording of the desktop lose it. Until it ends the file is
-  `<name>.wav.tmp` with a length of 0 in its header (`web_tool_recorder.cpp`). The low-battery warning waits for its end.
+- "Power off", "Sleep" and "Restart" during a recording, an upload or an update lost it: since `unit/m5-power` the watch asks first. Not asked: "reboot" and a new firmware from the desktop, the capture of WiFi Sniffer, the
+  five seconds of Recorder on the watch, `restart` in the terminal, and a download by the browser.
+- `unit/m5-power`, measured in the simulator by its reviewer, older: Settings saves brightness and the like only when it is left with its back button (`ui_sys.cpp`, `hw_set_user_setting()`), so a change is lost when the
+  watch is switched off, restarted or put to sleep from the power menu while Settings is open. For the rewrite of Settings.
+- `unit/m5-power`, read only: work that begins after the last look, while the watch already ends, is cut off without a word. In the simulator that is a moment, on a real board 1 to 2 s (saving the steps, stopping the radios, the power chip).
+- Read by the reviewer of `unit/m5-power`: the question about the Wi-Fi network of an NFC tag (`ui_nfc_question.cpp`) keeps the display lit until it is answered, however long. So it was on the watch; since `unit/m5-power` the clock page of the
+  pager stays lit under it too. It is meant to (`tools/dark_lit_scenes.mjs`), as somebody holds the tag. A limit, like the minute of the question before the watch ends, would be a small change of its own.
+- Older than `unit/m5-power`, measured by its reviewer: when a message is drawn on a small board, the round corners of its card take about 24 KB (S3) or 42 KB (pager), but only 16 KB is asked for (`ui_kit/message_view.h`). With 20 KB free LVGL 9.5.0 of the
+  simulator stands still on the S3; 9.6.0 goes on, with requests that are refused. The cure is the one of `hold_fill_room()` in `ui_kit/hold_to_confirm.cpp`: ask for what the corners take. For a small unit of its own.
+- Older than `unit/m5-power`, found by its reviewer, read only: a key of a real pager or T-Deck cannot hold a control. LVGL sees it pressed for one read only (`keypad_read()` in `src/display/LV_Helper_v9.cpp`), so what needs a hold
+  needs the button of the encoder or a finger there. In the simulator a key does hold.
 - `unit/low-battery`: a sleeping watch is not checked, so a battery that runs out in sleep gives no warning; the power chip cuts the power. A
   timer that wakes the watch for it would be the way, and costs battery.
 - `unit/low-battery`, read only: the pager stops giving power out at its USB port before it switches off, and it stays stopped if the chip then
@@ -686,8 +695,6 @@ With a real card: none yet.
   long sleep that can be most of the steps, and those from before midnight can land on the next day. A possible repair: repeat `update()`, with a limit, while the line rises again.
 - Older than `unit/sensor-signal`, found by its reviewer, read only: `devices_probe |= ...` runs in two tasks without a lock (the late start of a part has a task of its own), so one of two flags set at the same moment can get lost,
   and that part then counts as missing until the restart.
-- Older than `unit/ui-parts-2`, found by its reviewer: a finger that holds "Hold to delete" goes on holding under a message that comes over it,
-  and acts.
 - Settings > Vibration, older than `unit/haptics`: switching it off still vibrates once, because the row's own tap (`ui_tools.cpp`, about line
   1814) comes before the value changes; and a switch that could not be saved is not shown (`ui_sys.cpp:1092`).
 - While the desktop's Wi-Fi scan runs, the watch answers other requests only after about 6 s, once after 13 s. Seen on 2026-12-26, older
@@ -823,9 +830,8 @@ With a real card: none yet.
   should send the message too. Read in the code, not tried. To fix in the rewrite of LoRa Hub.
 - Walkie keeps sending while the page scrolls under the finger, until it is lifted: LVGL reports no end of the press then.
   To fix in the rewrite of Walkie.
-- Press-and-hold rows, older than `unit/hold`: without memory for its state the row loses its protection, so a plain tap
-  acts (`ui_require_hold_hint()`); a row whose page is hidden while held still acts, no place that does this is known; with
-  an encoder, in the simulator only, the fill stays when the focus moves away. For a small unit of its own.
+- Press-and-hold rows, older than `unit/hold`: with an encoder, in the simulator only, the fill stays when the focus moves away. For a small
+  unit of its own.
 - A notification from the web or a rule that arrives while a message is open is listed and answered with "ok", but never
   shown (`ui_msg.cpp`). For a small unit of its own.
 - The beep of Presence claims no speaker (decided). While Recorder plays or Walkie Talkie talks it disturbs the sound, and

@@ -25,7 +25,7 @@ Every control is used with one gesture: a tap, a vertical scroll, a swipe right 
 - **Choosing an option:** a radio list with a check mark (`ui_create_card_picker()`), never a dropdown.
 - **Changing a level:** the row shows the value ("Brightness 60% ›"). Tapping it opens a full-screen page with −/+ and a big bar. Sliders never sit in a scrolling list.
 - **Actions:** a full-width pill with one verb ("Scan", "Set clock"). On a page with a question, one pill and a swipe right to go back.
-- **Actions that can't be undone** (power off, restart, delete, forget): press and hold until the fill completes. A short tap only shows "Hold to confirm".
+- **Actions that can't be undone** (power off, restart, delete, forget): press and hold until the fill completes. A short tap only shows "Hold to confirm"; where the page itself says that all the time (Power, the power menu), a tap shows nothing.
 - **Messages:** full screen. A tap anywhere or a swipe right closes a message with one button.
 - **No typing on the watch where it can be avoided:** pick from presets. A keyboard, if one is still needed, is full screen.
 
@@ -79,8 +79,7 @@ Changes in the shared helpers, so every app gets them at once:
   - **Bug this fixes:** a vertical scroll that started on a slider set the slider to the touch point instead of scrolling (Vibration jumped from Effect 1 to 59). The slider guard turned off the parent's scrolling on every press.
   - Sliders that apps build themselves no longer lock the parent's scrolling on a touch press, so a vertical drag scrolls the page. LVGL then leaves the slider alone.
 - **Hold to confirm** (`ui_require_hold()`): on the watch a short tap shows "Hold to confirm", and holding fills the control for about 0.8 s and then runs it. Used for:
-  - Power menu: Power Off and Restart.
-  - Power app: Power Off and Restart.
+  - Power menu and Power app: Power off, Sleep and Restart.
   - SD Manager: Delete and Clean Logs.
   - WiFi Forget, BLE HID Forget, LoRaWAN session reset.
 - **Whole-row switches** (`ui_create_card_switch()`): a tap anywhere on the row toggles it.
@@ -104,7 +103,7 @@ Changes in the shared helpers, so every app gets them at once:
 - `create_msgbox()`: fills the screen. The title is 24 px, the text `UI_FONT_BODY`, both centred. Buttons are stacked full-width pills; with several buttons the last one (always Cancel/Close in this codebase) is plain text. A swipe right presses the last button; a one-button message also closes on a tap anywhere.
 - Slider guard: a touch press no longer turns off the parent's scrolling, and sliders keep `LV_OBJ_FLAG_SCROLL_CHAIN_VER`. A vertical drag from a slider an app built itself now scrolls the page.
 
-**Hold to confirm is on:** power menu Power Off and Restart (the hint says "Hold to confirm, swipe right to cancel"), Power app Power Off and Restart, SD Manager Delete and Clean Logs, WiFi Forget, BLE HID Forget, LoRaWAN session Reset. Sleep stays a tap, because PWR wakes the watch again.
+**Hold to confirm is on:** power menu (the hint says "Hold to confirm, swipe right to cancel") and Power app, each for Power off, Sleep and Restart, SD Manager Delete and Clean Logs, WiFi Forget, BLE HID Forget, LoRaWAN session Reset.
 
 ### Phase 5 follow-ups
 
@@ -320,7 +319,7 @@ Every item above, checked app by app in the simulator. Other boards are unchange
 
 **H. Short text:**
 - **NFC:** "Hold a card to the screen" under the icon, in white (it was five grey lines).
-- **Power:** three rows of one style (Power off, Sleep, Restart), like Settings. The overview card (eyebrow, PMIC paragraph, CTRL line) is gone; Power off and Restart need a hold, and a tap says what the hold does ("Hold to power off", "Hold to restart") through the new `ui_require_hold_hint()`. In ship mode, one line above the rows says whether USB-C must be unplugged.
+- **Power:** three rows of one style (Power off, Sleep, Restart), like Settings. The overview card (eyebrow, PMIC paragraph, CTRL line) is gone. All three need a hold, as "Hold to confirm" below them says; a tap shows no toast, which would lie over Restart. The power menu has the same rows in the same order: icons red, blue and orange (`UI_COLOR_POWER_OFF`, `UI_COLOR_SLEEP`, `UI_COLOR_RESTART`), no filled one. When something runs that would be cut off, the watch asks, with "Cancel" as the large button and "Power off anyway" in red below it (`MessageStyle::AdvisesAgainst`). In ship mode, one line above the rows says whether USB-C must be unplugged.
 
 **I. Values that wrap:** WiFi Analyzer's Strongest row is gone (the list is sorted by signal); Monitor shows the percentage in 48 px with the state beside it, without the chip names that wrapped (they're in Status), and drops the State row that repeated it.
 

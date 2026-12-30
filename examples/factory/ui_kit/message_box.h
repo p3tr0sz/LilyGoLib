@@ -4,6 +4,8 @@
  */
 #pragma once
 
+#include "message_style.h"
+
 #include <lvgl.h>
 
 #include <cstddef>
@@ -32,19 +34,33 @@ public:
      * What the encoder or a key holds down hears that its press is over (key_holder.h); it may close or destroy this.
      * false: LVGL's memory has no block of UI_ROOM_FOR_MESSAGE (message_view.h) left. A toast says so then, an open message
      * stays, and no answer will come. */
-    bool open(const char *title, const char *text, std::initializer_list<const char *> buttons);
+    bool open(const char *title, const char *text, std::initializer_list<const char *> buttons,
+              MessageStyle style = MessageStyle::Usual);
     void close();
     bool is_open() const { return box_ != nullptr; }
+
+    /* Of the one that is open, when what it says is no longer true. The title, the buttons and what is focused stay. */
+    void change_text(const char *text);
+
+    /* A finger would reach the one that is open: over its middle lies nothing else, such as a ringing alarm, or what takes the
+     * touches of a dark display. */
+    bool is_on_top() const;
+    /* Since it was opened or got another text, or somebody last touched it, pressed a key on it or turned the encoder. Not
+     * lv_display_get_inactive_time(), which stands still while something keeps the display lit. */
+    uint32_t unused_ms() const { return lv_tick_elaps(used_at_ms_); }
 
 private:
     /* Shared, because `answered` may destroy this object while it runs. */
     typedef std::shared_ptr<const std::function<void(size_t)>> Listener;
 
-    bool show(const char *title, const char *text, std::initializer_list<const char *> buttons);
+    bool show(const char *title, const char *text, std::initializer_list<const char *> buttons, MessageStyle style);
 
     static void answered_cb(lv_event_t *event);
     static void gone_cb(lv_event_t *event);
+    static void used_cb(lv_event_t *event);
+    void notice_use();
 
     Listener answered_;
     lv_obj_t *box_ = nullptr;
+    uint32_t used_at_ms_ = 0;
 };

@@ -5,7 +5,7 @@ import { looksLike, sleep } from './fresh_watch.mjs';
 const WIDTH = 502, EDGE_ROWS = 20, BETWEEN_THE_SLOTS = [200, 300];
 const HANDLE_PIXELS = 400;                             // at the lower edge of the face, for the list
 const PART_OF_A_SWIPE_MS = 170;                        // of 350
-const SLEEP_BUTTON = [250, 294];                       // of the power menu
+const SLEEP_BUTTON = [250, 205];                       // of the power menu
 
 async function touchesOverAStopwatch(dark, watch) {
   await dark.open('Stopwatch');
@@ -119,7 +119,7 @@ async function deepSleepThatFails(dark, watch) {
   await watch.call('POST', '/api/input', { type: 'button', name: 'power_menu' });
   await sleep(500);
   await watch.picture('power menu');
-  await dark.tap(...SLEEP_BUTTON);
+  await watch.hold(...SLEEP_BUTTON);
   await watch.picture('after sleep');
   await dark.expectLit('it could not sleep');
   await dark.tap(...START_BUTTON);

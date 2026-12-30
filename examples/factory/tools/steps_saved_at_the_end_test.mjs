@@ -27,11 +27,11 @@ async function installFirmware(watch) {
 
 const WAYS = [
   { name: 'Power, Power off', open: openPower, act: holdAt(200, 110) },
-  { name: 'Power, Sleep', open: openPower, act: (watch) => watch.tap(200, 210) },
+  { name: 'Power, Sleep', open: openPower, act: holdAt(200, 210) },
   { name: 'Power, Restart', open: openPower, act: holdAt(200, 310) },
-  { name: 'Power menu, Power off', open: openMenu, act: holdAt(250, 121) },
-  { name: 'Power menu, Restart', open: openMenu, act: holdAt(250, 209) },
-  { name: 'Power menu, Sleep', open: openMenu, act: (watch) => watch.tap(250, 297) },
+  { name: 'Power menu, Power off', open: openMenu, act: holdAt(250, 117) },
+  { name: 'Power menu, Restart', open: openMenu, act: holdAt(250, 293) },
+  { name: 'Power menu, Sleep', open: openMenu, act: holdAt(250, 205) },
   { name: 'Restart from the desktop', open: nothing, act: (watch) => watch.call('POST', '/api/system/reboot', {}) },
   { name: 'New firmware from the desktop', open: nothing, act: installFirmware },
 ];

@@ -9,7 +9,7 @@
 #include "ui_kit/sub_page.h"
 #include "ui_kit/toast.h"
 
-static constexpr uint32_t SHOWN_MS = 1400;
+static constexpr uint32_t SHOWN_MS = UI_TOAST_MS;
 
 static uint32_t toasts() { return lv_obj_get_child_count(lv_layer_top()); }
 static lv_obj_t *shown(const char *text) { return find_text(lv_layer_top(), text); }
@@ -45,6 +45,17 @@ TEST(toast_takes_the_place_of_the_last_one_and_its_time_starts_anew)
     EXPECT_EQ(toasts(), 1u);
     app.screen.run(SHOWN_MS - 100);
     EXPECT_TRUE(shown("two") != nullptr);
+    app.screen.run(200);
+    EXPECT_EQ(toasts(), 0u);
+}
+
+TEST(toast_stays_as_long_as_it_is_told_to)
+{
+    AppPage app;
+    NoToast none;
+    ui_toast("a longer text", 4000);
+    app.screen.run(3900);
+    EXPECT_EQ(toasts(), 1u);
     app.screen.run(200);
     EXPECT_EQ(toasts(), 0u);
 }

@@ -201,7 +201,11 @@ class ButtonHandler { public: virtual bool handle_button(AppButton button, Butto
 - A board with several buttons reports them all as `Boot`. `false` means "not for this app", which has no effect so far: without an app
   these presses do nothing either.
 
-**Agreed on 2026-12-26, not built yet.** An app that ends or restarts the watch asks the shell. The shell closes the app first, then shows the last screen, then acts.
+**Ending the watch** (agreed on 2026-12-26, changed when it was built on 2026-12-30): an app that switches the watch off, restarts it or lets it sleep calls `watch_leaver().leave()`
+of `services/power/power.h`. The shell (`shell/leaving_watch.*`) asks the person first when an update, a file transfer or a recording runs, then shows the last screen, saves the steps and acts. When something comes over the question (an alarm, the low battery, a menu, a message) or the display goes dark, that counts as "Cancel". So does a swipe back: past the middle of the display the question goes while the finger is still down. **The open app
+is not closed first:** its own callback is still running, and a watch that is still on after all (the power chip refuses, or it could not sleep) shows it again as it was.
+What an app keeps for its end is lost then: today the changes in Settings, which it saves in its back handler, and the closing tags of the GPX file of Track Log. So an app saves a change when it is made, and one that writes something which
+must not be cut off holds a `PowerStaysOn` while it does, or a `WorkInProgress` if it goes on for longer than minutes.
 
 ### Closing an app: specification
 
@@ -309,7 +313,6 @@ describes the part.
 | A `<context>.h` for `services/bluetooth/`, `wifi/` and `nfc/` that names their resource (3) | The check refuses their other headers in an app, so it takes a ready list with `extern`, as `ble_scan_app.cpp` does. Pauses, microphone, speaker and LoRa radio can be included now: `core/lifecycle/paused_services.h`, `watch_parts.h`. An app that needs one of these together with Bluetooth, Wi-Fi or NFC, and finds no ready list, is not rewritten before the public header exists |
 | A `<context>.h` for `services/audio/` and `services/web_desktop/` | An app can include nothing of them. It pauses them with `core/lifecycle/paused_services.h` |
 | `services/board_lock/` (3) | The header is `services/board/board_lock.h`; of the new code only services may include it |
-| Ending the watch through the shell (9) | Power waits for it |
 | Opening another app by id | No app can, and none needs it. Not planned |
 | The decisions of the low battery page in `services/power/` | `wiring/low_battery_wiring.cpp` makes them, against the rule of its folder: what keeps the watch on for now, when a warning is put off, what the page shows for each advice, when a dark display gets light. They go to `services/power/`, with tests; the file keeps only what connects |
 | Launcher, navigation and status bar in `shell/` | They are in `ui_main.cpp`, `ui_app_list.cpp` and `ui_tools.cpp` |

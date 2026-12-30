@@ -20,6 +20,7 @@ static bool tell_memory_is_low(const char *title, const char *text)
 #else
     ui_msg_pop_up(title, text);
 #endif
+    ui_msg_let_display_go_dark();            /* nobody may be there, and it stays until it is closed */
     return true;
 }
 

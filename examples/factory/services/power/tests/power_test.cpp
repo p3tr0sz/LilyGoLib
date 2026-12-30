@@ -19,7 +19,7 @@ TEST(power_may_go_off_when_nobody_needs_the_watch)
 
 TEST(power_stays_on_until_the_last_holder_is_gone_in_any_order)
 {
-    auto upload = std::make_unique<PowerStaysOn>(), copy = std::make_unique<PowerStaysOn>();
+    auto upload = std::make_unique<PowerStaysOn>(RunningWork::Transfer), copy = std::make_unique<PowerStaysOn>(RunningWork::Transfer);
     upload.reset();
     EXPECT_FALSE(power_may_go_off());
     copy.reset();
@@ -32,7 +32,7 @@ TEST(power_may_go_off_after_many_tasks_have_written_at_once)
     for (int i = 0; i < 4; i++) {
         tasks.emplace_back([] {
             for (int file = 0; file < 1000; file++) {
-                const PowerStaysOn until_written;
+                const PowerStaysOn until_written(RunningWork::Transfer);
                 EXPECT_FALSE(power_may_go_off());
             }
         });

@@ -7,10 +7,10 @@
 #include <LilyGoLog.h>
 
 #include "dark_display_wiring.h"
+#include "leaving_wiring.h"
 #include "ring_wiring.h"
 #include "shell/low_battery_page.h"
 #include "ui_define.h"
-#include "ui_last_screen.h"
 #include "ui_watch_shell.h"
 
 LV_IMAGE_DECLARE(img_batter_low);
@@ -64,7 +64,7 @@ void switch_off()
     page().close();
     not_now();
     LILYGO_LOG_PRINTF("Low battery: switching off\n");
-    if (!ui_switch_off(img_batter_low)) ui_say_not_switched_off();
+    leaving_watch().switch_off_unasked(img_batter_low);
 }
 
 /* Without memory for the page nothing counts down: once more later. NES on the pager draws over the page, and there the countdown

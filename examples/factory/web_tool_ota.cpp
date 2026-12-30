@@ -100,7 +100,7 @@ static void upload_route(web_req_t *r)
         return;
     }
     const UncutRequest whole("A firmware update is being written. Try again when it is done.");
-    const PowerStaysOn until_written;
+    const PowerStaysOn until_written(RunningWork::Update);
     const std::unique_ptr<uint8_t[]> piece(new uint8_t[PIECE]);
     const int length = r->read(r, reinterpret_cast<char *>(piece.get()), PIECE);
     if (length <= 0) {

@@ -46,35 +46,42 @@ static void make_pill(lv_obj_t *button)
     lv_obj_set_style_text_color(button, lv_color_black(), LV_STATE_PRESSED);
 }
 
-static void make_plain(lv_obj_t *button)
+static void make_plain(lv_obj_t *button, lv_color_t color)
 {
     lv_obj_set_size(button, LV_PCT(100), 64);
     lv_obj_set_style_bg_opa(button, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_text_color(button, UI_COLOR_TEXT_PRIMARY, 0);
-    lv_obj_set_style_text_color(button, UI_COLOR_TEXT_PRIMARY, LV_STATE_PRESSED);
+    lv_obj_set_style_text_color(button, color, 0);
+    lv_obj_set_style_text_color(button, color, LV_STATE_PRESSED);
 }
 
-/* Pills, one below the other. The last one of several, which changes nothing, is only its word. */
-static void stack_buttons(lv_obj_t *footer)
+static void round_button(lv_obj_t *button)
 {
+    lv_obj_set_flex_grow(button, 0);
+    lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_shadow_width(button, 0, 0);
+    lv_obj_set_style_bg_color(button, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_bg_color(button, UI_COLOR_ACCENT_DIM, LV_STATE_PRESSED);
+    lv_obj_set_style_text_font(button, ui_body_font(), 0);
+}
+
+/* One below the other, or from the last one on. */
+static void stack_buttons(lv_obj_t *footer, MessageStyle style)
+{
+    const bool is_against = style == MessageStyle::AdvisesAgainst;
     make_transparent(footer);
-    lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_flow(footer, is_against ? LV_FLEX_FLOW_COLUMN_REVERSE : LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(footer, 8, 0);
     const uint32_t count = lv_obj_get_child_count(footer);
     for (uint32_t i = 0; i < count; i++) {
         lv_obj_t *const button = lv_obj_get_child(footer, static_cast<int32_t>(i));
-        lv_obj_set_flex_grow(button, 0);
-        lv_obj_set_style_radius(button, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_shadow_width(button, 0, 0);
-        lv_obj_set_style_bg_color(button, UI_COLOR_ACCENT, 0);
-        lv_obj_set_style_bg_color(button, UI_COLOR_ACCENT_DIM, LV_STATE_PRESSED);
-        lv_obj_set_style_text_font(button, ui_body_font(), 0);
-        if (count > 1 && i == count - 1) make_plain(button);
-        else make_pill(button);
+        const bool changes_nothing = count > 1 && i == count - 1;
+        round_button(button);
+        if (changes_nothing == is_against) make_pill(button);
+        else make_plain(button, is_against ? UI_COLOR_DANGER : UI_COLOR_TEXT_PRIMARY);
     }
 }
 
-void ui_style_message(lv_obj_t *box, lv_obj_t *title, lv_obj_t *text)
+void ui_style_message(lv_obj_t *box, lv_obj_t *title, lv_obj_t *text, MessageStyle style)
 {
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(text, LV_PCT(100));
@@ -84,5 +91,5 @@ void ui_style_message(lv_obj_t *box, lv_obj_t *title, lv_obj_t *text)
     lv_obj_set_style_text_font(text, ui_message_font(), 0);
     if (ui_is_small_screen()) return make_card(box);
     fill_screen(box, title, text);
-    stack_buttons(lv_msgbox_get_footer(box));
+    stack_buttons(lv_msgbox_get_footer(box), style);
 }

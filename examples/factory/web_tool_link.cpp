@@ -14,6 +14,7 @@
 
 #include <string.h>
 #include <stdio.h>
+#include <optional>
 
 static std::string s_last_sig;          /* transfer+enabled signature, to publish only on a change */
 static std::string s_last_peers;
@@ -117,6 +118,7 @@ static void send_route(web_req_t *r)
 }
 
 static PowerWhileGrowing s_power_while_receiving;
+static std::optional<WorkInProgress> s_while_sending;
 
 static void link_tick(uint32_t now)
 {
@@ -125,6 +127,8 @@ static void link_tick(uint32_t now)
     bool active = web_hw_link_transfer(&t);
     if (active && t.state && !strcmp(t.state, "receiving")) s_power_while_receiving.look(t.done, now);
     else s_power_while_receiving.done();
+    if (!active || !t.state || strcmp(t.state, "sending")) s_while_sending.reset();
+    else if (!s_while_sending) s_while_sending.emplace(RunningWork::Transfer);
 
     /* A received file just finished: let the file views know (once per file). */
     if (active && !t.tx && t.state && !strcmp(t.state, "done")) {
@@ -151,6 +155,7 @@ static void link_tick(uint32_t now)
 static void link_stop(void)
 {
     s_power_while_receiving.done();
+    s_while_sending.reset();
     web_hw_link_cancel();
     web_hw_link_set_enabled(false);
 }

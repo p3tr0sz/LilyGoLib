@@ -84,4 +84,17 @@ TEST(menu_row_has_its_icon_on_a_disc_in_the_accent)
     EXPECT_STREQ(s_tapped, "lamp");
     EXPECT_EQ(lv_obj_get_child_count(ui_create_menu_row(on.page, nullptr, "Options", nullptr, nullptr)), 1u);
 }
+
+TEST(action_row_has_its_icon_in_a_colour_of_its_own_and_its_words_where_a_menu_row_has_them)
+{
+    CardOnPage on;
+    lv_obj_t *const row = ui_create_action_row(on.page, LV_SYMBOL_PAUSE, UI_COLOR_SLEEP, "Sleep");
+    lv_obj_t *const menu_row = ui_create_menu_row(on.page, LV_SYMBOL_SETTINGS, "Options", nullptr, nullptr);
+    lv_obj_update_layout(on.page);
+    lv_obj_t *const icon = lv_obj_get_child(row, 0), *const words = lv_obj_get_child(row, 1);
+    EXPECT_STREQ(lv_label_get_text(icon), LV_SYMBOL_PAUSE);
+    EXPECT_TRUE(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), UI_COLOR_SLEEP));
+    EXPECT_STREQ(lv_label_get_text(words), "Sleep");
+    EXPECT_EQ(lv_obj_get_x(words), lv_obj_get_x(lv_obj_get_child(menu_row, 1)));
+}
 #endif /* LVGL_HOST_TEST */

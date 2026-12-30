@@ -20,7 +20,7 @@ const TOO_SHORT = [8, 20, 45, 77];                     // a back swipe needs 80 
 const LONG_ENOUGH = [90, 200, 420];
 const TRIES = 3;
 const HOLD_IS_OVER_MS = 1500;                          // 0.8 s after the press, with room
-const HINT_IS_GONE_MS = 2200;
+const LATER_MS = 2200;
 const SLOW_MS = 1500;                                  // the finger is down for almost twice as long as a hold needs
 const STANDSTILL_MS = 1200;
 const RESTS_MS = 300, MIDDLE_OF_REST_MS = 100;         // too short for a hold, and in it the UI stands still
@@ -48,10 +48,7 @@ const realHold = (row) => withFreshWatch(SIM, async (watch) => {
   const before = await openPower(watch);
   await watch.tap(200, row.y);
   await sleep(500);
-  checks.check(`${row.name}: a tap shows the hint`, !looksLike(await watch.picture(`${row.name} tap`), before),
-    'nothing changed');
-  await sleep(HINT_IS_GONE_MS);
-  checks.check(`${row.name}: a tap does nothing else`, looksLike(await watch.picture(`${row.name} after tap`), before),
+  checks.check(`${row.name}: a tap does nothing and covers no row`, looksLike(await watch.picture(`${row.name} tap`), before),
     'the screen changed');
 
   await swipeOver(watch, row, 45);
@@ -59,7 +56,7 @@ const realHold = (row) => withFreshWatch(SIM, async (watch) => {
   const isReady = looksLike(await watch.picture(`${row.name} ready`), before);
   checks.check(`${row.name}: ready for a hold after a swipe`, isReady, isReady || `the screen changed: ${await keepPicture(watch)}`);
   await watch.hold(200, row.y);
-  await sleep(HINT_IS_GONE_MS);                         // which a hold cut short would show
+  await sleep(LATER_MS);                                // for all that a hold brings
   const acted = await watch.picture(`${row.name} held`);
   checks.check(`${row.name}: a real hold acts`, !looksLike(acted, before), 'the screen is as before');
   return acted;
@@ -73,7 +70,7 @@ const backSwipe = (row, length, acted, { slow }) => withFreshWatch(SIM, async (w
   await sleep(HOLD_IS_OVER_MS);
   const hasActed = looksLike(await watch.picture(name), acted);
   if (TOO_SHORT.includes(length)) {
-    await sleep(HINT_IS_GONE_MS);                       // up to 10 px it is a tap
+    await sleep(LATER_MS);                              // up to 10 px it is a tap
     const isAsBefore = looksLike(await watch.picture(`${name} later`), before);
     return [
       [`${name} does not act`, !hasActed, 'it acted, and nobody held the row'],
@@ -104,7 +101,7 @@ const slopingDrag = (row, acted) => withFreshWatch(SIM, async (watch) => {
   await watch.bentSwipe([SWIPE_START_X, row.y - 25], [SWIPE_START_X + 30, row.y - 2], SLOW_MS, [SWIPE_START_X + 60, row.y + 20]);
   await sleep(SLOW_MS + HOLD_IS_OVER_MS);
   checks.check(`${name} does not act`, !looksLike(await watch.picture(name), acted), 'it acted, and nobody held the row');
-  await sleep(HINT_IS_GONE_MS);
+  await sleep(LATER_MS);
   checks.check(`${name} leaves the page as it was`, looksLike(await watch.picture(`${name} later`), before),
     'the screen changed');
 });
@@ -118,7 +115,7 @@ const swipeDuringStandstill = (row, acted) => withFreshWatch(SIM, async (watch) 
   await watch.standStill(STANDSTILL_MS);
   await sleep(HOLD_IS_OVER_MS);
   checks.check(`${name} does not act`, !looksLike(await watch.picture(name), acted), 'it acted, and nobody held the row');
-  await sleep(HINT_IS_GONE_MS);
+  await sleep(LATER_MS);
   checks.check(`${name} leaves the page as it was`, looksLike(await watch.picture(`${name} later`), before),
     'the screen changed');
 });
@@ -132,7 +129,7 @@ const longPress = (row, acted, { standstill_ms }) => withFreshWatch(SIM, async (
     await sleep(MIDDLE_OF_REST_MS);
     await watch.standStill(standstill_ms);
   }
-  await sleep(HOLD_IS_OVER_MS + HINT_IS_GONE_MS);
+  await sleep(HOLD_IS_OVER_MS + LATER_MS);
   checks.check(`${name} acts`, looksLike(await watch.picture(name), acted), 'another screen than after a hold');
 });
 

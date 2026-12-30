@@ -50,6 +50,23 @@ TEST(message_is_answered_with_its_last_button_when_the_person_goes_back)
     EXPECT_EQ(question.heard, " 2 0");
 }
 
+TEST(message_can_get_another_text_while_it_is_open)
+{
+    AppBelow app;
+    Question question;
+    question.box.change_text("Nobody asks yet");
+    EXPECT_EQ(messages_open(), 0u);
+    question.ask();
+    lv_group_focus_next(KeyHolder::group_with_keys());
+    question.box.change_text("It is gone already");
+    EXPECT_TRUE(find_text(lv_layer_top(), "It is gone already") != nullptr);
+    EXPECT_TRUE(find_text(lv_layer_top(), "Delete this file?") == nullptr);
+    EXPECT_TRUE(find_text(lv_layer_top(), "Question") != nullptr);
+    EXPECT_EQ(word_on(focused_by_keys()), "Delete");
+    app.press_enter();
+    EXPECT_EQ(question.heard, " 0");
+}
+
 static void tap_the_text(AppBelow &app, const char *text)
 {
     app.screen.run(50);

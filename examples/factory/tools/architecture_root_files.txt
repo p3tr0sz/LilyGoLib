@@ -62,8 +62,6 @@ ui_ir_recorder.cpp
 ui_ir_remote.cpp
 ui_ir_universal.cpp
 ui_keyboard.cpp
-ui_last_screen.cpp
-ui_last_screen.h
 ui_lora_hub.cpp
 ui_lorawan.cpp
 ui_main.cpp
@@ -82,7 +80,6 @@ ui_nrf24.cpp
 ui_nucleo_tools.cpp
 ui_paw_mouse.cpp
 ui_pn532.cpp
-ui_power.cpp
 ui_quick_settings.cpp
 ui_radio.cpp
 ui_recorder.cpp

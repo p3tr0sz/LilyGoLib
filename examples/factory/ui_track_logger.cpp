@@ -8,6 +8,7 @@
  * GNSS track recorder with local track preview.
  */
 #include "ui_define.h"
+#include "services/power/power.h"
 
 #if !defined(EXCLUDE_TRACK_LOGGER)
 
@@ -16,6 +17,7 @@
 #include <esp_heap_caps.h>
 #endif
 #include <math.h>
+#include <optional>
 #include <stdlib.h>
 
 #define TRACK_DIR "/tracks"
@@ -54,7 +56,7 @@ static lv_obj_t *track_line = NULL;
 static lv_obj_t *current_dot = NULL;
 static track_labels_t labels = {};
 static File track_file;
-static bool recording = false;
+static std::optional<WorkInProgress> recording;
 static bool has_prev_point = false;
 static uint8_t selected_interval = 2;
 static uint16_t track_point_count = 0;
@@ -66,8 +68,6 @@ static track_point_t *track_points = NULL;
 static track_point_t prev_point = {};
 static lv_point_precise_t *draw_points = NULL;
 static char current_path[96] = "";
-
-static void stop_recording(void);
 
 static void *track_alloc(size_t size)
 {
@@ -371,7 +371,7 @@ static bool start_recording(void)
     write_gpx_header(track_file);
     track_file.flush();
 
-    recording = true;
+    recording.emplace(RunningWork::Recording);
     has_prev_point = false;
     track_point_count = 0;
     total_track_points = 0;
@@ -397,7 +397,7 @@ static void stop_recording(void)
     if (recording) {
         set_status("Recording stopped.", UI_COLOR_TEXT_SECONDARY);
     }
-    recording = false;
+    recording.reset();
     update_summary_labels();
 }
 

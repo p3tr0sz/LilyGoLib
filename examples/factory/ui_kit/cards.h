@@ -40,6 +40,8 @@ lv_obj_t *ui_create_card_signal_row(lv_obj_t *card, const char *icon, const char
 /* Watch only. Not in a card: a tappable pill row, icon in an accent disc and the title. */
 lv_obj_t *ui_create_menu_row(lv_obj_t *parent, const char *symbol, const char *title,
                              lv_event_cb_t cb, void *user_data);
+/* The same for what acts at once instead of leading somewhere: the icon has no disc but a colour of its own. */
+lv_obj_t *ui_create_action_row(lv_obj_t *parent, const char *symbol, lv_color_t color, const char *title);
 /* Hides or shows a card row together with the divider under it. */
 void ui_card_row_set_hidden(lv_obj_t *row, bool hidden);
 

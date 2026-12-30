@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
     -std=c++17 -O1 -g -Wall -Wextra -Werror -fno-omit-frame-pointer \
     -fsanitize=address,undefined -fno-sanitize-recover=undefined \
     -DLIFECYCLE_HOST_TEST -DARDUINO_T_WATCH_S3_ULTRA -I"$ROOT" -I"$ROOT/shell/tests/lvgl_stub" -- \
-    "$ROOT"/web_{json,tool_totp,tool_wardrive,tool_automation,tool_script}.cpp "$ROOT"/services/{locked_files/locked_files,one_time_codes/one_time_codes}.cpp \
+    "$ROOT"/web_{json,tool_totp,tool_wardrive,tool_automation,tool_script}.cpp "$ROOT"/services/{locked_files/locked_files,one_time_codes/one_time_codes,power/power}.cpp \
     "$ROOT/tools/lifecycle_host_test.cpp" "$ROOT"/tools/web_files_host_{test,server}.cpp
 
 run_tests "$BUILD/test"
