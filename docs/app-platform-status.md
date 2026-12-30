@@ -94,6 +94,9 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 
 **On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, and to e95e29e7 on 2026-12-30, each time with `feat/app-platform` at the same commit.
 
+**Decided on 2026-12-30, the look of Power on the Ultra** ("Yes do it"): the order Power off, Sleep, Restart in the app and in the menu; red, blue and orange icons on dark rows in both; in the question "Cancel" is the large button and "... anyway" is red text;
+the app always shows "Hold to confirm"; Sleep's last screen has the pause symbol and says "Going to sleep...". The other boards keep their look and get the new text. Built in `unit/m5-power` together with the repairs of its review.
+
 **Decided on 2026-12-29:** "Yes merge and push fully checked versions": a version that passed the full check goes into `dev` and to GitHub without asking; nothing unchecked, no force, no pull request. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
 ## Start here: the steps for the next session
