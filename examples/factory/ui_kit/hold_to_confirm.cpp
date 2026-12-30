@@ -44,13 +44,23 @@ static void hold_fill_remove(HoldState *state)
     if (!state->fill) return;
     lv_obj_delete(state->fill);     /* Also deletes its animation */
     state->fill = NULL;
+    lv_obj_remove_local_style_prop(state->obj, LV_STYLE_CLIP_CORNER, 0);    /* or drawing it goes on needing the memory */
+}
+
+/* LVGL cuts the fill to the round corners of the control in two pictures, one of its upper and one of its lower corners, with
+ * four bytes for each pixel. It waits for ever for one that it has no memory for (LVGL 9.5.0), and the UI with it. */
+static size_t hold_fill_room(const lv_obj_t *obj)
+{
+    const int32_t width = lv_obj_get_width(obj), height = lv_obj_get_height(obj);
+    const int32_t corner = LV_MIN(lv_obj_get_style_radius(obj, LV_PART_MAIN), LV_MIN(width, height) / 2);
+    return HOLD_ROOM + 2 * static_cast<size_t>(width) * corner * 4;
 }
 
 static void hold_fill_start(HoldState *state)
 {
     lv_obj_t *obj = state->obj;
     hold_fill_remove(state);
-    if (!memory_has_room_for(HeapToAsk::kPsram, HOLD_ROOM)) return;     /* the hold counts without it */
+    if (!memory_has_room_for(HeapToAsk::kPsram, hold_fill_room(obj))) return;       /* the hold counts without it */
     int32_t border = lv_obj_get_style_border_width(obj, LV_PART_MAIN);
     state->fill = lv_obj_create(obj);
     lv_obj_remove_style_all(state->fill);
