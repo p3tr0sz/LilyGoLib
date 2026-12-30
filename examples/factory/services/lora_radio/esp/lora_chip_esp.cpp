@@ -35,7 +35,8 @@ public:
 
 bool has_worked(int16_t state) { return state == RADIOLIB_ERR_NONE; }
 
-/* RadioLib takes memory for each command. Whoever polls is called by LVGL, which passes no exception on. */
+/* RadioLib takes memory for each command. Whoever polls is called by LVGL, which passes no exception on. A command that could not
+ * be given for lack of memory has failed like one that the chip refused. */
 template <typename Commands> bool have_worked(Commands commands)
 {
     const SpiLock lock;
@@ -64,8 +65,11 @@ public:
         hw_get_radio_params(usual);
         set({ static_cast<uint32_t>(lroundf(usual.freq * 1000)), static_cast<uint16_t>(usual.bandwidth), usual.sf,
               static_cast<uint8_t>(usual.cr), USUAL_PREAMBLE, usual.syncWord, static_cast<int8_t>(usual.power) });
-        int16_t state;
-        hw_get_radio_tx_done(state);        /* our interrupts left a mark that LoRa Hub would take for a packet */
+        try {
+            int16_t state;
+            hw_get_radio_tx_done(state);    /* our interrupts left a mark that LoRa Hub would take for a packet */
+        } catch (const std::bad_alloc &) {  /* the mark is gone by then */
+        }
     }
 
     bool listen() override

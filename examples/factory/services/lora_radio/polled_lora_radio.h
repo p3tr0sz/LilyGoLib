@@ -11,9 +11,9 @@ class PolledLoraRadio final : public LoraRadio {
 public:
     /* The longest packet with the slowest settings takes about nine seconds. */
     static constexpr uint32_t LONGEST_SENDING_MS = 12000, LONGEST_LOOK_MS = 1000, LONGEST_PACKET_MS = 12000;
-    /* A chip that lost its settings, or that the sleep of the board put to rest, is as silent as an empty channel. So after a
-     * long silence, and when nobody has asked for a while, it is told everything again. */
-    static constexpr uint32_t LONGEST_SILENCE_MS = 60000, LONGEST_UNASKED_MS = 5000;
+    /* A chip that the sleep of the board put to rest is as silent as an empty channel. So after a long silence, and when nobody
+     * has asked for a while, it is told everything again. One that was reset does not take it, and counts as broken. */
+    static constexpr uint32_t LONGEST_SILENCE_MS = 60000, LONGEST_UNASKED_MS = 1000;
 
     PolledLoraRadio(LoraChip &chip, Clock now) : chip_(chip), now_(now) {}
 

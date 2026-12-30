@@ -215,7 +215,7 @@ bool hw_get_radio_tx_done(int16_t &state)
     }
 
     instance.lockSPI();
-    state = radio.finishTransmit();
+    try { state = radio.finishTransmit(); } catch (...) { instance.unlockSPI(); throw; }     /* there was no memory */
     instance.unlockSPI();
     last_tx_state = state;
     last_send_millis = millis();
