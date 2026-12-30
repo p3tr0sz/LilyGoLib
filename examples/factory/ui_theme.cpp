@@ -77,6 +77,14 @@ void ui_app_accent_pop(void)
     ui_theme_apply();      /* repaint the now-visible launcher/face to the theme accent */
 }
 
+void ui_with_theme_accent(void (*work)(void))
+{
+    const uint32_t accent = ui_active_accent, dim = ui_active_accent_dim;
+    ui_set_accent(ui_theme_base_accent, ui_theme_base_accent_dim);
+    work();
+    ui_set_accent(accent, dim);
+}
+
 void ui_choose_style(uint8_t idx)
 {
     ui_active_style = idx < UI_STYLE_COUNT ? idx : UI_STYLE_CLASSIC;

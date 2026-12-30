@@ -5,14 +5,15 @@
  *
  * App list opened by swiping up on the watch face, in two levels: the
  * categories first (WiFi, Bluetooth, RF...), then the apps of the one tapped.
- * No list is longer than its category, and only the rows of the level on
- * screen exist. A row is at least a finger high and grows with its text.
+ * No list is longer than its category, and the apps of only one have rows.
+ * A row is at least a finger high and grows with its text.
  * Swiping right goes back a level: from a category to the categories, from
  * those to the face. On either level, long-press a row and drag it to change
  * the order, which is saved.
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
+#include "ui_app_list_page.h"
 #include "ui_app_list_row.h"
 #include "wiring/dark_display_wiring.h"
 #include "apps/app_list.h"
@@ -20,14 +21,10 @@
 #include "ui_kit/press_end.h"
 #include "core/app/app_groups.h"
 #include "core/app/category_order.h"
-#include "ui_kit/fonts.h"
-#include "ui_kit/title_bar.h"
+#include "ui_kit/back_swipe.h"
 #include "services/saved_app_order/saved_app_order.h"
 
 #if FACTORY_WATCH_UI
-
-#define APP_LIST_ROW_GAP       8
-#define APP_LIST_PAD_HOR       UI_SCREEN_MARGIN
 
 /* Drag to reorder: a long press lifts a row, it follows the finger, and a gap
  * shows where it will land; the list scrolls when the finger nears its top or
@@ -44,30 +41,22 @@
 #define APP_LIST_PICTURE_TICK_MS  30
 #define APP_LIST_PICTURE_REACH    (5 * (APP_LIST_ROW_H + APP_LIST_ROW_GAP))   /* px beyond the screen */
 
-static struct {
-    lv_obj_t *root;
-    lv_obj_t *time;
-    lv_obj_t *title;      /* Title bar: tapping it leaves the open category */
-    lv_obj_t *title_label;
-    lv_obj_t *scroll;
-    int32_t bar_offset;   /* Our own scrollbar: px from the list's top, */
-    int32_t bar_length;   /* and its length; 0 when the list fits */
-} list_ui;
+/* The apps of a category lie over the categories, so these show under them while a finger moves the page aside. */
+static AppListPage categories_page, apps_page;
 
 /* The category whose apps are listed, a pointer from app_category_name() (never
  * freed); NULL while the categories themselves are listed. */
 static const char *open_category = NULL;
 
-static void app_list_fill(void);
+static AppListPage &shown_page(void)
+{
+    return open_category ? apps_page : categories_page;
+}
+
 static void app_list_fill_soon(void);
+static void fill_categories_in_place(void);
 
 #define APP_LIST_HANDLE_W      110   /* Arrange mode: the row's right end that drags */
-
-static struct {
-    lv_obj_t *arrange_row;    /* Last row: "Arrange apps" or "Arrange categories" / "Done" */
-    lv_obj_t *arrange_label;
-    bool arranging;           /* Handles shown; dragging a handle moves its row */
-} arrange;
 
 static struct {
     lv_obj_t *row;            /* Lifted row, floating above the list */
@@ -81,9 +70,9 @@ static struct {
 template <typename Row> static size_t rows_in_order(Row *rows, size_t max)
 {
     size_t count = 0;
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    uint32_t children = lv_obj_get_child_count(shown_page().scroll);
     for (uint32_t i = 0; i < children && count < max; i++) {
-        void *of_row = lv_obj_get_user_data(lv_obj_get_child(list_ui.scroll, i));
+        void *of_row = lv_obj_get_user_data(lv_obj_get_child(shown_page().scroll, i));
         if (of_row) rows[count++] = static_cast<Row>(of_row);
     }
     return count;
@@ -105,7 +94,10 @@ static bool save_category_rows(void)
 
 static void app_list_save_order(void)
 {
-    if (open_category ? save_app_rows() : save_category_rows()) return;
+    if (open_category ? save_app_rows() : save_category_rows()) {
+        if (open_category) fill_categories_in_place();      /* they name their apps in this order */
+        return;
+    }
     app_list_fill_soon();       /* the order that counts now */
     ui_toast("The new order was not saved");
 }
@@ -113,15 +105,15 @@ static void app_list_save_order(void)
 static void drag_place_row(lv_obj_t *row, int32_t finger_y)
 {
     int32_t top = finger_y - drag.grab_dy;
-    lv_obj_set_y(row, top - list_ui.scroll->coords.y1 -
-                 lv_obj_get_style_pad_top(list_ui.scroll, LV_PART_MAIN));
+    lv_obj_set_y(row, top - shown_page().scroll->coords.y1 -
+                 lv_obj_get_style_pad_top(shown_page().scroll, LV_PART_MAIN));
 
     /* The gap goes before the first row whose centre is below the lifted one's. */
     int32_t centre = top + lv_obj_get_height(row) / 2;
     uint32_t target = 0;
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    uint32_t children = lv_obj_get_child_count(shown_page().scroll);
     for (uint32_t i = 0; i < children; i++) {
-        lv_obj_t *child = lv_obj_get_child(list_ui.scroll, i);
+        lv_obj_t *child = lv_obj_get_child(shown_page().scroll, i);
         if (child == row || child == drag.gap || !lv_obj_get_user_data(child)) continue;
         if ((child->coords.y1 + child->coords.y2) / 2 < centre) target++;
     }
@@ -137,7 +129,7 @@ static void drag_lift(lv_obj_t *row, lv_indev_t *indev)
     drag.grab_dy = point.y - row->coords.y1;
 
     /* A gap the size of the row keeps the others in place. */
-    drag.gap = lv_obj_create(list_ui.scroll);
+    drag.gap = lv_obj_create(shown_page().scroll);
     lv_obj_remove_style_all(drag.gap);
     lv_obj_set_size(drag.gap, LV_PCT(100), lv_obj_get_height(row));
     lv_obj_set_style_radius(drag.gap, APP_LIST_ROW_H / 2, 0);
@@ -216,16 +208,16 @@ static void app_list_row_event_cb(lv_event_t *e)
         lv_indev_get_point(indev, &point);
         /* Near the list's top or bottom edge, scroll it towards the finger. */
         lv_area_t area;
-        lv_obj_get_coords(list_ui.scroll, &area);
+        lv_obj_get_coords(shown_page().scroll, &area);
         int32_t step = 0;
         if (point.y < area.y1 + APP_LIST_DRAG_EDGE) {
-            step = LV_MIN(APP_LIST_DRAG_STEP, lv_obj_get_scroll_top(list_ui.scroll));
+            step = LV_MIN(APP_LIST_DRAG_STEP, lv_obj_get_scroll_top(shown_page().scroll));
         } else if (point.y > area.y2 - APP_LIST_DRAG_EDGE) {
-            step = -LV_MIN(APP_LIST_DRAG_STEP, lv_obj_get_scroll_bottom(list_ui.scroll));
+            step = -LV_MIN(APP_LIST_DRAG_STEP, lv_obj_get_scroll_bottom(shown_page().scroll));
         }
         if (step) {
-            lv_obj_scroll_by(list_ui.scroll, 0, step, LV_ANIM_OFF);
-            lv_obj_update_layout(list_ui.scroll);
+            lv_obj_scroll_by(shown_page().scroll, 0, step, LV_ANIM_OFF);
+            lv_obj_update_layout(shown_page().scroll);
         }
         drag_place_row(row, point.y);
         break;
@@ -235,7 +227,7 @@ static void app_list_row_event_cb(lv_event_t *e)
             drag.swallow_click = false;
             break;
         }
-        if (arrange.arranging) {
+        if (shown_page().arranging) {
             ui_toast("Drag the handle to move");
             break;
         }
@@ -244,7 +236,7 @@ static void app_list_row_event_cb(lv_event_t *e)
     case LV_EVENT_PRESSED:
         drag.swallow_click = false;
         /* Arrange mode: the handle lifts the row at once; the rest scrolls. */
-        if (arrange.arranging && !drag.row && indev) {
+        if (shown_page().arranging && !drag.row && indev) {
             lv_point_t point;
             lv_indev_get_point(indev, &point);
             if (point.x >= row->coords.x2 - APP_LIST_HANDLE_W) drag_lift(row, indev);
@@ -285,84 +277,26 @@ static void app_list_add_category_row(lv_obj_t *parent, const app_group_t *group
     lv_obj_add_event_cb(row, app_list_row_event_cb, LV_EVENT_ALL, NULL);
 }
 
-/* How far a row is from the list's visible area, in px (0 = on screen). */
-static int32_t row_distance(lv_obj_t *row)
-{
-    if (row->coords.y2 < list_ui.scroll->coords.y1) return list_ui.scroll->coords.y1 - row->coords.y2;
-    if (row->coords.y1 > list_ui.scroll->coords.y2) return row->coords.y1 - list_ui.scroll->coords.y2;
-    return 0;
-}
-
-/* Work out the scrollbar from the list's scroll position, once per scroll
- * step. LVGL's own scrollbar measures every row for each strip of the screen
- * it draws, which was 7% of a scroll frame. */
-static void app_list_measure_bar(void)
-{
-    list_ui.bar_length = 0;
-    if (!list_ui.scroll) return;
-    int32_t view = lv_obj_get_height(list_ui.scroll);
-    int32_t above = lv_obj_get_scroll_top(list_ui.scroll);
-    int32_t below = lv_obj_get_scroll_bottom(list_ui.scroll);
-    int32_t content = view + above + below;
-    if (content <= view || view <= 0) return;
-    list_ui.bar_length = LV_MAX(view * view / content, 24);
-    int32_t travel = view - list_ui.bar_length;
-    list_ui.bar_offset = LV_CLAMP(0, (int32_t)((int64_t)above * travel / (content - view)), travel);
-}
-
-static void app_list_scroll_cb(lv_event_t *e)
-{
-    LV_UNUSED(e);
-    app_list_measure_bar();     /* the scroll itself repaints the list */
-}
-
-/* LV_EVENT_DRAW_POST on the list: the scrollbar, over the rows. */
-static void app_list_draw_bar_cb(lv_event_t *e)
-{
-    if (list_ui.bar_length <= 0) return;
-    lv_obj_t *list = lv_event_get_current_target_obj(e);
-    lv_area_t area;
-    area.x2 = list->coords.x2 - 3;
-    area.x1 = area.x2 - 2;
-    area.y1 = list->coords.y1 + list_ui.bar_offset;
-    area.y2 = area.y1 + list_ui.bar_length - 1;
-    lv_draw_rect_dsc_t dsc;
-    lv_draw_rect_dsc_init(&dsc);
-    dsc.bg_color = UI_COLOR_ACCENT;
-    dsc.bg_opa = LV_OPA_60;
-    dsc.radius = 2;
-    lv_draw_rect(lv_event_get_layer(e), &dsc, &area);
-}
-
-static void app_list_drop_pictures(void)
-{
-    if (!list_ui.scroll) return;
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
-    for (uint32_t i = 0; i < children; i++) {
-        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
-        if (lv_obj_get_user_data(row)) ui_row_cache_drop(row);
-    }
-}
-
 /* Keeps each row in the right form: live while pressed, dragged or in arrange
  * mode, its picture otherwise. Then makes one missing picture, nearest the
  * screen first, giving up the farthest one when the budget is used. */
 static void app_list_picture_tick(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
-    if (!list_ui.scroll || !lv_obj_is_visible(list_ui.scroll)) return;
+    const AppListPage &page = shown_page();
+    if (!lv_obj_is_visible(page.scroll)) return;
 
     lv_obj_t *wanted = NULL, *farthest = NULL;
     int32_t wanted_distance = APP_LIST_PICTURE_REACH + 1, farthest_distance = -1;
     uint32_t pictures = 0;
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    uint32_t children = lv_obj_get_child_count(page.scroll);
     for (uint32_t i = 0; i < children; i++) {
-        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
+        lv_obj_t *row = lv_obj_get_child(page.scroll, i);
         if (!lv_obj_get_user_data(row) || lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN)) continue;
-        bool live = arrange.arranging || row == drag.row || lv_obj_has_state(row, LV_STATE_PRESSED);
+        bool live = page.arranging || row == drag.row || lv_obj_has_state(row, LV_STATE_PRESSED);
         if (ui_row_cache_shown(row) == live) ui_row_cache_show(row, !live);
 
-        int32_t distance = row_distance(row);
+        int32_t distance = app_list_page_row_distance(page, row);
         if (ui_row_cache_has(row)) {
             pictures++;
             if (distance > farthest_distance) {
@@ -382,36 +316,36 @@ static void app_list_picture_tick(lv_timer_t *timer)
     if (ui_row_cache_capture(wanted)) ui_row_cache_show(wanted, true);
 }
 
-static void app_list_set_arranging(bool on)
+static void app_list_set_arranging(AppListPage &page, bool on)
 {
-    if (!list_ui.scroll || !arrange.arrange_row) return;
-    arrange.arranging = on;
-    app_list_drop_pictures();   /* beside the handle a hint may need another line */
-    uint32_t children = lv_obj_get_child_count(list_ui.scroll);
+    const bool has_apps = &page == &apps_page;
+    page.arranging = on;
+    app_list_page_drop_pictures(page);   /* beside the handle a hint may need another line */
+    uint32_t children = lv_obj_get_child_count(page.scroll);
     for (uint32_t i = 0; i < children; i++) {
-        lv_obj_t *row = lv_obj_get_child(list_ui.scroll, i);
+        lv_obj_t *row = lv_obj_get_child(page.scroll, i);
         if (!lv_obj_get_user_data(row)) continue;
         lv_obj_set_flag(lv_obj_get_child(row, -1), LV_OBJ_FLAG_HIDDEN, !on);
-        if (!open_category) lv_obj_set_flag(lv_obj_get_child(row, -2), LV_OBJ_FLAG_HIDDEN, on);     /* how many apps */
+        if (!has_apps) lv_obj_set_flag(lv_obj_get_child(row, -2), LV_OBJ_FLAG_HIDDEN, on);     /* how many apps */
     }
-    app_list_shorten_hints(list_ui.scroll);
-    lv_label_set_text(arrange.arrange_label, on ? "Done" : open_category ? "Arrange apps" : "Arrange categories");
-    lv_obj_set_style_bg_color(arrange.arrange_row, on ? UI_COLOR_ACCENT : UI_COLOR_CARD_BG, 0);
-    lv_obj_set_style_text_color(arrange.arrange_label, on ? lv_color_black() : UI_COLOR_TEXT_PRIMARY, 0);
+    app_list_shorten_hints(page.scroll);
+    lv_label_set_text(page.arrange_label, on ? "Done" : has_apps ? "Arrange apps" : "Arrange categories");
+    lv_obj_set_style_bg_color(page.arrange_row, on ? UI_COLOR_ACCENT : UI_COLOR_CARD_BG, 0);
+    lv_obj_set_style_text_color(page.arrange_label, on ? lv_color_black() : UI_COLOR_TEXT_PRIMARY, 0);
 }
 
 static void arrange_row_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
-    app_list_set_arranging(!arrange.arranging);
+    app_list_set_arranging(shown_page(), !shown_page().arranging);
     hw_feedback();
 }
 
 /* The visible way into reordering (a long press is a shortcut, never the only
  * way: watch-ux-guidelines.md 2.4). */
-static void app_list_add_arrange_row(lv_obj_t *parent)
+static void app_list_add_arrange_row(AppListPage &page)
 {
-    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_t *row = lv_obj_create(page.scroll);
     lv_obj_set_size(row, LV_PCT(100), APP_LIST_ROW_H);
     lv_obj_add_style(row, &ui_styles.card, 0);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
@@ -420,11 +354,11 @@ static void app_list_add_arrange_row(lv_obj_t *parent)
     lv_obj_set_style_radius(row, APP_LIST_ROW_H / 2, 0);
     lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(row, arrange_row_cb, LV_EVENT_CLICKED, NULL);
-    arrange.arrange_label = lv_label_create(row);
-    lv_obj_set_style_text_font(arrange.arrange_label, &lv_font_montserrat_28, 0);
-    lv_obj_center(arrange.arrange_label);
-    arrange.arrange_row = row;
-    app_list_set_arranging(false);
+    page.arrange_label = lv_label_create(row);
+    lv_obj_set_style_text_font(page.arrange_label, &lv_font_montserrat_28, 0);
+    lv_obj_center(page.arrange_label);
+    page.arrange_row = row;
+    app_list_set_arranging(page, false);
 }
 
 std::vector<const char *> watch_app_category_order(void)
@@ -437,58 +371,87 @@ size_t watch_app_list_order(const AppDescription **out, size_t max)
     return apps_in_order(app_catalog(), saved_app_order().ids(), out, max);
 }
 
-/* Builds the rows of the level on screen: the categories, or the apps of the
- * open one, followed by the row that arranges them. The rows of the other level are deleted,
- * so the list never holds more than a category's worth of objects. */
-static void app_list_fill(void)
+/* The page without rows, and without what belonged to them. */
+static void clear_rows(AppListPage &page)
 {
-    if (!list_ui.scroll) return;
-    if (drag.row) drag_drop();
-    app_list_drop_pictures();
-    lv_obj_clean(list_ui.scroll);
-    arrange.arrange_row = NULL;
-    arrange.arrange_label = NULL;
-    arrange.arranging = false;
+    app_list_page_drop_pictures(page);
+    lv_obj_clean(page.scroll);
+    page.arrange_row = NULL;
+    page.arrange_label = NULL;
+    page.arranging = false;
+}
 
-    const AppDescription *ordered[AppRegistry::CAPACITY];
+static void show_rows_from_top(AppListPage &page)
+{
+    app_list_shorten_hints(page.scroll);
+    lv_obj_scroll_to_y(page.scroll, 0, LV_ANIM_OFF);
+    lv_obj_update_layout(page.scroll);
+    page.bar_color = UI_COLOR_ACCENT;
+    app_list_page_measure_bar(page);    /* the list's length changed */
+    lv_obj_invalidate(page.scroll);
+}
+
+/* The apps in the list's order, and the category of each. */
+struct ListedApps {
+    const AppDescription *apps[AppRegistry::CAPACITY];
     const char *categories[AppRegistry::CAPACITY];
-    uint32_t members[AppRegistry::CAPACITY];
-    const uint32_t count = (uint32_t)watch_app_list_order(ordered, AppRegistry::CAPACITY);
-    for (uint32_t i = 0; i < count; i++) categories[i] = app_category_name(ordered[i]->category);
+    uint32_t count;
 
-    if (open_category) {
-        uint32_t n = app_group_members(categories, count, open_category, members, AppRegistry::CAPACITY);
-        for (uint32_t i = 0; i < n; i++) app_list_add_app_row(list_ui.scroll, *ordered[members[i]]);
-        if (n > 1) app_list_add_arrange_row(list_ui.scroll);
-        lv_label_set_text_fmt(list_ui.title_label, LV_SYMBOL_LEFT "  %s", open_category);
-        lv_obj_add_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
-    } else {
-        const std::vector<const char *> order = watch_app_category_order();
-        app_group_t groups[APP_CATEGORY_COUNT];
-        uint32_t n = app_groups_list(categories, count, order.data(), (uint32_t)order.size(), groups, APP_CATEGORY_COUNT);
-        for (uint32_t g = 0; g < n; g++) {
-            app_group_members(categories, count, groups[g].category, members, AppRegistry::CAPACITY);
-            app_list_add_category_row(list_ui.scroll, &groups[g], ordered, members);
-        }
-        if (n > 1) app_list_add_arrange_row(list_ui.scroll);
-        lv_label_set_text(list_ui.title_label, "Apps");
-        lv_obj_remove_flag(list_ui.title, LV_OBJ_FLAG_CLICKABLE);
+    ListedApps() : count((uint32_t)watch_app_list_order(apps, AppRegistry::CAPACITY))
+    {
+        for (uint32_t i = 0; i < count; i++) categories[i] = app_category_name(apps[i]->category);
     }
-    app_list_shorten_hints(list_ui.scroll);
-    lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
-    lv_obj_update_layout(list_ui.scroll);
-    app_list_measure_bar();     /* the list's length changed */
-    lv_obj_invalidate(list_ui.scroll);
+};
+
+static void fill_categories(void)
+{
+    clear_rows(categories_page);
+    const ListedApps listed;
+    uint32_t members[AppRegistry::CAPACITY];
+    const std::vector<const char *> order = watch_app_category_order();
+    app_group_t groups[APP_CATEGORY_COUNT];
+    const uint32_t n = app_groups_list(listed.categories, listed.count, order.data(), (uint32_t)order.size(), groups, APP_CATEGORY_COUNT);
+    for (uint32_t g = 0; g < n; g++) {
+        app_group_members(listed.categories, listed.count, groups[g].category, members, AppRegistry::CAPACITY);
+        app_list_add_category_row(categories_page.scroll, &groups[g], listed.apps, members);
+    }
+    if (n > 1) app_list_add_arrange_row(categories_page);
+    show_rows_from_top(categories_page);
+}
+
+static void fill_categories_in_place(void)
+{
+    const int32_t scrolled = lv_obj_get_scroll_y(categories_page.scroll);
+    fill_categories();
+    lv_obj_scroll_to_y(categories_page.scroll, scrolled, LV_ANIM_OFF);
+}
+
+static void fill_apps(void)
+{
+    clear_rows(apps_page);
+    const ListedApps listed;
+    uint32_t members[AppRegistry::CAPACITY];
+    const uint32_t n = app_group_members(listed.categories, listed.count, open_category, members, AppRegistry::CAPACITY);
+    for (uint32_t i = 0; i < n; i++) app_list_add_app_row(apps_page.scroll, *listed.apps[members[i]]);
+    if (n > 1) app_list_add_arrange_row(apps_page);
+    lv_label_set_text_fmt(apps_page.title_label, LV_SYMBOL_LEFT "  %s", open_category);
+    show_rows_from_top(apps_page);
 }
 
 static void app_list_fill_async_cb(void *unused)
 {
     LV_UNUSED(unused);
-    app_list_fill();
+    if (drag.row) drag_drop();
+    if (!open_category) {
+        fill_categories();
+        return;
+    }
+    lv_obj_remove_flag(apps_page.root, LV_OBJ_FLAG_HIDDEN);     /* first, or its rows are not laid out */
+    fill_apps();
+    app_list_page_drop_hidden_pictures(categories_page);
 }
 
-/* From a row's or the title's own event: the rows are rebuilt once the event
- * is over, since the rebuild deletes the row that was tapped. */
+/* From a row's own event: the rows are built once the event is over, since that deletes the ones from before. */
 static void app_list_fill_soon(void)
 {
     lv_async_call_cancel(app_list_fill_async_cb, NULL);
@@ -496,15 +459,26 @@ static void app_list_fill_soon(void)
     hw_feedback();
 }
 
+/* The categories are under it, as they were left. */
+static void close_category(void)
+{
+    if (drag.row) drag_drop();
+    lv_async_call_cancel(app_list_fill_async_cb, NULL);
+    open_category = NULL;
+    lv_obj_add_flag(apps_page.root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_x(apps_page.root, 0);
+    clear_rows(apps_page);
+}
+
 bool app_list_back(void)
 {
     if (!open_category) return false;
-    open_category = NULL;
-    app_list_fill_soon();
+    close_category();
+    hw_feedback();
     return true;
 }
 
-static void title_event_cb(lv_event_t *e)
+static void leave_category_cb(lv_event_t *e)
 {
     LV_UNUSED(e);
     app_list_back();
@@ -514,90 +488,55 @@ static void title_event_cb(lv_event_t *e)
  * so the switch is live with no reopen or restart. */
 void ui_app_list_restyle(void)
 {
-    app_list_fill();
+    if (!categories_page.root) return;
+    if (drag.row) drag_drop();
+    fill_categories();
+    if (open_category) fill_apps();
+}
+
+/* Two ways back to the categories: the arrow in the title, which can be seen, and the swipe right (a gesture is never the
+ * only way: watch-ux-guidelines.md 2.4). */
+static void create_apps_page(void)
+{
+    app_list_page_create(apps_page, categories_page.root);
+    lv_obj_add_flag(apps_page.root, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(apps_page.title, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(apps_page.title, leave_category_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *back_target = lv_obj_create(apps_page.root);
+    lv_obj_add_flag(back_target, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(back_target, leave_category_cb, LV_EVENT_CLICKED, NULL);
+    ui_enable_edge_swipe_back(apps_page.root, back_target);
 }
 
 lv_obj_t *app_list_create(lv_obj_t *parent)
 {
-    lv_obj_t *root = lv_obj_create(parent);
-    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(root, UI_COLOR_BG, 0);
-    lv_obj_set_style_bg_opa(root, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_radius(root, 0, 0);
-    lv_obj_set_style_pad_all(root, 0, 0);
-    lv_obj_remove_flag(root, LV_OBJ_FLAG_SCROLLABLE);
-    list_ui.root = root;
-
-    /* Title bar, as on the pages of the apps, the time under it: "Apps", or the open category with an arrow.
-     * Tapping it then goes back to the categories: the visible way, next to
-     * the swipe right (a gesture is never the only way: watch-ux-guidelines.md 2.4). */
-    lv_obj_t *title = lv_obj_create(root);
-    lv_obj_remove_style_all(title);
-    lv_obj_set_size(title, LV_PCT(100), ui_title_bar_height());
-    lv_obj_align(title, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_pad_bottom(title, 5, 0);
-    lv_obj_set_flex_flow(title, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(title, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_remove_flag(title, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(title, title_event_cb, LV_EVENT_CLICKED, NULL);
-    list_ui.title = title;
-    list_ui.title_label = lv_label_create(title);
-    lv_obj_set_style_text_font(list_ui.title_label, ui_title_font(), 0);
-    lv_obj_set_style_text_color(list_ui.title_label, UI_COLOR_TEXT_PRIMARY, 0);
-    list_ui.time = lv_label_create(title);
-    lv_obj_set_style_text_font(list_ui.time, ui_title_time_font(), 0);
-    lv_obj_set_style_text_color(list_ui.time, UI_COLOR_TEXT_SECONDARY, 0);
-    lv_label_set_text(list_ui.time, "--:--");
-
-    lv_obj_t *scroll = lv_obj_create(root);
-    lv_obj_set_size(scroll, LV_PCT(100), lv_display_get_vertical_resolution(NULL) - ui_title_bar_height());
-    lv_obj_align(scroll, LV_ALIGN_TOP_MID, 0, ui_title_bar_height());
-    lv_obj_set_style_bg_opa(scroll, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(scroll, 0, 0);
-    lv_obj_set_style_radius(scroll, 0, 0);
-    lv_obj_set_style_pad_hor(scroll, APP_LIST_PAD_HOR, 0);
-    lv_obj_set_style_pad_top(scroll, 4, 0);
-    lv_obj_set_style_pad_bottom(scroll, 24, 0);
-    lv_obj_set_style_pad_row(scroll, APP_LIST_ROW_GAP, 0);
-    lv_obj_set_flex_flow(scroll, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(scroll, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(scroll, LV_SCROLLBAR_MODE_OFF);   /* see app_list_measure_bar() */
-    /* The theme brightens LVGL's scrollbar while an object scrolls, with an
-     * 80 ms fade, and every step of a fade redraws the whole object. The list
-     * hides that bar and draws its own, so here the fade only cost two or
-     * three full list redraws after each scroll stop. */
-    lv_obj_remove_style(scroll, NULL, (lv_style_selector_t)LV_PART_SCROLLBAR | (lv_style_selector_t)LV_STATE_SCROLLED);
-    lv_obj_add_event_cb(scroll, app_list_draw_bar_cb, LV_EVENT_DRAW_POST, NULL);
-    lv_obj_add_event_cb(scroll, ui_row_cache_draw_event, LV_EVENT_DRAW_MAIN, NULL);
-    lv_obj_add_event_cb(scroll, app_list_scroll_cb, LV_EVENT_SCROLL, NULL);
-    list_ui.scroll = scroll;
-
-    app_list_fill();
+    app_list_page_create(categories_page, parent);
+    lv_label_set_text(categories_page.title_label, "Apps");
+    lv_obj_remove_flag(categories_page.title, LV_OBJ_FLAG_CLICKABLE);
+    fill_categories();
+    create_apps_page();
     lv_timer_create(app_list_picture_tick, APP_LIST_PICTURE_TICK_MS, NULL);
-
-    return root;
+    return categories_page.root;
 }
+
 
 void app_list_update(void)
 {
-    if (!list_ui.time) return;
+    if (!categories_page.root) return;
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
-    ui_label_set_text_fmt_if_changed(list_ui.time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    for (AppListPage *page : { &categories_page, &apps_page }) {
+        page->bar_color = UI_COLOR_ACCENT;
+        ui_label_set_text_fmt_if_changed(page->time, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
+    }
 }
 
 void app_list_scroll_to_top(void)
 {
+    if (!categories_page.root) return;
     if (drag.row) drag_drop();   /* The screen went off mid-drag */
-    /* Reopen on the categories. They are usually what is listed already: then
-     * there is nothing to build, only the scroll to undo. */
-    if (open_category) {
-        open_category = NULL;
-        app_list_fill();
-    } else if (list_ui.scroll) {
-        lv_obj_scroll_to_y(list_ui.scroll, 0, LV_ANIM_OFF);
-    }
+    if (open_category) close_category();
+    lv_obj_scroll_to_y(categories_page.scroll, 0, LV_ANIM_OFF);
 }
 
 #endif /* FACTORY_WATCH_UI */

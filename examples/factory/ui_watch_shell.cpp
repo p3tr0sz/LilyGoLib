@@ -59,15 +59,9 @@ static int32_t screen_height(void)
     return lv_display_get_vertical_resolution(NULL);
 }
 
-static void anim_set_x(void *obj, int32_t v)
-{
-    lv_obj_set_x((lv_obj_t *)obj, v);
-}
+static void anim_set_x(void *obj, int32_t v) { lv_obj_set_x((lv_obj_t *)obj, v); }
 
-static void anim_set_y(void *obj, int32_t v)
-{
-    lv_obj_set_y((lv_obj_t *)obj, v);
-}
+static void anim_set_y(void *obj, int32_t v) { lv_obj_set_y((lv_obj_t *)obj, v); }
 
 static void list_reset_hidden(void)
 {
@@ -93,9 +87,8 @@ static void slide(lv_obj_t *panel, lv_anim_exec_xcb_t exec_cb, int32_t from, int
     lv_anim_start(&a);
 }
 
-static void list_hidden_ready_cb(lv_anim_t *a)
+static void list_hidden_ready_cb(lv_anim_t *)
 {
-    LV_UNUSED(a);
     list_reset_hidden();
     /* Next time the list opens from the face it starts at the top. */
     app_list_scroll_to_top();
@@ -109,9 +102,8 @@ static void quick_reset_hidden(void)
     lv_obj_set_pos(quick, 0, -screen_height());
 }
 
-static void quick_hidden_ready_cb(lv_anim_t *a)
+static void quick_hidden_ready_cb(lv_anim_t *)
 {
-    LV_UNUSED(a);
     quick_reset_hidden();
 }
 
@@ -218,20 +210,31 @@ void watch_shell_launch(const AppDescription &app, watch_view_t return_view)
     if (!ui_launch_app(app)) view = tapped_from;
 }
 
+/* What the open app was opened from, as the person will find it. */
+static void show_return_view(void)
+{
+    quick_reset_hidden();  /* An app opened from the shade must not leave it behind */
+    if (app_return_view == WATCH_VIEW_FACE) {
+        list_reset_hidden();
+        watch_face_update();
+    } else {
+        lv_obj_remove_flag(list, LV_OBJ_FLAG_HIDDEN);
+        app_list_update();
+    }
+}
+
+void watch_shell_show_under_app(void)
+{
+    if (view == WATCH_VIEW_APP) ui_with_theme_accent(show_return_view);
+}
+
 /* A dark display is lit by the shell's next look, once the launcher is there. */
 void watch_shell_on_app_exit(void)
 {
     if (view != WATCH_VIEW_APP) return;
-    quick_reset_hidden();  /* An app opened from the shade must not leave it behind */
     ui_app_accent_pop();   /* back to the theme accent for the launcher/face */
-    if (app_return_view == WATCH_VIEW_FACE) {
-        list_reset_hidden();
-        view = WATCH_VIEW_FACE;
-        watch_face_update();
-    } else {
-        view = WATCH_VIEW_LIST;
-        app_list_update();
-    }
+    show_return_view();
+    view = app_return_view;
 }
 
 static void lock_show(void)
@@ -481,9 +484,8 @@ void watch_shell_poll(void)
     screen_off();
 }
 
-static void update_timer_cb(lv_timer_t *t)
+static void update_timer_cb(lv_timer_t *)
 {
-    LV_UNUSED(t);
     if (view == WATCH_VIEW_FACE) {
         watch_face_update();
     } else if (view == WATCH_VIEW_LIST) {
@@ -493,17 +495,15 @@ static void update_timer_cb(lv_timer_t *t)
     }
 }
 
-static void list_back_cb(lv_event_t *e)
+static void list_back_cb(lv_event_t *)
 {
-    LV_UNUSED(e);
     if (view == WATCH_VIEW_LIST && !app_list_back()) {
         watch_shell_show_face(true);
     }
 }
 
-static void quick_back_cb(lv_event_t *e)
+static void quick_back_cb(lv_event_t *)
 {
-    LV_UNUSED(e);
     if (view == WATCH_VIEW_QUICK) {
         watch_shell_show_face(true);
     }

@@ -101,6 +101,7 @@ void ui_app_list_restyle(void);
  * the theme accent for the launcher/face. */
 void ui_app_accent_push(const char *category);
 void ui_app_accent_pop(void);
+void ui_with_theme_accent(void (*work)(void));    /* what is outside the app is updated in its own colour */
 /* true when category colouring should drive icons/chips (Vivid, Expressive). */
 static inline bool ui_style_has_category_colors(void)
 {

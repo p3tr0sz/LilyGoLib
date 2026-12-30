@@ -363,8 +363,9 @@ full runs. See the `web-testing-gotchas` memory.
 - **Going back with a finger or a key** (`ui_kit/back_swipe.*`, `follow_finger.*`, `swipe_bubble.*`, `back_key.*`, `way_back.cpp`):
   `back_swipe_test.cpp`, `swipe_interrupted_test.cpp`, `back_swipe_controls_test.cpp`, `follow_finger_test.cpp`, `swipe_bubble_test.cpp`
   and `back_key_test.cpp` in the same folder, with a finger on the watch and the S3 and a key on the pager. That a page over everything
-  keeps the swipe to itself is in the tests of the ring page and the low battery page (`shell/tests/lvgl/`). **Not tested:** the last
-  screen.
+  keeps the swipe to itself is in the tests of the ring page and the low battery page (`shell/tests/lvgl/`). What shows under a page
+  that moves (`ui_kit/page_move.*`): `page_move_test.cpp`, `shell/tests/lvgl/launcher_under_app_test.cpp`, and with the real app list
+  in the simulator `tools/back_swipe_view_test.mjs`. **Not tested:** the last screen; how fast the watch itself draws the slide.
 - **The page with its title bar** (`ui_kit/app_page.cpp`, `title_bar.*`, `title_bar_hiding.*`): `app_page_test.cpp`, `title_bar_test.cpp`
   and `title_bar_hiding_test.cpp` in the same folder, on the size of every board, also with a page that is deleted, hidden or covered while
   its bar goes or comes. All tests of `ui_kit/`, `shell/` and the apps that open a page are on the real one. **Not tested:** the title in the

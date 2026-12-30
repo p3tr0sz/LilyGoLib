@@ -32,6 +32,7 @@ void button_left_over(AppButton, ButtonPress press)
 {
     if (press == ButtonPress::Click) watch_shell_button_clicked();
 }
+void launcher_shows() { watch_shell_show_under_app(); }
 void launcher_returns() { watch_shell_on_app_exit(); }
 void say_stopped(const char *app_name)
 {
@@ -41,12 +42,13 @@ void say_stopped(const char *app_name)
 #else
 bool is_dark() { return false; }
 void button_left_over(AppButton, ButtonPress) {}
+void launcher_shows() {}
 void launcher_returns() {}
 void say_stopped(const char *app_name) { ui_app_stopped_notice_show(app_name); }
 #endif
 
 WatchStage s_stage({ is_ui_thread, is_dark, fido2_device_waits_for_button, button_left_over, ui_screen_wipe_start, hw_crash_note_app, wear_accent_of,
-                     ui_app_accent_pop, launcher_returns, ui_resource_notice_show, say_stopped });
+                     ui_app_accent_pop, launcher_shows, launcher_returns, ui_resource_notice_show, say_stopped });
 AppHost s_app_host(s_stage, app_heap(), app_catalog());
 
 }   // namespace

@@ -25,7 +25,7 @@ file-too-long tools/fido2_host_test.cpp 531
 file-too-long tools/web_api_test.mjs 1658
 file-too-long tools/web_mock_device.mjs 2729
 file-too-long tools/web_ui_test.mjs 978
-file-too-long ui_app_list.cpp 605
+file-too-long ui_app_list.cpp 542
 file-too-long ui_bad_usb.cpp 588
 file-too-long ui_cc1101_tool.cpp 736
 file-too-long ui_clock_tools.cpp 540
@@ -43,7 +43,7 @@ file-too-long ui_max30102.cpp 523
 file-too-long ui_microphone.cpp 466
 file-too-long ui_monitor.cpp 532
 file-too-long ui_music_eyes.cpp 764
-file-too-long ui_music_player.cpp 750
+file-too-long ui_music_player.cpp 749
 file-too-long ui_nes.cpp 1336
 file-too-long ui_nfc.cpp 697
 file-too-long ui_nfc_emulation.cpp 1104
@@ -52,7 +52,7 @@ file-too-long ui_nucleo_tools.cpp 975
 file-too-long ui_paw_mouse.cpp 644
 file-too-long ui_radio.cpp 594
 file-too-long ui_recorder.cpp 795
-file-too-long ui_sd_manager.cpp 1003
+file-too-long ui_sd_manager.cpp 1002
 file-too-long ui_sensor_logger.cpp 403
 file-too-long ui_sys.cpp 1233
 file-too-long ui_thermal.cpp 788

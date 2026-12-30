@@ -409,7 +409,7 @@ lv_obj_t *watch_face_create(lv_obj_t *parent)
 
     face_ui.date = lv_label_create(root);
     lv_obj_set_style_text_font(face_ui.date, &font_alibaba_24, 0);
-    lv_obj_add_style(face_ui.date, &ui_styles.accent_text, 0);
+    lv_obj_set_style_text_color(face_ui.date, UI_COLOR_ACCENT, 0);  /* not the shared style, which wears the open app's */
     lv_label_set_text(face_ui.date, "---");
     lv_obj_align(face_ui.date, LV_ALIGN_CENTER, 0, 46);
 
@@ -431,7 +431,6 @@ lv_obj_t *watch_face_create(lv_obj_t *parent)
 void watch_face_update(void)
 {
     if (!face_ui.root) return;
-
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
     /* Runs every second: only what changed is set, so an idle face is not redrawn. */
@@ -442,6 +441,7 @@ void watch_face_update(void)
 
     bool recolor = face_ui.accent != ui_active_accent;
     face_ui.accent = ui_active_accent;
+    if (recolor) lv_obj_set_style_text_color(face_ui.date, UI_COLOR_ACCENT, 0);
     monitor_params_t params;
     hw_get_monitor_params(params);
     for (uint32_t i = 0; i < WATCH_FACE_SLOT_COUNT; i++) {

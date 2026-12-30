@@ -35,6 +35,8 @@ typedef enum {
 /* Shell (ui_watch_shell.cpp) */
 void watch_shell_setup(lv_obj_t *home_tile);
 void watch_shell_launch(const AppDescription &app, watch_view_t return_view);
+/* A finger moves the page of the open app aside: what it was opened from shows under it. */
+void watch_shell_show_under_app(void);
 void watch_shell_on_app_exit(void);
 void watch_shell_poll(void);
 /* A button of the watch that no app wanted: the next look puts the display to sleep, or ends the dim clock. */

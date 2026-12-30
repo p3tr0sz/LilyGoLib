@@ -7,7 +7,7 @@
  * 
  */
 #include "ui_define.h"
-
+#include "ui_kit/page_move.h"
 #ifndef EXCLUDE_LORA
 
 #include <math.h>
@@ -2758,10 +2758,10 @@ void ui_lora_hub_enter(lv_obj_t *parent)
 {
     title_click_count = 0;
     page_container = ui_create_main_page(parent, back_event_handler);
+    ui_back_stays_in_app_when(page_container, [] { return current_screen != LORA_SCREEN_LIST; });
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
     lv_obj_set_style_pad_top(page_container, LORA_HUB_ULTRA_TOP_PAD, 0);
 #endif
-
     if (!(HW_RADIO_ONLINE & hw_get_device_online())) {
         lv_obj_t *card = ui_create_card(page_container, NULL);
         lv_obj_t *label = lv_label_create(card);

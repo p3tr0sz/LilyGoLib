@@ -85,6 +85,7 @@ inline const WatchStageParts NOTED_PARTS = {
     [](const char *id) { ask(std::string("note ") + (id ? id : "none")); },
     [](AppCategory category) { ask(std::string("accent of ") + app_category_name(category)); },
     [] { ask("accent off"); },
+    [] { ask("launcher shows"); },
     [] { ask(lv_group_get_default() == s_launcher_keys ? "launcher returns" : "launcher returns without its keys"); },
     [](const char *app, const char *reason) { ask(std::string("refused ") + app + ": " + reason); },
     [](const char *app) { ask(std::string("stopped ") + app); },

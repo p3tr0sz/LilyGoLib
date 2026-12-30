@@ -9,6 +9,7 @@
 class FollowingPage {
 public:
     explicit FollowingPage(lv_obj_t *page) : page_(page) {}
+    ~FollowingPage() { lv_async_call_cancel(say_is_out, this); }
     FollowingPage(const FollowingPage &) = delete;
     FollowingPage &operator=(const FollowingPage &) = delete;
 
@@ -30,6 +31,7 @@ public:
 
 private:
     void follow(lv_indev_t *finger);
+    static void say_is_out(void *following);
     lv_anim_t slide_to(lv_indev_t *finger, int32_t x);
 
     lv_obj_t *const page_;
@@ -37,6 +39,7 @@ private:
     int32_t caught_at_ = 0;         /* so far from there the finger caught it, else 0 */
     bool is_following_ = false;
     bool did_parent_scroll_ = false;
+    bool is_out_untold_ = false;    /* the slide has ended, is_out() comes next */
     void (*is_out_)(void *) = nullptr;
     void *user_data_ = nullptr;
 };

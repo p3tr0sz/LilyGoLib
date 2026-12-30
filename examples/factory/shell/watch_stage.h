@@ -28,6 +28,7 @@ struct WatchStageParts {
     void (*note_open_app)(const char *id);      /* to be named after a crash; nullptr: none is open */
     void (*wear_accent_of)(AppCategory category);
     void (*take_accent_off)();
+    void (*launcher_shows)();                   /* it is about to, under the page of the app that a finger moves aside */
     void (*launcher_returns)();                 /* before it is seen: it shows what is right now */
     void (*say_refused)(const char *app_name, const char *reason);
     void (*say_stopped)(const char *app_name);
@@ -40,7 +41,7 @@ public:
     WatchStage &operator=(const WatchStage &) = delete;
 
     /* Once, when the launcher stands. Before that no app opens. */
-    void start(const LauncherScreen &screen) { screen_ = screen; }
+    void start(const LauncherScreen &screen);
 
     bool is_ui_thread() override { return parts_.is_ui_thread(); }
     bool is_dark() override { return parts_.is_dark(); }
@@ -65,8 +66,12 @@ public:
 
 private:
     lv_obj_t *app_tile() const;
+    lv_obj_t *launcher_tile() const;
+    void page_leaves_place(lv_obj_t *page);
+    void take_launcher_from_under_app();
     void show_tile(uint32_t row, lv_dir_t from);
 
     const WatchStageParts parts_;
     LauncherScreen screen_;
+    bool is_launcher_under_app_ = false;
 };
