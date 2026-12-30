@@ -29,12 +29,15 @@ public:
         slots[slot].reset();
         return can_save;
     }
-    /* As if it were 10:09, whatever the days are, and a minute more for each slot: a mixed-up one or an old time shows. */
+    /* As if it were 10:09 on a Friday, and a minute more for each slot: a mixed-up one, old days or an old time show. */
     std::optional<uint32_t> rings_in_s(size_t slot) override
     {
         if (!knows_the_time || !slots[slot] || !slots[slot]->is_on) return std::nullopt;
-        const int minutes = slots[slot]->hour * 60 + slots[slot]->minute - (10 * 60 + 9);
-        return static_cast<uint32_t>((minutes > 0 ? minutes : minutes + 24 * 60) + static_cast<int>(slot)) * 60;
+        constexpr int FRIDAY = 5, A_DAY = 24 * 60;
+        const int days = slots[slot]->days ? slots[slot]->days : 0x7F;
+        int minutes = slots[slot]->hour * 60 + slots[slot]->minute - (10 * 60 + 9);
+        for (int day = FRIDAY; minutes <= 0 || !(days >> day % 7 & 1); day++) minutes += A_DAY;
+        return static_cast<uint32_t>(minutes + static_cast<int>(slot)) * 60;
     }
     std::optional<Snooze> snoozed() const override { return snooze; }
     void cancel_snooze() override { snooze.reset(); }
