@@ -84,7 +84,8 @@ static lv_obj_t *create_music_row(lv_obj_t *card, AudioParams_t *file_info)
     lv_obj_set_style_border_opa(row, LV_OPA_60, LV_STATE_FOCUSED);
     lv_obj_set_style_radius(row, 8, LV_STATE_FOCUSED);
 #endif
-    lv_obj_set_size(row, LV_PCT(100), 36);
+    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);     /* a long name goes on in the next line */
+    lv_obj_set_style_min_height(row, 36, 0);
     lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_set_style_bg_opa(row, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(row, 0, 0);

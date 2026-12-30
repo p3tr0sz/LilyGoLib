@@ -372,7 +372,9 @@ full runs. See the `web-testing-gotchas` memory.
 - **Simulator:** `tools/hold_rows_test.mjs <simulator binary> <port>` swipes over "Power off" and "Restart" at
   several lengths, also slowly and while the simulator stands still for 1.2 s, and holds them, also with the long press of the
   desktop. It starts the simulator itself, on a fresh card.
-  `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps". Both refuse a port that
+  `tools/app_list_drag_test.mjs`, started the same way, drags the handles of "Arrange apps".
+  `tools/app_order_restart_test.mjs` arranges the categories too, and `tools/button_sleep_test.mjs` presses a button of the
+  board on the face, the list and an app. **Not tested:** that a button wakes the real watch from light sleep. All refuse a port that
   is taken, and stop when their simulator ends (`tools/fresh_watch_test.mjs` checks that, in `run_checks.sh`).
   `tools/last_screen_test.mjs <simulator binary> <port>` (macOS only, about 80 s): Power off and Restart from Power and from the
   power menu on the face, while the timers of the shell go on behind the last screen; one look at a deleted object ends the

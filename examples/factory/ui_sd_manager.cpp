@@ -692,7 +692,8 @@ static void show_text_viewer(const char *path, const char *text, bool truncated)
     lv_obj_set_style_pad_row(viewer_box, 8, 0);
 
     lv_obj_t *header = lv_obj_create(viewer_box);
-    lv_obj_set_size(header, LV_PCT(100), 30);
+    lv_obj_set_size(header, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(header, 30, 0);
     lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(header, 0, 0);
     lv_obj_set_style_pad_all(header, 0, 0);
