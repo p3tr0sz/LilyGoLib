@@ -1,0 +1,138 @@
+/**
+ * @file  lora_chip_esp.cpp
+ * @brief The SX1262. Its flags are read over SPI instead of waiting for its interrupt: that one belongs to the functions of
+ *        hal_interface.h, and setting another one would take it from LoRa Hub. A board with another radio has none here yet.
+ */
+#ifdef ARDUINO
+
+#include "../lora_chip.h"
+
+#include <LilyGoLib.h>
+
+#include "hal_interface.h"
+
+#include <algorithm>
+
+namespace {
+
+#ifdef ARDUINO_LILYGO_LORA_SX1262
+
+constexpr int8_t MOST_POWER_DBM = 22;
+constexpr float CURRENT_LIMIT_MA = 140;         /* as in hw_sx1262.cpp */
+constexpr size_t USUAL_PREAMBLE = 8;            /* what RadioLib starts with; the other users never set it */
+constexpr uint8_t CHECKSUM_BYTES = 2;
+
+class SpiLock {
+public:
+    SpiLock() { instance.lockSPI(); }
+    ~SpiLock() { instance.unlockSPI(); }
+    SpiLock(const SpiLock &) = delete;
+    SpiLock &operator=(const SpiLock &) = delete;
+};
+
+bool has_worked(int16_t state) { return state == RADIOLIB_ERR_NONE; }
+
+class Sx1262Chip final : public LoraChip {
+public:
+    bool set(const LoraSettings &settings) override
+    {
+        const SpiLock lock;
+        return has_worked(radio.standby()) && set_modem(settings) && set_packets(settings.preamble_symbols)
+               && has_worked(radio.setOutputPower(std::min(settings.power_dbm, MOST_POWER_DBM)))
+               && has_worked(radio.setCurrentLimit(CURRENT_LIMIT_MA));
+    }
+
+    void put_back() override
+    {
+        {
+            const SpiLock lock;
+            radio.standby();
+            set_packets(USUAL_PREAMBLE);
+        }
+        hw_set_radio_default();
+        int16_t state;
+        hw_get_radio_tx_done(state);        /* our interrupts left a mark that LoRa Hub would take for a packet */
+    }
+
+    bool listen() override
+    {
+        const SpiLock lock;
+        return has_worked(radio.startReceive());
+    }
+
+    bool look_at_channel() override
+    {
+        const SpiLock lock;
+        return has_worked(radio.startChannelScan());
+    }
+
+    bool send(const uint8_t *bytes, size_t length) override
+    {
+        const SpiLock lock;
+        return has_worked(radio.startTransmit(bytes, length));
+    }
+
+    LoraSigns signs() override
+    {
+        const SpiLock lock;
+        const uint32_t flags = radio.getIrqFlags();
+        return { (flags & RADIOLIB_SX126X_IRQ_HEADER_VALID) != 0, (flags & RADIOLIB_SX126X_IRQ_RX_DONE) != 0,
+                 (flags & RADIOLIB_SX126X_IRQ_CAD_DONE) != 0, (flags & RADIOLIB_SX126X_IRQ_CAD_DETECTED) != 0,
+                 (flags & RADIOLIB_SX126X_IRQ_TX_DONE) != 0 };
+    }
+
+    bool read(LoraPacket &packet) override
+    {
+        const SpiLock lock;
+        packet.length = std::min(radio.getPacketLength(), packet.bytes.size());
+        packet.rssi_dbm = static_cast<int16_t>(radio.getRSSI());
+        packet.snr_db = static_cast<int8_t>(radio.getSNR());
+        return packet.length > 0 && has_worked(radio.readData(packet.bytes.data(), packet.length));
+    }
+
+private:
+    static bool set_modem(const LoraSettings &settings)
+    {
+        return has_worked(radio.setFrequency(settings.frequency_khz / 1000.0f))
+               && has_worked(radio.setBandwidth(settings.bandwidth_khz))
+               && has_worked(radio.setSpreadingFactor(settings.spreading_factor))
+               && has_worked(radio.setCodingRate(settings.coding_rate))
+               && has_worked(radio.setSyncWord(settings.sync_word));
+    }
+
+    /* All of it: LoRaWAN changes these for its own packets. */
+    static bool set_packets(size_t preamble_symbols)
+    {
+        return has_worked(radio.setPreambleLength(preamble_symbols)) && has_worked(radio.explicitHeader())
+               && has_worked(radio.setCRC(CHECKSUM_BYTES)) && has_worked(radio.invertIQ(false));
+    }
+};
+
+typedef Sx1262Chip BoardChip;
+
+#else
+
+class NoChip final : public LoraChip {
+public:
+    bool set(const LoraSettings &) override { return false; }
+    void put_back() override {}
+    bool listen() override { return false; }
+    bool look_at_channel() override { return false; }
+    bool send(const uint8_t *, size_t) override { return false; }
+    LoraSigns signs() override { return {}; }
+    bool read(LoraPacket &) override { return false; }
+};
+
+typedef NoChip BoardChip;
+
+#endif
+
+}   // namespace
+
+LoraChip &lora_chip()
+{
+    static BoardChip chip;
+    return chip;
+}
+
+#endif /* ARDUINO */
