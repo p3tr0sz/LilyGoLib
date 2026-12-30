@@ -12,6 +12,7 @@
 #if FACTORY_WEB
 
 #include "core/lifecycle/watch_parts.h"
+#include "services/lora_radio/lora_radio.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -322,7 +323,10 @@ static void dev_inject(web_req_t *r)
     web_json_get_num(body, "snr", &snr);
     web_hw_sim_lora_inject(data, (int)rssi, (int)snr);
     bool received = false;
-    web_ui_call([&] { received = s_radio.is_held() && s_cfg.listen; });
+    web_ui_call([&] {
+        received = s_radio.is_held() ? s_cfg.listen
+                                     : send_to_simulated_lora_radio(reinterpret_cast<const uint8_t *>(data.data()), data.size(), (int)rssi, (int)snr);
+    });
     web_resp_ok(r, received ? "\"received\":true" : "\"received\":false");
 }
 #endif
