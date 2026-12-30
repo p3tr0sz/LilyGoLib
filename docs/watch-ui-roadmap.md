@@ -319,7 +319,7 @@ Every item above, checked app by app in the simulator. Other boards are unchange
 
 **H. Short text:**
 - **NFC:** "Hold a card to the screen" under the icon, in white (it was five grey lines).
-- **Power:** three rows of one style (Power off, Sleep, Restart), like Settings. The overview card (eyebrow, PMIC paragraph, CTRL line) is gone; All three need a hold, as "Hold to confirm" below them says; a tap shows no toast, which would lie over Restart. The power menu has the same rows in the same order: icons red, blue and orange (`UI_COLOR_POWER_OFF`, `UI_COLOR_SLEEP`, `UI_COLOR_RESTART`), no filled one. When something runs that would be cut off, the watch asks, with "Cancel" as the large button and "Power off anyway" in red below it (`MessageStyle::AdvisesAgainst`). In ship mode, one line above the rows says whether USB-C must be unplugged.
+- **Power:** three rows of one style (Power off, Sleep, Restart), like Settings. The overview card (eyebrow, PMIC paragraph, CTRL line) is gone. All three need a hold, as "Hold to confirm" below them says; a tap shows no toast, which would lie over Restart. The power menu has the same rows in the same order: icons red, blue and orange (`UI_COLOR_POWER_OFF`, `UI_COLOR_SLEEP`, `UI_COLOR_RESTART`), no filled one. When something runs that would be cut off, the watch asks, with "Cancel" as the large button and "Power off anyway" in red below it (`MessageStyle::AdvisesAgainst`). In ship mode, one line above the rows says whether USB-C must be unplugged.
 
 **I. Values that wrap:** WiFi Analyzer's Strongest row is gone (the list is sorted by signal); Monitor shows the percentage in 48 px with the state beside it, without the chip names that wrapped (they're in Status), and drops the State row that repeated it.
 

@@ -202,7 +202,7 @@ class ButtonHandler { public: virtual bool handle_button(AppButton button, Butto
   these presses do nothing either.
 
 **Ending the watch** (agreed on 2026-12-26, changed when it was built on 2026-12-30): an app that switches the watch off, restarts it or lets it sleep calls `watch_leaver().leave()`
-of `services/power/power.h`. The shell (`shell/leaving_watch.*`) asks the person first when an update, a file transfer or a recording runs, then shows the last screen, saves the steps and acts. **The open app
+of `services/power/power.h`. The shell (`shell/leaving_watch.*`) asks the person first when an update, a file transfer or a recording runs, then shows the last screen, saves the steps and acts. When something comes over the question (an alarm, the low battery, a menu, a message) or the display goes dark, that counts as "Cancel". **The open app
 is not closed first:** its own callback is still running, and a watch that is still on after all (the power chip refuses, or it could not sleep) shows it again as it was.
 What an app keeps for its end is lost then: today the changes in Settings, which it saves in its back handler, and the closing tags of the GPX file of Track Log. So an app saves a change when it is made, and one that writes something which
 must not be cut off holds a `PowerStaysOn` while it does, or a `WorkInProgress` if it goes on for longer than minutes.

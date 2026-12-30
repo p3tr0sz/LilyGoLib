@@ -76,35 +76,40 @@ TEST(message_against_gives_the_encoder_the_way_out_first)
 
 TEST(message_against_does_not_hear_a_second_tap_meant_for_the_page_before)
 {
-    for (const char *word : { "Anyway", "Cancel" }) {
-        Warned watch;
-        watch.ask();
-        watch.screen.run(200);
-        watch.tap(button_with(word));
-        watch.screen.run(READ_MS);
-        EXPECT_EQ(watch.heard, "");
-        EXPECT_TRUE(watch.box.is_open());
-        watch.tap(button_with(word));
-        EXPECT_EQ(watch.heard, word == std::string("Anyway") ? " 0" : " 1");
+    for (const Board board : ALL_BOARDS) {
+        for (const char *word : { "Anyway", "Cancel" }) {
+            Warned watch;
+            const OnBoard on(board);
+            watch.ask();
+            watch.screen.run(200);
+            watch.tap(button_with(word));
+            watch.screen.run(READ_MS);
+            EXPECT_EQ(watch.heard, "");
+            EXPECT_TRUE(watch.box.is_open());
+            if (!watch.box.is_open()) continue;
+            watch.tap(button_with(word));
+            EXPECT_EQ(watch.heard, word == std::string("Anyway") ? " 0" : " 1");
+        }
     }
 }
 
 TEST(message_against_does_not_hear_a_press_that_began_too_soon_however_long_it_is)
 {
-    Warned watch;
-    watch.screen.keyboard.key = LV_KEY_ENTER;
-    watch.ask();
-    watch.screen.run(200);
-    const lv_point_t place = middle(button_with("Anyway"));
-    for (ScriptedInput *const input : { &watch.screen.finger, &watch.screen.encoder, &watch.screen.keyboard }) {
-        watch.ask();
-        watch.screen.run(200);
-        watch.screen.press(*input, place.x, place.y);
-        watch.screen.run(2000);
-        watch.screen.lift(*input);
-        watch.screen.run(50);
-        EXPECT_EQ(watch.heard, "");
-        EXPECT_TRUE(watch.box.is_open());
+    for (const Board board : ALL_BOARDS) {
+        Warned watch;
+        const OnBoard on(board);
+        watch.screen.keyboard.key = LV_KEY_ENTER;
+        for (ScriptedInput *const input : { &watch.screen.finger, &watch.screen.encoder, &watch.screen.keyboard }) {
+            watch.ask();
+            watch.screen.run(200);
+            const lv_point_t place = middle(button_with("Anyway"));
+            watch.screen.press(*input, place.x, place.y);
+            watch.screen.run(2000);
+            watch.screen.lift(*input);
+            watch.screen.run(50);
+            EXPECT_EQ(watch.heard, "");
+            EXPECT_TRUE(watch.box.is_open());
+        }
     }
 }
 

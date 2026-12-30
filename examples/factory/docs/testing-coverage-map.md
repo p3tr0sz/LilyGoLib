@@ -373,11 +373,12 @@ full runs. See the `web-testing-gotchas` memory.
 - **Leaving the watch** (Power, the power menu and the low battery): `shell/leaving_watch.*` and `last_screen.*` in
   `shell/tests/lvgl/leaving_watch_test.cpp` and `leaving_question_test.cpp`, with LVGL's own events over a power chip that the test scripts:
   the question when something runs, work that starts or ends while it is open or under the last screen, a chip that refuses, ship mode with
-  USB in; `leaving_question_left_alone_test.cpp`: something over the question, a dark display, nobody there; `leaving_without_memory_test.cpp`;
+  USB in; `leaving_question_covered_test.cpp`: something over the question or a dark display, and a second tap on that; `leaving_question_left_alone_test.cpp`: nobody there; `leaving_without_memory_test.cpp`;
   `last_screen_test.cpp`: how it looks. That "Cancel" is the large button and that a hasty press counts for nothing: `ui_kit/tests/lvgl/message_advises_against_test.cpp`. The words are in `shell/tests/leaving_texts_test.cpp`, what counts as running in `services/power/tests/running_work_test.cpp`, the pages of
   the app for each kind of board in `apps/power/tests/lvgl/`. That a hold ends when its control is hidden or covered: `ui_kit/tests/lvgl/hold_out_of_sight_test.cpp`.
   **Simulator:** `apps/power/tests/power_screen_test.mjs <simulator binary> <port>` with a real upload and a recording of the desktop, from Power and from the menu;
-  `apps/power/tests/question_left_alone_test.mjs` with the power menu over the question, a dark display and no memory to ask;
+  `apps/power/tests/question_covered_test.mjs` with an alarm, the low battery, the power menu and a dark display over the question, and two taps 100 to 1000 ms apart on "Stop", "Snooze" and "Not now";
+  `apps/power/tests/question_left_alone_test.mjs` with nobody there and no memory to ask;
   `tools/running_work_test.mjs` starts each writer that runs there and looks what it says that it is. `tools/running_work_kinds_test.py` (in `run_checks.sh`) reads the same for all in the source.
   **Not tested:** Track Log while it records (the simulator has no fix, so only its text is read), sending to a real second watch, and every end of a real watch.
 - **An almost empty battery:** when it warns and when it switches off is `services/power/low_battery.*`, with host tests of every edge
