@@ -14,6 +14,7 @@ export async function testSdCard({ base, cookie, call, check, waitFor, isMock })
     until: (isRight) => waitFor(async () => (await call('GET', '/api/sd')).json, isRight, LOOKS_MS),
   };
   await testUnmountByPerson(watch);
+  await testUnmountWhileInUse(watch);
   await testInAndOut(watch);
   await testBadCard(watch);
   await testSlowBusOnly(watch);
@@ -58,6 +59,22 @@ async function testUnmountByPerson({ call, check, desk, until }) {
   check('...its files are not there: 503 sd_missing', files.status === 503 && files.json?.error === 'sd_missing', files.json);
   const again = await call('POST', '/api/sd/mount'), twice = await call('POST', '/api/sd/mount');
   check('...until a person mounts it, also twice', again.status === 200 && twice.status === 200 && (await until((sd) => sd.mounted)).mounted, [again.json, twice.json]);
+}
+
+async function testUnmountWhileInUse({ call, check, desk, put, until }) {
+  await put({ present: true, is_in_use: true, unseen: true });
+  desk.toldSince();
+  const refused = await call('POST', '/api/sd/unmount');
+  check('a card that another task uses is not unmounted: 503 busy', refused.status === 503 && refused.json?.error === 'busy', refused.json);
+  check('...and the person reads that it is busy', /card is busy/i.test(refused.json?.message), refused.json);
+  await pause(LOOKS_MS);
+  const after = (await call('GET', '/api/sd')).json;
+  check('...it stays mounted, and the desktop is told nothing else', after.mounted && desk.toldSince().every((sd) => sd.mounted), after);
+  await put({ present: true, unseen: true });
+  const free = await call('POST', '/api/sd/unmount');
+  check('...and once it is free it is', free.status === 200 && !(await call('GET', '/api/sd')).json.mounted, free.json);
+  await call('POST', '/api/sd/mount');
+  check('...and mounted again', (await until((sd) => sd.mounted)).mounted);
 }
 
 async function testInAndOut({ call, check, desk, put, until }) {

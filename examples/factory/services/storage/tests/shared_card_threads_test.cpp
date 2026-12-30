@@ -87,4 +87,31 @@ TEST(storage_unmounts_in_its_loop_only_between_the_accesses_of_other_tasks)
         EXPECT_EQ(lost_in_the_middle, 0);
     }
 }
+
+/* The player has no board lock, so it can begin a read when the loop has just seen that the bus is free. */
+TEST(storage_tries_again_when_the_player_took_the_bus_right_before_the_unmount)
+{
+    WatchInDoubt watch;
+    std::atomic<bool> is_reading{ false }, may_end{ false };
+    std::thread player;
+    watch.slot.before_an_unmount = [&] {
+        if (player.joinable()) return;
+        player = std::thread([&] {
+            const std::lock_guard<std::mutex> read(watch.slot.bus);
+            is_reading = true;
+            while (!may_end) std::this_thread::yield();
+        });
+        while (!is_reading) std::this_thread::yield();
+    };
+    watch.card.poll();
+    EXPECT_EQ(watch.slot.refused_unmounts, 1);
+    EXPECT_TRUE(watch.card.may_be_gone());
+    EXPECT_TRUE(watch.card.look().is_mounted);
+    may_end = true;
+    if (player.joinable()) player.join();
+    watch.slot.before_an_unmount = nullptr;
+    watch.card.poll();
+    EXPECT_EQ(watch.slot.unmounts, 1);
+    EXPECT_FALSE(watch.card.may_be_gone());
+}
 #endif /* LIFECYCLE_HOST_TEST */

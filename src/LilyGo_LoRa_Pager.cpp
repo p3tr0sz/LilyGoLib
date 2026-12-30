@@ -422,6 +422,9 @@ static const DispRotationConfig_t rotation_config[4] = {
     {0x88, DISP_WIDTH, DISP_HEIGHT, 49, 0},
 };
 
+// A task may be inside a read of the card. The screen is dark by then, so nobody waits for the UI thread.
+static constexpr TickType_t SD_SLEEP_WAIT = pdMS_TO_TICKS(1000);
+
 static bool _lock_callback(void)
 {
     return instance.lockSPI();
@@ -841,12 +844,12 @@ bool LilyGoLoRaPager::initPMU()
  * @brief   Hang on SD card
  * @retval Returns true if successful, otherwise false
  */
-bool LilyGoLoRaPager::installSD(uint32_t spi_freq)
+bool LilyGoLoRaPager::installSD(uint32_t spi_freq, TickType_t xTicksToWait)
 {
-    _devices_probe &= (~HW_SD_ONLINE);
 #ifdef EXPANDS_SD_DET
     io.pinMode(EXPANDS_SD_DET, INPUT);
     if (io.digitalRead(EXPANDS_SD_DET)) {
+        _devices_probe &= (~HW_SD_ONLINE);
         return false;
     }
 #endif /*EXPANDS_SD_DET*/
@@ -854,25 +857,37 @@ bool LilyGoLoRaPager::installSD(uint32_t spi_freq)
     if (spi_freq == 0) {
         spi_freq = LILYGO_LORA_PAGER_SD_SPI_FREQ;
     }
-    SD.end();
-    // Set mount point to /fs
-    if (!SD.begin(SD_CS, SPI, spi_freq, "/sd")) {
-        LILYGO_LOG_E("Failed to detect SD Card!!");
+    if (!lockSPI(xTicksToWait)) {
+        LILYGO_LOG_W("SD not mounted: music, USB Disk or the radio has the SPI bus");
         return false;
     }
-    if (SD.cardType() != CARD_NONE) {
-        LILYGO_LOG_D("SD Card Size: %llu MB\n", SD.cardSize() / (1024 * 1024));
-        _devices_probe |= HW_SD_ONLINE;
-        return true;
+    SD.end();
+    // Set mount point to /fs
+    const bool is_mounted = SD.begin(SD_CS, SPI, spi_freq, "/sd") && SD.cardType() != CARD_NONE;
+    unlockSPI();
+    if (!is_mounted) {
+        LILYGO_LOG_E("Failed to detect SD Card!!");
+        _devices_probe &= (~HW_SD_ONLINE);
+        return false;
     }
-    return false;
+    LILYGO_LOG_D("SD Card Size: %llu MB\n", SD.cardSize() / (1024 * 1024));
+    _devices_probe |= HW_SD_ONLINE;
+    return true;
 }
 
-void LilyGoLoRaPager::uninstallSD()
+bool LilyGoLoRaPager::uninstallSD(TickType_t xTicksToWait)
 {
-    lockSPI();
-    SD.end();
-    unlockSPI();
+    if (SD.sectorSize() != 0) {                     // Something is mounted, so another task may be reading it
+        if (!lockSPI(xTicksToWait)) {
+            // Its name is not asked for: a task that was deleted with the lock still counts as its holder.
+            LILYGO_LOG_W("SD stays mounted: music, USB Disk or the radio has the SPI bus");
+            return false;
+        }
+        SD.end();
+        unlockSPI();
+    }
+    _devices_probe &= (~HW_SD_ONLINE);
+    return true;
 }
 
 bool LilyGoLoRaPager::isCardReady()
@@ -1008,7 +1023,7 @@ void LilyGoLoRaPager::lightSleep(WakeupSource_t wakeup_src)
     powerControl(POWER_NFC, false);
     powerControl(POWER_KEYBOARD, false);
 
-    uninstallSD();
+    uninstallSD(SD_SLEEP_WAIT);     // One that stays mounted has its power: it is only cut from an empty slot
     if (io.digitalRead(EXPANDS_SD_DET)) {
         powerControl(POWER_SD_CARD, false);
     }
@@ -1064,7 +1079,7 @@ void LilyGoLoRaPager::lightSleep(WakeupSource_t wakeup_src)
     powerControl(POWER_NFC, true);
     powerControl(POWER_KEYBOARD, true);
     powerControl(POWER_SD_CARD, true);
-    installSD();
+    installSD(0, SD_SLEEP_WAIT);
 
 
     initKeyboard();
@@ -1186,7 +1201,7 @@ void LilyGoLoRaPager::sleep(WakeupSource_t wakeup_src, bool off_rtc_backup_domai
         delay(1000);
     }
     if (io.digitalRead(EXPANDS_SD_DET)) {
-        uninstallSD();
+        uninstallSD(SD_SLEEP_WAIT);
     } else {
         powerControl(POWER_SD_CARD, false);
     }

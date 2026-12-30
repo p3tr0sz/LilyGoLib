@@ -1963,11 +1963,6 @@ static bool play_local_audio_stream(audio_source_type_t source, const char *file
             LILYGO_LOG_PRINTLN("Local audio skipped: SD card is not ready.");
             return false;
         }
-        bool sd_ready = instance.installSD();
-        if (!sd_ready) {
-            LILYGO_LOG_PRINTLN("Local audio skipped: SD mount failed.");
-            return false;
-        }
         filesystem = &SD;
         use_spi_lock = true;
 #else
@@ -3583,45 +3578,43 @@ void hw_fat_list(vector < AudioParams_t > &list, const char *dirname, uint8_t le
 #endif
 }
 
+#if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
+/* A mounted card that answers is let be: a new mount ends a song and an upload. One that was taken out and put in again
+ * does not answer before it is mounted again. The UI thread waits for the bus here, so not for longer than a second. */
+static bool lock_mounted_sd()
+{
+    bool is_mounted = hw_is_sd_insert() || instance.installSD();
+    if (is_mounted && instance.lockSPI(pdMS_TO_TICKS(1000))) {
+        uint8_t sector[512];
+        if (SD.readRAW(sector, 0)) return true;
+        instance.unlockSPI();
+        is_mounted = instance.installSD();
+        if (is_mounted && instance.lockSPI(pdMS_TO_TICKS(100))) return true;
+    }
+    LILYGO_LOG_PRINTLN(is_mounted ? "SD Card not read: another task keeps the bus." : "SD Card mount failed.");
+    return false;
+}
+#endif
+
 bool hw_sd_list(vector < AudioParams_t > &list, const char *dirname, uint8_t levels)
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    if (instance.installSD()) {
-        LILYGO_LOG_PRINTLN("SD Card mount success.");
-    } else {
-        LILYGO_LOG_PRINTLN("SD Card mount failed.");
-        return false;
-    }
-    if (!instance.lockSPI()) {
-        LILYGO_LOG_PRINTLN("SD Card lock failed.");
-        return false;
-    }
+    if (!lock_mounted_sd()) return false;
     listDir(list, SD, dirname, levels, AUDIO_SOURCE_SDCARD);
     instance.unlockSPI();
 #endif
     return true;
 }
 
-static bool hw_sd_ready()
-{
-#if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    bool ready = false;
-    if (instance.lockSPI(pdMS_TO_TICKS(100))) {
-        ready = SD.sectorSize() != 0 && SD.cardType() != CARD_NONE;
-        instance.unlockSPI();
-    }
-    return ready;
-#else
-    return false;
-#endif
-}
-
+/* Without the lock of the bus, as a busy bus says nothing about the card: the size is that of a mounted card or 0, and the
+ * library looks for it only in its own table. Mounting and unmounting is for the UI thread alone. */
 bool hw_is_sd_insert()
 {
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
-    return hw_sd_ready();
-#endif
+    return SD.sectorSize() != 0;
+#else
     return false;
+#endif
 }
 
 void hw_get_filesystem_music(vector < AudioParams_t > &list)
@@ -3651,8 +3644,7 @@ void hw_get_network_audio_streams(vector < NetworkAudioStreamParams_t > &list)
 
 #if defined(ARDUINO) && defined(HAS_SD_CARD_SOCKET)
     vector < NetworkAudioStreamParams_t > sd_list;
-    bool sd_ready = instance.installSD();
-    if (sd_ready && instance.lockSPI()) {
+    if (lock_mounted_sd()) {
         File file = SD.open(NETWORK_AUDIO_CONFIG_PATH, FILE_READ);
         if (!file) {
             writeDefaultNetworkStreamConfig();
@@ -4031,7 +4023,12 @@ bool hw_adapter_is_connected()
 void hw_sleep()
 {
 #ifdef ARDUINO
-    audio_worker_stop();                    /* deletes the player task wherever it is, as before */
+    /* First, or the task could be deleted inside a read of the card, and SPI.end() waits for its lock without an end. */
+    if (playerEvent) {
+        hw_set_play_stop_async();
+        hw_set_play_stop();
+    }
+    audio_worker_stop();                    /* deletes the task, wherever it is if it did not end in those 300 ms */
     if (playerEvent) xEventGroupClearBits(playerEvent, PLAYER_RUNNING | PLAYER_PLAY | PLAYER_END);
     {
         AudioInputIf *in = instance.getAudioInput();

@@ -29,7 +29,7 @@ TEST(alarm_switch_saves_at_once_and_says_when_it_rings)
     open.app.tap_switch();
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 7, 30, WEEKDAYS, true }));
-    EXPECT_EQ(open.app.toast(), "Rings in 21 h 21 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h");
     EXPECT_TRUE(open.app.list() == Words{ "07:30 Weekdays On" });
     open.app.run(OpenApp::TOAST_MS);
     open.app.tap_switch();
@@ -50,7 +50,7 @@ TEST(alarm_time_begins_at_the_one_it_has_and_switches_it_on_for_all_to_see)
     EXPECT_TRUE(open.app.second_page() == nullptr);
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_EQ(open.app.value("Time"), "23:59  " LV_SYMBOL_RIGHT);
-    EXPECT_EQ(open.app.toast(), "Rings in 13 h 50 min");
+    EXPECT_EQ(open.app.toast(), "Rings in 37 h 50 min");
     EXPECT_TRUE(is_same(*open.alarms.slots[0], { 23, 59, WEEKENDS, true }));
     EXPECT_TRUE(open.app.list() == Words{ "23:59 Weekends On" });
 }
@@ -90,8 +90,10 @@ static std::string preset_shown(OpenApp &app)
 
 TEST(alarm_repeat_takes_a_preset_and_shows_its_days)
 {
-    static const struct { const char *name; uint8_t days; } PRESETS[] = {
-        { "Every day", 0x7F }, { "Weekdays", WEEKDAYS }, { "Weekends", WEEKENDS }, { "Once", 0 },
+    static const struct { const char *name; uint8_t days; const char *said; } PRESETS[] = {
+        { "Weekdays", WEEKDAYS, "Rings in 2 days 21 h" }, { "Every day", 0x7F, "Rings in 21 h 21 min" },
+        { "Weekdays", WEEKDAYS, "Rings in 2 days 21 h" }, { "Weekends", WEEKENDS, "Rings in 21 h 21 min" },
+        { "Once", 0, "Rings in 21 h 21 min" },
     };
     OpenAlarm open({ Alarm{ 7, 30, 0b0101010, true } });
     open.app.open_row(0);
@@ -103,7 +105,8 @@ TEST(alarm_repeat_takes_a_preset_and_shows_its_days)
         EXPECT_EQ(int(open.alarms.slots[0]->days), int(preset.days));
         EXPECT_EQ(int(days_shown(open.app)), int(preset.days));
         EXPECT_EQ(preset_shown(open.app), preset.name);
-        EXPECT_EQ(open.app.toast(), "");
+        EXPECT_EQ(open.app.toast(), preset.said);
+        open.app.run(OpenApp::TOAST_MS);
     }
 }
 
@@ -130,11 +133,44 @@ TEST(alarm_that_rang_once_comes_on_with_its_first_day_and_stays_on_with_the_next
     open.app.open_row(0);
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Friday"));
-    EXPECT_FALSE(open.app.toast() == "");
+    EXPECT_EQ(open.app.toast(), "Rings in 6 days 21 h");
     open.app.tap(open.app.row_with(open.app.second_page(), "Monday"));
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h");
     open.app.back();
     EXPECT_TRUE(open.app.is_switch_on());
     EXPECT_TRUE(open.app.list() == Words{ "07:30 Mon Fri On" });
+}
+
+/* Each tap while the message before it is still there. */
+TEST(alarm_days_changed_quickly_leave_only_the_message_of_the_last_change)
+{
+    static const struct { const char *day, *said; } TAPS[] = {
+        { "Friday", "Rings in 6 days 21 h" }, { "Monday", "Rings in 2 days 21 h" }, { "Saturday", "Rings in 21 h 21 min" },
+        { "Saturday", "Rings in 2 days 21 h" }, { "Monday", "Rings in 6 days 21 h" }, { "Friday", "Rings in 21 h 21 min" },
+    };
+    OpenAlarm open({ Alarm{ 7, 30, 0, true } });
+    open.app.open_row(0);
+    open.app.open_repeat();
+    for (const auto &tap : TAPS) {
+        open.app.tap(open.app.row_with(open.app.second_page(), tap.day));
+        EXPECT_EQ(lv_obj_get_child_count(lv_layer_top()), 1u);
+        EXPECT_EQ(open.app.toast(), tap.said);
+    }
+    EXPECT_EQ(int(open.alarms.slots[0]->days), 0);
+    EXPECT_TRUE(open.alarms.slots[0]->is_on);
+    open.app.run(OpenApp::TOAST_MS);
+    EXPECT_EQ(open.app.toast(), "");
+}
+
+TEST(alarm_days_say_nothing_while_the_watch_does_not_know_the_time)
+{
+    OpenAlarm open({ Alarm{ 7, 30, WEEKENDS, true } });
+    open.alarms.knows_the_time = false;
+    open.app.open_row(0);
+    open.app.open_repeat();
+    open.app.tap(open.app.row_with(open.app.second_page(), "Weekdays"));
+    EXPECT_EQ(int(open.alarms.slots[0]->days), int(WEEKDAYS));
+    EXPECT_EQ(open.app.toast(), "");
 }
 
 TEST(alarm_repeat_shows_on_the_page_and_in_the_list_and_leaves_the_switch)
@@ -143,6 +179,7 @@ TEST(alarm_repeat_shows_on_the_page_and_in_the_list_and_leaves_the_switch)
     open.app.open_row(0);
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Friday"));
+    EXPECT_EQ(open.app.toast(), "");
     open.app.back();
     EXPECT_EQ(open.app.value("Repeat"), "Mon Fri  " LV_SYMBOL_RIGHT);
     EXPECT_FALSE(open.app.is_switch_on());

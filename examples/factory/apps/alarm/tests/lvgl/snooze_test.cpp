@@ -145,12 +145,12 @@ TEST(snooze_ends_with_another_time_and_both_are_said)
     EXPECT_TRUE(open.is_over());
 }
 
-TEST(snooze_ends_with_other_days_and_is_said)
+TEST(snooze_ends_with_other_days_and_both_are_said)
 {
     SnoozedOnItsPage open({ 7, 30, WEEKENDS, true });
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Weekdays"));
-    EXPECT_EQ(open.app.toast(), CANCELLED);
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h\n" + CANCELLED);
     EXPECT_TRUE(open.is_over());
 }
 
@@ -160,7 +160,7 @@ TEST(snooze_of_a_once_alarm_ends_with_its_first_days_and_both_are_said)
     SnoozedOnItsPage open;
     open.app.open_repeat();
     open.app.tap(open.app.row_with(open.app.second_page(), "Weekdays"));
-    EXPECT_EQ(open.app.toast(), "Rings in 21 h 22 min\n" + CANCELLED);
+    EXPECT_EQ(open.app.toast(), "Rings in 2 days 21 h\n" + CANCELLED);
     EXPECT_TRUE(open.is_over());
     EXPECT_TRUE(open.alarms.slots[1]->is_on);
 }

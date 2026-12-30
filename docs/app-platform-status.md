@@ -22,7 +22,7 @@ everything is clean it commits on `feat/app-platform` and starts the new session
 | M2 | Step 2: contract, registry, `lifecycle/` moved below `core/`, declared resources | Done on 2026-12-26: all units reviewed and merged. Run on the watch; what needs hands, a card or another board is under "Open checks" |
 | M3 | Step 3, pilots: QRCode, then BLE Scan, then the contract review | Done on 2026-12-26: both pilots, the contract text after them, BLE Scanner's old flaws and the lwIP timer are merged; tests on the watch below |
 | M4 | Step 3: what the apps need (haptics, core parts, clock, `ui_kit`), then Vibration, Sensor and Stopwatch | Done on 2026-12-27: all units reviewed, merged and checked, run on the watch except for what needs hands. After it: dark apps, missed alarms and the last screens |
-| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. Open: the full check of all of them, `unit/card-lock` (an unmount on the Ultra takes no bus lock), and Power, which comes last. Power comes last |
+| M5 | Step 3: the rest of group 2, waves 2 and 3 of `contract-review.md`, section 7: Timer, Alarm, SD Card; then Display Test, Help, Power. Beside it a small Steps app | Started by the user on 2026-12-28. Briefs: `briefs/milestone-5/`. Steps, Timer, Alarm, Help and SD Card (`services/storage/` and `apps/sd-card/`) are merged. `unit/sensor-signal` is merged too (the watch counted no steps). Display Test with the buttons of change 9 is merged too. The full check of all of them passed on e95e29e7 (2026-12-30), which is in `dev`. `unit/card-lock` and `unit/web-card-lock` (nobody touches the card without a lock) are merged on top, not in a full check yet. In work: Power, the last one: `unit/m5-power` is in its review |
 | M6 and on | Step 3: one milestone per app group of the plan. Then stop and report | Open. The inventories are written, see `app-platform/briefs/` |
 
 ## Next steps (written on 2026-12-28)
@@ -83,10 +83,19 @@ everything is clean it commits on `feat/app-platform` and starts the new session
    **Merged: `unit/m5-display-test`** (6e4542b0): an app hears BOOT and Power through its description (change 9), and Display Test in `apps/display-test/` is the first; `ui_display_test.cpp` is gone. An app under a cover (ring page, power menu, low
    battery, a message, the clock page) or while a passkey waits for BOOT hears no button, and none for half a second after. Two reviews, nothing serious; 34 planted faults of the reviewer and the author noticed after the repairs. LVGL 958 on 9.6.
    On the pager Backspace leaves the app too. Its web tests, pictures and firmware run in the full check. **For the watch:** click, double click and long press of BOOT, a click of Power, a passkey approval with `twatch_ultra_fido`.
+   **Full check of Alarm, Help, the step sensor, SD Card, Display Test and `unit/alarm-days`** (`main/checks/milestone-5-apps`, e95e29e7, 2026-12-30): all passed; LVGL 1002 on both versions, API 768 on the simulator and 451 on the mock, UI 244 and 254. 18 pictures
+   differ as expected: monitor-3, sensor-0, settings-1, help-0 to help-10, sd-card-0 to sd-card-2, steps-0. In the first run presence-4 to presence-7 differed too, scrolled by another amount; a second run on the same program had them as before.
+   For the watch: `device/run/milestone-5-apps-e95e29e7.bin`, MD5 f5f9219d; installed on the user's watch on 2026-12-30 at 07:33.
+  **Merged: `unit/web-card-lock` with `unit/card-lock`** (32d8a50c, 2026-12-30): mounting and unmounting take the lock of the SPI bus with a limit, every web tool takes the board lock, and Scripts, Automation and the Authenticator save a file whole or not at all
+  (`services/locked_files/`). The codes of the Authenticator moved to `services/one_time_codes/`. Several reviews, the last ones with nothing serious; the reviewer cut the power at every sector of a save and lost no file. On 658d9412, all rc 0: LVGL 1002 on both
+  versions, API 776 on the simulator and 454 on the mock, UI 244 and 254, `app_leaks`, and four firmwares, `twatch_ultra_fido` too. What is repaired, and what to try with a card in the watch, is under "Known problems".
    **Merged: `unit/alarm-days`**, decided by the user on 2026-12-29: a "Once" alarm that is off comes on when it gets days, and it is said when it rings. The watch cannot tell "has rung" from "switched off by hand". One review, nothing serious.
-   **Open question to the user, small:** once an alarm is on, a further change of its days says nothing, so after "Friday" and then "Monday" the first message is out of date, and a day that is taken away again leaves the alarm on without a word. Say after each change when it rings?
+   **Decided by the user on 2026-12-30** (`unit/alarm-says-when`): after every change of the days of an alarm that is on, also when the last one is taken away, the watch says when it rings next, and the new message takes the place of the old one. One that is off and stays off says nothing. Our choice, not the user's: a tap on the days it has already says nothing, as before. Long times are shown in days and hours, proposed by the coordinator, the user said "proceed" on 2026-12-30.
 
-**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, with `feat/app-platform` at the same commit.
+**On GitHub:** on 2026-12-28 the user asked to push and merge the state checked as `real-cards-1`; `dev` and `feat/app-platform` were both pushed at 243bdcc. Later that day `feat/app-platform` was pushed at eefa980 and at c6ad750; `dev` followed to c6ad750 on 2026-12-29 and to 32f299a the same day, and to e95e29e7 on 2026-12-30, each time with `feat/app-platform` at the same commit.
+
+**Decided on 2026-12-30, the look of Power on the Ultra** ("Yes do it"): the order Power off, Sleep, Restart in the app and in the menu; red, blue and orange icons on dark rows in both; in the question "Cancel" is the large button and "... anyway" is red text;
+the app always shows "Hold to confirm"; Sleep's last screen has the pause symbol and says "Going to sleep...". The other boards keep their look and get the new text. Built in `unit/m5-power` together with the repairs of its review.
 
 **Decided on 2026-12-29:** "Yes merge and push fully checked versions": a version that passed the full check goes into `dev` and to GitHub without asking; nothing unchecked, no force, no pull request. On 2026-12-29 the user said "proceed", taken as yes to the free space in SD Card and to a tap on the Steps or Calories corner of the watch face that opens Steps, as recommended. The user said yes to a small Steps app on 2026-12-28.
 
@@ -492,6 +501,7 @@ Bytes, as PlatformIO reports them at the end of a build.
 | Back swipe and wiring, eefa980 | 4,640,473 | 115,336 | 3,333,989 | 97,180 |
 | Page and title bar, c6ad750 | 4,635,469 | 115,352 | 3,334,545 | 97,212 |
 | Steps, Timer, SD Card step 1, 32f299a | 4,654,405 | 115,432 | 3,341,877 | 97,372 |
+| Alarm, Help, SD Card, Display Test, step sensor, e95e29e7 | 4,679,321 | 115,064 | 3,362,261 | 97,404 |
 
 ## Contract changes
 
@@ -711,11 +721,36 @@ With a real card: none yet.
 - Found by the reviews of milestone 5, older: `ui_kit/card.cpp:17` and the label in `ui_kit/pills.cpp:29` use a widget without asking whether it was made. If exactly that one is refused, the program crashes. It takes another
   task that uses up the memory after the shell has asked for its room. Every app with a card; for a small unit of its own. The colour of a pressed round button or pill stays that of the old accent when the theme changes
   while the app is open (`ui_kit/round_button.cpp:29`, `ui_kit/pills.cpp:22`).
-- Found by `unit/m5-sd-card`, older, only read: unmounting the card (the desktop's button, or pulling it out) while music plays from it can crash the watch: the audio thread takes only the lock of the SPI bus,
-  which the unmount on the Ultra does not take (`src/LilyGoWatchUltra.cpp:611`). Since the loop follows up a slot that looked empty (`CardStorage::poll()`), one look is enough to get there when the card is pulled out while music
-  plays from it. The cure, the bus lock around the unmount as on the pager, is a small unit of its own.
-  The same can happen when the card goes while USB Disk, BadUSB or NES reads it.
-- Found by the reviews of `unit/m5-sd-card`, older: light sleep and music mount the card past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
+- Repaired by `unit/card-lock`, only read, not seen on a watch: an unmount hit a read of the music player or of USB Disk. Unmounting and mounting take the lock of the SPI bus now, waiting 100 ms at most and a second around a sleep. If
+  the lock does not come, a mounted card stays mounted: the loop tries again, the desktop says "busy", and light sleep leaves the card its power. A card that could not be mounted for that reason does not count as failed.
+  **For the watch:** pull the card out during a song; light sleep and deep sleep during a song; open Music during a song from the card, and after the card was out and in again.
+- Repaired by `unit/web-card-lock`, only read, not seen on a watch: an unmount could hit the server's task inside a file. Terminal, Scripts, Automation, TOTP, Wardrive and the log of Evil Portal used the card with no lock at all, and four
+  functions of `web_core.cpp`, `web_desktop.cpp` and `web_fs.cpp` closed a file without one. Each access has the board lock now, most of them through `services/locked_files/`, and `tools/web_card_lock_test.py` looks for a new one without it: it knows the
+  usual ways, follows calls within a file only, and says at its top what it does not see. A script, rule, account or CSV that did not fit on the card is now an error (`write_failed`); before, the answer was "ok".
+  These files are now written beside the old one and swapped in, as in `hw_config.cpp`, so a full card or a stop of the watch leaves the old or the new one whole; a `.tmp` of 0 bytes, which a stop during the writing leaves on FAT, counts as not there.
+  Accounts and rules that could not be read, or not all of them, are never saved again from what was read: before, one failed read while an account was added or deleted lost all others. A script longer than 16 KB is refused; before,
+  its first 16 KB ran.
+- Found by `unit/web-card-lock`, older, only read: these send their answer with a mutex held, so a slow browser can hold up whoever wants that mutex, as it was in Wardrive: `handle_pair` (`web_core.cpp`), and routes of Deauth Flood,
+  LoRa, NFC, Presence, Recorder and Sentinel; the list is `SENDS_WITH_A_MUTEX` in `tools/web_card_lock_test.py`. For a unit of its own.
+- Found by `unit/web-card-lock`, not repaired: a file that the Files app writes at the same moment as its own tool uses the same `.tmp`. The desktop cannot delete a script that it cannot open, such as one longer than 16 KB: Files can.
+- Found by the last review of `unit/web-card-lock`, small: two accounts of the Authenticator with the same issuer and name cannot be told apart, so if the list changed in between, the wrong one of the two can be deleted. A name that is not
+  UTF-8, from a file made by hand, always gets "The accounts have changed" in the browser; the watch can delete it.
+- Found by `unit/card-lock` and its review, older, only read:
+  - BadUSB and NES read the card without any lock, so an unmount can still hit them inside a read. No build of ours has the USB keyboard of BadUSB, and none was found to have the emulator (nofrendo). BadUSB needs the lock of
+    the SPI bus around each line; NES cannot have it, as on the pager the display needs the same lock.
+  - A paused song keeps its file open. After an unmount and a new mount, light sleep is enough, its file number can belong to another file: the song then reads that one, and closes it when it ends. The same holds for every
+    file of the web server that is open between two of its blocks: an upload, a download, a page of the desktop, the ZIP of the desktop, a recording, a capture of the sniffer and a file from another watch.
+  - USB Disk: if the card is changed for another one, of whatever size, the computer can write blocks of the old one, which it kept, to the new one. `USB_MSC.cpp` takes the size once, when USB Disk starts, and never compares it.
+  - `sdcard_uninit()` of the Arduino library uses `card->spi` once more after it has freed the card (`sd_diskio.cpp:724`), in every unmount.
+  - Music stays open, the web server is off, and the card is taken out and put in again: songs fail until Music is opened again.
+  - `isCardReady()` of the board library says no when the bus is busy for 100 ms: the player then skips a song, and USB Disk says that there is no card.
+  - When a card could not be mounted only because the bus was busy, the pages do not say so: SD Card says "Mount failed" or "Not mounted", the old file page "No SD card detected", and the desktop `sd_missing`. Trying again helps.
+  - Mounting from the service first tries the lock of the bus and gives it back, then the board library takes it (`BoardSlot::mount_at()`). If another task takes it between the two and keeps it for over 100 ms, the card still counts
+    as failed until it is taken out or somebody mounts it.
+  - Music and the radio list wait for a busy bus for a second at most, and are then without the songs and stations of the card; only the log says why. A LoRaWAN join keeps the bus for longer.
+  - Deep sleep could hang during a song from the card, as `hw_sleep()` deleted the player's task inside a transfer. It ends the song first now, but only for 300 ms: a player that hangs in a read of a bad card for longer is still
+    deleted there.
+- Found by the reviews of `unit/m5-sd-card`, older: light sleep and the lists of music and radio, if the card is not mounted, mount it past `services/storage/`; an unmount from the desktop does not survive light sleep; a mount from the desktop tries all speeds in one go
   (about 2.4 s with a dead card, a guess until a watch has measured it); the web server and Files ask for the free space on the UI thread, up to about 10 s once per mount when the card has no
   valid stored count.
 - Found by the reviews of `unit/m5-sd-card`, step 2, only read, not seen on a watch:
@@ -723,10 +758,13 @@ With a real card: none yet.
     empty slot, the loop looks again half a second later and unmounts (`CardStorage::poll()`). In SD Card the results of the old card stay as well if the new one has the same size.
   - If only `usedBytes()` fails after a good total, the whole card counts as free until the next reading (`services/storage/esp/card_slot_esp.cpp`, `space()`).
   - A fault of the I2C bus that lasts longer than 700 ms can still unmount a card that is in use: the pin then says twice, half a second apart, that the slot is empty.
-  - A lock of the SPI bus that is held longer than 100 ms looks like "not mounted" (`hw_sd_ready()`), and ends a speed test as failed.
   - Where the pin that sees the card is broken, SD Card says "No card" and offers no way to mount.
 - Older than `unit/m5-alarm`, in `services/clock/`: a snooze of a second alarm replaces the first one, and the toast does not say so; a restart during a snooze loses it, and a "Once" alarm is off by then. Both are in `clock.h`.
 - When the watch does not know the time, a new alarm shows "On" without saying when it rings (`unit/m5-alarm`, as before).
+- Found by the review of `unit/alarm-says-when`, both older:
+  - A clock that is not set still gives a time: with the RTC at 2000-01-01 00:05, an alarm of Monday 7:00 says "Rings in 2 days 6 h", now also after a change of its days. Cure: `is_known()` in `SavedAlarms::rings_in_s()` (`services/clock/saved_alarms.cpp:153`).
+  - The same days tapped again after "The change was not saved" are written again, and if that succeeds nothing says so.
+- Older than `unit/alarm-says-when`, only read: an alarm that is switched off within 1.4 s after "Rings in ..." leaves that message until its time is over; and `ui_toast()` without memory for a new message leaves the old one (`ui_kit/toast.cpp`).
 - Older than `unit/real-cards`, only read: an endless roller that a key turns on a scrolling page takes the value that was not confirmed (`shell/tests/lvgl/closing_busy_widgets_test.cpp:65`). If LVGL refuses the timer of
   the title bar's clock, deleting the page goes wrong (`ui_kit/title_bar.cpp:111`).
 - Older than `unit/wiring`, only in the simulator: quitting it with the sample app open usually aborts (8 or 9 times in 10). Likely `web_tool_sample_app_dev.cpp:73`, which closes an app on a host that is being destroyed.
@@ -814,9 +852,6 @@ With a real card: none yet.
   (Deauth Flood, Beacon Spam, Evil Portal).
 - QR Code, older than its rewrite: the WiFi code always says "no password", so a phone cannot join a protected network with
   it. Location can say "no fix" although there is one, when the web page asked for the position within the last second.
-- Two file calls of the web server run without the board lock, older than `unit/exclusive-mode`: `handle_static()` in
-  `web_core.cpp` closes its file without it, and the capture log of Evil Portal is written without it. They can meet the
-  display or the radio on the shared bus. Read in the code only.
 - Some answers of the web server say "ok" although nothing happened, older than `unit/exclusive-mode`: `web_ui_call()`
   gives up when the UI task is busy for 3 to 10 s, and its `false` is ignored. `handle_sd_mount()` in `web_core.cpp`
   then answers "ok" and publishes a card that was not mounted; 38 calls in the web files ignore

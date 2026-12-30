@@ -19,7 +19,7 @@ WRITERS = {
     "web_tool_link.cpp": ["Transfer"],                          # a file to another watch
     "web_tool_ota.cpp": ["Update"],
     "web_tool_recorder.cpp": ["Recording"],
-    "web_tool_wardrive.cpp": ["Recording", "Recording"],       # a session that the desktop starts, one that the app starts
+    "web_tool_wardrive.cpp": ["Recording"],                    # a session, whether the desktop or the app starts it
 }
 
 

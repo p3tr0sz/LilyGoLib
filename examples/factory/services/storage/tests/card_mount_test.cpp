@@ -148,6 +148,20 @@ TEST(card_mount_is_not_disturbed_by_the_web_server_between_two_steps)
     EXPECT_EQ(watch.slot.tries.size(), 4u);
 }
 
+/* The web server asks once a second, and would never try a card again that failed. */
+TEST(card_mount_that_never_had_the_bus_says_nothing_about_the_card)
+{
+    Watch watch;
+    watch.slot.is_bus_busy = true;
+    CardMount mount(watch.card);
+    EXPECT_TRUE(mount.step() == MountState::Failed);
+    EXPECT_EQ(mount.speeds_tried(), 1u);            /* each one waits for the bus, and holds the thread */
+    EXPECT_FALSE(watch.card.look().has_failed);
+    EXPECT_FALSE(watch.card.keep_mounted().is_mounted);
+    watch.slot.is_bus_busy = false;
+    EXPECT_TRUE(watch.card.keep_mounted().is_mounted);
+}
+
 TEST(card_mount_that_is_left_changes_nothing_about_what_the_web_server_may_do)
 {
     const auto leave_after_two_steps = [](Watch &watch) {

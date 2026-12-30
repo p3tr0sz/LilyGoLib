@@ -199,6 +199,13 @@ full runs. See the `web-testing-gotchas` memory.
 - **Only the watch:** how long a speed takes that a card does not answer to, a swipe during it, the results of a real card, a full one,
   and one with many files in its root.
 
+### Files of the web tools on the card (`services/locked_files/`, `services/one_time_codes/`)
+- **Host:** the two services; `tools/run_web_files_host_test.sh`: accounts, rules, scripts and Wardrive's CSV on a full card, with a
+  file that cannot be read, and with a slow browser. `tools/web_card_lock_test.py` looks for an access to the card without the lock.
+- **Simulator:** `tools/authenticator_screen_test.mjs <simulator binary> <port> [<folder for pictures>]`: an account deleted on the
+  watch, and one that is not, which it says.
+- **Watch only:** a card taken out while a web tool uses it.
+
 ### Counting steps (`services/steps/`, `shell/steps_settings.*`)
 
 - **Host:** `services/steps/tests/`: midnight, steps read late, a clock that is set or not known, which of the last seven days are kept,

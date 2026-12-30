@@ -64,11 +64,12 @@ Change AlarmEditing::set_days(size_t slot, uint8_t days)
 {
     std::optional<Alarm> alarm = read(slot);
     if (!alarm) return NOT_DONE;
+    const bool are_other_days = days != alarm->days;
     const bool comes_on = !alarm->is_on && alarm->days == 0 && days != 0;
     alarm->days = days;
     alarm->is_on = alarm->is_on || comes_on;
     Change change = write(slot, *alarm);
-    if (comes_on) change.rings_in_s = alarms_.rings_in_s(slot);
+    if (are_other_days) change.rings_in_s = alarms_.rings_in_s(slot);
     return change;
 }
 
