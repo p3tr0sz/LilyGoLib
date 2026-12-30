@@ -6,8 +6,9 @@
  * meanwhile; one that reads or writes a long file is between two of its blocks. The audio thread, which plays from the
  * card, and USB Disk do not take it. They have the lock of the SPI bus, and an unmount waits for that one, up to 100 ms.
  * Two have neither, and an unmount can hit them inside a read or a write: the task of BadUSB, which reads its script, and
- * on a board with a keyboard that of the NES emulator, with the game and its settings. That no task of the web server does
- * is checked by tools/web_card_lock_test.py. Reading and writing files is not here: that is stdio on "/sd".
+ * on a board with a keyboard that of the NES emulator, with the game and its settings. No task of the web server does;
+ * tools/web_card_lock_test.py looks for the usual ways to forget the lock there, and says what it cannot see. Reading and
+ * writing files is not here: that is stdio on "/sd".
  *
  * What takes long is done in steps, so that the thread draws and hears a person between them: CardMount and SpeedTest.
  * Whoever starts one shows it first and calls step() only once it is on the display.
