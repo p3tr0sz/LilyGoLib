@@ -40,7 +40,7 @@ Stages 3 to 5 are not scheduled.
 | `apps/mesh/domain/` | The protocol: plain C++, no hardware, no LVGL. AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same |
 | `apps/mesh/application/` | One node: `Transmitter` (listens before it talks, stays below the duty cycle), `MeshSession` (what is heard and sent), `History` |
 | `apps/mesh/ui/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own |
-| `<flash>/config/mesh.json`, `mesh-history.txt` | The names and whether the watch is silent; the last 40 messages and 64 nodes. A history that cannot be read becomes `mesh-history.txt.bad`. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names and whether the watch is silent; the last 40 messages and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
 talk to the app in the simulator. `POST /api/_dev/lora` hands any packet to it.
@@ -92,7 +92,8 @@ and every 3 hours. One that wants a response gets one, but not when it was said 
 
 **Confirmation.** A packet to one node with the bit "wants an acknowledgement" is sent up to three times, about 8 seconds apart,
 until a message of port 5 comes back: its payload is `Routing` with field 3 (V, the error) 0, written out (`18 00`), and the
-request id is the number of the packet. Each copy is confirmed. It goes 2 hops further than the packet came, but not more than
+request id is the number of the packet. The first copy that arrives is confirmed, and
+one that its sender repeats within reach, that one with 0 hops; not what others pass on. The confirmation goes 2 hops further than the packet came, but not more than
 the usual 3 unless the packet needed more.
 
 **Position** (not used yet): latitude 1 F, longitude 2 F, altitude 3 V, time 4 F.
@@ -105,10 +106,11 @@ was busy, then a look whether it is free.
 
 ### What a person decides
 
-- **Silent** (a switch on the first page, kept): the watch sends only what is written on it. It neither says its name nor confirms
+- **Silent** (a switch on the first page, kept): the watch sends only what is written on it and what "Who is here?" asks. It neither says its name nor confirms
   or answers anything, and what it wanted to say by itself is dropped unless it is on air. A text still carries the number of
-  the watch, so whoever hears it knows that there is a node. When the settings cannot be read, the watch is silent.
-- **Ignore** (a switch on the page of a node, kept with the history, 32 at most): what that node sends is not shown, not kept and
+  the watch, so whoever hears it knows that there is a node. When the settings cannot be read, the watch is silent until a
+  person switches that off.
+- **Ignore** (a switch on the page of a node, kept with the history, 20 at most, always listed on the page of the nodes): what that node sends is not shown, not kept and
   not answered. What it wrote before is hidden until it is listened to again. Numbers are not protected on the public
   channel, so this keeps away a nuisance, not an attacker.
 - **Who is here?** (a button on the page of the nodes, once a minute at most): sends the name of the watch to everybody and wants a
@@ -137,6 +139,8 @@ was busy, then a look whether it is free.
   minutes at most while the app stays open, the same node every 30 minutes. It confirms packets only while it has used less than
   a quarter of its hour, and says names only below half of it, so the rest is left for what a person types. Nodes without a name
   go first when its list is full; a stranger who invents names as well can still fill it.
+- The card has a copy of the settings. If the watch was made silent while the card was out, and the copy in the watch is lost later, the
+  older one of the card counts.
 - On a T-LoRa-Pager nothing is heard while the display is dark, because the board sleeps then.
 - Letters that the font of the watch does not have, such as emoji, are shown as boxes.
 

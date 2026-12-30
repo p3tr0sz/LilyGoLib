@@ -23,7 +23,7 @@ public:
 
     History(const AppMemory &memory, const TextFile &file, Clock now);
 
-    void load();
+    bool load();            /* false: there is one that could not be read */
     void message_changed() { has_new_message_ = true; }
     void node_changed() { has_new_node_ = true; }       /* no reason to write before the end */
 

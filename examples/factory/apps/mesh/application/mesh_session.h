@@ -36,7 +36,7 @@ struct MeshParts {
     const AppMemory &memory;        /* with NODES and MESSAGES */
 };
 
-enum class Kept : uint8_t { Yes, NotSaved, TooMany };       /* NotSaved: it holds until the app closes */
+enum class Kept : uint8_t { Yes, NotSaved, TooMany, Unknown };      /* NotSaved: it holds until the app closes. Unknown: no such node */
 
 enum class SendResult : uint8_t { Queued, Empty, TooLong, TooSoon, TooManyWaiting, RadioIsOff };
 
@@ -50,7 +50,8 @@ public:
     static constexpr uint32_t ANNOUNCED_EVERY_MS = 60 * 1000;          /* by a person: every node nearby may answer */
     static constexpr uint32_t ASKS_EVERY_MS = 2 * 60 * 1000;           /* for a name, whoever it is that has none */
     static constexpr uint32_t SAME_NODE_AGAIN_MS = 30 * 60 * 1000;     /* current firmware answers the same node once in 12 hours */
-    static constexpr uint32_t NAME_PUT_OFF_MS = 5 * 1000;              /* a new one: the person may change the other one too. A lost one */
+    static constexpr uint32_t NAME_PUT_OFF_MS = 5 * 1000;              /* a new one: the person may change the other one too. A lost one:
+                                                                        * at first, then longer and longer */
 
     explicit MeshSession(const MeshParts &parts);
 
@@ -60,6 +61,10 @@ public:
     MeshSession &operator=(const MeshSession &) = delete;
 
     void open();
+
+    /* There was one that could not be read: who was ignored is not known any more either. */
+    bool has_lost_history() const { return has_lost_history_; }
+
     void tick();
 
     SendResult send_text(std::string_view text);
@@ -103,13 +108,14 @@ private:
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
     bool may_speak_unasked(uint32_t parts = 2) const;
-    void confirm(const ChannelPacket &packet);
+    void confirm(const ChannelPacket &packet, uint8_t hops);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
     void read_names(const ChannelPacket &packet);
     void done(const std::optional<Finished> &finished);
     void delivered(uint32_t id, Delivery delivery);
     void radio_is_broken();
+    void put_name_off(uint32_t ms);
     bool is_name_due() const;
     bool may_say_name() const;
     void ask_for_names(Node &of);
@@ -125,7 +131,10 @@ private:
     const NodeNumber number_;
     Settings settings_;
     bool can_save_settings_ = false;                                /* false: they could not be read for lack of memory */
-    uint32_t unasked_ = 0;                                          /* the last packet no person asked for */
+    struct {
+        uint32_t id;
+        NodeNumber to;
+    } unasked_ = {};                                                /* the last packet no person asked for */
     History history_;
     RadioUse use_;
     Transmitter transmitter_;
@@ -135,6 +144,8 @@ private:
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
     std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_, announced_at_ms_;
     std::optional<uint32_t> waiting_name_;                          /* its packet, until it was sent or lost */
+    uint32_t name_put_off_ms_ = 0;
+    bool has_lost_history_ = false;
     bool is_name_owed_ = false;                                     /* somebody asked for it */
     uint32_t nodes_version_ = 0, messages_version_ = 0;
 };

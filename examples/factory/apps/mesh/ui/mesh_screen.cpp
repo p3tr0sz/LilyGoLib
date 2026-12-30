@@ -42,7 +42,8 @@ void MeshScreen::build(lv_obj_t *root)
     session_.open();
     lv_obj_t *const silent = create_switch(card, LV_SYMBOL_MUTE, "Silent", session_.presence() == Presence::Silent);
     lv_obj_add_event_cb(silent, silent_cb, LV_EVENT_VALUE_CHANGED, this);
-    ui_made(ui_create_note(card, "Silent only listens and answers nobody. Others see this watch when you write."));
+    ui_made(ui_create_note(card, "Silent only listens and answers nobody. Others see this watch when you write or ask who is here."));
+    if (session_.has_lost_history()) ui_toast("Older messages and nodes could not be read", 4000);
     show();
     timer_ = ui_start_timer(tick_cb, MeshSession::TICK_MS, this);
 }
@@ -79,7 +80,8 @@ void MeshScreen::show()
     if (drawn_messages_ != session_.messages_version()) draw_messages();
     if (linked_nodes_ != session_.nodes_version()) {
         char count[8];
-        snprintf(count, sizeof(count), "%u", static_cast<unsigned>(session_.nodes().count()));
+        NodeList::Listed nodes;
+        snprintf(count, sizeof(count), "%u", static_cast<unsigned>(session_.nodes().listened_to(nodes)));
         ui_set_link_value(nodes_link_, count);
         linked_nodes_ = session_.nodes_version();
     }
@@ -109,10 +111,15 @@ void MeshScreen::draw_messages()
 void MeshScreen::draw_nodes()
 {
     drawn_nodes_ = session_.nodes_version();
-    nodes_.draw(session_.nodes().count(), "No other node heard yet.", [&](size_t index) {
-        const Node &node = *session_.nodes().by_age(index);
+    NodeList::Listed nodes;
+    const auto row = [&](size_t index) {
+        const Node &node = *nodes[index];
         return ShownRow{ { node.number, 0 }, LV_SYMBOL_WIFI, color_of(node), node_row(node, session_.time_of_day()) };
-    });
+    };
+    nodes_.draw(session_.nodes().listened_to(nodes), "No other node heard yet.", row);
+    const size_t ignored = session_.nodes().ignored(nodes);
+    ignored_.draw(ignored, "", row);
+    lv_obj_set_flag(ignored_card_, LV_OBJ_FLAG_HIDDEN, ignored == 0);
 }
 
 void MeshScreen::silent_cb(lv_event_t *event)
@@ -127,14 +134,14 @@ void MeshScreen::ignore_cb(lv_event_t *event)
     static_cast<MeshScreen *>(lv_event_get_user_data(event))->ignore_or_not(lv_event_get_current_target_obj(event));
 }
 
-/* The switch goes back when there is no room for one more. */
+/* The switch goes back when nothing came of it. */
 void MeshScreen::ignore_or_not(lv_obj_t *ignored)
 {
     const Kept kept = lv_obj_has_state(ignored, LV_STATE_CHECKED) ? session_.ignore(opened_node_) : session_.listen_to(opened_node_);
     if (kept == Kept::NotSaved) ui_toast(NOT_SAVED);
-    if (kept != Kept::TooMany) return;
+    if (kept == Kept::Yes || kept == Kept::NotSaved) return;
     lv_obj_remove_state(ignored, LV_STATE_CHECKED);
-    ui_toast("Too many are ignored");
+    ui_toast(kept == Kept::TooMany ? "Too many are ignored" : "This node is not known any more");
 }
 
 static const char *what_happened(SendResult result)
@@ -161,7 +168,7 @@ void MeshScreen::send()
 void MeshScreen::announce_cb(lv_event_t *event)
 {
     const char *const problem = what_happened(static_cast<MeshScreen *>(lv_event_get_user_data(event))->session_.announce());
-    ui_toast(problem ? problem : "Asked everybody nearby");
+    ui_toast(problem ? problem : "Asking everybody nearby");
 }
 
 void MeshScreen::open_nodes(lv_obj_t *from)
@@ -172,6 +179,8 @@ void MeshScreen::open_nodes(lv_obj_t *from)
         lv_obj_add_event_cb(button, announce_cb, LV_EVENT_CLICKED, this);
         ui_made(ui_create_note(card, "Tells everybody that this watch is here. Most nodes answer only once in 12 hours."));
         nodes_.build(ui_made(ui_create_card(page, nullptr)));
+        ignored_card_ = ui_made(ui_create_card(page, "Ignored"));
+        ignored_.build(ignored_card_);
     };
     if (nodes_page_.open(from, "Nodes", build)) draw_nodes();
 }

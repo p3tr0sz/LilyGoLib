@@ -68,6 +68,10 @@ TEST(mesh_watch_whose_settings_cannot_be_read_is_silent)
     mesh.settings_file.is_damaged = true;
     auto session = mesh.open();
     EXPECT_TRUE(session->presence() == Presence::Silent);
+    session = mesh.open();
+    EXPECT_TRUE(session->presence() == Presence::Silent);           /* nobody has said anything else */
+    run(*session, 10000);
+    EXPECT_TRUE(mesh.radio.sent.empty());
     EXPECT_TRUE(session->set_presence(Presence::Announced));
     session = mesh.open();
     EXPECT_TRUE(session->presence() == Presence::Announced);
@@ -78,6 +82,19 @@ TEST(mesh_watch_whose_settings_cannot_be_read_is_silent)
     EXPECT_TRUE(session->presence() == Presence::Silent);
     EXPECT_FALSE(session->set_presence(Presence::Silent));
     EXPECT_EQ(mesh.settings_file.text, before);
+}
+
+/* As when there was no memory to open it: it may be a good one. */
+TEST(mesh_settings_that_cannot_be_opened_are_not_written_over)
+{
+    FakeMesh mesh;
+    mesh.settings_file.text = "{\"silent\":true}";
+    mesh.settings_file.is_damaged = true;
+    mesh.settings_file.can_be_set_aside = false;
+    auto session = mesh.open();
+    EXPECT_TRUE(session->presence() == Presence::Silent);
+    EXPECT_FALSE(session->rename("Anna", "AN"));
+    EXPECT_EQ(mesh.settings_file.text, "{\"silent\":true}");
 }
 
 TEST(mesh_ignored_node_is_neither_shown_nor_answered)
@@ -105,13 +122,36 @@ TEST(mesh_ignored_node_is_neither_shown_nor_answered)
     EXPECT_FALSE(mesh.radio.sent.empty());
 }
 
+TEST(mesh_node_that_becomes_ignored_does_not_get_the_answer_that_waits)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    run(*session, 10000);
+    mesh.radio.sent.clear();
+    mesh.radio.is_busy = true;
+    mesh.radio.hear(wanting_confirmation(packet_of(ANNA, 1, { TEXT, "Psst", false, 0 }, session->number())));
+    mesh.radio.hear(packet_of(BEN, 1, { TEXT, "Hello", false, 0 }));
+    run(*session, 100);
+    session->ignore(BEN);
+    session->ignore(ANNA);
+    mesh.radio.is_busy = false;
+    run(*session, 60000);
+    EXPECT_TRUE(mesh.radio.sent.empty());
+}
+
 TEST(mesh_node_that_cannot_be_ignored_or_kept_is_told)
 {
     FakeMesh mesh;
     auto session = mesh.open();
-    EXPECT_TRUE(session->ignore(ANNA) == Kept::TooMany);
+    EXPECT_TRUE(session->ignore(ANNA) == Kept::Unknown);
+    for (NodeNumber number = 1000; number <= 1000 + NodeList::MOST_IGNORED; number++) {
+        mesh.radio.hear(packet_of(number, 1, { TEXT, "Hello", false, 0 }));
+        run(*session, 100);
+        EXPECT_TRUE(session->ignore(number) == (number < 1000 + NodeList::MOST_IGNORED ? Kept::Yes : Kept::TooMany));
+    }
     mesh.radio.hear(packet_of(ANNA, 1, { TEXT, "Hello", false, 0 }));
     run(*session, 100);
+    session->listen_to(1000);
     mesh.history_file.can_write = false;
     EXPECT_TRUE(session->ignore(ANNA) == Kept::NotSaved);
 }

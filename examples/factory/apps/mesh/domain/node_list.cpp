@@ -55,6 +55,16 @@ size_t NodeList::count() const
     return static_cast<size_t>(std::count_if(places_, places_ + MOST, [](const Node &node) { return node.number != 0; }));
 }
 
+size_t NodeList::list(bool are_ignored, Listed &nodes) const
+{
+    size_t count = 0;
+    for (const Node *node = places_; node != places_ + MOST; node++) {
+        if (node->number && node->is_ignored == are_ignored) nodes[count++] = node;
+    }
+    std::sort(nodes.begin(), nodes.begin() + count, [](const Node *a, const Node *b) { return a->order > b->order; });
+    return count;
+}
+
 const Node *NodeList::by_age(size_t index) const
 {
     const auto is_wanted = [&](const Node &node) {

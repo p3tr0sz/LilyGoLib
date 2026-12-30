@@ -21,6 +21,16 @@ TEST(mesh_duty_cycle_allows_six_minutes_in_an_hour)
     EXPECT_FALSE(duty.allows(0, MINUTE_MS + 1, 10));
 }
 
+TEST(mesh_duty_cycle_knows_a_quarter_of_its_time)
+{
+    DutyCycle duty;
+    duty.sent(0, 6 * MINUTE_MS / 4 - 1);
+    EXPECT_TRUE(duty.has_used_less(0, 10, 4));
+    duty.sent(0, 1);
+    EXPECT_FALSE(duty.has_used_less(0, 10, 4));
+    EXPECT_TRUE(duty.has_used_less(0, 10, 2));
+}
+
 TEST(mesh_duty_cycle_forgets_after_an_hour_and_never_before)
 {
     DutyCycle duty;

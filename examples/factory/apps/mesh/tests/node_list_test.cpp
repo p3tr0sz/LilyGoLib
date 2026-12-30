@@ -25,6 +25,20 @@ TEST(mesh_node_list_begins_with_the_one_heard_last)
     EXPECT_TRUE(nodes.by_age(3) == nullptr);
 }
 
+TEST(mesh_node_list_tells_the_ignored_from_the_others)
+{
+    std::vector<Node> places(NodeList::MOST);
+    NodeList nodes(places.data());
+    for (NodeNumber number = 1; number <= 40; number++) nodes.heard(number);
+    nodes.ignore(3);
+    nodes.ignore(1);
+    NodeList::Listed listed;
+    EXPECT_EQ(nodes.ignored(listed), 2u);
+    EXPECT_TRUE(listed[0]->number == 3 && listed[1]->number == 1);
+    EXPECT_EQ(nodes.listened_to(listed), 38u);
+    EXPECT_TRUE(listed[0]->number == 40 && listed[37]->number == 2);
+}
+
 TEST(mesh_node_list_knows_what_it_was_told)
 {
     std::vector<Node> places(NodeList::MOST);

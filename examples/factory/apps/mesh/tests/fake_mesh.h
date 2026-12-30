@@ -55,7 +55,7 @@ public:
     {
         if (!can_send) return false;
         sent.emplace_back(bytes, bytes + length);
-        if (answers) events.push_back(LoraEvent::Sent);
+        if (answers) events.push_back(after_sending);
         return true;
     }
 
@@ -75,6 +75,7 @@ public:
     std::deque<LoraPacket> air;
     std::vector<std::vector<uint8_t>> sent;
     int looks = 0;
+    LoraEvent after_sending = LoraEvent::Sent;
     bool is_on = false, can_start = true, can_look = true, can_send = true, is_busy = false;
     bool answers = true;            /* the channel is free, and what is sent goes out */
 };
@@ -147,13 +148,14 @@ inline void run(MeshSession &session, uint32_t ms)
     }
 }
 
-inline std::vector<uint8_t> packet_of(NodeNumber from, uint32_t id, const DataMessage &data, NodeNumber to = EVERYBODY)
+inline std::vector<uint8_t> packet_of(NodeNumber from, uint32_t id, const DataMessage &data, NodeNumber to = EVERYBODY,
+                                      uint8_t hops = 1)
 {
     PacketHeader header = {};
     header.to = to;
     header.from = from;
     header.id = id;
-    header.hop_limit = 2;
+    header.hop_limit = 3 - hops;
     header.hop_start = 3;
     std::vector<uint8_t> bytes(LONGEST_PACKET);
     bytes.resize(seal(public_channel(), header, data, bytes.data()));

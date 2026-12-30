@@ -102,7 +102,7 @@ TEST(mesh_screen_gives_the_watch_new_names)
     app.click_row("My name");
     app.type("Name", "Anna's watch");
     app.type("Short", "ANNA");
-    EXPECT_EQ(app.mesh.settings_file.text, "{\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
+    EXPECT_EQ(app.mesh.settings_file.text, "{\"silent\":false,\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
     app.mesh.settings_file.can_write = false;
     app.type("Short", "AW");
     EXPECT_TRUE(find_text(lv_layer_top(), "The name was not saved") != nullptr);
@@ -155,13 +155,38 @@ TEST(mesh_screen_ignores_a_node_and_listens_to_it_again)
     EXPECT_TRUE(app.shows("Hello"));
 }
 
+TEST(mesh_screen_always_lists_the_ignored_nodes)
+{
+    OpenMesh app;
+    app.hear_text("Hello");
+    app.click_row("Nodes");
+    app.click_found("Node c3d4");
+    flip(app, "Ignore");
+    app.go_back();
+    for (NodeNumber number = 0x1000; number < 0x1000 + 25; number++) app.hear_text("Hi", number);
+    EXPECT_TRUE(app.shows("The latest 20 of 25."));
+    app.click_found("Node c3d4");
+    flip(app, "Ignore");
+    app.go_back();
+    EXPECT_FALSE(app.shows("Node c3d4"));       /* one of 26 others, heard before all of them */
+}
+
+TEST(mesh_screen_says_that_the_history_is_lost)
+{
+    OpenMesh app;
+    app.close();
+    app.mesh.history_file.is_damaged = true;
+    app.open_again();
+    EXPECT_TRUE(find_text(lv_layer_top(), "Older messages and nodes could not be read") != nullptr);
+}
+
 TEST(mesh_screen_asks_who_is_here)
 {
     OpenMesh app;
     app.run(5000);
     app.click_row("Nodes");
     app.click_row("Who is here?");
-    EXPECT_TRUE(find_text(lv_layer_top(), "Asked everybody nearby") != nullptr);
+    EXPECT_TRUE(find_text(lv_layer_top(), "Asking everybody nearby") != nullptr);
     app.run(3000);
     EXPECT_EQ(app.mesh.radio.sent.size(), 2u);
     app.click_row("Who is here?");

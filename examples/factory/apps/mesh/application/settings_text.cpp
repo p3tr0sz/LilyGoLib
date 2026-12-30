@@ -1,5 +1,7 @@
 #include "settings_text.h"
 
+#include <algorithm>
+
 namespace mesh {
 
 static constexpr char LONG_NAME[] = "\"long_name\"", SHORT_NAME[] = "\"short_name\"", SILENT[] = "\"silent\"", SPACE[] = " \t\r\n";
@@ -16,11 +18,10 @@ static void append_quoted(std::string &text, const char *name)
 
 std::string settings_text(const Settings &settings)
 {
-    std::string text = std::string("{") + LONG_NAME + ":";
+    std::string text = std::string("{") + SILENT + (settings.presence == Presence::Silent ? ":true," : ":false,") + LONG_NAME + ":";
     append_quoted(text, settings.names.long_name);
     text += std::string(",") + SHORT_NAME + ":";
     append_quoted(text, settings.names.short_name);
-    if (settings.presence == Presence::Silent) text += std::string(",") + SILENT + ":true";
     return text + "}\n";
 }
 
@@ -36,15 +37,19 @@ static std::string unquoted(std::string_view text)
     return {};
 }
 
-/* From where the value begins. "": there is none. */
+static std::string_view without_space(std::string_view text)
+{
+    return text.substr(std::min(text.find_first_not_of(SPACE), text.size()));
+}
+
+/* From where the value begins. "": there is none. A name may be the same word as a key, but no colon comes after it. */
 static std::string_view behind(std::string_view text, std::string_view key)
 {
-    size_t at = text.find(key);
-    if (at == std::string_view::npos) return {};
-    at = text.find_first_not_of(SPACE, at + key.size());
-    if (at == std::string_view::npos || text[at] != ':') return {};
-    at = text.find_first_not_of(SPACE, at + 1);
-    return at == std::string_view::npos ? std::string_view() : text.substr(at);
+    for (size_t at; (at = text.find(key)) != std::string_view::npos;) {
+        text = without_space(text.substr(at + key.size()));
+        if (!text.empty() && text.front() == ':') return without_space(text.substr(1));
+    }
+    return {};
 }
 
 static std::string string_of(std::string_view text, std::string_view key)
@@ -53,11 +58,23 @@ static std::string string_of(std::string_view text, std::string_view key)
     return !value.empty() && value.front() == '"' ? unquoted(value.substr(1)) : std::string();
 }
 
+static bool is_whole(std::string_view text)
+{
+    const size_t end = text.find_last_not_of(SPACE);
+    return end != std::string_view::npos && text[end] == '}' && without_space(text).front() == '{';
+}
+
+static Presence presence_in(std::string_view text)
+{
+    const std::string_view silent = behind(text, SILENT);
+    const bool is_announced = silent.empty() ? is_whole(text) : silent.substr(0, 5) == "false";
+    return is_announced ? Presence::Announced : Presence::Silent;
+}
+
 Settings settings_in_text(std::string_view text, NodeNumber number)
 {
-    const bool is_silent = behind(text, SILENT).substr(0, 4) == "true";
     return { names_from(string_of(text, LONG_NAME).c_str(), string_of(text, SHORT_NAME).c_str(), number),
-             is_silent ? Presence::Silent : Presence::Announced };
+             presence_in(text) };
 }
 
 }   // namespace mesh

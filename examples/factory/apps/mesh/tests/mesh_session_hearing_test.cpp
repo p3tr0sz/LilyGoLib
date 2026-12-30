@@ -76,7 +76,7 @@ TEST(mesh_text_to_this_watch_alone_is_told_from_one_to_everybody)
     EXPECT_TRUE(listener.session->messages().newest(0).delivery == Delivery::HeardAlone);
 }
 
-TEST(mesh_packet_to_this_watch_is_confirmed_each_time_it_comes)
+TEST(mesh_packet_to_this_watch_is_confirmed_once)
 {
     Listener listener;
     listener.hear(packet_of(ANNA, 1, { TELEMETRY, "x", false, 0 }, listener.session->number()));
@@ -85,11 +85,24 @@ TEST(mesh_packet_to_this_watch_is_confirmed_each_time_it_comes)
     const auto packet = wanting_confirmation(packet_of(ANNA, 3, { TEXT, "Psst", false, 0 }, listener.session->number()));
     listener.hear(packet);
     listener.hear(packet);
-    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
     EXPECT_EQ(listener.session->messages().count(), 1u);
     const auto answer = opened(listener.mesh.radio.sent[0]);
     EXPECT_TRUE(answer && answer->header.to == ANNA && !answer->header.wants_ack && answer->header.hop_limit == 3);
     EXPECT_TRUE(answer && answer->data.port == ROUTING && answer->data.answer_to == 3);
+}
+
+/* Others pass it on as well: only its sender says that the confirmation was lost. */
+TEST(mesh_packet_that_its_sender_repeats_is_confirmed_again)
+{
+    Listener listener;
+    const DataMessage text = { TEXT, "Psst", false, 0 };
+    const auto direct = wanting_confirmation(packet_of(ANNA, 3, text, listener.session->number(), 0));
+    const auto passed_on = wanting_confirmation(packet_of(ANNA, 3, text, listener.session->number(), 1));
+    for (const auto &packet : { direct, passed_on, passed_on, direct }) listener.hear(packet);
+    EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);
+    const auto first = opened(listener.mesh.radio.sent[0]), second = opened(listener.mesh.radio.sent[1]);
+    EXPECT_TRUE(first && first->header.hop_limit == 2 && second && second->header.hop_limit == 0);
 }
 
 TEST(mesh_question_for_the_name_is_confirmed_and_then_answered)

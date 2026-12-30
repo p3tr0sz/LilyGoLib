@@ -35,4 +35,9 @@ bool DutyCycle::allows(uint32_t now_ms, uint32_t air_ms, uint8_t percent)
     return used_ms(now_ms) + air_ms <= HOUR_MS / 100 * percent;
 }
 
+bool DutyCycle::has_used_less(uint32_t now_ms, uint8_t percent, uint32_t parts)
+{
+    return used_ms(now_ms) < HOUR_MS / 100 * percent / parts;
+}
+
 }   // namespace mesh

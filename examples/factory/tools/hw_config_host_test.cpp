@@ -108,4 +108,16 @@ TEST(config_that_cannot_be_read_makes_room_for_a_new_one)
     EXPECT_TRUE(hw_config_exists(aside.c_str()));
     EXPECT_TRUE(hw_config_set_aside(aside.c_str()));
 }
+
+/* As when there is no memory to open it. */
+TEST(config_that_cannot_be_opened_stays_where_it_is)
+{
+    Watch watch;
+    EXPECT_TRUE(hw_config_write(NAME, NEW));
+    const std::string file = watch.file_on(watch.flash);
+    chmod(file.c_str(), 0);
+    EXPECT_FALSE(hw_config_set_aside(NAME));
+    chmod(file.c_str(), 0600);
+    EXPECT_TRUE(watch.text_on(watch.flash) == NEW);
+}
 #endif /* HW_CONFIG_HOST_TEST */

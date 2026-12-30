@@ -3,6 +3,7 @@
 #include "apps/mesh/domain/confirmation.h"
 #include "apps/mesh/domain/node_info.h"
 
+#include <algorithm>
 #include <new>
 
 namespace mesh {
@@ -35,16 +36,23 @@ MeshSession::~MeshSession()
     history_.save_now();
 }
 
-/* When there are some that cannot be read, the watch may have been silent, so it is until a person says something else. */
+/* When there are some that cannot be read, the watch may have been silent, so it is until a person says something else, also when the
+ * app is opened again. */
 void MeshSession::load_settings()
 {
     settings_.presence = Presence::Silent;
     try {
         std::string text;
-        if (parts_.settings_file.read(text)) settings_ = settings_in_text(text, number_);
-        else if (!parts_.settings_file.exists()) settings_.presence = Presence::Announced;
-        else parts_.settings_file.set_aside();
-        can_save_settings_ = true;
+        if (parts_.settings_file.read(text)) {
+            settings_ = settings_in_text(text, number_);
+            can_save_settings_ = true;
+        } else if (!parts_.settings_file.exists()) {
+            settings_.presence = Presence::Announced;
+            can_save_settings_ = true;
+        } else {
+            can_save_settings_ = parts_.settings_file.set_aside();
+            save_settings();
+        }
     } catch (const std::bad_alloc &) {
     }
 }
@@ -62,7 +70,7 @@ bool MeshSession::save_settings()
 void MeshSession::open()
 {
     load_settings();
-    history_.load();
+    has_lost_history_ = !history_.load();
     problem_ = parts_.radio.start(settings_of(plan_)) ? std::nullopt : std::optional(RadioState::Refused);
     nodes_version_++;
     messages_version_++;
@@ -153,7 +161,7 @@ bool MeshSession::rename(const char *long_name, const char *short_name)
     const NodeNames wanted = names_from(long_name, short_name, number_);
     if (wanted == settings_.names) return true;
     settings_.names = wanted;
-    name_put_off_at_ms_ = parts_.now();
+    put_name_off(NAME_PUT_OFF_MS);
     waiting_name_.reset();                  /* that is the old one */
     use_.has_said_name = false;             /* also kept: the app may be closed before it is said */
     keep_radio_use(parts_.kept, use_);
@@ -166,7 +174,7 @@ bool MeshSession::set_presence(Presence presence)
     settings_.presence = presence;
     if (presence == Presence::Silent) {
         is_name_owed_ = false;
-        done(transmitter_.drop(unasked_));
+        done(transmitter_.drop(unasked_.id));
     }
     return save_settings();
 }
@@ -178,9 +186,15 @@ NodeNames MeshSession::names_of(NodeNumber number) const
     return node ? node->names : names_by_number(number);
 }
 
+void MeshSession::put_name_off(uint32_t ms)
+{
+    name_put_off_at_ms_ = parts_.now();
+    name_put_off_ms_ = ms;
+}
+
 bool MeshSession::is_name_due() const
 {
-    if (name_put_off_at_ms_ && parts_.now() - *name_put_off_at_ms_ < NAME_PUT_OFF_MS) return false;
+    if (name_put_off_at_ms_ && parts_.now() - *name_put_off_at_ms_ < name_put_off_ms_) return false;
     return !use_.has_said_name || is_name_owed_ || parts_.now() - use_.said_name_at_ms >= NAME_SAID_EVERY_MS;
 }
 
@@ -210,7 +224,7 @@ std::optional<uint32_t> MeshSession::say_name(NodeNumber to, bool asks_for_their
 {
     if (!may_speak_unasked()) return std::nullopt;
     const std::optional<uint32_t> id = send_name(to, asks_for_theirs);
-    if (id) unasked_ = *id;
+    if (id) unasked_ = { *id, to };
     return id;
 }
 
@@ -232,13 +246,13 @@ bool MeshSession::may_speak_unasked(uint32_t parts) const
     return presence() == Presence::Announced && transmitter_.has_time_to_spare(parts);
 }
 
+/* A radio that never says that it is done may have sent it all the same, so each time it waits twice as long. */
 void MeshSession::name_is_done(bool was_sent)
 {
     waiting_name_.reset();
-    if (!was_sent) {
-        name_put_off_at_ms_ = parts_.now();
-        return;
-    }
+    if (!was_sent) return put_name_off(std::clamp(name_put_off_ms_ * 2, NAME_PUT_OFF_MS, NAME_NOT_AGAIN_MS));
+    name_put_off_at_ms_.reset();
+    name_put_off_ms_ = 0;
     is_name_owed_ = false;
     use_.has_said_name = true;
     use_.said_name_at_ms = parts_.now();
@@ -254,9 +268,13 @@ Kept MeshSession::keep_who_is_ignored()
     return history_.save_now() ? Kept::Yes : Kept::NotSaved;
 }
 
+/* What the watch wanted to answer it and has not begun yet is dropped too. */
 Kept MeshSession::ignore(NodeNumber number)
 {
-    return history_.nodes.ignore(number) ? keep_who_is_ignored() : Kept::TooMany;
+    if (!nodes().find(number)) return Kept::Unknown;
+    if (!history_.nodes.ignore(number)) return Kept::TooMany;
+    if (unasked_.to == number) done(transmitter_.drop(unasked_.id));
+    return keep_who_is_ignored();
 }
 
 Kept MeshSession::listen_to(NodeNumber number)
@@ -285,8 +303,12 @@ void MeshSession::heard(LoraPacket &packet)
     if (history_.nodes.is_ignored(header->from)) return;
     const std::optional<ChannelPacket> opened = open_packet(channel_, packet.bytes.data(), packet.length);
     if (!opened) return;
-    if (wants_confirmation(*opened, number_)) confirm(*opened);
-    if (!seen_.is_new(header->from, header->id)) return;
+    const bool is_new = seen_.is_new(header->from, header->id);
+    if (wants_confirmation(*opened, number_)) {
+        if (is_new) confirm(*opened, hops_back(*opened, USUAL_HOPS));
+        else if (hops_of(*opened) == 0) confirm(*opened, 0);
+    }
+    if (!is_new) return;
     remember_node(*opened, packet);
     read(*opened);
 }
@@ -302,13 +324,14 @@ void MeshSession::remember_node(const ChannelPacket &packet, const LoraPacket &s
     nodes_version_++;
 }
 
-/* Each copy: when one comes again, the confirmation was lost, or there was no time for it. Strangers can ask for any number of
- * them, so they stop earlier than the names, which would have no time left otherwise. */
-void MeshSession::confirm(const ChannelPacket &packet)
+/* When its sender says it again, the confirmation was lost, or there was no time for it. A copy that others pass on is no sign of
+ * that. Strangers can ask for any number of confirmations, so they stop earlier than the names, which would have no time left
+ * otherwise. */
+void MeshSession::confirm(const ChannelPacket &packet, uint8_t hops)
 {
     if (!may_speak_unasked(PARTS_BEFORE_CONFIRMING)) return;
-    const auto id = send(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
-    if (id) unasked_ = *id;
+    const auto id = send(packet.header.from, confirmation_of(packet.header.id), hops);
+    if (id) unasked_ = { *id, packet.header.from };
 }
 
 void MeshSession::read(const ChannelPacket &packet)

@@ -206,4 +206,19 @@ TEST(mesh_session_with_new_names_says_them_once)
     EXPECT_FALSE(session->rename("Cleo", "CL"));
     EXPECT_STREQ(session->names().long_name, "Cleo");
 }
+
+/* It may have been on air each time. */
+TEST(mesh_name_waits_longer_and_longer_when_the_radio_never_says_that_it_was_sent)
+{
+    FakeMesh mesh;
+    mesh.radio.after_sending = LoraEvent::NotSent;
+    auto session = mesh.open();
+    run(*session, 60 * 60 * 1000);
+    EXPECT_TRUE(mesh.radio.sent.size() > 5 && mesh.radio.sent.size() < 15);
+    mesh.radio.after_sending = LoraEvent::Sent;
+    run(*session, 60 * 60 * 1000);
+    const size_t sent = mesh.radio.sent.size();
+    run(*session, 60 * 60 * 1000);
+    EXPECT_EQ(mesh.radio.sent.size(), sent);
+}
 #endif

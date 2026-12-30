@@ -50,6 +50,9 @@ private:
     std::optional<uint32_t> drawn_messages_, drawn_nodes_, linked_nodes_;       /* versions of the session */
     RowList messages_{ [this](const RowKey &key, lv_obj_t *row) { open_message(key, row); } };
     RowList nodes_{ [this](const RowKey &key, lv_obj_t *row) { open_node(key, row); } };
+    static_assert(NodeList::MOST_IGNORED <= RowList::MOST_ROWS, "one could never be listened to again");
+    RowList ignored_{ [this](const RowKey &key, lv_obj_t *row) { open_node(key, row); } };
+    lv_obj_t *ignored_card_ = nullptr;
     NamesPage names_page_{ session_ };
     SubPage nodes_page_;
     SubPage one_page_;              /* a message or, over the page of the nodes, a node */

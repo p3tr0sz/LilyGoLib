@@ -8,6 +8,7 @@
 
 #include "node.h"
 
+#include <array>
 #include <cstddef>
 #include <optional>
 
@@ -28,7 +29,7 @@ struct Node {
 
 class NodeList {
 public:
-    static constexpr size_t MOST = 64, MOST_IGNORED = 32;       /* the others are for nodes that are heard */
+    static constexpr size_t MOST = 64, MOST_IGNORED = 20;       /* the others are for nodes that are heard */
 
     /* `places`: MOST of them, empty. They outlive the list. */
     explicit NodeList(Node *places) : places_(places) {}
@@ -48,7 +49,14 @@ public:
     /* The one heard last is number 0. nullptr: there are fewer. */
     const Node *by_age(size_t index) const;
 
+    /* The one heard last comes first. Returns how many. */
+    typedef std::array<const Node *, MOST> Listed;
+    size_t listened_to(Listed &nodes) const { return list(false, nodes); }
+    size_t ignored(Listed &nodes) const { return list(true, nodes); }
+
 private:
+    size_t list(bool are_ignored, Listed &nodes) const;
+
     Node *places_;
     uint32_t last_order_ = 0;
 };

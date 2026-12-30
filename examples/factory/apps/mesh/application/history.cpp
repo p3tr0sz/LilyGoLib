@@ -11,15 +11,22 @@ History::History(const AppMemory &memory, const TextFile &file, Clock now)
 {
 }
 
-void History::load()
+bool History::load()
 {
     try {
         std::string text;
-        const bool was_read = file_.read(text);
-        if (was_read) read_history(text, nodes, messages);
-        is_known_ = was_read || file_.set_aside();
+        if (file_.read(text)) {
+            read_history(text, nodes, messages);
+            is_known_ = true;
+        } else if (file_.exists()) {
+            is_known_ = file_.set_aside();
+            return false;
+        } else {
+            is_known_ = true;
+        }
     } catch (const std::bad_alloc &) {
     }
+    return is_known_;
 }
 
 void History::tick()

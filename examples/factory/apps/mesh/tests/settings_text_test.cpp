@@ -13,7 +13,7 @@ using namespace mesh;
 
 TEST(mesh_names_text_is_what_the_file_holds)
 {
-    EXPECT_EQ(settings_text({ names_from("Anna's watch", "ANNA", 1), Presence::Announced }), "{\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
+    EXPECT_EQ(settings_text({ names_from("Anna's watch", "ANNA", 1), Presence::Announced }), "{\"silent\":false,\"long_name\":\"Anna's watch\",\"short_name\":\"ANNA\"}\n");
 }
 
 TEST(mesh_names_come_back_from_their_text)
@@ -40,11 +40,25 @@ TEST(mesh_names_that_are_missing_or_damaged_are_made_of_the_number)
 TEST(mesh_silence_comes_back_from_its_text)
 {
     for (const Presence presence : { Presence::Announced, Presence::Silent }) {
-        const Settings settings = { names_from("\"silent\":true", "S", 1), presence };
-        EXPECT_TRUE(settings_in_text(settings_text(settings), 1).presence == presence);
+        for (const char *name : { "\"silent\":true", "silent", "}" }) {
+            const Settings settings = { names_from(name, "S", 1), presence };
+            EXPECT_TRUE(settings_in_text(settings_text(settings), 1).presence == presence);
+        }
     }
+    EXPECT_TRUE(settings_in_text("{\"long_name\":\"silent\",\"short_name\":\"S\",\"silent\":true}\n", 1).presence == Presence::Silent);
     EXPECT_TRUE(settings_in_text("{ \"silent\" : true }", 1).presence == Presence::Silent);
     EXPECT_TRUE(settings_in_text("{ \"silent\" : false }", 1).presence == Presence::Announced);
-    EXPECT_TRUE(settings_in_text("\"silent\":", 1).presence == Presence::Announced);
+    EXPECT_TRUE(settings_in_text("{}", 1).presence == Presence::Announced);
+}
+
+/* Wherever it was cut off. */
+TEST(mesh_watch_is_silent_when_its_text_does_not_say_whether_it_was)
+{
+    const std::string text = settings_text({ names_from("Anna", "AN", 1), Presence::Silent });
+    for (size_t length = 0; length < text.size(); length++) {
+        EXPECT_TRUE(settings_in_text(text.substr(0, length), 1).presence == Presence::Silent);
+    }
+    EXPECT_TRUE(settings_in_text(std::string(40, '\0'), 1).presence == Presence::Silent);
+    EXPECT_TRUE(settings_in_text("{\"long_name\":\"Anna\",\"sho", 1).presence == Presence::Silent);
 }
 #endif

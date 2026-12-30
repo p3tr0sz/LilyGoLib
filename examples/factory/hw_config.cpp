@@ -126,6 +126,9 @@ static bool set_copy_aside(const char *root, const char *name)
     ConfigPaths paths;
     struct stat st;
     if (!config_paths(root, name, paths) || stat(paths.file.c_str(), &st) != 0) return true;
+    FILE *const opened = fopen(paths.file.c_str(), "rb");
+    if (!opened) return false;
+    fclose(opened);
     const std::string aside = paths.file + ".bad";
     remove(aside.c_str());
     return rename(paths.file.c_str(), aside.c_str()) == 0;
