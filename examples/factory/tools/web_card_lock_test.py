@@ -52,7 +52,7 @@ SENDS_WITH_A_MUTEX = {
     "web_tool_recorder.cpp": {"stop_route"},
     "web_tool_sentinel.cpp": {"stop_monitor", "handle"},
 }
-WITH_THE_LOCK_OF_THE_CALLER = {"locked_files.cpp": {"is_finished"}}
+WITH_THE_LOCK_OF_THE_CALLER = {"locked_files.cpp": {"is_finished", "counts_for_nothing"}}
 WITHOUT_THE_LOCK = (ON_THE_UI_THREAD, ON_THE_FLASH, IN_THE_SIMULATOR, THE_LOCK_ITSELF, WITH_THE_LOCK_OF_THE_CALLER)
 
 CALLS = ("fopen freopen fdopen fread fwrite fclose fflush fseek fseeko ftell ftello rewind fgets fgetc getc fputs fputc putc "

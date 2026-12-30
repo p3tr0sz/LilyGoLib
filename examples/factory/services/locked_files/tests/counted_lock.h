@@ -24,6 +24,14 @@ struct RenamingIs {
     ~RenamingIs() { s_renaming = Renaming::AsHere; }
 };
 
+/* What stat() has no answer about, as when the card fails: new_file_test.cpp */
+inline std::string s_unanswered;
+
+struct NoAnswerAbout {
+    explicit NoAnswerAbout(const std::string &path) { s_unanswered = path; }
+    ~NoAnswerAbout() { s_unanswered.clear(); }
+};
+
 inline int s_held = 0, s_times_taken = 0, s_pauses = 0;
 inline std::function<void(int)> s_when_given_back;     /* how often it was taken until then: what another thread does meanwhile */
 

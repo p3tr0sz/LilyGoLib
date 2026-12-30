@@ -22,6 +22,13 @@ bool is_finished(const std::string &beside)
     return stat(beside.c_str(), &found) == 0 && found.st_size > 0;
 }
 
+/* With the lock. Not the opposite: neither is true when the card does not say. */
+bool counts_for_nothing(const std::string &beside)
+{
+    struct stat found;
+    return stat(beside.c_str(), &found) == 0 ? found.st_size == 0 : errno == ENOENT;
+}
+
 bool ends_with(const std::string &name, const std::string &ending)
 {
     return name.size() > ending.size() && name.compare(name.size() - ending.size(), ending.size(), ending) == 0;
@@ -69,7 +76,9 @@ LockedFiles::NewFile::NewFile(const LockedFiles &files, const std::string &path)
     struct stat found;
     if (stat(path_.c_str(), &found) == 0) {
         if (S_ISDIR(found.st_mode)) return;                     /* finish() would remove an empty one */
-    } else if (errno != ENOENT || (is_finished(beside_) && rename(beside_.c_str(), path_.c_str()) != 0)) {
+    } else if (errno != ENOENT) {
+        return;
+    } else if (!counts_for_nothing(beside_) && !(is_finished(beside_) && rename(beside_.c_str(), path_.c_str()) == 0)) {
         return;                                                 /* the .tmp may be the only copy: not to be written over */
     }
     files_.being_written_.push_back(path_);
@@ -160,7 +169,7 @@ bool LockedFiles::is_missing(const std::string &path) const
     const Held held(*this);
     struct stat found;
     if (stat(path.c_str(), &found) == 0 || errno != ENOENT) return false;
-    return stat(beside.c_str(), &found) == 0 ? found.st_size == 0 : errno == ENOENT;
+    return counts_for_nothing(beside);
 }
 
 bool LockedFiles::write(const std::string &path, const std::string &text) const

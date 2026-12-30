@@ -31,7 +31,7 @@ static void delete_cb(lv_event_t *e)
 {
     intptr_t idx = (intptr_t)lv_event_get_user_data(e);
     if (idx < 0 || idx >= (intptr_t)acc_labels.size()) return;
-    totp_delete_index((int)idx, acc_labels[idx]);
+    if (!totp_delete_index((int)idx, acc_labels[idx])) ui_toast("The account was not deleted");
     rebuild_list();
 }
 

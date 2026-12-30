@@ -1,3 +1,4 @@
+#if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  web_files_host_test.cpp
  * @brief Host tests of the accounts, Wardrive, rules and scripts: what a bad or full card costs, what the browser is told,
@@ -251,3 +252,5 @@ TEST(a_part_of_a_script_is_not_given_to_the_editor)
     EXPECT_EQ(ask(web_tool_script, "GET", "/api/script/read"), 500);
     EXPECT_EQ(ask(web_tool_script, "POST", "/api/script/delete", "{\"name\":\"a.scr\"}"), 200);
 }
+
+#endif

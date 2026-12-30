@@ -1,3 +1,4 @@
+#if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  web_files_host_server.cpp
  * @brief The server as far as the tools of web_files_host_test.cpp use it. Sending takes long here, and meanwhile the app
@@ -162,3 +163,5 @@ WifiScanEnd background_wifi_scan(SharedWifiScan &, std::vector<WifiNetwork> &fou
     found.push_back(network);
     return WifiScanEnd::Complete;
 }
+
+#endif

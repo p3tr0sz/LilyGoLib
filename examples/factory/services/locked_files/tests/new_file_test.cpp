@@ -18,6 +18,12 @@ extern "C" int rename(const char *from, const char *to)
     return renameat(AT_FDCWD, from, AT_FDCWD, to);
 }
 
+extern "C" int stat(const char *path, struct stat *found)
+{
+    if (s_unanswered == path) return errno = EIO, -1;
+    return fstatat(AT_FDCWD, path, found, 0);
+}
+
 TEST(locked_files_replace_a_file_on_fat)
 {
     TemporaryFolder folder;
@@ -58,6 +64,32 @@ TEST(locked_files_keep_the_only_copy_when_the_renaming_fails)
         EXPECT_TRUE(given_up.append("x"));
     }
     EXPECT_TRUE(contents_of(path) == "from a stop");
+    EXPECT_EQ(s_held, 0);
+}
+
+/* Then it may be the only copy, or a folder. */
+TEST(locked_files_write_nothing_when_the_card_does_not_say_what_is_there)
+{
+    TemporaryFolder folder;
+    const std::string path = folder.file("accounts.tsv"), beside = folder.file("accounts.tsv.tmp");
+    put_file(beside, "the only copy");
+    {
+        const NoAnswerAbout tmp(beside);
+        EXPECT_FALSE(files.write(path, "new"));
+        EXPECT_FALSE(files.is_missing(path));
+    }
+    EXPECT_TRUE(contents_of(beside) == "the only copy");
+    EXPECT_FALSE(is_there(path));
+
+    remove(beside.c_str());
+    put_file(path, "old");
+    {
+        const NoAnswerAbout file(path);
+        EXPECT_FALSE(files.write(path, "new"));
+        EXPECT_FALSE(files.is_missing(path));
+    }
+    EXPECT_TRUE(contents_of(path) == "old");
+    EXPECT_TRUE(files.write(path, "new"));
     EXPECT_EQ(s_held, 0);
 }
 
@@ -159,25 +191,27 @@ TEST(locked_files_let_nobody_into_a_file_that_is_being_written)
 {
     TemporaryFolder folder;
     const std::string path = folder.file("rules/b.json"), outer = folder.file("rules");
+    const std::string half = text_of(40000);    /* more than the C library keeps in memory */
     std::string text;
     files.make_folder(outer);
     {
         LockedFiles::NewFile first(files, path);
-        EXPECT_TRUE(first.append("half"));
+        EXPECT_TRUE(first.append(half));
+        EXPECT_TRUE(contents_of(path + ".tmp").size() > 0);
         EXPECT_FALSE(files.write(path, "other"));
         EXPECT_FALSE(files.read(path, text, 100));
         EXPECT_TRUE(files.saved_in(outer, ".json").empty());
         EXPECT_FALSE(files.remove(path));
-        EXPECT_TRUE(first.append(" and half"));
+        EXPECT_TRUE(first.append(half));
         EXPECT_TRUE(first.finish());
         EXPECT_FALSE(first.finish());
     }
-    EXPECT_TRUE(contents_of(path) == "half and half");
+    EXPECT_TRUE(contents_of(path) == half + half);
     {
         LockedFiles::NewFile given_up(files, path);
         EXPECT_TRUE(given_up.append("x"));
     }
-    EXPECT_TRUE(contents_of(path) == "half and half");
+    EXPECT_TRUE(contents_of(path) == half + half);
     EXPECT_FALSE(is_there(path + ".tmp"));
     EXPECT_TRUE(files.write(path, "next"));
     EXPECT_EQ(s_held, 0);
