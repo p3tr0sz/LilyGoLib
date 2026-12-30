@@ -198,22 +198,38 @@ void MeshSession::ask_for_names(Node &of)
     if (say_name(of.number, true)) asked_at_ms_ = of.asked_at_ms = now;
 }
 
-/* The number of the packet, nothing when it is not sent. Only for a watch that is not silent and has time to spare. */
-std::optional<uint32_t> MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
+/* The number of the packet, nothing when it is not sent. */
+std::optional<uint32_t> MeshSession::send_name(NodeNumber to, bool asks_for_theirs)
 {
-    if (!transmitter_.has_time_to_spare()) return std::nullopt;
     uint8_t info[LONGEST_NODE_INFO];
     const size_t size = write_own_node_info(number_, names(), info, sizeof(info));
-    return send_unasked(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 }, USUAL_HOPS);
+    return send(to, { static_cast<uint32_t>(Port::NodeInfo), view_of(info, size), asks_for_theirs, 0 });
 }
 
-/* All that the watch says by itself goes through here. */
-std::optional<uint32_t> MeshSession::send_unasked(NodeNumber to, const DataMessage &data, uint8_t hops)
+std::optional<uint32_t> MeshSession::say_name(NodeNumber to, bool asks_for_theirs)
 {
-    if (presence() == Presence::Silent) return std::nullopt;
-    const std::optional<uint32_t> id = send(to, data, hops);
+    if (!may_speak_unasked()) return std::nullopt;
+    const std::optional<uint32_t> id = send_name(to, asks_for_theirs);
     if (id) unasked_ = *id;
     return id;
+}
+
+/* A name that waits already goes out as well: it is dropped only by its own rules. */
+SendResult MeshSession::announce()
+{
+    if (problem_) return SendResult::RadioIsOff;
+    if (announced_at_ms_ && parts_.now() - *announced_at_ms_ < ANNOUNCED_EVERY_MS) return SendResult::TooSoon;
+    const std::optional<uint32_t> id = send_name(EVERYBODY, true);
+    if (!id) return SendResult::TooManyWaiting;
+    announced_at_ms_ = parts_.now();
+    waiting_name_ = id;
+    return SendResult::Queued;
+}
+
+/* All that the watch says by itself asks here first. `parts`: as in Transmitter::has_time_to_spare(). */
+bool MeshSession::may_speak_unasked(uint32_t parts) const
+{
+    return presence() == Presence::Announced && transmitter_.has_time_to_spare(parts);
 }
 
 void MeshSession::name_is_done(bool was_sent)
@@ -290,8 +306,9 @@ void MeshSession::remember_node(const ChannelPacket &packet, const LoraPacket &s
  * them, so they stop earlier than the names, which would have no time left otherwise. */
 void MeshSession::confirm(const ChannelPacket &packet)
 {
-    if (!transmitter_.has_time_to_spare(PARTS_BEFORE_CONFIRMING)) return;
-    send_unasked(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
+    if (!may_speak_unasked(PARTS_BEFORE_CONFIRMING)) return;
+    const auto id = send(packet.header.from, confirmation_of(packet.header.id), hops_back(packet, USUAL_HOPS));
+    if (id) unasked_ = *id;
 }
 
 void MeshSession::read(const ChannelPacket &packet)

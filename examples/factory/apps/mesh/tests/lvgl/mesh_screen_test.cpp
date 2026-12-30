@@ -155,6 +155,19 @@ TEST(mesh_screen_ignores_a_node_and_listens_to_it_again)
     EXPECT_TRUE(app.shows("Hello"));
 }
 
+TEST(mesh_screen_asks_who_is_here)
+{
+    OpenMesh app;
+    app.run(5000);
+    app.click_row("Nodes");
+    app.click_row("Who is here?");
+    EXPECT_TRUE(find_text(lv_layer_top(), "Asked everybody nearby") != nullptr);
+    app.run(3000);
+    EXPECT_EQ(app.mesh.radio.sent.size(), 2u);
+    app.click_row("Who is here?");
+    EXPECT_TRUE(find_text(lv_layer_top(), "Not more than once a minute") != nullptr);
+}
+
 TEST(mesh_screen_draws_nothing_in_the_dark)
 {
     OpenMesh app;

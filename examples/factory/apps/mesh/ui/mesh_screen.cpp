@@ -143,6 +143,7 @@ static const char *what_happened(SendResult result)
     case SendResult::Queued:
     case SendResult::Empty: break;
     case SendResult::TooLong: return "Too long to send";
+    case SendResult::TooSoon: return "Not more than once a minute";
     case SendResult::TooManyWaiting: return "Too many are waiting";
     case SendResult::RadioIsOff: return "The radio is off";
     }
@@ -157,9 +158,21 @@ void MeshScreen::send()
     if (const char *const problem = what_happened(result)) ui_toast(problem);
 }
 
+void MeshScreen::announce_cb(lv_event_t *event)
+{
+    const char *const problem = what_happened(static_cast<MeshScreen *>(lv_event_get_user_data(event))->session_.announce());
+    ui_toast(problem ? problem : "Asked everybody nearby");
+}
+
 void MeshScreen::open_nodes(lv_obj_t *from)
 {
-    const auto build = [this](lv_obj_t *page) { nodes_.build(ui_made(ui_create_card(page, nullptr))); };
+    const auto build = [this](lv_obj_t *page) {
+        lv_obj_t *const card = ui_made(ui_create_card(page, nullptr));
+        lv_obj_t *const button = ui_row_control(ui_made(ui_create_card_button(card, LV_SYMBOL_REFRESH, "Nearby", "Who is here?", nullptr)));
+        lv_obj_add_event_cb(button, announce_cb, LV_EVENT_CLICKED, this);
+        ui_made(ui_create_note(card, "Tells everybody that this watch is here. Most nodes answer only once in 12 hours."));
+        nodes_.build(ui_made(ui_create_card(page, nullptr)));
+    };
     if (nodes_page_.open(from, "Nodes", build)) draw_nodes();
 }
 

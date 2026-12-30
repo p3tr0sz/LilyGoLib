@@ -111,6 +111,9 @@ was busy, then a look whether it is free.
 - **Ignore** (a switch on the page of a node, kept with the history, 32 at most): what that node sends is not shown, not kept and
   not answered. What it wrote before is hidden until it is listened to again. Numbers are not protected on the public
   channel, so this keeps away a nuisance, not an attacker.
+- **Who is here?** (a button on the page of the nodes, once a minute at most): sends the name of the watch to everybody and wants a
+  response, also from a silent watch. A node answers the same asker once in 12 hours, and not when it said its name in the
+  last 10 (2.7.27) or 30 minutes (2.8.4), so a node that stays quiet may still be there.
 - Position and telemetry are never sent, whoever asks. If a position is ever sent, a person has to allow it for each node.
 
 ### Where the watch differs on purpose

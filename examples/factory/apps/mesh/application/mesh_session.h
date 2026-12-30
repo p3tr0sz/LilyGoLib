@@ -38,7 +38,7 @@ struct MeshParts {
 
 enum class Kept : uint8_t { Yes, NotSaved, TooMany };       /* NotSaved: it holds until the app closes */
 
-enum class SendResult : uint8_t { Queued, Empty, TooLong, TooManyWaiting, RadioIsOff };
+enum class SendResult : uint8_t { Queued, Empty, TooLong, TooSoon, TooManyWaiting, RadioIsOff };
 
 class MeshSession {
 public:
@@ -47,6 +47,7 @@ public:
     static constexpr uint32_t NAME_SAID_EVERY_MS = 3 * 60 * 60 * 1000;
     static constexpr uint32_t NAME_NOT_AGAIN_MS = 10 * 60 * 1000;      /* also when the app is opened again, or somebody asks */
 
+    static constexpr uint32_t ANNOUNCED_EVERY_MS = 60 * 1000;          /* by a person: every node nearby may answer */
     static constexpr uint32_t ASKS_EVERY_MS = 2 * 60 * 1000;           /* for a name, whoever it is that has none */
     static constexpr uint32_t SAME_NODE_AGAIN_MS = 30 * 60 * 1000;     /* current firmware answers the same node once in 12 hours */
     static constexpr uint32_t NAME_PUT_OFF_MS = 5 * 1000;              /* a new one: the person may change the other one too. A lost one */
@@ -62,6 +63,9 @@ public:
     void tick();
 
     SendResult send_text(std::string_view text);
+
+    /* Tells everybody that this watch is here, and asks who they are. Because a person wants it, also when the watch is silent. */
+    SendResult announce();
 
     const NodeNames &names() const { return settings_.names; }
     /* The others hear it a moment later. false: they hold until the app closes, but could not be saved. */
@@ -98,7 +102,7 @@ private:
     Kept keep_who_is_ignored();
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
-    std::optional<uint32_t> send_unasked(NodeNumber to, const DataMessage &data, uint8_t hops);
+    bool may_speak_unasked(uint32_t parts = 2) const;
     void confirm(const ChannelPacket &packet);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
@@ -110,6 +114,7 @@ private:
     bool may_say_name() const;
     void ask_for_names(Node &of);
     void name_is_done(bool was_sent);
+    std::optional<uint32_t> send_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
@@ -128,7 +133,7 @@ private:
     PacketIds ids_;
     LoraPacket heard_ = {};
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
-    std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_;
+    std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_, announced_at_ms_;
     std::optional<uint32_t> waiting_name_;                          /* its packet, until it was sent or lost */
     bool is_name_owed_ = false;                                     /* somebody asked for it */
     uint32_t nodes_version_ = 0, messages_version_ = 0;

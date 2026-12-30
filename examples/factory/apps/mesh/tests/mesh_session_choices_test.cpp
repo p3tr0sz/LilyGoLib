@@ -115,4 +115,38 @@ TEST(mesh_node_that_cannot_be_ignored_or_kept_is_told)
     mesh.history_file.can_write = false;
     EXPECT_TRUE(session->ignore(ANNA) == Kept::NotSaved);
 }
+
+TEST(mesh_person_can_announce_the_watch_once_a_minute_even_a_silent_one)
+{
+    FakeMesh mesh;
+    mesh.settings_file.text = "{\"silent\":true}";
+    auto session = mesh.open();
+    EXPECT_TRUE(session->announce() == SendResult::Queued);
+    EXPECT_TRUE(session->announce() == SendResult::TooSoon);
+    run(*session, MeshSession::ANNOUNCED_EVERY_MS);
+    EXPECT_EQ(mesh.radio.sent.size(), 1u);
+    const auto packet = opened(mesh.radio.sent[0]);
+    EXPECT_TRUE(packet && packet->header.to == EVERYBODY && packet->data.port == NODE_INFO && packet->data.wants_response);
+    EXPECT_TRUE(session->announce() == SendResult::Queued);
+}
+
+TEST(mesh_announced_watch_does_not_say_its_name_again_by_itself)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    run(*session, 10000);
+    session->announce();
+    run(*session, 10000);
+    session->rename("Anna", "AN");
+    session->announce();
+    run(*session, 2 * HOUR_MS);
+    EXPECT_EQ(mesh.radio.sent.size(), 3u);
+}
+
+TEST(mesh_watch_without_a_radio_cannot_be_announced)
+{
+    FakeMesh mesh;
+    mesh.radio.can_start = false;
+    EXPECT_TRUE(mesh.open()->announce() == SendResult::RadioIsOff);
+}
 #endif

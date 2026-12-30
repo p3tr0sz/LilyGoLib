@@ -29,6 +29,7 @@ private:
     static void names_cb(lv_event_t *event);
     static void silent_cb(lv_event_t *event);
     static void ignore_cb(lv_event_t *event);
+    static void announce_cb(lv_event_t *event);
 
     void show();
     void show_changes();
