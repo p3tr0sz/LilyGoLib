@@ -90,4 +90,22 @@ TEST(config_is_put_back_on_the_flash_from_the_card)
     EXPECT_TRUE(text == NEW);
     EXPECT_TRUE(watch.text_on(watch.flash) == NEW);
 }
+
+TEST(config_that_cannot_be_read_makes_room_for_a_new_one)
+{
+    Watch watch;
+    EXPECT_TRUE(hw_config_set_aside(NAME));         /* there is none */
+    const std::string too_long(33 * 1024, 'x');
+    EXPECT_TRUE(hw_config_write(NAME, too_long));
+    std::string text;
+    EXPECT_FALSE(hw_config_read(NAME, text));
+    EXPECT_TRUE(hw_config_set_aside(NAME));
+    EXPECT_FALSE(hw_config_exists(NAME));
+    EXPECT_TRUE(hw_config_write(NAME, NEW));
+    EXPECT_TRUE(hw_config_read(NAME, text));
+    EXPECT_TRUE(text == NEW);
+    const std::string aside = std::string(NAME) + ".bad";
+    EXPECT_TRUE(hw_config_exists(aside.c_str()));
+    EXPECT_TRUE(hw_config_set_aside(aside.c_str()));
+}
 #endif /* HW_CONFIG_HOST_TEST */

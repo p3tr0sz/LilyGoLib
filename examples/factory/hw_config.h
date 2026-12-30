@@ -23,6 +23,9 @@ const char *hw_config_flash_root(void);
 bool hw_config_read(const char *name, std::string &out);
 /* Is there a copy, readable or not? */
 bool hw_config_exists(const char *name);
+/* For a file that cannot be read: each copy becomes <name>.bad, in place of an older one, so that a new
+ * file does not overwrite what may still be saved by hand. false: there is still a copy. */
+bool hw_config_set_aside(const char *name);
 /* Writes <name> to flash (atomically) and mirrors it to the SD card if one is in. */
 bool hw_config_write(const char *name, const std::string &data);
 

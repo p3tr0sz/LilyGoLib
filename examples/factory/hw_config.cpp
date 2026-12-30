@@ -120,6 +120,23 @@ bool hw_config_exists(const char *name)
     return copy_exists(flash_root(), name) || copy_exists(sd_root(), name);
 }
 
+/* An unfinished file stays: the next write replaces it. */
+static bool set_copy_aside(const char *root, const char *name)
+{
+    ConfigPaths paths;
+    struct stat st;
+    if (!config_paths(root, name, paths) || stat(paths.file.c_str(), &st) != 0) return true;
+    const std::string aside = paths.file + ".bad";
+    remove(aside.c_str());
+    return rename(paths.file.c_str(), aside.c_str()) == 0;
+}
+
+bool hw_config_set_aside(const char *name)
+{
+    const bool is_off_flash = set_copy_aside(flash_root(), name);
+    return set_copy_aside(sd_root(), name) && is_off_flash;
+}
+
 const char *hw_config_flash_root(void)
 {
     return flash_root();
