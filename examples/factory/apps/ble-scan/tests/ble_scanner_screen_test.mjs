@@ -17,7 +17,7 @@ const STRETCHES = 3;
 const MAY_GROW_TASKS = 1;                              // macOS starts and ends a helper when it likes
 const SETTLED_MS = 1500;
 const QUITS_WITHIN_MS = 10000;
-const SCAN_BUTTON = [250, 204], OPTIONS_ROW = [250, 309];
+const SCAN_BUTTON = [250, 260], OPTIONS_ROW = [250, 365];
 const CLEAR_BUTTON = [250, 353];                       // with the page scrolled to its end
 
 const checks = new Checks();

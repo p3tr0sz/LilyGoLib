@@ -11,7 +11,7 @@ import { Checks, looksLike, makeCard, sleep, withWatchOn } from '../../../tools/
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const OPENS_MS = 1500, FOLLOWS_MS = 1700, SCROLLS_MS = 1500;
-const MOUNT = [205, 215], TEST = [205, 300];           // the buttons; TEST at the page's end, "Stop" while it goes on
+const MOUNT = [205, 270], TEST = [205, 300];           // the buttons; TEST at the page's end, "Stop" while it goes on
 const SPEEDS = 4, TRY_MS = 600, SHORTER_THAN_A_SWIPE_MS = 300, BLOCK_MS = 25, BLOCKS = 2 * 64;
 const WIDTH = 502, STATE_ROW_END = 137, BUTTON = [139, 230], EDGE = 236;     // the picture has no title bar
 const LEAVES_IT_MS = 300;                              // more than one step takes, much less than the rest of them
