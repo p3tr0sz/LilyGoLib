@@ -112,6 +112,11 @@ the app always shows "Hold to confirm"; Sleep's last screen has the pause symbol
 
 **After milestone 5 (2026-12-30): start here.** Every `unit/*` branch is merged, no work folder is open, `dev` and GitHub are at f4901cc8. First, small units of their own:
 - **Settings loses its changes** when the watch is ended from the power menu while Settings is open (measured; under "Known problems"). The user was told on 2026-12-30 that this comes first: save at each change.
+- **Combine `feat/watch-ui-comfort`** (the user, 2026-12-30: "Yes do it"). It is the work of another session, in `~/Development/app-platform-build/watch-ui-comfort`: larger text and the title over the time, categories that can be arranged, one press of a button
+  puts the display to sleep, up to five timers at once, and more; 9 commits on e95e29e7 up to 15064e17 (17:07), 133 files, not on GitHub under that name. First ask whether that session has finished and what it has tested; do not change its folder. Then a unit from
+  `feat/app-platform` that merges it. Ten files were changed on both sides, among them `ui_main.cpp`, `hal_interface.cpp`, `src/LilyGoWatchUltra.cpp`, `shell/old_apps/tool_apps.cpp`, `shell/tests/app_table.h`. To look at by hand as well:
+  one press of a button that darkens the display cancels an open "Power off now?" (that is wanted) and must not take the buttons from Display Test; the larger text in the rows and the question of Power, in Alarm's messages and in SD Card. Then an independent review of the
+  merge and of what that session had not reviewed, new baseline pictures seen by the user, the full check, and only then `dev`.
 - The desktop's pin `web_desktop_pin.h` is older than `web/` (4 of 24 checks of `web_desktop_test.mjs` fail): `web_build.py --rescue` and a new build at the next release.
 - Seven web files send their answer with a mutex held; round corners of messages on small boards need more memory than is asked for; `is_known()` in `rings_in_s()`; `wiring/low_battery_wiring.cpp` decides without a test. All under "Known problems".
 - `esp.sh` takes the port from `WATCH_PORT`; it was /dev/cu.usbmodem144101 on 2026-12-30.
