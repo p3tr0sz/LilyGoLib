@@ -6,10 +6,15 @@
 #include "open_mesh.h"
 
 #include "tools/host_test.h"
+#include "ui_kit/page_slide.h"
+
+#include <functional>
 
 using namespace mesh;
 
 static const char NOTHING_NEW[] = "  " LV_SYMBOL_RIGHT, ONE_NEW[] = "1 new  " LV_SYMBOL_RIGHT, TWO_NEW[] = "2 new  " LV_SYMBOL_RIGHT;
+
+static lv_obj_t *page_of(lv_obj_t *content) { return static_cast<lv_obj_t *>(lv_obj_get_user_data(content)); }
 
 static lv_area_t place_of(lv_obj_t *widget)
 {
@@ -223,6 +228,41 @@ TEST(mesh_message_on_the_open_channel_is_new_while_the_display_is_dark)
     EXPECT_EQ(app.value("Channels"), NOTHING_NEW);
 }
 
+/* In the first case the page for typing of the watch, in the second a message or an alarm that lights the display by itself. */
+TEST(mesh_message_that_comes_while_something_covers_the_channel_stays_new)
+{
+    OpenMesh app;
+    const std::function<lv_obj_t *()> covers[] = {
+        [&] { return page_of(ui_slide_page_in(app.text("Write"), "Write", [](lv_event_t *) {})); },
+        [] {
+            lv_obj_t *const cover = lv_obj_create(lv_layer_top());
+            lv_obj_set_size(cover, LV_PCT(100), LV_PCT(100));
+            return cover;
+        },
+    };
+    for (const auto &cover_with : covers) {
+        app.open_channel();
+        lv_obj_t *cover = cover_with();
+        app.run(500);
+        app.power->screen_off();
+        app.hear_text("Not seen");
+        app.power->screen_on();
+        app.run(500);
+        lv_obj_delete(cover);
+        app.close();
+        app.open_again();
+        EXPECT_EQ(app.value("Channels"), ONE_NEW);
+        app.open_channel();
+        cover = cover_with();
+        app.run(500);
+        lv_obj_delete(cover);
+        app.run(500);                       /* now it is in sight, without another message */
+        app.close();
+        app.open_again();
+        EXPECT_EQ(app.value("Channels"), NOTHING_NEW);
+    }
+}
+
 TEST(mesh_channel_is_where_it_was_left_after_the_page_of_a_message)
 {
     OpenMesh app;
@@ -286,7 +326,6 @@ TEST(mesh_channel_does_not_draw_the_list_under_a_finger)
     OpenMesh app;
     app.run(5000);
     app.open_channel();
-    app.run(400);
     ScriptedInput &finger = ScriptedScreen::get().finger;
     ScriptedScreen::get().press(finger, 5, 5);
     app.run(100);

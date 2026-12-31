@@ -50,11 +50,12 @@ public:
     std::string value(const char *title) { return whole_text(ui_row_control(lv_obj_get_parent(text(title)))); }
     lv_obj_t *field(const char *title) { return ui_row_control(lv_obj_get_parent(text(title))); }
 
-    /* From the first page. */
+    /* From the first page, until it is in place. */
     void open_channel()
     {
         click_row("Channels");
         click_found("Public channel");
+        run(400);
     }
 
     void type(const char *title, const char *typed)

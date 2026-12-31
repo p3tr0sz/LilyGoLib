@@ -4,6 +4,7 @@
 #include "text_row.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/made.h"
+#include "ui_kit/on_top.h"
 #include "ui_kit/toast.h"
 
 namespace mesh {
@@ -11,6 +12,7 @@ namespace mesh {
 void ChannelPage::open(ChannelNumber channel, lv_obj_t *from)
 {
     channel_ = channel;
+    read_.reset();
     if (page_.open(from, channel_title(session_.channels()[channel]), [this](lv_obj_t *page) { build(page); })) draw();
 }
 
@@ -25,19 +27,35 @@ void ChannelPage::build(lv_obj_t *page)
 /* The list below the page of a message waits until that one has gone: an encoder would reach its new rows. */
 void ChannelPage::show_changes()
 {
-    if (!message_page_.content() && drawn_ != session_.messages_version()) draw();
+    if (message_page_.content()) return;
+    if (drawn_ != session_.messages_version()) draw();
+    if (is_all_drawn_ && read_ != drawn_ && is_in_sight()) mark_read();
+}
+
+/* Not while it slides in, nor below the page or keyboard for typing, a message or an alarm. */
+bool ChannelPage::is_in_sight() const
+{
+    lv_area_t area;
+    lv_obj_get_coords(page_.content(), &area);
+    return !keyboard_.is_shown() && ui_is_on_top_at(page_.content(), { (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2 });
+}
+
+/* That is no change to draw. */
+void ChannelPage::mark_read()
+{
+    session_.mark_read(channel_);
+    drawn_ = read_ = session_.messages_version();
 }
 
 void ChannelPage::draw()
 {
     ShownMessages messages;
-    const bool is_drawn = messages_.draw(session_.shown_messages(channel_, messages),
-                                         "Nothing heard yet. What others nearby write on this channel is shown here.", [&](size_t index) {
+    is_all_drawn_ = messages_.draw(session_.shown_messages(channel_, messages),
+                                   "Nothing heard yet. What others nearby write on this channel is shown here.", [&](size_t index) {
         const Message &message = *messages[index];
         return ShownRow{ { message.from, message.id }, icon_of(message), color_of(message.delivery),
                          message_row(message, session_.names_of(message.from), session_.time_of_day()) };
     });
-    if (is_drawn) session_.mark_read(channel_);
     drawn_ = session_.messages_version();
 }
 
