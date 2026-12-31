@@ -6,7 +6,9 @@
 
 #include "Arduino.h"
 
-struct bhy2_dev {};
+struct bhy2_dev {
+    uint8_t event_size[256];        /* of each kind of entry in the queue. 0: the chip did not name it */
+};
 constexpr int8_t BHY2_OK = 0;
 constexpr uint8_t BHY2_ICTL_DISABLE_STATUS_FIFO = 0x04;
 
@@ -37,5 +39,5 @@ public:
     int reads = 0;
 
 private:
-    bhy2_dev dev_;
+    bhy2_dev dev_ = {};
 };

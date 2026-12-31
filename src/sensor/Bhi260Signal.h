@@ -34,6 +34,7 @@ public:
     bool poll(bool hasSignal);
 
 private:
+    void giveEachEntryASize();
     void keepAnswersOffTheLine();
     void logFailure();
 
