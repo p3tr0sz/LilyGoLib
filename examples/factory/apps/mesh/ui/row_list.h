@@ -47,6 +47,7 @@ private:
     typedef std::array<Row, MOST_ROWS> Rows;
 
     static void tapped_cb(lv_event_t *event);
+    static void forget_widgets(Rows &rows);
     void add_row(const ShownRow &shown, Row &row);
     lv_obj_t *pass_focus_on() const;
 

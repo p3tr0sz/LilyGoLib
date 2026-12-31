@@ -12,10 +12,16 @@ namespace mesh {
 
 static constexpr size_t ROOM_FOR_ROW = 4 * 1024;        /* of LVGL's memory, with a margin */
 
+/* What else a row knows stays: a finger may still lift from it, on a page that slides away. */
+void RowList::forget_widgets(Rows &rows)
+{
+    for (Row &row : rows) row.widget = nullptr;
+}
+
 /* The list does not scroll by itself: a box that scrolls inside the page fights the finger. */
 void RowList::build(lv_obj_t *card)
 {
-    listed_->fill({});
+    forget_widgets(*listed_);
     box_ = ui_made(lv_obj_create(card));
     lv_obj_remove_style_all(box_);
     lv_obj_set_size(box_, LV_PCT(100), LV_SIZE_CONTENT);
@@ -37,7 +43,7 @@ bool RowList::draw(size_t count, const char *when_empty, const std::function<Sho
 {
     const uint32_t old_ones = lv_obj_get_child_count(box_);
     const size_t shown = std::min(count, MOST_ROWS);
-    next_->fill({});
+    forget_widgets(*next_);
     const auto add_rows = [&](lv_obj_t *) {
         if (!count) ui_made(ui_create_note(box_, when_empty));
         for (size_t i = 0; i < shown; i++) add_row(row(i), (*next_)[i]);

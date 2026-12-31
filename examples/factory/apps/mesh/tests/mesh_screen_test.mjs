@@ -50,10 +50,20 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
     await sleep(500);
     await hears(watch, ben.text('Loud and clear'), -12);
   });
-  const counted = await watch.picture('Two are new');
   await changes(watch, 'Channels opens the list', () => watch.tap(...CHANNELS_ROW));
   await changes(watch, 'The list changes with a message', () => hears(watch, anna.text('One more')));
+  await goesBack(watch);
+  const counted = await watch.picture('Three are new');
+  await watch.tap(...CHANNELS_ROW);
+  await sleep(SETTLED_MS);
   await changes(watch, 'A channel opens its page', () => watch.tap(...FIRST_CHANNEL));
+  await goesBack(watch);
+  await goesBack(watch);
+  // No message came since, so only what was read can differ.
+  checks.check('nothing is new any more', !looksLike(await watch.picture('Nothing is new'), counted), 'the first page is as before');
+  await watch.tap(...CHANNELS_ROW);
+  await sleep(SETTLED_MS);
+  await changes(watch, 'The channel opens again', () => watch.tap(...FIRST_CHANNEL));
   await changes(watch, 'A message appears on it', () => hears(watch, ben.text('And another one')));
   await changes(watch, 'Write opens the page for typing', () => watch.tap(...WRITE_ROW));
   await goesBack(watch);
@@ -63,7 +73,6 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
   checks.check('back leads to the channel', looksLike(await watch.picture('Back on the channel'), channel), 'another page');
   await goesBack(watch);
   await goesBack(watch);
-  checks.check('nothing is new any more', !looksLike(await watch.picture('Nothing is new'), counted), 'the first page is as before');
   await changes(watch, 'My name opens its page', () => watch.tap(...NAMES_ROW));
   await goesBack(watch);
   await changes(watch, 'Nodes opens its page', () => watch.tap(...NODES_ROW));

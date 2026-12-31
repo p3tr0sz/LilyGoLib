@@ -38,6 +38,13 @@ public:
         run(100);
     }
 
+    /* A position, which the watch does not read: only the node is new. */
+    void hear_node(NodeNumber from)
+    {
+        mesh.radio.hear(from, ++last_id_, 3, "");
+        run(100);
+    }
+
     lv_obj_t *text(const char *text) { return find_text(whole_page(), text); }
     bool shows(const char *text) { return this->text(text) != nullptr; }
     void click(lv_obj_t *widget)

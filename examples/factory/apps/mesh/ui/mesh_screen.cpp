@@ -138,16 +138,16 @@ void MeshScreen::show_status()
 
 void MeshScreen::draw_nodes()
 {
-    drawn_nodes_ = session_.nodes_version();
     NodeList::Listed nodes;
     const auto row = [&](size_t index) {
         const Node &node = *nodes[index];
         return ShownRow{ { node.number, 0 }, LV_SYMBOL_WIFI, color_of(node), node_row(node, session_.time_of_day()) };
     };
-    nodes_.draw(session_.nodes().listened_to(nodes), "No other node heard yet.", row);
+    const bool are_nodes_drawn = nodes_.draw(session_.nodes().listened_to(nodes), "No other node heard yet.", row);
     const size_t ignored = session_.nodes().ignored(nodes);
-    ignored_.draw(ignored, "", row);
+    const bool are_all_drawn = ignored_.draw(ignored, "", row) && are_nodes_drawn;
     lv_obj_set_flag(ignored_card_, LV_OBJ_FLAG_HIDDEN, ignored == 0);
+    drawn_nodes_ = are_all_drawn ? std::optional(session_.nodes_version()) : std::nullopt;
 }
 
 void MeshScreen::silent_cb(lv_event_t *event)

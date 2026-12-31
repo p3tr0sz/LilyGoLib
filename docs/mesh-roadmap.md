@@ -111,10 +111,12 @@ was busy, then a look whether it is free.
 
 ### What is new
 
-A message of another node is new until the page of its channel is in sight with it on a lit display. What comes in the dark, or while a page, the
-keyboard, a notice or an alarm lies over that page, stays new until then. It is kept with the history, which is written within a minute and when the app closes. Messages of ignored nodes do not count, and are
-not new either when they are listened to again after the page was open. Closing the notice on the display does not count as reading.
-In a file of an older version nothing is new, and everything is of the public channel.
+A message of another node is new until the page of its channel is in sight with it on a lit display. What comes in the dark, or
+while a page, the keyboard, a notice or an alarm lies over that page, stays new until then. It is kept with the history, which is
+written within a minute and when the app closes. Messages of ignored nodes do not count, and are not new either when they are
+listened to again after the page was open. Closing the notice on the display does not count as reading.
+In a file of an older version nothing is new, and everything is of the public channel. The other way round does not work: firmware
+from before the channels shows two numbers in front of each text, such as "0 1 Hello", and they stay after the next update.
 
 ### What a person decides
 
@@ -146,6 +148,7 @@ In a file of an older version nothing is new, and everything is of the public ch
 
 - Direct messages of recent firmware use public-key encryption and cannot be read. Messages of the channel are not affected.
 - One list of 40 messages for all channels: when there is more than one, a busy one pushes out the others.
+- The page of a channel lists the latest 20. When more were new, all of them count as read once it was open.
 - Only the public channel, and only EU_868 with LongFast. **Whoever is nearby can read it: its key is published.**
 - The watch does not pass on packets of other nodes (stage 3).
 - LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open. Of "Keep listening" they take it at once, and

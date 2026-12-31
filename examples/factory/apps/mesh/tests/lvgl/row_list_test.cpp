@@ -88,4 +88,21 @@ TEST(mesh_channel_is_where_it_was_left_after_the_page_of_a_message)
     EXPECT_EQ(lv_obj_get_scroll_y(list), 300);
     EXPECT_EQ(place_of(app.text("Message 7")).y1, before.y1);
 }
+
+/* On a board with a touch screen and keys: the page goes by a key while a finger rests on it, and comes again before it has slid away. */
+TEST(mesh_finger_may_lift_from_a_row_of_a_page_that_slides_away)
+{
+    OpenMesh app;
+    app.hear_text("Hello");
+    app.open_channel();
+    const lv_area_t place = place_of(row_of(app.text("Hello")));
+    ScriptedInput &finger = ScriptedScreen::get().finger;
+    ScriptedScreen::get().press(finger, (place.x1 + place.x2) / 2, (place.y1 + place.y2) / 2);
+    app.run(50);
+    lv_obj_send_event(last_back_button(), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(row_of(app.text("Public channel")), LV_EVENT_CLICKED, nullptr);
+    ScriptedScreen::get().lift(finger);
+    app.run(500);
+    EXPECT_TRUE(app.shows("Hello"));
+}
 #endif

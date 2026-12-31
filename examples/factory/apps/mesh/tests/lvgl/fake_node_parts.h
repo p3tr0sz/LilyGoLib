@@ -42,7 +42,9 @@ public:
         return true;
     }
 
-    void hear_text(NodeNumber from, uint32_t id, const std::string &text)
+    void hear_text(NodeNumber from, uint32_t id, const std::string &text) { hear(from, id, static_cast<uint32_t>(Port::Text), text); }
+
+    void hear(NodeNumber from, uint32_t id, uint32_t port, const std::string &payload)
     {
         PacketHeader header = {};
         header.to = EVERYBODY;
@@ -51,7 +53,7 @@ public:
         header.hop_limit = 2;
         header.hop_start = 3;
         LoraPacket packet = {};
-        packet.length = seal(public_channel(), header, { static_cast<uint32_t>(Port::Text), text, false, 0 }, packet.bytes.data());
+        packet.length = seal(public_channel(), header, { port, payload, false, 0 }, packet.bytes.data());
         packet.rssi_dbm = -90;
         packet.snr_db = 6;
         air_.push_back(packet);

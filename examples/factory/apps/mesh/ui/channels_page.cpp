@@ -21,8 +21,7 @@ void ChannelsPage::show_changes()
 
 void ChannelsPage::draw()
 {
-    drawn_ = session_.messages_version();
-    channels_.draw(session_.channels().size(), "", [this](size_t index) {
+    const bool is_drawn = channels_.draw(session_.channels().size(), "", [this](size_t index) {
         const ChannelNumber number = static_cast<ChannelNumber>(index);
         ShownMessages messages;
         const Message *const last = session_.shown_messages(number, messages) ? messages[0] : nullptr;
@@ -30,6 +29,7 @@ void ChannelsPage::draw()
         return ShownRow{ { 0, number }, LV_SYMBOL_ENVELOPE, new_ones ? UI_COLOR_ACCENT : UI_COLOR_TEXT_SECONDARY,
                          channel_row(session_.channels()[number], last, last ? session_.names_of(last->from) : NodeNames{}, new_ones) };
     });
+    drawn_ = is_drawn ? std::optional(session_.messages_version()) : std::nullopt;
 }
 
 }   // namespace mesh

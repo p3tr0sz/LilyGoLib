@@ -34,7 +34,7 @@ private:
     ScreenKeyboard keyboard_;
     lv_obj_t *text_ = nullptr;                  /* while the page is open */
     std::optional<uint32_t> drawn_, read_;      /* versions of the session */
-    bool is_all_drawn_ = false;                 /* false: there was no memory for the newest */
+    bool is_all_drawn_ = false;                 /* false: there was no memory for the newest, which is tried again */
     RowList messages_{ [this](const RowKey &key, lv_obj_t *row) { open_message(key, row); } };
     SubPage page_;
     SubPage message_page_;                      /* over page_ */

@@ -7,11 +7,11 @@ namespace mesh {
 static const char *fixed_text(RadioState state)
 {
     switch (state) {
-    case RadioState::Refused: return "The LoRa radio did not start. Restart the watch and try again.";
-    case RadioState::Broken: return "The LoRa radio stopped. Close this app and open it again.";
+    case RadioState::Refused: return "The LoRa radio did not start. Restart the watch.";
+    case RadioState::Broken: return "The LoRa radio stopped. Open this app again.";
     case RadioState::WaitingToSend: return "Waiting for a free moment...";
     case RadioState::OnAir: return "Sending...";
-    case RadioState::HasUsedItsTime: return "Sent as much as is allowed in an hour. It goes on by itself.";
+    case RadioState::HasUsedItsTime: return "Hourly limit reached. It goes on by itself.";
     case RadioState::Listening:
     case RadioState::Silent: break;
     }

@@ -7,6 +7,7 @@
 
 #include "tools/host_test.h"
 #include "ui_kit/page_slide.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 
 #include <functional>
 
@@ -148,6 +149,7 @@ TEST(mesh_message_on_the_open_channel_appears_at_once_and_is_not_new)
     app.open_channel();
     app.hear_text("Hello");
     EXPECT_TRUE(app.shows("Hello"));
+    EXPECT_FALSE(app.shows("c3d4: Hello"));             /* the list below waits: an encoder would reach its new rows */
     app.go_back();
     app.run(100);
     EXPECT_TRUE(app.shows("c3d4: Hello") && !app.shows("1 new"));
@@ -210,6 +212,20 @@ TEST(mesh_message_on_the_open_channel_is_new_while_the_display_is_dark)
     app.close();
     app.open_again();
     EXPECT_EQ(app.value("Channels"), NOTHING_NEW);
+}
+
+/* On a board without keys and without a page for typing. */
+TEST(mesh_message_that_comes_behind_the_keyboard_stays_new)
+{
+    const OnBoard small(Board::S3);
+    OpenMesh app;
+    app.open_channel();
+    app.click(app.field("Write"));
+    app.run(500);
+    app.hear_text("Not seen");
+    app.close();
+    app.open_again();
+    EXPECT_EQ(app.value("Channels"), ONE_NEW);
 }
 
 /* In the first case the page for typing of the watch, in the second a message or an alarm that lights the display by itself. */
@@ -316,11 +332,31 @@ TEST(mesh_channel_without_memory_keeps_its_rows_and_what_it_could_not_show_stays
         app.hear_text("Again");
         EXPECT_TRUE(app.shows("Hello"));
         EXPECT_FALSE(app.shows("Again"));
+        app.close();
     }
-    app.close();
     app.open_again();
     EXPECT_EQ(app.value("Channels"), ONE_NEW);
     app.open_channel();
     EXPECT_TRUE(app.shows("Again"));
+}
+
+TEST(mesh_lists_appear_when_the_memory_is_back)
+{
+    OpenMesh app;
+    for (const bool is_channel_open : { false, true }) {
+        const std::string text = is_channel_open ? "On the channel" : "On the list", row = is_channel_open ? text : "c3d4: " + text;
+        app.click_row("Channels");
+        if (is_channel_open) app.click_found("Public channel");
+        app.run(400);
+        {
+            LvglShortage shortage;
+            shortage.allow(4 * 1024);
+            app.hear_text(text);
+            EXPECT_FALSE(app.shows(row.c_str()));
+        }
+        app.run(100);
+        EXPECT_TRUE(app.shows(row.c_str()));
+        app.go_back();
+    }
 }
 #endif

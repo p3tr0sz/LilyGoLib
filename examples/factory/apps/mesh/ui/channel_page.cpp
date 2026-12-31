@@ -28,16 +28,16 @@ void ChannelPage::build(lv_obj_t *page)
 void ChannelPage::show_changes()
 {
     if (message_page_.content()) return;
-    if (drawn_ != session_.messages_version()) draw();
+    if (drawn_ != session_.messages_version() || !is_all_drawn_) draw();
     if (is_all_drawn_ && read_ != drawn_ && is_in_sight()) mark_read();
 }
 
-/* Not while it slides in, nor below the page or keyboard for typing, a message or an alarm. */
+/* Its middle: not before it has slid in halfway, nor below the page or keyboard for typing, a message or an alarm. */
 bool ChannelPage::is_in_sight() const
 {
     lv_area_t area;
     lv_obj_get_coords(page_.content(), &area);
-    return !keyboard_.is_shown() && ui_is_on_top_at(page_.content(), { (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2 });
+    return ui_is_on_top_at(page_.content(), { (area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2 });
 }
 
 /* That is no change to draw. */

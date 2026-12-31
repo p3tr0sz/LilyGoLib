@@ -5,7 +5,9 @@
  */
 #include "open_mesh.h"
 
+#include "apps/mesh/application/mesh_status.h"
 #include "tools/host_test.h"
+#include "ui_kit/tests/lvgl/board_of_test.h"
 
 using namespace mesh;
 
@@ -24,7 +26,7 @@ TEST(mesh_screen_starts_to_listen)
 TEST(mesh_screen_says_that_the_radio_did_not_start)
 {
     OpenMesh app(false);
-    EXPECT_TRUE(app.shows("The LoRa radio did not start. Restart the watch and try again."));
+    EXPECT_TRUE(app.shows("The LoRa radio did not start. Restart the watch."));
     app.open_channel();
     app.type("Write", "Hello");
     EXPECT_STREQ(lv_textarea_get_text(app.field("Write")), "Hello");
@@ -47,6 +49,47 @@ TEST(mesh_screen_lists_the_nodes_and_keeps_the_list_up_to_date)
     app.go_back();
     app.go_back();
     EXPECT_EQ(app.value("Nodes"), "2  " LV_SYMBOL_RIGHT);
+}
+
+TEST(mesh_screen_counts_a_node_that_has_written_nothing)
+{
+    OpenMesh app;
+    app.hear_node(ANNA);
+    EXPECT_EQ(app.value("Nodes"), "1  " LV_SYMBOL_RIGHT);
+    EXPECT_EQ(app.value("Channels"), NOTHING_NEW);
+}
+
+TEST(mesh_screen_has_room_for_every_status_on_every_board)
+{
+    for (const Board board : ALL_BOARDS) {
+        const OnBoard on(board);
+        OpenMesh app;
+        app.run(5000);
+        lv_obj_t *const status = app.text("Listening on LongFast, 869.525 MHz");
+        lv_obj_set_style_max_width(status, lv_obj_get_width(status), 0);
+        const lv_area_t before = place_of(app.text("Channels"));
+        for (const RadioState state : { RadioState::Refused, RadioState::Broken, RadioState::WaitingToSend, RadioState::OnAir,
+                                        RadioState::HasUsedItsTime, RadioState::Silent, RadioState::Listening }) {
+            StatusText text;
+            write_status(state, long_fast_in_europe(), "LongFast", text);
+            lv_label_set_text(status, text);
+            EXPECT_EQ(place_of(app.text("Channels")).y1, before.y1);
+        }
+    }
+}
+
+TEST(mesh_nodes_appear_when_the_memory_is_back)
+{
+    OpenMesh app;
+    app.click_row("Nodes");
+    {
+        LvglShortage shortage;
+        shortage.allow(4 * 1024);
+        app.hear_node(ANNA);
+        EXPECT_FALSE(app.shows("Node c3d4"));
+    }
+    app.run(100);
+    EXPECT_TRUE(app.shows("Node c3d4"));
 }
 
 TEST(mesh_screen_gives_the_watch_new_names)
