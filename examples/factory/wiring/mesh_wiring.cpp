@@ -79,5 +79,6 @@ void mesh_start()
 }
 
 void mesh_save() { node().save(); }
+bool is_mesh_listening() { return node().is_listening(); }
 bool is_mesh_waiting_for_radio() { return node().is_waiting_for_radio(); }
 bool is_mesh_about_to_listen() { return node().is_about_to_listen(); }
