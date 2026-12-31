@@ -130,8 +130,9 @@ Weak spots of the code, found on 2026-12-30. None is a known fault, but each mak
 | 2 | The app and `BackgroundMesh` | Two sessions that know of each other only through files | The one owner above |
 | 3 | `sleepWithRadio()` in `src/LilyGoWatchUltra.cpp` | No automatic test: when it wakes, what it asks again and when it gives up is only proven on the watch | Take the decisions out into a plain class with a fake sleep, and test that. The board keeps only the calls to the chip |
 | 4 | `RadioUse::has_lost_history` | "The history was lost and nobody was told" stands with how long the radio has sent | A kept value of its own |
+| 5 | `save_before_leaving()` in `wiring/leaving_wiring.cpp` | It saves only the node in the background. When the watch goes off or restarts with Mesh open, what was heard and read in the last minute is lost | The one owner above saves for whoever uses it |
 
-Order: 4 and 1 first, without any change in what the watch does, then 2. 3 is independent, but belongs before step 4, which changes the sleep again.
+Order: 4 and 1 first, without any change in what the watch does, then 2, which solves 5 too. 3 is independent, but belongs before step 4, which changes the sleep again.
 
 ## Step 2: the phone protocol, over TCP, in the simulator
 

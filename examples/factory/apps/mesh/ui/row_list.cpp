@@ -15,6 +15,7 @@ static constexpr size_t ROOM_FOR_ROW = 4 * 1024;        /* of LVGL's memory, wit
 /* The list does not scroll by itself: a box that scrolls inside the page fights the finger. */
 void RowList::build(lv_obj_t *card)
 {
+    listed_->fill({});
     box_ = ui_made(lv_obj_create(card));
     lv_obj_remove_style_all(box_);
     lv_obj_set_size(box_, LV_PCT(100), LV_SIZE_CONTENT);
@@ -27,6 +28,7 @@ bool RowList::draw(size_t count, const char *when_empty, const std::function<Sho
 {
     const uint32_t old_ones = lv_obj_get_child_count(box_);
     const size_t shown = std::min(count, MOST_ROWS);
+    next_->fill({});
     const auto add_rows = [&](lv_obj_t *) {
         if (!count) ui_made(ui_create_note(box_, when_empty));
         for (size_t i = 0; i < shown; i++) add_row(row(i), (*next_)[i]);
@@ -35,6 +37,7 @@ bool RowList::draw(size_t count, const char *when_empty, const std::function<Sho
         if (shown < count) ui_made(ui_create_note(box_, more));
     };
     if (!build_.try_on(box_, add_rows, (shown + 2) * ROOM_FOR_ROW)) return false;
+    pass_focus_on();
     for (uint32_t i = 0; i < old_ones; i++) lv_obj_delete(lv_obj_get_child(box_, 0));
     std::swap(listed_, next_);
     return true;
@@ -42,9 +45,30 @@ bool RowList::draw(size_t count, const char *when_empty, const std::function<Sho
 
 void RowList::add_row(const ShownRow &shown, Row &row)
 {
-    row = { this, shown.key };
+    row = { this, shown.key, nullptr };
     const char *const value = shown.texts.value[0] ? shown.texts.value : nullptr;
-    ui_made(ui_create_card_signal_row(box_, shown.icon, shown.texts.title, shown.texts.detail, value, shown.color, tapped_cb, &row));
+    row.widget = ui_made(ui_create_card_signal_row(box_, shown.icon, shown.texts.title, shown.texts.detail, value, shown.color, tapped_cb, &row));
+}
+
+static bool has_focus(lv_obj_t *widget)
+{
+    lv_group_t *const group = widget ? lv_obj_get_group(widget) : nullptr;
+    return group && lv_group_get_focused(group) == widget;
+}
+
+/* An encoder stays on what it was on, although that has a new row. Where a finger was last, the page must not scroll back to. */
+void RowList::pass_focus_on() const
+{
+    const auto old = std::find_if(listed_->begin(), listed_->end(), [](const Row &row) { return has_focus(row.widget); });
+    if (old == listed_->end()) return;
+    const auto same = std::find_if(next_->begin(), next_->end(), [&](const Row &row) {
+        return row.widget && row.key.node == old->key.node && row.key.id == old->key.id;
+    });
+    if (same == next_->end()) return;
+    const bool is_by_key = lv_obj_has_state(old->widget, LV_STATE_FOCUS_KEY);
+    if (!is_by_key) lv_obj_remove_flag(same->widget, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_group_focus_obj(same->widget);
+    if (is_by_key) lv_obj_add_state(same->widget, LV_STATE_FOCUS_KEY);
 }
 
 void RowList::tapped_cb(lv_event_t *event)

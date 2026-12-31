@@ -112,7 +112,7 @@ was busy, then a look whether it is free.
 ### What is new
 
 A message of another node is new until the page of its channel is in sight with it on a lit display. What comes in the dark, or while a page, the
-keyboard, a notice or an alarm lies over that page, stays new until then. It is kept with the history, so a restart changes nothing. Messages of ignored nodes do not count, and are
+keyboard, a notice or an alarm lies over that page, stays new until then. It is kept with the history, which is written within a minute and when the app closes. Messages of ignored nodes do not count, and are
 not new either when they are listened to again after the page was open. Closing the notice on the display does not count as reading.
 In a file of an older version nothing is new, and everything is of the public channel.
 

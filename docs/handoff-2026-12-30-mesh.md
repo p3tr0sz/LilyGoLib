@@ -24,7 +24,7 @@ protocol, its limits and what to check on the watch are in [mesh-roadmap.md](mes
 ## Next
 
 [next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md). Step 0 is built: the messages are behind a list of channels, and the watch knows
-which are new. Next is step 1: one node for everybody, and the four weak spots of the code. Its six decisions are agreed.
+which are new. Next is step 1: one node for everybody, and the five weak spots of the code. Its six decisions are agreed.
 
 ## Good to know
 

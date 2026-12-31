@@ -42,11 +42,13 @@ private:
     struct Row {
         const RowList *list;
         RowKey key;
+        lv_obj_t *widget;       /* nullptr: there is no such row */
     };
     typedef std::array<Row, MOST_ROWS> Rows;
 
     static void tapped_cb(lv_event_t *event);
     void add_row(const ShownRow &shown, Row &row);
+    void pass_focus_on() const;
 
     const std::function<void(const RowKey &key, lv_obj_t *row)> tapped_;
     RepeatedBuild build_;
