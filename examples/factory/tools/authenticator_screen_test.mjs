@@ -10,7 +10,7 @@ import { Checks, looksLike, makeCard, sleep, withWatchOn } from './fresh_watch.m
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const OPENS_MS = 1500, SHOWS_MS = 500, MESSAGE_GOES_MS = 2500;
-const DELETE = [430, 115];                              // of the only account
+const DELETE = [421, 157];                              // of the only account
 const WIDTH = 502, BELOW_THE_ACCOUNT = 280;             // where a message comes; the code above it changes each second
 const ACCOUNT = 'Bank\tme\tGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ\t6\t30\n';
 
