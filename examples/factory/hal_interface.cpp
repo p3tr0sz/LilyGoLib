@@ -4712,7 +4712,7 @@ void hw_crash_restart(const char *reason)
     crash_record.forced = CRASH_MAGIC;
 #ifdef ARDUINO
     LILYGO_LOG_E("Restarting after: %s (app: %s)", reason ? reason : "?", crash_record.app);
-    esp_restart();
+    abort();        /* not esp_restart(): the core dump then says where each task was */
 #else
     fprintf(stderr, "Crash: %s (app: %s)\n", reason ? reason : "?", crash_record.app);
     abort();
