@@ -14,6 +14,7 @@ enum class SwipeFrom : int8_t { LeftEdge = 1, RightEdge = -1 };
 /* How far a swipe has come. */
 struct SwipeProgress {
     int32_t inward, vertical;       /* px from where the finger came down */
+    int32_t outward;                /* the other way: one of it and inward is 0 */
     int32_t of_256;                 /* 256: far enough to go back */
     bool goes_back;                 /* when the finger is lifted now */
 };

@@ -14,8 +14,9 @@ All watch-only code is behind `FACTORY_WATCH_UI` (in `examples/factory/hal_inter
 - **Back:** a left-to-right swipe started anywhere, except on sliders, text fields, keyboards and horizontally scrolling content.
 - **Lock screen:** configurable. It can be fully black (screen off) to save energy.
 - **Buttons keep their hardware roles; no button navigation.**
-  - PWR: wake, long press opens the power menu, 6 s hard power-off.
-  - BOOT: download mode.
+  - PWR (top left): wake, long press opens the power menu, 6 s hard power-off.
+  - BOOT (bottom left): wake, download mode.
+  - A click on either, unless the open app wants it, puts the display to sleep at once, as the display timeout does.
 
 ### Interaction rules (Mi Band style)
 
@@ -166,7 +167,7 @@ Asked for on 2026-11-04: setting the date and time is a setting, and Clock Tools
 
 **Stopwatch, Timer and Alarm** (`apps/stopwatch/`, `apps/timer/`, `apps/alarm/`): three apps of their own on the watch, in place of Clock Tools (first they were three rows inside it). Stopwatch and Timer have new icons (A8 images from `tools/gen_watch_icons.py`), Alarm keeps the clock icon. Face slots saved as "Clock Tools" open Alarm; the default bottom-left slot and the Date slot open Alarm too.
 - **Stopwatch:** big digits, Lap / Reset and Start / Pause round buttons, lap splits below (newest first, up to 30). Each digit sits in a cell as wide as the widest digit, so the line doesn't jitter as it counts (the timer countdown too).
-- **Timer:** round presets (1, 3, 5, 10, 15, 30 min), a "Recent" row of round buttons, like the presets, for the 3 most recent custom lengths ("5 min / 2 s", "1 h / 30 min", "1:05:10"; saved by `services/clock/`), and a "Custom" pill that opens h:m:s wheels starting at the last custom length. A custom length equal to a preset isn't added. Running: a ring that empties, the time left, Cancel and Pause / Resume.
+- **Timer:** round presets (1, 3, 5, 10, 15, 30 min), a "Recent" row of round buttons, like the presets, for the 3 most recent custom lengths ("5 min / 2 s", "1 h / 30 min", "1:05:10"; saved by `services/clock/`), and a "Custom" pill that opens h:m:s wheels starting at the last custom length. A custom length equal to a preset isn't added. Running: a ring that empties, the time left, Cancel, Make small and Pause / Resume. Up to five count at once: one made small is a row above the presets, with its time left and its own Pause / Resume, and a tap opens it again. Opened again, the app shows the ring of the only timer, or the rows when there are several. Those that end together ring one after the other.
 - **Alarm:** up to 4 alarms (`hw_get/set_watch_alarm()`, 16 of the spare settings bytes). Rows show time, repeat and On / Off; tapping one opens On, Time, Repeat and "Delete alarm" (hold). Repeat opens a page with the presets (Once, Every day, Weekdays, Weekends) as a radio list and a switch per day, Monday first; other sets of days show as "Mon Wed Fri" or "Mo Tu We Th Sa". "Add alarm" opens the time wheels; picking a time turns the alarm on and toasts "Rings in …", and so does every change of the days of one that is on. A "Once" alarm turns itself off after ringing. While an alarm is snoozed, a pill above the list says which one and when it rings again, and its round button cancels that; so does deleting the alarm, switching it off, or another time or repeat.
 - **Engine** (`services/clock/`, ring page in `shell/ring_page.cpp`): keeps running when the app is closed. A finished timer or due alarm opens a full-screen page over anything, vibrates every 1.2 s for up to a minute and keeps the screen on. Stop, or Snooze 9 min for alarms. An alarm rings when the minute changes, so setting the clock forward onto an alarm rings it. One whose minute was missed rings up to 10 minutes late, unless a person set the clock. A ring nobody answered leaves a notice.
 - **Screen off:** `screen_off()` passes `ring_next_wake_ms()` to `hw_low_power_loop()`, and the Ultra's `lightSleep()` takes a new optional timer wake-up (`src/LilyGoWatchUltra.cpp`). Alarms don't wake the watch from deep sleep or power off.
@@ -350,10 +351,10 @@ Asked for: the app list's order is the person's, set by dragging, and kept throu
 
 Asked for: no long lists, so the "Extra fast" display speed can go.
 
-- **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, USB, GNSS, Sensors, Media, Clock, Security, Tools). A row shows the icon of the category's first app, its apps' names on one line and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
+- **Categories first:** the list opens on the categories that have apps (WiFi, Bluetooth, RF, IR, NFC, GNSS, Sensors, Media, Clock, Security, Storage, Tools, Hardware, System; `core/app/app_category.h`). A row shows the icon of the category's first app, its apps' names on up to two lines and how many there are. Tapping it lists that category's apps; the longest is Security with 8. The filter chips and the flat "All" list are gone.
 - **Back:** swipe right, or tap the title bar ("< WiFi"), goes from a category to the categories; swipe right there goes to the face. Leaving an app returns to its category. The list reopens on the categories after the screen was off or the list was closed.
 - **Only one level exists at a time:** the rows of the other level are deleted, so the list holds at most 12 rows (it held 48 plus their pictures).
-- **Order:** "Arrange apps" and the long-press drag work inside a category. The category's apps take the new order among themselves, and an app that is not there at the moment (a sensor unplugged, the other USB mode) keeps its place behind the app it followed (`core/app/app_arranging.cpp`, host-tested). The categories' own order is fixed.
+- **Order:** "Arrange apps" and the long-press drag work inside a category. "Arrange categories" does the same for the categories (`category_order.json`). The category's apps take the new order among themselves, and an app that is not there at the moment (a sensor unplugged, the other USB mode) keeps its place behind the app it followed (`core/app/app_arranging.cpp`, host-tested). The categories' own order is fixed.
 - **Display speed:** "Extra fast" (84-row strips, 68.9 KB of internal RAM) is withdrawn; a watch that saved it runs Fast (55.8 KB).
 - **Checked in the simulator:** both levels, both ways back, opening an app and coming back, reordering and reopening. **Not checked on the watch:** scroll speed at Balanced, which decides whether Fast can go too.
 

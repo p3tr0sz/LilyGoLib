@@ -42,6 +42,17 @@ TEST(length_of_all_three_units_reads_as_a_clock)
     EXPECT_EQ(text_of(24 * 3600 - 1), "23:59:59");
 }
 
+TEST(length_on_one_line_has_spaces_for_the_breaks)
+{
+    LengthText text;
+    write_length_on_one_line(300, text);
+    EXPECT_STREQ(text, "5 min");
+    write_length_on_one_line(5400, text);
+    EXPECT_STREQ(text, "1 h 30 min");
+    write_length_on_one_line(3910, text);
+    EXPECT_STREQ(text, "1:05:10");
+}
+
 TEST(length_of_nothing_is_empty_and_any_number_fits)
 {
     EXPECT_EQ(text_of(0), "");

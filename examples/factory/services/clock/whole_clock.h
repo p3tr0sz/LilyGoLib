@@ -10,15 +10,15 @@
 struct WholeClock {
     template <typename Store>
     WholeClock(Clock milliseconds, TimeOfDay &rtc, Store &store)
-        : clock(milliseconds), time(rtc, clock), snooze(clock), stopwatch(clock), countdown(clock, store),
-          alarms(store, time, clock, snooze), ringing(clock, countdown, snooze, alarms),
-          service{ stopwatch, countdown, alarms, ringing } {}
+        : clock(milliseconds), time(rtc, clock), snooze(clock), stopwatch(clock), countdowns(clock, store),
+          alarms(store, time, clock, snooze), ringing(clock, countdowns, snooze, alarms),
+          service{ stopwatch, countdowns, alarms, ringing } {}
 
     LongClock clock;
     KnownTime time;
     SnoozeCountdown snooze;
     RunningStopwatch stopwatch;
-    RunningCountdown countdown;
+    SeveralCountdowns countdowns;
     SavedAlarms alarms;
     OneRingAtATime ringing;
     const ClockService service;

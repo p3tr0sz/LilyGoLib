@@ -4,6 +4,7 @@
 #include "card_sizes.h"
 #include "cards.h"
 #include "control_guards.h"
+#include "fit_beside_title.h"
 #include "screen_size.h"
 #include "styles.h"
 #include "text_field.h"
@@ -100,16 +101,18 @@ static void add_icon(lv_obj_t *row, const char *icon)
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
 }
 
-/* Fixed on a small screen, so that the controls are in line. On the watch one line, up to about half of the row. */
+/* Fixed on a small screen, so that the controls are in line. On the watch a long one goes on in the next line; with an icon
+ * before it, it just fits. */
 static void set_title_width(lv_obj_t *title, ControlPlace place)
 {
     if (ui_is_small_screen()) {
+        lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
         lv_obj_set_width(title, !ui_is_text_small() ? 100 : place == ControlPlace::OnItsOwnLine ? 58 : 70);
         return;
     }
+    lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(title, LV_SIZE_CONTENT);
-    lv_obj_set_style_max_width(title, LV_PCT(55), 0);
-    lv_obj_set_height(title, lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
+    lv_obj_set_style_max_width(title, LV_PCT(86), 0);
 }
 
 static lv_obj_t *add_title(lv_obj_t *row, const char *text, ControlPlace place)
@@ -118,12 +121,17 @@ static lv_obj_t *add_title(lv_obj_t *row, const char *text, ControlPlace place)
     lv_label_set_text(title, text);
     lv_obj_set_style_text_color(title, UI_COLOR_TEXT_PRIMARY, 0);
     ui_use_chosen_text_size(title);
-    lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
     set_title_width(title, place);
     return title;
 }
 
-/* Pushes the control to the right edge. */
+/* Pushes the control to the right edge: on the watch the title itself, which breaks its lines before it. */
+static void take_the_rest(lv_obj_t *title)
+{
+    lv_obj_set_style_min_width(title, LV_PCT(35), 0);
+    lv_obj_set_flex_grow(title, 1);
+}
+
 static void add_spacer(lv_obj_t *row)
 {
     lv_obj_t *const spacer = lv_obj_create(row);
@@ -171,7 +179,12 @@ static void give_it_the_focus(lv_obj_t *control, lv_obj_t *row)
 static void put_control(lv_obj_t *row, lv_obj_t *title, lv_obj_t *control)
 {
     const bool shows_value_only = ui_is_value_row(control);
-    if (!shows_value_only && lv_obj_get_style_flex_grow(control, LV_PART_MAIN) == 0) add_spacer(row);
+    const bool is_text = !ui_is_small_screen() && title && is_kind(control, lv_label_class);
+    if (is_text) ui_fit_beside_title(control);
+    if (!shows_value_only && lv_obj_get_style_flex_grow(control, LV_PART_MAIN) == 0) {
+        if (title && !ui_is_small_screen() && place_for(control) == ControlPlace::BesideTitle) take_the_rest(title);
+        else add_spacer(row);
+    }
     move_control(control, row);
     guard(control);
     if (place_for(control) == ControlPlace::OnItsOwnLine) put_on_its_own_line(control);
@@ -183,9 +196,14 @@ static void put_control(lv_obj_t *row, lv_obj_t *title, lv_obj_t *control)
 static void grow_to_row_height(lv_obj_t *row, lv_obj_t *control)
 {
     int32_t content = lv_font_get_line_height(lv_obj_get_style_text_font(row, LV_PART_MAIN));
-    const int32_t height = control ? lv_obj_get_style_height(control, LV_PART_MAIN) : 0;
-    if (LV_COORD_IS_PX(height)) content = LV_MAX(content, height);
-    lv_obj_set_style_pad_ver(row, ui_row_padding(content), 0);
+    if (control) {
+        for (const int32_t height : { lv_obj_get_style_height(control, LV_PART_MAIN), lv_obj_get_style_min_height(control, LV_PART_MAIN) }) {
+            if (LV_COORD_IS_PX(height)) content = LV_MAX(content, height);
+        }
+    }
+    const RowPadding padding = ui_row_padding(content);
+    lv_obj_set_style_pad_top(row, padding.above, 0);
+    lv_obj_set_style_pad_bottom(row, padding.below, 0);
 }
 
 lv_obj_t *ui_create_card_item(lv_obj_t *card, const char *icon, const char *title, lv_obj_t *widget)

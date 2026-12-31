@@ -103,14 +103,11 @@ static void picker_lines_build(void)
     for (uint16_t i = 0; i < SLOT_VALUE_COUNT; i++) picker_line_push(LINE_VALUE, i, NULL);
 
     bool emitted[sizeof(picker_apps) / sizeof(picker_apps[0])] = {false};
-    uint32_t ncat = 0;
-    const char *const *cats = watch_app_category_order(&ncat);
-    for (uint32_t c = 0; c < ncat; c++) {
-        if (strcmp(cats[c], "All") == 0) continue;
+    for (const char *category : watch_app_category_order()) {
         bool header_done = false;
         for (uint32_t a = 0; a < picker_app_count; a++) {
-            if (emitted[a] || strcmp(app_category_name(picker_apps[a]->category), cats[c]) != 0) continue;
-            if (!header_done) { picker_line_push(LINE_HEADER, 0, cats[c]); header_done = true; }
+            if (emitted[a] || strcmp(app_category_name(picker_apps[a]->category), category) != 0) continue;
+            if (!header_done) { picker_line_push(LINE_HEADER, 0, category); header_done = true; }
             picker_line_push(LINE_APP, (uint16_t)a, NULL);
             emitted[a] = true;
         }

@@ -22,14 +22,14 @@ static constexpr OldAppCode settings_code = built_in<ui_sys_main>();
 constexpr AppDescription settings_app = old_app(
     "settings", "Settings",
     "Time, theme, brightness and the web-desktop PIN.",
-    AppCategory::Tools, &img_configuration, settings_code);
+    AppCategory::System, &img_configuration, settings_code);
 
 extern app_t ui_monitor_main;
 static constexpr OldAppCode monitor_code = built_in<ui_monitor_main>();
 constexpr AppDescription monitor_app = old_app(
     "monitor", "Monitor",
     "Live battery, charging and memory figures.",
-    AppCategory::Tools, &img_monitoring, monitor_code);
+    AppCategory::System, &img_monitoring, monitor_code);
 
 #if defined(EXCLUDE_NUCLEO_TOOLS) || !FACTORY_WEB
 static constexpr OldAppCode terminal_code = LEFT_OUT;
@@ -73,4 +73,4 @@ static constexpr OldAppCode authenticator_code = built_in<ui_totp_main>();
 constexpr AppDescription authenticator_app = old_app(
     "authenticator", "Authenticator",
     "RFC 6238 two-factor codes. Secrets stay on the watch.",
-    AppCategory::Tools, &img_configuration, authenticator_code);
+    AppCategory::Security, &img_configuration, authenticator_code);

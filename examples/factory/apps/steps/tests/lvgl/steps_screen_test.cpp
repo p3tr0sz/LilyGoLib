@@ -76,7 +76,7 @@ TEST(steps_page_has_room_for_very_large_numbers_and_every_name)
 /* As the watch is worn, with the real page: a person sees all days without scrolling. */
 TEST(steps_page_fits_on_the_screen)
 {
-    const OnBoard on_its_side(Board::UltraOnItsSide);
+    const OnBoard upright(Board::Ultra);
     FakeCounter counter = counter_with(A_FULL_WEEK);
     lv_obj_t *const content = ui_create_app_page(lv_screen_active(), "Steps", [](lv_event_t *) {});
     AppInstance app = create_screen(counter);

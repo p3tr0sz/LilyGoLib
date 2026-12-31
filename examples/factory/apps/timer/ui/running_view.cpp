@@ -14,11 +14,11 @@ static constexpr int32_t FULL_RING = 1000;
 static constexpr int32_t FROM_THE_TOP = 270;            /* degrees; 0 is on the right */
 static constexpr int32_t BUTTON_SIZE = 88;
 
-void RunningView::build(lv_obj_t *column, lv_event_cb_t cancel, lv_event_cb_t pause_or_resume, void *user_data)
+void RunningView::build(lv_obj_t *column, const RunningTaps &taps, void *user_data)
 {
     lv_obj_set_style_pad_row(column, 12, 0);
     build_ring(column);
-    build_buttons(column, cancel, pause_or_resume, user_data);
+    build_buttons(column, taps, user_data);
 }
 
 void RunningView::build_ring(lv_obj_t *column)
@@ -43,21 +43,23 @@ void RunningView::take_theme_colors()
     lv_obj_set_style_arc_color(ring_, UI_COLOR_ACCENT, LV_PART_INDICATOR);
 }
 
-void RunningView::build_buttons(lv_obj_t *column, lv_event_cb_t cancel, lv_event_cb_t pause_or_resume, void *user_data)
+void RunningView::build_buttons(lv_obj_t *column, const RunningTaps &taps, void *user_data)
 {
     lv_obj_t *const row = ui_create_plain_row(column, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 48, 0);
-    lv_obj_t *const cancel_button = ui_made(ui_create_round_button(row, BUTTON_SIZE, RoundButton::Quiet, cancel, user_data));
-    ui_made(ui_add_button_text(cancel_button, LV_SYMBOL_CLOSE, ui_symbol_font()));
-    lv_obj_t *const main_button = ui_made(ui_create_round_button(row, BUTTON_SIZE, RoundButton::Main, pause_or_resume, user_data));
-    main_symbol_ = ui_made(ui_add_button_text(main_button, LV_SYMBOL_PAUSE, ui_symbol_font()));
+    lv_obj_set_style_pad_column(row, 28, 0);
+    const auto add_button = [&](RoundButton kind, lv_event_cb_t tapped, const char *symbol) {
+        return ui_made(ui_add_button_text(ui_made(ui_create_round_button(row, BUTTON_SIZE, kind, tapped, user_data)), symbol, ui_symbol_font()));
+    };
+    add_button(RoundButton::Quiet, taps.cancel, LV_SYMBOL_CLOSE);
+    add_button(RoundButton::Quiet, taps.make_small, LV_SYMBOL_DOWN);
+    main_symbol_ = add_button(RoundButton::Main, taps.pause_or_resume, LV_SYMBOL_PAUSE);
 }
 
-void RunningView::show(const TimerSession &session)
+void RunningView::show(const StartedTimer &timer)
 {
-    time_.show(session.seconds_left());
-    lv_arc_set_value(ring_, static_cast<int32_t>(session.thousandths_left()));
-    ui_label_set_text_if_changed(main_symbol_, session.is_running() ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
+    time_.show(timer.seconds_left);
+    lv_arc_set_value(ring_, static_cast<int32_t>(timer.thousandths_left));
+    ui_label_set_text_if_changed(main_symbol_, timer.is_running ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 }
 
 }   // namespace timer

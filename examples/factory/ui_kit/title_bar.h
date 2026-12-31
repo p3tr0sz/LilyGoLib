@@ -1,6 +1,6 @@
 /**
  * @file  title_bar.h
- * @brief The bar on top of a page: back, the title and, on the watch, which has no status bar, the time.
+ * @brief The bar on top of a page: back, the title and, on the watch, which has no status bar, the time below it.
  */
 #pragma once
 

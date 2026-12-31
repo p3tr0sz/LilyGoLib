@@ -10,6 +10,7 @@
  * In an app, and while a desktop is connected, it goes dark instead (shell/dark_display.h).
  * With lock mode "Clock", idle first shows a clock page for one more timeout.
  * With lock mode "Always on" (AOD), idle keeps the dim clock on instead of turning off.
+ * A click on either button does at once what idle time does, without the clock page in between.
  */
 #include "ui_define.h"
 #include "ui_watch_shell.h"
@@ -20,6 +21,7 @@
 #include "services/display/display.h"
 #include "shell/app_host.h"
 #include "shell/sim_black_screen.h"
+#include "shell/sleep_wish.h"
 
 #if FACTORY_WATCH_UI
 
@@ -39,6 +41,7 @@ static watch_view_t view = WATCH_VIEW_FACE;
 static watch_view_t app_return_view = WATCH_VIEW_LIST;
 static uint32_t wake_tick;
 static bool wake_guard;
+static SleepWish sleep_wish;
 static bool aod_active;              /* Always-on display: the dim clock is held on */
 static uint8_t aod_saved_brightness;
 #ifndef ARDUINO
@@ -56,15 +59,9 @@ static int32_t screen_height(void)
     return lv_display_get_vertical_resolution(NULL);
 }
 
-static void anim_set_x(void *obj, int32_t v)
-{
-    lv_obj_set_x((lv_obj_t *)obj, v);
-}
+static void anim_set_x(void *obj, int32_t v) { lv_obj_set_x((lv_obj_t *)obj, v); }
 
-static void anim_set_y(void *obj, int32_t v)
-{
-    lv_obj_set_y((lv_obj_t *)obj, v);
-}
+static void anim_set_y(void *obj, int32_t v) { lv_obj_set_y((lv_obj_t *)obj, v); }
 
 static void list_reset_hidden(void)
 {
@@ -73,13 +70,13 @@ static void list_reset_hidden(void)
     lv_obj_set_pos(list, 0, 0);
 }
 
-static void list_animate(lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to,
-                         uint32_t duration, lv_anim_completed_cb_t ready_cb)
+static void slide(lv_obj_t *panel, lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to,
+                  uint32_t duration, lv_anim_completed_cb_t ready_cb)
 {
-    lv_anim_delete(list, NULL);
+    lv_anim_delete(panel, NULL);
     lv_anim_t a;
     lv_anim_init(&a);
-    lv_anim_set_var(&a, list);
+    lv_anim_set_var(&a, panel);
     lv_anim_set_values(&a, from, to);
     lv_anim_set_duration(&a, duration);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
@@ -90,9 +87,8 @@ static void list_animate(lv_anim_exec_xcb_t exec_cb, int32_t from, int32_t to,
     lv_anim_start(&a);
 }
 
-static void list_hidden_ready_cb(lv_anim_t *a)
+static void list_hidden_ready_cb(lv_anim_t *)
 {
-    LV_UNUSED(a);
     list_reset_hidden();
     /* Next time the list opens from the face it starts at the top. */
     app_list_scroll_to_top();
@@ -106,25 +102,8 @@ static void quick_reset_hidden(void)
     lv_obj_set_pos(quick, 0, -screen_height());
 }
 
-static void quick_animate(int32_t from, int32_t to, uint32_t duration, lv_anim_completed_cb_t ready_cb)
+static void quick_hidden_ready_cb(lv_anim_t *)
 {
-    lv_anim_delete(quick, NULL);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, quick);
-    lv_anim_set_values(&a, from, to);
-    lv_anim_set_duration(&a, duration);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_set_exec_cb(&a, anim_set_y);
-    if (ready_cb) {
-        lv_anim_set_completed_cb(&a, ready_cb);
-    }
-    lv_anim_start(&a);
-}
-
-static void quick_hidden_ready_cb(lv_anim_t *a)
-{
-    LV_UNUSED(a);
     quick_reset_hidden();
 }
 
@@ -150,7 +129,7 @@ void watch_shell_show_face(bool anim)
     /* The shade retracts up, the way it came in. */
     if (quick && !lv_obj_has_flag(quick, LV_OBJ_FLAG_HIDDEN)) {
         if (anim) {
-            quick_animate(lv_obj_get_y(quick), -screen_height(),
+            slide(quick, anim_set_y, lv_obj_get_y(quick), -screen_height(),
                           WATCH_LIST_CLOSE_MS, quick_hidden_ready_cb);
         } else {
             quick_reset_hidden();
@@ -162,7 +141,7 @@ void watch_shell_show_face(bool anim)
     }
     /* Back is a rightward swipe, so the list leaves to the right: from its style
      * x, because after the swipe slid it out the laid-out x is a frame behind. */
-    list_animate(anim_set_x, lv_obj_get_style_x(list, LV_PART_MAIN), screen_width(),
+    slide(list, anim_set_x, lv_obj_get_style_x(list, LV_PART_MAIN), screen_width(),
                  WATCH_LIST_CLOSE_MS, list_hidden_ready_cb);
 }
 
@@ -184,9 +163,9 @@ void watch_shell_quick_drag_end(bool open)
     if (view != WATCH_VIEW_FACE || !quick || lv_obj_has_flag(quick, LV_OBJ_FLAG_HIDDEN)) return;
     if (open) {
         view = WATCH_VIEW_QUICK;
-        quick_animate(lv_obj_get_y(quick), 0, WATCH_LIST_OPEN_MS, NULL);
+        slide(quick, anim_set_y, lv_obj_get_y(quick), 0, WATCH_LIST_OPEN_MS, NULL);
     } else {
-        quick_animate(lv_obj_get_y(quick), -screen_height(),
+        slide(quick, anim_set_y, lv_obj_get_y(quick), -screen_height(),
                       WATCH_LIST_CLOSE_MS, quick_hidden_ready_cb);
     }
 }
@@ -209,9 +188,9 @@ void watch_shell_list_drag_end(bool open)
     if (view != WATCH_VIEW_FACE || lv_obj_has_flag(list, LV_OBJ_FLAG_HIDDEN)) return;
     if (open) {
         view = WATCH_VIEW_LIST;
-        list_animate(anim_set_y, lv_obj_get_y(list), 0, WATCH_LIST_OPEN_MS, NULL);
+        slide(list, anim_set_y, lv_obj_get_y(list), 0, WATCH_LIST_OPEN_MS, NULL);
     } else {
-        list_animate(anim_set_y, lv_obj_get_y(list), screen_height(),
+        slide(list, anim_set_y, lv_obj_get_y(list), screen_height(),
                      WATCH_LIST_CLOSE_MS, list_hidden_ready_cb);
     }
 }
@@ -231,20 +210,31 @@ void watch_shell_launch(const AppDescription &app, watch_view_t return_view)
     if (!ui_launch_app(app)) view = tapped_from;
 }
 
+/* What the open app was opened from, as the person will find it. */
+static void show_return_view(void)
+{
+    quick_reset_hidden();  /* An app opened from the shade must not leave it behind */
+    if (app_return_view == WATCH_VIEW_FACE) {
+        list_reset_hidden();
+        watch_face_update();
+    } else {
+        lv_obj_remove_flag(list, LV_OBJ_FLAG_HIDDEN);
+        app_list_update();
+    }
+}
+
+void watch_shell_show_under_app(void)
+{
+    if (view == WATCH_VIEW_APP) ui_with_theme_accent(show_return_view);
+}
+
 /* A dark display is lit by the shell's next look, once the launcher is there. */
 void watch_shell_on_app_exit(void)
 {
     if (view != WATCH_VIEW_APP) return;
-    quick_reset_hidden();  /* An app opened from the shade must not leave it behind */
     ui_app_accent_pop();   /* back to the theme accent for the launcher/face */
-    if (app_return_view == WATCH_VIEW_FACE) {
-        list_reset_hidden();
-        view = WATCH_VIEW_FACE;
-        watch_face_update();
-    } else {
-        view = WATCH_VIEW_LIST;
-        app_list_update();
-    }
+    show_return_view();
+    view = app_return_view;
 }
 
 static void lock_show(void)
@@ -290,16 +280,7 @@ static void aod_show(void)
     aod_saved_brightness = hw_get_disp_backlight();
     hw_dec_brightness(DIM_CLOCK_LEVEL);
 #ifndef ARDUINO
-    /* No backlight on the desktop, so dim the clock with a translucent overlay.
-     * It isn't clickable, so a tap still reaches the clock page and wakes. */
-    aod_dim_overlay = lv_obj_create(lv_layer_top());
-    lv_obj_set_size(aod_dim_overlay, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_style_bg_color(aod_dim_overlay, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(aod_dim_overlay, LV_OPA_60, 0);
-    lv_obj_set_style_border_width(aod_dim_overlay, 0, 0);
-    lv_obj_set_style_radius(aod_dim_overlay, 0, 0);
-    lv_obj_remove_flag(aod_dim_overlay, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(aod_dim_overlay, LV_OBJ_FLAG_CLICKABLE);
+    aod_dim_overlay = sim_create_dim_layer();
 #endif
 }
 
@@ -332,6 +313,7 @@ static void screen_wake(uint8_t brightness)
     hw_enable_feedback();
     /* The touch that woke the watch must not also press a face slot. */
     wake_tick = lv_tick_get();
+    sleep_wish.display_was_lit(wake_tick);
     wake_guard = true;
     lv_indev_reset(NULL, NULL);
     lv_display_trigger_activity(NULL);
@@ -448,30 +430,49 @@ static bool must_stay_awake(void)
     return view == WATCH_VIEW_APP || is_mesh_about_to_listen();
 }
 
+void watch_shell_button_clicked(void)
+{
+    sleep_wish.button_was_clicked(lv_tick_get());
+}
+
+/* Nobody has touched the watch for the display timeout, and nothing wants to be seen. */
+static bool is_idle_for_long(const DisplaySigns &signs)
+{
+    if (!display_may_go_dark()) {
+        /* The timeout starts when nothing holds the display lit any more, or what ends by itself would be gone before it
+         * is read. Not in the dark, where activity lights the display. */
+        if (!dark_display().is_dark()) lv_display_trigger_activity(NULL);
+        return false;
+    }
+    /* Display timeout setting: 0 keeps the screen on. */
+    uint32_t timeout = hw_get_disp_timeout_ms();
+    return timeout != 0 && signs.idle_ms >= timeout;
+}
+
 void watch_shell_poll(void)
 {
 #ifndef ARDUINO
     if (screen_off_overlay) return;
 #endif
     const DisplaySigns signs = DarkScreen::signs();
-    if (dark_display().light_when_wanted(signs)) return;
-
-    const bool is_dark = dark_display().is_dark();
-    if (!display_may_go_dark()) {
-        /* The timeout starts when nothing holds the display lit any more, or what ends by itself would be gone before it
-         * is read. Not in the dark, where activity lights the display. */
-        if (!is_dark) lv_display_trigger_activity(NULL);
+    if (dark_display().light_when_wanted(signs)) {
+        sleep_wish.display_was_lit(lv_tick_get());
         return;
     }
-    /* Display timeout setting: 0 keeps the screen on. */
-    uint32_t timeout = hw_get_disp_timeout_ms();
-    if (timeout == 0 || signs.idle_ms < timeout) return;
+
+    const bool is_dark = dark_display().is_dark();
+    const bool is_sleep_wished = sleep_wish.take() && !is_dark;
+    if (is_sleep_wished && aod_active) {
+        watch_shell_unlock();
+        return;
+    }
+    if (!is_sleep_wished && !is_idle_for_long(signs)) return;
     if (must_stay_awake()) {
         if (!is_dark) dark_display().go_dark(signs, level_before_dark());
         return;
     }
     uint8_t lock_mode = hw_get_watch_lock_mode();
-    if (!is_dark && view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_CLOCK) {
+    if (!is_dark && view != WATCH_VIEW_LOCK && lock_mode == WATCH_LOCK_CLOCK && !is_sleep_wished) {
         lock_show();
         return;
     }
@@ -483,9 +484,8 @@ void watch_shell_poll(void)
     screen_off();
 }
 
-static void update_timer_cb(lv_timer_t *t)
+static void update_timer_cb(lv_timer_t *)
 {
-    LV_UNUSED(t);
     if (view == WATCH_VIEW_FACE) {
         watch_face_update();
     } else if (view == WATCH_VIEW_LIST) {
@@ -495,17 +495,15 @@ static void update_timer_cb(lv_timer_t *t)
     }
 }
 
-static void list_back_cb(lv_event_t *e)
+static void list_back_cb(lv_event_t *)
 {
-    LV_UNUSED(e);
     if (view == WATCH_VIEW_LIST && !app_list_back()) {
         watch_shell_show_face(true);
     }
 }
 
-static void quick_back_cb(lv_event_t *e)
+static void quick_back_cb(lv_event_t *)
 {
-    LV_UNUSED(e);
     if (view == WATCH_VIEW_QUICK) {
         watch_shell_show_face(true);
     }

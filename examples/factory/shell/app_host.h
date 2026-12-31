@@ -64,6 +64,7 @@ private:
     static void page_back_cb(lv_event_t *event);
     static void close_job(void *host);
     bool are_buttons_taken();
+    bool is_for_shell();
     bool is_for_app(const PressedButton &pressed);
     bool is_wrong_thread(const char *call);
     bool take_memory(const AppDescription &app);

@@ -8,6 +8,8 @@
  */
 #pragma once
 
+#include <vector>
+
 #include "core/app/app_order.h"
 #include "shell/app_catalog.h"
 
@@ -33,8 +35,12 @@ typedef enum {
 /* Shell (ui_watch_shell.cpp) */
 void watch_shell_setup(lv_obj_t *home_tile);
 void watch_shell_launch(const AppDescription &app, watch_view_t return_view);
+/* A finger moves the page of the open app aside: what it was opened from shows under it. */
+void watch_shell_show_under_app(void);
 void watch_shell_on_app_exit(void);
 void watch_shell_poll(void);
+/* A button of the watch that no app wanted: the next look puts the display to sleep, or ends the dim clock. */
+void watch_shell_button_clicked(void);
 void watch_shell_show_face(bool anim);
 void watch_shell_list_drag(int32_t dy);
 void watch_shell_list_drag_end(bool open);
@@ -61,9 +67,9 @@ watch_slot_setting_t watch_face_slot_resolved(uint8_t index);
 /* Apps in the app list's order (the person's saved order, then the rest);
  * returns how many it wrote to out. */
 size_t watch_app_list_order(const AppDescription **out, size_t max);
-/* The category order ("All" first), shared with the face-corner picker so
- * its sections match the app list. Writes the entry count to *count. */
-const char *const *watch_app_category_order(uint32_t *count);
+/* The categories in the app list's order, shared with the face-corner picker so
+ * its sections match the app list. */
+std::vector<const char *> watch_app_category_order(void);
 void watch_face_editor_build(lv_obj_t *content);
 void watch_lock_screen_build(lv_obj_t *content);
 /* Open the face editor as an app; slot >= 0 also opens that slot's choices. */

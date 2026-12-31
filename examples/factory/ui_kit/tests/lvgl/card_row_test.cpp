@@ -115,7 +115,7 @@ TEST(dropdown_of_a_small_screen_has_the_line_below_the_title)
     }
 }
 
-TEST(title_that_is_too_long_ends_in_dots_and_leaves_room_for_the_control)
+TEST(title_that_is_too_long_leaves_room_for_the_control_and_is_whole_on_the_watch)
 {
     for (const Board board : ALL_BOARDS) {
         CardOnPage on(board);
@@ -124,7 +124,11 @@ TEST(title_that_is_too_long_ends_in_dots_and_leaves_room_for_the_control)
         lv_obj_t *const title = lv_obj_get_child(row, 0);
         EXPECT_TRUE(on.place_of(title).x2 < on.place_of(control).x1);
         EXPECT_TRUE(on.place_of(control).x2 <= on.place_of(row).x2);
-        if (board == Board::Ultra || board == Board::UltraOnItsSide) EXPECT_TRUE(ends_in_dots(title));
+        if (board == Board::Ultra || board == Board::UltraOnItsSide) {
+            EXPECT_FALSE(ends_in_dots(title));
+            EXPECT_TRUE(lv_obj_get_height(title) >= 2 * lv_font_get_line_height(lv_obj_get_style_text_font(title, LV_PART_MAIN)));
+            EXPECT_TRUE(on.place_of(title).y2 < on.place_of(row).y2);
+        }
     }
 }
 

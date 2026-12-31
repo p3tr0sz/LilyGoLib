@@ -452,10 +452,8 @@ static void create_file_row(sd_manager_item_t *item, uint8_t index)
     lv_obj_set_style_bg_color(row, UI_COLOR_ACCENT, LV_STATE_CHECKED);
     lv_obj_set_style_bg_opa(row, LV_OPA_20, LV_STATE_CHECKED);
     lv_obj_set_style_radius(row, 0, 0);
-    lv_obj_set_style_pad_top(row, 4, 0);
-    lv_obj_set_style_pad_bottom(row, 4, 0);
-    lv_obj_set_style_pad_left(row, 0, 0);
-    lv_obj_set_style_pad_right(row, 0, 0);
+    lv_obj_set_style_pad_ver(row, 4, 0);
+    lv_obj_set_style_pad_hor(row, 0, 0);
     lv_obj_set_style_pad_column(row, 8, 0);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -692,7 +690,8 @@ static void show_text_viewer(const char *path, const char *text, bool truncated)
     lv_obj_set_style_pad_row(viewer_box, 8, 0);
 
     lv_obj_t *header = lv_obj_create(viewer_box);
-    lv_obj_set_size(header, LV_PCT(100), 30);
+    lv_obj_set_size(header, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(header, 30, 0);
     lv_obj_set_style_bg_opa(header, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(header, 0, 0);
     lv_obj_set_style_pad_all(header, 0, 0);

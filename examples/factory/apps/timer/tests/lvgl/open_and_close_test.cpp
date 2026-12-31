@@ -10,7 +10,7 @@ using namespace timer;
 
 TEST(timer_opened_again_shows_the_running_one_at_once)
 {
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     {
         OpenApp app(countdown);
         app.tap(app.button("3\nmin"));
@@ -29,7 +29,7 @@ TEST(timer_opened_again_shows_the_running_one_at_once)
 
 TEST(timer_opened_while_paused_can_go_on)
 {
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     countdown.start(60);
     countdown.pause();
     countdown.left = 1;
@@ -42,7 +42,7 @@ TEST(timer_opened_while_paused_can_go_on)
 
 TEST(timer_that_ended_while_the_app_was_closed_leaves_the_lengths)
 {
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     countdown.start(60);
     countdown.cancel();
     OpenApp app(countdown);
@@ -53,7 +53,7 @@ TEST(timer_that_ended_while_the_app_was_closed_leaves_the_lengths)
 /* Of a timer that runs, the lengths behind it are there too, for when it ends. */
 TEST(timer_opened_while_running_shows_the_recent_lengths_at_its_end)
 {
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     countdown.recent = { 302 };
     countdown.start(302);
     OpenApp app(countdown);
@@ -98,11 +98,11 @@ TEST(timer_without_memory_for_its_page_gives_up_and_goes)
         printf("       skipped with LVGL 9.%d: a build without memory\n", lv_version_minor());
         return;
     }
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     countdown.start(60);
     lv_obj_t *page = lv_obj_create((ScriptedScreen::get(), lv_screen_active()));
     const LeftBehind before = LeftBehind::now();
-    AppInstance app = create_screen(TimerSession(countdown));
+    AppInstance app = create_screen(countdown);
     bool has_thrown = false;
     try {
         LvglShortage nothing_left;

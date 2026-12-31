@@ -81,6 +81,7 @@ static struct {
     lv_point_t start;
     bool tracking;
     bool dragging;
+    bool went_sideways;     /* no tap any more */
     face_drag_dir_t dir;    /* Up pulls the app list, down pulls the quick settings shade */
 } face_drag;
 
@@ -138,10 +139,7 @@ static void face_touch_cb(lv_event_t *e)
     lv_indev_get_point(indev, &point);
 
     if (code == LV_EVENT_PRESSED) {
-        face_drag.start = point;
-        face_drag.tracking = true;
-        face_drag.dragging = false;
-        face_drag.dir = FACE_DRAG_NONE;
+        face_drag = { point, true, false, false, FACE_DRAG_NONE };
     } else if (code == LV_EVENT_PRESSING && face_drag.tracking) {
         int32_t up = face_drag.start.y - point.y;    /* >0 when the finger moves up */
         int32_t down = -up;
@@ -150,6 +148,7 @@ static void face_touch_cb(lv_event_t *e)
             face_drag.dragging = true;
             face_drag.dir = (up > 0) ? FACE_DRAG_UP : FACE_DRAG_DOWN;
         }
+        if (LV_ABS(point.x - face_drag.start.x) > FACE_DRAG_START_PX) face_drag.went_sideways = true;
         if (face_drag.dragging) {
             if (face_drag.dir == FACE_DRAG_UP) watch_shell_list_drag(up);
             else watch_shell_quick_drag(down);
@@ -160,8 +159,8 @@ static void face_touch_cb(lv_event_t *e)
                          ? face_drag.start.y - point.y
                          : point.y - face_drag.start.y;
         face_drag_end(travel > lv_display_get_vertical_resolution(NULL) / 5);
-        if (!was_dragging) return;
-        /* A drag that started on a slot must not also open its app. */
+        if (!was_dragging && !face_drag.went_sideways) return;
+        /* A drag that started on a slot must not also open its app, one to the side neither. */
         lv_indev_reset(indev, NULL);
     }
 }
@@ -410,7 +409,7 @@ lv_obj_t *watch_face_create(lv_obj_t *parent)
 
     face_ui.date = lv_label_create(root);
     lv_obj_set_style_text_font(face_ui.date, &font_alibaba_24, 0);
-    lv_obj_add_style(face_ui.date, &ui_styles.accent_text, 0);
+    lv_obj_set_style_text_color(face_ui.date, UI_COLOR_ACCENT, 0);  /* not the shared style, which wears the open app's */
     lv_label_set_text(face_ui.date, "---");
     lv_obj_align(face_ui.date, LV_ALIGN_CENTER, 0, 46);
 
@@ -432,7 +431,6 @@ lv_obj_t *watch_face_create(lv_obj_t *parent)
 void watch_face_update(void)
 {
     if (!face_ui.root) return;
-
     struct tm timeinfo = {0};
     hw_get_date_time(timeinfo);
     /* Runs every second: only what changed is set, so an idle face is not redrawn. */
@@ -443,6 +441,7 @@ void watch_face_update(void)
 
     bool recolor = face_ui.accent != ui_active_accent;
     face_ui.accent = ui_active_accent;
+    if (recolor) lv_obj_set_style_text_color(face_ui.date, UI_COLOR_ACCENT, 0);
     monitor_params_t params;
     hw_get_monitor_params(params);
     for (uint32_t i = 0; i < WATCH_FACE_SLOT_COUNT; i++) {

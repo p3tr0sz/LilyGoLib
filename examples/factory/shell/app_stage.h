@@ -6,12 +6,15 @@
 #pragma once
 
 #include "core/app/app_description.h"
+#include "core/app/app_instance.h"
 
 class AppStage {
 public:
     virtual bool is_ui_thread() = 0;        /* the one thread LVGL and the apps live on */
     virtual bool is_dark() = 0;             /* the display, while the watch goes on */
     virtual bool are_buttons_taken() = 0;   /* something lies over the open app, or waits for a button of the board itself */
+    virtual bool is_locked() = 0;           /* the clock page of the locked screen is what is seen, and gets the buttons */
+    virtual void button_left_over(AppButton button, ButtonPress press) = 0;     /* no app wanted this press */
     virtual void log_refused(const char *call, const char *reason) = 0;
 
     /* Runs the job on the UI thread once whatever runs now has returned. false: no memory for it. */

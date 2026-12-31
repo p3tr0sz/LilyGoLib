@@ -9,7 +9,7 @@
  */
 #include <LilyGoLog.h>
 #include "ui_define.h"
-
+#include "ui_kit/page_move.h"
 #if !defined(EXCLUDE_LORAWAN)
 
 #include <RadioLib.h>
@@ -1581,7 +1581,7 @@ void ui_lorawan_lr1121_enter(lv_obj_t *parent)
     join_task_handle = NULL;
 #endif
     page_container = ui_create_main_page(parent, back_event_handler);
-
+    ui_back_stays_in_app_when(page_container, join_in_progress);
     config_defaults(config);
     if (!check_radio_available()) {
         show_radio_unavailable_msgbox();

@@ -4,11 +4,12 @@
  */
 #pragma once
 
-#include "apps/timer/application/timer_session.h"
 #include "core/app/app_instance.h"
+
+class Countdowns;                        /* services/clock/clock.h */
 
 namespace timer {
 
-AppInstance create_screen(const TimerSession &session);
+AppInstance create_screen(Countdowns &timers);
 
 }   // namespace timer

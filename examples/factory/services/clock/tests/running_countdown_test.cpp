@@ -1,7 +1,7 @@
 #if defined(LIFECYCLE_HOST_TEST)
 /**
  * @file  running_countdown_test.cpp
- * @brief Host tests for the timer and the lengths it remembers.
+ * @brief Host tests for one timer.
  */
 #include "tools/host_test.h"
 
@@ -103,21 +103,5 @@ TEST(timer_runs_over_the_wrap_and_through_sleep)
     EXPECT_EQ(watch.countdown().left_ms(), 0u);
     EXPECT_EQ(watch.ringing().next_wake_ms(), 1u);
     EXPECT_TRUE(watch.rings());
-}
-
-TEST(timer_remembers_lengths_and_says_when_they_were_not_saved)
-{
-    WatchWithAClock watch;
-    EXPECT_EQ(watch.countdown().recent_length_s(0), 0u);
-    EXPECT_TRUE(watch.countdown().remember_length(90));
-    EXPECT_FALSE(watch.countdown().remember_length(0));
-    EXPECT_FALSE(watch.countdown().remember_length(24 * 60 * 60));
-    EXPECT_EQ(watch.countdown().recent_length_s(0), 90u);
-    EXPECT_EQ(watch.countdown().recent_length_s(1), 0u);
-    EXPECT_EQ(watch.countdown().recent_length_s(3), 0u);
-    watch.store.is_writable = false;
-    EXPECT_FALSE(watch.countdown().remember_length(100));
-    watch.store.lengths[0] = 4000000000u;       /* damaged */
-    EXPECT_EQ(watch.countdown().recent_length_s(0), 0u);
 }
 #endif /* LIFECYCLE_HOST_TEST */

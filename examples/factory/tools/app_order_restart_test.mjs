@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The app list keeps its order over a restart, also when the file was saved by firmware that wrote
 // hashes of app names, and arranging it keeps the place of an app that is not there. Starts the
-// simulator itself, each time on the same card.
+// simulator itself, each time on the same card. So do the categories.
 //
 //   node tools/app_order_restart_test.mjs <simulator binary> <port>
 // Not in run_checks.sh: needs a simulator.
@@ -17,6 +17,7 @@ const SLIDE_IS_OVER_MS = 1300;
 const checks = new Checks();
 const card = makeCard();
 const ORDER_FILE = join(card, 'sim_flash/config/app_order.json');
+const CATEGORY_FILE = join(card, 'sim_flash/config/category_order.json');
 
 // FNV-1a, what that firmware saved of an app's name.
 function hashOf(name) {
@@ -36,18 +37,28 @@ const restart = (isOrderRead = () => false) => withWatchOn(card, SIM, async (wat
   watch.mustRun();
 });
 
+// Drags WiFi below Bluetooth.
+const arrangeCategories = () => withWatchOn(card, SIM, async (watch) => {
+  const scroll = (y, y2) => () => watch.swipe(251, y, 251, y2);
+  const steps = [() => watch.wake(), scroll(380, 40), ...Array(7).fill(scroll(380, 100)), () => watch.tap(251, 342),
+    ...Array(7).fill(scroll(100, 380)), () => watch.swipe(440, 140, 440, 290)];
+  for (const step of steps) {
+    await step();
+    await sleep(SLIDE_IS_OVER_MS);
+  }
+});
+
 // Opens the Clock category, turns on "Arrange apps" and drags Timer below Alarm, as a finger would.
 const arrangeClockApps = () => withWatchOn(card, SIM, async (watch) => {
   const steps = [
     () => watch.wake(),
     () => watch.swipe(251, 380, 251, 40),              // the face -> the categories
-    () => watch.swipe(251, 330, 251, 100),
-    () => watch.swipe(251, 330, 251, 100),
-    () => watch.tap(251, 135),                         // Clock
-    () => watch.swipe(251, 330, 251, 60),
+    () => watch.swipe(251, 380, 251, 100),
+    () => watch.tap(251, 172),                         // Clock
+    () => watch.swipe(251, 380, 251, 60),
     () => watch.tap(251, 342),                         // Arrange apps
-    () => watch.swipe(440, 148, 440, 310),             // Timer, by its handle
-    () => watch.tap(251, 342),                         // Done
+    () => watch.swipe(440, 138, 440, 300),             // Timer, by its handle
+    () => watch.tap(251, 370),                         // Done
   ];
   for (const step of steps) {
     await step();
@@ -76,6 +87,14 @@ try {
   await arrangeClockApps();
   checks.check('arranging keeps an app that is not there behind the one it followed',
     savedOrder().startsWith('{"order":["stopwatch","clock-tools","alarm","timer","wifi",'), savedOrder());
+
+  const categories = () => (existsSync(CATEGORY_FILE) ? readFileSync(CATEGORY_FILE, 'utf8') : '(no file)');
+  checks.check('categories that nobody arranged have no file', categories() === '(no file)', categories());
+  await arrangeCategories();
+  checks.check('...and are saved once they are arranged', categories().startsWith('{"order":["Bluetooth","WiFi","RF"'), categories());
+  const arranged = categories();
+  await restart();
+  checks.check('...and stay so over a restart', categories() === arranged, categories());
 } finally {
   rmSync(card, { recursive: true, force: true });
 }

@@ -6,6 +6,7 @@
 #include "core/lifecycle/ram_watch.h"
 #include "ui_kit/feedback.h"
 #include "ui_kit/key_holder.h"
+#include "ui_kit/page_move.h"
 
 #include <cstdio>
 
@@ -23,9 +24,42 @@ bool WatchStage::run_soon(void (*job)(void *), void *user_data)
     return lv_async_call(job, user_data) == LV_RESULT_OK;
 }
 
+lv_obj_t *WatchStage::launcher_tile() const
+{
+    return lv_obj_get_child(screen_.tiles, LAUNCHER_ROW);
+}
+
 lv_obj_t *WatchStage::app_tile() const
 {
     return lv_obj_get_child(screen_.tiles, APP_ROW);
+}
+
+void WatchStage::start(const LauncherScreen &screen)
+{
+    screen_ = screen;
+    lv_obj_set_scrollbar_mode(app_tile(), LV_SCROLLBAR_MODE_OFF);       /* a page moved aside sticks out of it */
+    lv_obj_add_event_cb(app_tile(), [](lv_event_t *event) {
+        static_cast<WatchStage *>(lv_event_get_user_data(event))->page_leaves_place(static_cast<lv_obj_t *>(lv_event_get_param(event)));
+    }, ui_page_leaves_place_event(), this);
+    lv_obj_add_event_cb(app_tile(), [](lv_event_t *event) {
+        static_cast<WatchStage *>(lv_event_get_user_data(event))->take_launcher_from_under_app();
+    }, ui_page_is_in_place_event(), this);
+}
+
+/* The tile of the app is drawn over the launcher's, and nothing but the page is in it. */
+void WatchStage::page_leaves_place(lv_obj_t *page)
+{
+    if (lv_tileview_get_tile_active(screen_.tiles) != app_tile() || ui_does_back_stay_in_app(page)) return;
+    parts_.launcher_shows();
+    is_launcher_under_app_ = true;
+    lv_obj_set_y(launcher_tile(), LV_PCT(100 * APP_ROW));
+}
+
+void WatchStage::take_launcher_from_under_app()
+{
+    if (!is_launcher_under_app_) return;
+    is_launcher_under_app_ = false;
+    lv_obj_set_y(launcher_tile(), LV_PCT(100 * LAUNCHER_ROW));
 }
 
 lv_obj_t *WatchStage::area()
@@ -37,6 +71,11 @@ lv_obj_t *WatchStage::area()
 bool WatchStage::are_buttons_taken()
 {
     return !area() || is_app_covered() || parts_.is_button_awaited();
+}
+
+bool WatchStage::is_locked()
+{
+    return !area() && !is_app_covered() && !parts_.is_button_awaited();
 }
 
 bool WatchStage::take_resources(const AppDescription &app)
@@ -65,8 +104,10 @@ void WatchStage::before_build(const AppDescription &app)
 void WatchStage::show_tile(uint32_t row, lv_dir_t from)
 {
     const bool changes = lv_tileview_get_tile_active(screen_.tiles) != lv_obj_get_child(screen_.tiles, static_cast<int32_t>(row));
+    const bool is_seen_already = row == LAUNCHER_ROW && is_launcher_under_app_;     /* the page has slid off it */
+    take_launcher_from_under_app();
     lv_tileview_set_tile_by_index(screen_.tiles, 0, row, LV_ANIM_OFF);
-    if (changes && !parts_.is_dark()) parts_.wipe_in(from);     /* in the dark the light would come on halfway through */
+    if (changes && !is_seen_already && !parts_.is_dark()) parts_.wipe_in(from);     /* in the dark the light would come on halfway through */
 }
 
 void WatchStage::show_app()

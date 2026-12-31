@@ -16,8 +16,9 @@ const SETTLED_MS = 1500, MINUTE_MS = 60000;
 const RINGS_WITHIN_MS = 8000, SILENT_FOR_MS = 2000;
 const MOST_SWIPES = 8;
 const ONE_MINUTE = [90, 130];                          // on the page at its top
+const THREE_MINUTES_BELOW_ONE_TIMER = [220, 260];
 const RECENT = [[90, 230], [250, 230], [410, 230]], CUSTOM = [250, 350];       // on the page at its end
-const PLAY = [250, 350], CANCEL = [175, 335], PAUSE = [325, 335], STOP = [250, 330];
+const PLAY = [250, 350], CANCEL = [135, 363], SMALL = [251, 363], PAUSE = [367, 363], STOP = [250, 330];
 
 const checks = new Checks();
 const faults = new SimulatorFaults();
@@ -93,6 +94,22 @@ async function ringsOverItsPage(watch) {
   same('a preset is not saved', saved(), [5400, 302, 3910]);
 }
 
+async function countsSeveralAtOnce(watch) {
+  await open(watch);
+  await tap(watch, ONE_MINUTE);
+  await tap(watch, SMALL);
+  checks.check('a timer made small is above the lengths', !looksLike(await watch.picture('made small'), lengths), 'only the lengths');
+  await tap(watch, THREE_MINUTES_BELOW_ONE_TIMER);
+  await tap(watch, SMALL);
+  await watch.picture('two at once');
+  await close(watch);
+  checks.check('the first of two rings', await hasRungAfter(watch, MINUTE_MS), 'silent');
+  await tap(watch, STOP);
+  checks.check('...then nothing until the second', await staysSilentAfter(watch, MINUTE_MS), 'rang');
+  checks.check('...which rings too', await hasRungAfter(watch, MINUTE_MS), 'silent');
+  await tap(watch, STOP);
+}
+
 async function goesOnWhileTheAppIsClosed(watch) {
   await open(watch);
   checks.check('a restart ends the timer', looksLike(await watch.picture('after a restart'), lengths), 'something else');
@@ -161,6 +178,7 @@ try {
     await tap(watch, ONE_MINUTE);                      // runs when the simulator ends
   });
   await on(goesOnWhileTheAppIsClosed);
+  await on(countsSeveralAtOnce);
   await on(savesTheRecentLengths);
   await on(goesOnWithoutAFile);
   save([86400, 302, -5]);

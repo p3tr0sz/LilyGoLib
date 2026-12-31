@@ -2,6 +2,7 @@
  * @file  back_swipe.h
  * @brief Going back with a finger. On the watch a swipe to the right, begun anywhere, takes the page along; on a small screen
  *        it begins at the left or right edge and an arrow comes in. Nothing on a board without touch.
+ *        On the watch a swipe to the left does nothing, and clicks nothing either.
  */
 #pragma once
 

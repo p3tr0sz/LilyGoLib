@@ -62,6 +62,39 @@ TEST(page_goes_back_when_it_has_slid_out)
     EXPECT_TRUE(page.root == nullptr);
 }
 
+/* As an app that shows something else at once when it closes. With another animation under way, LVGL went on from the freed
+ * slide of the page. */
+TEST(page_that_draws_the_screen_as_it_goes_back_does_it_outside_the_animations)
+{
+    Swiping page(150);
+    page.goes_when_asked = true;
+    slide_by_its_owner(page.button, 0, 30);
+    static bool s_is_slide_over = false;
+    lv_obj_add_event_cb(page.back, [](lv_event_t *event) {
+        const int32_t before = lv_obj_get_style_x(static_cast<lv_obj_t *>(lv_event_get_user_data(event)), LV_PART_MAIN);
+        lv_refr_now(nullptr);
+        s_is_slide_over = before >= SwipedPage::width();
+    }, static_cast<lv_event_code_t>(LV_EVENT_CLICKED | LV_EVENT_PREPROCESS), page.root);
+    page.let_go(400);
+    EXPECT_TRUE(s_is_slide_over);
+    EXPECT_EQ(page.times_back, 1);
+    EXPECT_TRUE(page.root == nullptr);
+}
+
+TEST(page_deleted_between_its_slide_out_and_the_news_of_it_gets_no_back)
+{
+    Swiping page(150);
+    page.let_go(40);
+    page.screen.stall(300);
+    lv_anim_refr_now();                     /* the slide ends, and nothing else has its turn yet */
+    EXPECT_EQ(page.x(), SwipedPage::width());
+    EXPECT_EQ(page.times_back, 0);
+    lv_obj_delete(page.root);
+    page.root = nullptr;
+    page.screen.run(100);
+    EXPECT_EQ(page.times_back, 0);
+}
+
 /* As the chat of the LoRa Hub, which shows its list on the same page. */
 TEST(page_that_stays_when_it_is_asked_to_go_comes_back)
 {

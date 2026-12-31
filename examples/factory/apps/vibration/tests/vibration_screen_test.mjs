@@ -18,7 +18,7 @@ const QUITS_WITHIN_MS = 10000;
 const ROUNDS = 20;
 const ROW = [250, 150], PLAY = [250, 240];
 const PLUS = [430, 182], BAR = [300, 322];             // on the page of the effect
-const SETTINGS_ROW = [250, 330], SETTINGS_SWITCH = [440, 110];
+const SETTINGS_ROW = [250, 370], SETTINGS_SWITCH = [440, 132];
 
 const checks = new Checks();
 const card = makeCard();

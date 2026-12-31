@@ -9,7 +9,7 @@
 
 #include <new>
 
-static_assert(Alarms::SLOTS == WATCH_ALARM_COUNT && Countdown::MOST_RECENT == WATCH_TIMER_RECENT_COUNT &&
+static_assert(Alarms::SLOTS == WATCH_ALARM_COUNT && Countdowns::MOST_RECENT == WATCH_TIMER_RECENT_COUNT &&
               Countdown::LONGEST_S == WATCH_TIMER_MAX_SECONDS, "settings.json keeps as many as clock.h says");
 
 namespace {

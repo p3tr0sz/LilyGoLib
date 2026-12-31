@@ -1,12 +1,12 @@
 /**
  * @file  clock.h
- * @brief What counts and rings while no app is open: the stopwatch, the timer, the alarms, and what rings now.
+ * @brief What counts and rings while no app is open: the stopwatch, the timers, the alarms, and what rings now.
  *
  * UI thread only, except time_of_day_was_set(). No other thread asks today: no web route reads alarms or timers, and
  * POST /api/time sets the clock on the UI thread.
  *
- * Stopwatch, timer and snooze count milliseconds since the start of the watch, so setting the clock does not move them,
- * and a restart ends them. Alarms go by the time of day; they and the timer's recent lengths are in settings.json.
+ * Stopwatch, timers and snooze count milliseconds since the start of the watch, so setting the clock does not move them,
+ * and a restart ends them. Alarms go by the time of day; they and the recent lengths of the timers are in settings.json.
  */
 #pragma once
 
@@ -40,7 +40,6 @@ enum class CountdownState : uint8_t { Idle, Running, Paused };
 class Countdown {
 public:
     static constexpr uint32_t LONGEST_S = 24 * 60 * 60 - 1;
-    static constexpr size_t MOST_RECENT = 3;
 
     virtual bool start(uint32_t seconds) = 0;   /* in place of one that runs. false, and nothing changes: 0 or too long */
     virtual void pause() = 0;
@@ -52,13 +51,26 @@ public:
     virtual uint32_t left_ms() const = 0;       /* 0 when idle */
     virtual uint32_t length_s() const = 0;      /* of the last one started; 0 before the first */
 
+protected:
+    ~Countdown() = default;
+};
+
+/* The timers of the watch, which know nothing of each other. */
+class Countdowns {
+public:
+    static constexpr size_t SLOTS = 5;
+    static constexpr size_t MOST_RECENT = 3;
+
+    virtual Countdown &at(size_t slot) = 0;                     /* below SLOTS */
+    virtual const Countdown &at(size_t slot) const = 0;
+
     /* Lengths a person chose, newest first; 0: no more. Remembering one that is there moves it to the front. false: it
      * was not saved, or is 0 or too long. */
     virtual uint32_t recent_length_s(size_t index) const = 0;
     virtual bool remember_length(uint32_t seconds) = 0;
 
 protected:
-    ~Countdown() = default;
+    ~Countdowns() = default;
 };
 
 /* Rings at the start of its minute, or up to a second later: the RTC tells whole seconds. */
@@ -121,8 +133,8 @@ struct MissedAlarm {
     RingsAgain rings_again;
 };
 
-/* For the shell, which shows the ring page. One rings at a time. What becomes due meanwhile waits: first the timer, then
- * a snooze, then the alarms, the earliest first. Alarms of the same minute ring as one. */
+/* For the shell, which shows the ring page. One rings at a time. What becomes due meanwhile waits: first the timers, then
+ * a snooze, then the alarms, of each the earliest first. Alarms of the same minute ring as one. */
 class Ringing {
 public:
     static constexpr uint32_t ANSWER_WITHIN_MS = 60 * 1000;
@@ -156,7 +168,7 @@ protected:
 
 struct ClockService {
     LapStopwatch &stopwatch;
-    Countdown &countdown;
+    Countdowns &countdowns;
     Alarms &alarms;
     Ringing &ringing;
 };

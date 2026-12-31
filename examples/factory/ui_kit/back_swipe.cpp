@@ -3,6 +3,7 @@
 #include "board_input.h"
 #include "feedback.h"
 #include "follow_finger.h"
+#include "long_press.h"
 #include "page.h"
 #include "screen_size.h"
 #include "swipe_bubble.h"
@@ -14,6 +15,7 @@
 
 static constexpr uint32_t LONGEST_MS = 1000;            /* not for a page that follows: a slow swipe goes back too */
 static constexpr uint32_t LOOK_EVERY_MS = 16;
+static constexpr int32_t TURNS_AWAY_AFTER_PX = 10;
 
 namespace {
 
@@ -41,8 +43,10 @@ private:
     void released(lv_indev_t *finger, lv_obj_t *touched);
     void end_following(lv_indev_t *finger, const SwipeProgress &progress);
     void page_is_out();
+    void turn_away(lv_indev_t *finger);
+    void end_turning_away(lv_indev_t *finger);
 
-    bool took_too_long() const { return path_->took_ms() > LONGEST_MS && !page_.is_following(); }
+    bool took_too_long() const { return path_->took_ms() > LONGEST_MS && !page_.is_following() && !is_turned_away_; }
     /* A page that follows is meant to leave the screen. */
     bool is_out_of_sight() const { return !lv_obj_is_visible(root_) && !page_.is_following(); }
     void stop_looking();
@@ -52,6 +56,7 @@ private:
     lv_indev_t *finger_ = nullptr;          /* the one that swipes now */
     std::optional<SwipePath> path_;         /* its last one */
     bool was_felt_ = false;
+    bool is_turned_away_ = false;           /* on the watch it went to the left: this touch is no tap any more */
     lv_timer_t *timer_ = nullptr;
     bool *deleted_ = nullptr;               /* set when the root is deleted while its back event runs */
     FollowingPage page_;                    /* on the watch */
@@ -72,6 +77,21 @@ void BackSwipe::stop_looking()
     timer_ = nullptr;
 }
 
+/* Not a finger that scrolls: LVGL clicks nothing then as it is. */
+void BackSwipe::turn_away(lv_indev_t *finger)
+{
+    if (is_turned_away_ || lv_indev_get_scroll_obj(finger)) return;
+    is_turned_away_ = true;
+    ui_hold_off_long_press(finger);
+}
+
+void BackSwipe::end_turning_away(lv_indev_t *finger)
+{
+    if (!is_turned_away_) return;
+    is_turned_away_ = false;
+    if (finger) ui_allow_long_press(finger);
+}
+
 /* Where the finger is now, and the page or the arrow with it. */
 SwipeProgress BackSwipe::look(lv_indev_t *finger)
 {
@@ -83,7 +103,10 @@ SwipeProgress BackSwipe::look(lv_indev_t *finger)
         ui_feedback(Feedback::Tap);
     }
     if (ui_is_small_screen()) bubble_.show(lv_indev_get_display(finger), point.y, progress);
-    else page_.moved(finger, progress.inward, progress.vertical);
+    else {
+        if (progress.outward >= TURNS_AWAY_AFTER_PX && progress.outward > progress.vertical * 2) turn_away(finger);
+        page_.moved(finger, progress.inward, progress.vertical);
+    }
     return progress;
 }
 
@@ -93,6 +116,7 @@ void BackSwipe::cancel()
     finger_ = nullptr;
     stop_looking();
     bubble_.leave_cancelled();
+    end_turning_away(finger);
     page_.slide_back(finger);
 }
 
@@ -139,10 +163,13 @@ void BackSwipe::released(lv_indev_t *finger, lv_obj_t *touched)
     stop_looking();
     if (progress.goes_back) bubble_.leave_accepted();
     else bubble_.leave_cancelled();
+    const bool was_turned_away = is_turned_away_;
+    end_turning_away(finger);
     if (page_.is_following()) {
         end_following(finger, progress);
         return;
     }
+    if (was_turned_away) lv_indev_reset(finger, nullptr);       /* clicks nothing */
     if (!progress.goes_back) return;
     /* Going back may delete the page, and with it this. The release must not click a widget, so the reset comes first. */
     lv_obj_t *const target = target_;
@@ -198,6 +225,7 @@ BackSwipe::~BackSwipe()
         lv_indev_remove_event_cb_with_user_data(input, finger_cb, this);
     }
     stop_looking();
+    end_turning_away(finger_);
     page_.stop(finger_);
     if (deleted_) *deleted_ = true;
 }

@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 typedef std::vector<std::string> Trace;
@@ -30,6 +31,8 @@ public:
     bool is_ui_thread() override { return !is_other_thread; }
     bool is_dark() override { return is_display_dark; }
     bool are_buttons_taken() override { return is_app_covered; }
+    bool is_locked() override { return is_clock_page_seen; }
+    void button_left_over(AppButton button, ButtonPress press) override { left_over.push_back({ button, press }); }
     void log_refused(const char *call, const char *reason) override
     {
         trace().push_back(std::string(call) + " refused: " + reason);
@@ -55,7 +58,7 @@ public:
     void clear_area() override { trace().push_back("area cleared"); }
     void say_app_stopped(const AppDescription &app) override;
 
-    bool is_locked = false;
+    bool is_screen_locked = false;
     bool refuses = false;
     std::function<void()> on_resources = [] {};         /* what taking them changes */
     std::function<void()> on_give_back = [] {};
@@ -64,6 +67,8 @@ public:
     bool is_display_dark = false;
     bool is_app_covered = false;
     bool has_no_memory = false;
+    bool is_clock_page_seen = false;
+    std::vector<std::pair<AppButton, ButtonPress>> left_over;       /* the presses that no app wanted */
 
 private:
     std::vector<std::function<void()>> jobs_;

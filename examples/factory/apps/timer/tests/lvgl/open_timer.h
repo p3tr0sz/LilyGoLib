@@ -37,11 +37,11 @@ inline std::string joined(const std::vector<std::string> &words)
 /* The app opened over `countdown`, which goes on when it closes. */
 class OpenApp : public AppOnPage {
 public:
-    explicit OpenApp(FakeCountdown &countdown)
+    explicit OpenApp(FakeCountdowns &countdown)
     {
         s_felt = &felt;
         ui_set_feedback([](Feedback kind) { s_felt->push_back(kind); });
-        AppInstance app = create_screen(TimerSession(countdown));
+        AppInstance app = create_screen(countdown);
         power = app.power;
         theme = app.theme;
         open(std::move(app.screen));
@@ -60,12 +60,19 @@ public:
     std::string time() { return joined(words_on(ring())); }
     lv_obj_t *ring() { return find_widget(started(), &lv_arc_class); }
     lv_obj_t *cancel_button() { return lv_obj_get_child(lv_obj_get_child(started(), 1), 0); }
-    lv_obj_t *main_button() { return lv_obj_get_child(lv_obj_get_child(started(), 1), 1); }
+    lv_obj_t *main_button() { return lv_obj_get_child(lv_obj_get_child(started(), 1), 2); }
+    lv_obj_t *small_button() { return lv_obj_get_child(lv_obj_get_child(started(), 1), 1); }
     std::string main_symbol() { return joined(words_on(main_button())); }
 
     /* The button with exactly this text. */
     lv_obj_t *button(const char *text) { return lv_obj_get_parent(find_text(lengths(), text)); }
-    lv_obj_t *recent_grid() { return lv_obj_get_child(lengths(), 1); }
+    lv_obj_t *recent_grid() { return lv_obj_get_child(lengths(), 2); }
+
+    /* Of the list above the lengths. */
+    lv_obj_t *row(size_t slot) { return lv_obj_get_child(lv_obj_get_child(lengths(), 0), static_cast<int32_t>(slot)); }
+    lv_obj_t *row_button(size_t slot) { return lv_obj_get_child(row(slot), -1); }
+    /* "05:00", its length and its symbol, one after the other; "" when no such timer was started. */
+    std::string row_text(size_t slot) { return joined(words_on(row(slot))); }
     /* "Recent" and the lengths below it; nothing while it is hidden. */
     std::vector<std::string> recent() { return words_on(recent_grid()); }
 
@@ -119,7 +126,7 @@ private:
 };
 
 struct OpenTimer {
-    FakeCountdown countdown;
+    FakeCountdowns countdown;
     OpenApp app{ countdown };
     void close() { app.close(); }
 
@@ -134,8 +141,8 @@ struct OpenTimer {
 
 /* With lengths there already. */
 template <uint32_t... SECONDS> struct OpenWithRecent {
-    FakeCountdown countdown = [] {
-        FakeCountdown with_recent;
+    FakeCountdowns countdown = [] {
+        FakeCountdowns with_recent;
         with_recent.recent = { SECONDS... };
         return with_recent;
     }();

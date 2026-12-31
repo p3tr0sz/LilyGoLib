@@ -8,19 +8,29 @@
 #include <stdio.h>
 #endif
 
-static constexpr char ORDER_FILE[] = "app_order.json";
 static constexpr size_t MAX_BEFORE_FILES = 64;      /* the most the first firmware saved */
 
 namespace {
 
-class OrderFile final : public AppOrderStorage {
+class OrderFile : public AppOrderStorage {
 public:
+    explicit OrderFile(const char *name) : name_(name) {}
+
     FileState read_file(std::string &text) override
     {
-        if (hw_config_read(ORDER_FILE, text)) return FileState::Read;
-        return hw_config_exists(ORDER_FILE) ? FileState::Unreadable : FileState::Missing;
+        if (hw_config_read(name_, text)) return FileState::Read;
+        return hw_config_exists(name_) ? FileState::Unreadable : FileState::Missing;
     }
-    bool write_file(const std::string &text) override { return hw_config_write(ORDER_FILE, text); }
+    bool write_file(const std::string &text) override { return hw_config_write(name_, text); }
+    std::vector<uint32_t> read_before_files() override { return {}; }
+
+private:
+    const char *const name_;
+};
+
+class AppOrderFile final : public OrderFile {
+public:
+    AppOrderFile() : OrderFile("app_order.json") {}
 
     std::vector<uint32_t> read_before_files() override
     {
@@ -48,7 +58,14 @@ public:
 
 AppOrderStore &saved_app_order()
 {
-    static OrderFile file;
+    static AppOrderFile file;
+    static AppOrderStore store(file);
+    return store;
+}
+
+AppOrderStore &saved_category_order()
+{
+    static OrderFile file("category_order.json");
     static AppOrderStore store(file);
     return store;
 }

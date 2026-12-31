@@ -7,7 +7,6 @@
 #include "ui_kit/value_row.h"
 
 LV_FONT_DECLARE(font_alibaba_12);
-LV_FONT_DECLARE(font_alibaba_24);
 LV_FONT_DECLARE(font_alibaba_100);
 
 static UiFonts fonts_of_the_board()
@@ -17,8 +16,8 @@ static UiFonts fonts_of_the_board()
     fonts.body = UI_FONT_BODY;
 #if FACTORY_WATCH_UI
     fonts.message_title = fonts.message = UI_FONT_BODY;
-    fonts.title = &font_alibaba_24;
-    fonts.title_time = &lv_font_montserrat_20;
+    fonts.title = &font_latin_28;
+    fonts.title_time = &font_latin_24;
 #else
     fonts.message_title = &lv_font_montserrat_18;
     fonts.message = &lv_font_montserrat_14;

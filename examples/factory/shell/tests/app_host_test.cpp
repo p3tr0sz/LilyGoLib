@@ -193,7 +193,7 @@ TEST(host_refused_resources_change_nothing)
 TEST(host_locked_screen_opens_nothing)
 {
     Watch watch;
-    watch.stage.is_locked = true;
+    watch.stage.is_screen_locked = true;
     EXPECT_FALSE(watch.host.open(watch.app));
     EXPECT_TRUE(trace().empty());
 }

@@ -902,6 +902,10 @@ void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
 
     const esp_err_t sleep_result = is_radio_needed ? sleepWithRadio(timer_ms) : esp_light_sleep_start();
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_EXT1);
+    if (wakeup_src & WAKEUP_SRC_BOOT_BUTTON) {
+        rtc_gpio_deinit(GPIO_NUM_0);        /* ext1 left it to the RTC, where digitalRead() does not see it */
+        pinMode(0, INPUT);
+    }
     if (timer_ms || is_radio_needed) {
         esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
     }

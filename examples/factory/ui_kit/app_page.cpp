@@ -55,6 +55,7 @@ static lv_obj_t *add_content(lv_obj_t *page)
     lv_obj_set_style_bg_opa(content, LV_OPA_60, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(content, SCROLLBAR, LV_PART_SCROLLBAR);
     lv_obj_set_style_radius(content, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_scroll_dir(content, LV_DIR_VER);         /* one row too wide would let a finger drag the page aside */
     lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
     lv_obj_align(content, LV_ALIGN_TOP_MID, 0, ui_title_bar_height());
     lv_obj_set_user_data(content, page);

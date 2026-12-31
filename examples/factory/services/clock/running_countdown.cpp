@@ -1,14 +1,5 @@
 #include "running_countdown.h"
 
-namespace {
-
-bool is_length(uint32_t seconds)
-{
-    return seconds > 0 && seconds <= Countdown::LONGEST_S;
-}
-
-}   // namespace
-
 bool RunningCountdown::start(uint32_t seconds)
 {
     if (!is_length(seconds)) return false;
@@ -38,24 +29,6 @@ void RunningCountdown::resume()
     if (state_ != CountdownState::Paused) return;
     ends_at_ms_ = clock_.now_ms() + paused_with_ms_;
     state_ = CountdownState::Running;
-}
-
-uint32_t RunningCountdown::recent_length_s(size_t index) const
-{
-    const uint32_t seconds = index < MOST_RECENT ? store_.recent_length_s(index) : 0;
-    return is_length(seconds) ? seconds : 0;
-}
-
-bool RunningCountdown::remember_length(uint32_t seconds)
-{
-    return is_length(seconds) && store_.add_recent_length(seconds);
-}
-
-bool RunningCountdown::take_end()
-{
-    if (state_ != CountdownState::Running || left_ms() > 0) return false;
-    state_ = CountdownState::Idle;
-    return true;
 }
 
 uint32_t RunningCountdown::next_wake_ms() const

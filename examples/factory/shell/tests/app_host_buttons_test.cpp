@@ -177,13 +177,57 @@ TEST(host_app_that_throws_on_a_press_stays_open_and_hears_the_next)
     EXPECT_EQ(times_traced("destroyed"), size_t(0));
 }
 
-TEST(host_press_that_the_app_does_not_want_changes_nothing)
+TEST(host_press_that_the_app_wants_is_not_for_the_shell)
+{
+    WatchWithApp watch;
+    click(watch);
+    s_script.on_button = []() -> bool { throw std::bad_alloc(); };
+    click(watch);
+    watch.host.pass_buttons_on();
+    EXPECT_TRUE(watch.stage.left_over.empty());
+}
+
+TEST(host_press_without_an_app_is_for_the_shell_but_not_in_the_dark_or_over_a_cover)
+{
+    Watch watch;
+    click(watch);
+    watch.host.note_button(AppButton::Power, ButtonPress::LongPress);
+    watch.host.pass_buttons_on();
+    EXPECT_EQ(watch.stage.left_over.size(), size_t(2));
+    EXPECT_TRUE(watch.stage.left_over[1] == std::make_pair(AppButton::Power, ButtonPress::LongPress));
+
+    watch.stage.left_over.clear();
+    watch.stage.is_display_dark = true;
+    click(watch);
+    watch.host.pass_buttons_on();
+    watch.stage.is_display_dark = false;
+    watch.stage.is_app_covered = true;
+    click(watch);
+    watch.host.pass_buttons_on();
+    watch.stage.is_app_covered = false;         /* by this very press */
+    click(watch);
+    watch.host.pass_buttons_on();
+    EXPECT_TRUE(watch.stage.left_over.empty());
+}
+
+TEST(host_press_on_the_clock_page_is_for_the_shell_and_not_for_the_app_behind_it)
+{
+    WatchWithApp watch;
+    watch.stage.is_app_covered = watch.stage.is_clock_page_seen = true;
+    click(watch);
+    watch.host.pass_buttons_on();
+    EXPECT_TRUE(trace().empty());
+    EXPECT_EQ(watch.stage.left_over.size(), size_t(1));
+}
+
+TEST(host_press_that_the_app_does_not_want_is_for_the_shell)
 {
     WatchWithApp watch;
     s_script.on_button = [] { return false; };
     click(watch);
     watch.host.pass_buttons_on();
     EXPECT_TRUE(trace() == ONE_CLICK);
+    EXPECT_EQ(watch.stage.left_over.size(), size_t(1));
 }
 
 TEST(host_passes_presses_on_only_on_the_ui_thread)
