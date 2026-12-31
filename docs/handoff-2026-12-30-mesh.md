@@ -22,8 +22,8 @@ protocol, its limits and what to check on the watch are in [mesh-roadmap.md](mes
 
 ## Next
 
-[next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md), from step 1 on: one node for everybody, and the four weak spots of the code. Its six
-decisions are agreed.
+[next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md), from step 0 on: the messages move from the main page behind a
+list of channels. Then step 1: one node for everybody, and the four weak spots of the code. Its six decisions are agreed.
 
 ## Good to know
 

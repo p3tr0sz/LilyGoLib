@@ -1,6 +1,6 @@
 # Next steps for Mesh: the phone app, direct messages, own channels
 
-Status: **plan, nothing of it is built (2026-12-30).** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
+Status: **plan, nothing of it is built (2026-12-31).** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
 steps below replace its stages 3 to 5.
 
 The goal: the official Meshtastic app on an iPhone connects to the watch, shows its messages and nodes, and sends through it.
@@ -9,6 +9,7 @@ The goal: the official Meshtastic app on an iPhone connects to the watch, shows 
 
 | # | Step | Result | Proof |
 |---|---|---|---|
+| 0 | A short main page, with "Channels" | Messages move from the main page to the page of their channel | With 40 messages every choice of the main page is within reach as with none |
 | 1 | One node for everybody, and tidy code | The app, the background and later the phone use the same `MeshSession`, which is cut into parts | What waits to be sent is still sent after the app closes; all tests of today pass |
 | 2 | The phone protocol, over TCP, in the simulator | The iPhone app connects to the simulator on the Mac | It shows the nodes and messages of the simulator, and a text typed on the phone goes out |
 | 3 | Bluetooth on the watch | The iPhone app pairs with the watch by a PIN | A text goes phone → watch → second node, and back |
@@ -19,7 +20,7 @@ The goal: the official Meshtastic app on an iPhone connects to the watch, shows 
 | 8 | Position | Sent only to who was allowed it | The phone app shows the watch on its map, for that node only |
 | 9 | Desktop tool | Messages in the browser | Desktop and watch show the same conversation |
 
-Steps 1 to 4 are the pairing and belong together. 5 and 6 are independent of each other, but both are of more use with a phone.
+Step 0 is about the screen only and needs none of the others, so it comes first. Steps 1 to 4 are the pairing and belong together. 5 and 6 are independent of each other, but both are of more use with a phone.
 7 to 9 can wait.
 
 Why TCP comes first: the iPhone app also connects to a typed address (`host:port`). So the whole protocol can be tried against the
@@ -81,6 +82,31 @@ packet id (4), a random number (4), from (4), zeros. After the text come a tag o
 more, so 227 are left. Channel hash 0. Never encrypted so: node info, routing, position, traceroute. Current firmware refuses a private text that
 is hidden only with the key of the channel. Before it sends one, the phone app gives the node the other's key with an admin
 message (`addContact`).
+
+## Step 0: a short main page, with "Channels"
+
+Wanted by the user on 2026-12-31. Today the messages are a card on the main page, above Nodes, My name, Keep listening and Silent. The list holds up
+to 40, so with every message there is more to scroll before a person reaches the choices.
+
+| Page | What is on it |
+|---|---|
+| Main | The state of the radio, then rows that stay as they are however much is said: **Channels** (how many new messages), **Nodes** (how many), **My name**, and the switches **Keep listening** and **Silent** |
+| Channels | One row for each channel: its name, the beginning of its last message and who wrote it, and how many are new. Today that is one row, "Public channel" |
+| A channel | The line to write on top, below it the messages of this channel, the newest first. So neither writing nor reading what is new needs scrolling |
+| A message | As today |
+
+- **Back** goes one page up: message, channel, channels, main. A list is then where it was left.
+- **New** is what came since the page of its channel was last open. This has to be kept with the history, or everything would be new after a restart. Messages
+  of nodes that are ignored do not count.
+- A message that comes while its channel is open appears at once and is not new. While another page is open, the numbers change, and nothing jumps
+  under a finger.
+- Private conversations of step 5 stay on the page of their node, not among the channels. The main page counts them at "Nodes".
+- Built for more than one channel from the start: the list and the page take a channel, not "the public one". A message keeps in the history which channel
+  it came on; one without that, from an older version, belongs to the public channel. With step 6 each channel gets places of its own, so
+  that a busy one does not push out the others.
+- `mesh_screen.cpp` has 267 lines: the channels and the channel become pages in files of their own, beside `names_page`.
+- Tests: the order of pages and the way back, the count of new ones also over a restart, 40 messages and the choices still in the same place, a message that
+  comes on each of the pages. The simulator tests of Mesh tap at other places afterwards.
 
 ## Step 1: one node for everybody, and tidy code
 
@@ -192,7 +218,7 @@ What it needs:
 
 ## Step 6: own channels
 
-- A list of up to 8 channels, the first one is the primary. Received packets are tried with every channel whose hash fits.
+- Up to 8 channels in the list of step 0, the first one is the primary. Received packets are tried with every channel whose hash fits.
 - Name and key come from the phone, so nobody types a key on a watch. A QR code of the watch's own channel can come later.
 - Keys are secrets, as in step 5.
 - The slot of the frequency follows from the name of the primary channel. Other regions and presets belong here as well; each
