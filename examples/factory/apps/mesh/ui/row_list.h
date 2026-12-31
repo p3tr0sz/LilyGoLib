@@ -48,7 +48,7 @@ private:
 
     static void tapped_cb(lv_event_t *event);
     void add_row(const ShownRow &shown, Row &row);
-    void pass_focus_on() const;
+    lv_obj_t *pass_focus_on() const;
 
     const std::function<void(const RowKey &key, lv_obj_t *row)> tapped_;
     RepeatedBuild build_;

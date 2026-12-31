@@ -24,6 +24,15 @@ void RowList::build(lv_obj_t *card)
     lv_obj_remove_flag(box_, LV_OBJ_FLAG_CLICKABLE);
 }
 
+/* Only now, when the old rows have gone and it is in its place. Where a finger was last, the page must not scroll back to. */
+static void show_focused(lv_obj_t *row)
+{
+    lv_obj_add_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    if (!lv_obj_has_state(row, LV_STATE_FOCUS_KEY)) return;
+    lv_obj_update_layout(row);
+    lv_obj_scroll_to_view_recursive(row, LV_ANIM_OFF);
+}
+
 bool RowList::draw(size_t count, const char *when_empty, const std::function<ShownRow(size_t index)> &row)
 {
     const uint32_t old_ones = lv_obj_get_child_count(box_);
@@ -37,8 +46,9 @@ bool RowList::draw(size_t count, const char *when_empty, const std::function<Sho
         if (shown < count) ui_made(ui_create_note(box_, more));
     };
     if (!build_.try_on(box_, add_rows, (shown + 2) * ROOM_FOR_ROW)) return false;
-    pass_focus_on();
+    lv_obj_t *const focused = pass_focus_on();
     for (uint32_t i = 0; i < old_ones; i++) lv_obj_delete(lv_obj_get_child(box_, 0));
+    if (focused) show_focused(focused);
     std::swap(listed_, next_);
     return true;
 }
@@ -56,19 +66,20 @@ static bool has_focus(lv_obj_t *widget)
     return group && lv_group_get_focused(group) == widget;
 }
 
-/* An encoder stays on what it was on, although that has a new row. Where a finger was last, the page must not scroll back to. */
-void RowList::pass_focus_on() const
+/* An encoder stays on what it was on, although that has a new row. Returns that one, nullptr when none had the focus. */
+lv_obj_t *RowList::pass_focus_on() const
 {
     const auto old = std::find_if(listed_->begin(), listed_->end(), [](const Row &row) { return has_focus(row.widget); });
-    if (old == listed_->end()) return;
+    if (old == listed_->end()) return nullptr;
     const auto same = std::find_if(next_->begin(), next_->end(), [&](const Row &row) {
         return row.widget && row.key.node == old->key.node && row.key.id == old->key.id;
     });
-    if (same == next_->end()) return;
+    if (same == next_->end()) return nullptr;
     const bool is_by_key = lv_obj_has_state(old->widget, LV_STATE_FOCUS_KEY);
-    if (!is_by_key) lv_obj_remove_flag(same->widget, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_remove_flag(same->widget, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_group_focus_obj(same->widget);
     if (is_by_key) lv_obj_add_state(same->widget, LV_STATE_FOCUS_KEY);
+    return same->widget;
 }
 
 void RowList::tapped_cb(lv_event_t *event)
