@@ -50,6 +50,16 @@ TEST(sensor_signal_answers_are_kept_off_the_line_before_anybody_listens)
     EXPECT_STREQ(told.c_str(), "");
 }
 
+TEST(sensor_signal_no_kind_of_entry_has_the_size_0_with_which_the_driver_never_ends)
+{
+    WatchWithSensor watch;
+    watch.sensor.getDev()->event_size[52] = 5;
+    watch.begin();
+    for (const uint8_t size : watch.sensor.getDev()->event_size) EXPECT_TRUE(size > 0);
+    EXPECT_EQ(int(watch.sensor.getDev()->event_size[52]), 5);       /* what the chip named stays */
+    EXPECT_EQ(int(watch.sensor.getDev()->event_size[8]), 1);
+}
+
 TEST(sensor_signal_listens_also_when_the_sensor_does_not_take_the_setting)
 {
     WatchWithSensor watch;

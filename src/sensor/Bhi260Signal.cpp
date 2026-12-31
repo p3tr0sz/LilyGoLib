@@ -31,10 +31,21 @@ void Bhi260Signal::logTo(Log log)
 void Bhi260Signal::begin(void (*onRise)())
 {
     if (!log_) log_ = logToSerial;
+    giveEachEntryASize();
     keepAnswersOffTheLine();
     pinMode(SENSOR_INT, INPUT);
     attachInterrupt(SENSOR_INT, onRise, RISING);
     line_.start();
+}
+
+/* The driver goes from one entry of the queue to the next by the size of its kind, and has 0 for a kind that the chip did not name
+ * at its start. With such an entry it stays where it is for ever, and the watch with it (seen on 2026-12-31: kind 8 in the status
+ * channel, after a sleep). With 1 it goes on, at worst through some bytes that mean nothing. */
+void Bhi260Signal::giveEachEntryASize()
+{
+    for (uint8_t &size : sensor_.getDev()->event_size) {
+        if (size == 0) size = 1;
+    }
 }
 
 /* SensorLib has the chip raise the line for answers in its status channel too. Nobody needs that: the driver asks a register
