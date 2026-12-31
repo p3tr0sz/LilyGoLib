@@ -78,4 +78,23 @@ private:
     uint32_t last_id_ = 0;
 };
 
+inline lv_area_t place_of(lv_obj_t *widget)
+{
+    lv_obj_update_layout(widget);
+    lv_area_t place;
+    lv_obj_get_coords(widget, &place);
+    return place;
+}
+
+/* What moves under the finger when a list is longer than the display. */
+inline lv_obj_t *scrolled_by(lv_obj_t *widget)
+{
+    lv_obj_update_layout(widget);
+    while (lv_obj_get_scroll_bottom(widget) <= 0) widget = lv_obj_get_parent(widget);
+    return widget;
+}
+
+/* The row whose label this is. */
+inline lv_obj_t *row_of(lv_obj_t *label) { return lv_obj_get_parent(lv_obj_get_parent(label)); }
+
 }   // namespace mesh
