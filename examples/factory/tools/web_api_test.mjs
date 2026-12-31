@@ -1307,11 +1307,11 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
     for (let i = 0; i + 1 < screen.length; i += 2) if (screen.readUInt16LE(i) === wanted) count++;
     return count;
   };
-  const CATEGORY_COLOURS = { Bluetooth: 0x5b6cff, Sensors: 0x9bd43b, Clock: 0xffc24b, Tools: 0x8a93a6 };
+  const CATEGORY_COLOURS = { Bluetooth: 0x5b6cff, Sensors: 0x9bd43b, Clock: 0xffc24b, Hardware: 0x4fb8a0 };
   const styleBefore = (await call('GET', '/api/settings')).json?.ui_style;
   await call('PATCH', '/api/settings', { ui_style: 1 });
   const shown = {};
-  for (const [id, category] of [['ble-scan', 'Bluetooth'], ['motion-sensor', 'Sensors'], ['alarm', 'Clock'], ['i2c-scan', 'Tools']]) {
+  for (const [id, category] of [['ble-scan', 'Bluetooth'], ['motion-sensor', 'Sensors'], ['alarm', 'Clock'], ['i2c-scan', 'Hardware']]) {
     await call('POST', '/api/_dev/launch', { name: id });
     await sleep(900);
     shown[category] = await pixelsOf(CATEGORY_COLOURS[category]);
@@ -1335,9 +1335,9 @@ if (DEV && (await call('GET', '/api/_dev/resources')).status === 200) {
   // The app contract, on an app only the simulator has: back closes a sub-page before the app, the
   // app may handle back itself, and it is destroyed before its page goes and its resources return.
   const sample = async (action) => (await (action ? call('POST', '/api/_dev/sample', { action }) : call('GET', '/api/_dev/sample'))).json?.trace?.join(', ');
-  const swipeBack = async () => {
+  const swipeBack = async () => {                 // below the text field of the app, where a swipe moves the cursor
     await sleep(500);
-    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 220, x2: 470, y2: 220 });
+    await call('POST', '/api/input', { type: 'swipe', x: 40, y: 330, x2: 470, y2: 330 });
     await sleep(900);
     return sample();
   };

@@ -13,7 +13,7 @@ const OTHER = 3, STEPS = 6, CALORIES = 7;              // of watch_slot_type_t i
 const TOP_LEFT = [78, 90], TOP_RIGHT = [418, 91];
 const DO_NOT_SHOW_AGAIN = [250, 334];                  // under the hint of the first start
 const STEPS_IN_LIST = [82, 260];                       // of what a corner can show, when it shows calories
-const LIST_DOWN = [250, 380, 250, 130], STEPS_IN_SETTINGS = [150, 129], SWITCH = [430, 120], BACK = [40, 270, 470, 270];
+const LIST_DOWN = [250, 380, 250, 130], STEPS_IN_SETTINGS = [150, 162], SWITCH = [430, 144], BACK = [40, 270, 470, 270];
 const STANDS_MS = 6000, OPENS_MS = 1500;
 const DAY_S = 24 * 60 * 60;
 
