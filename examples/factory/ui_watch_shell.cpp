@@ -18,6 +18,7 @@
 #include "wiring/dark_display_wiring.h"
 #include "wiring/mesh_wiring.h"
 #include "web_server.h"
+#include "services/crash_log/crash_log.h"
 #include "services/display/display.h"
 #include "shell/app_host.h"
 #include "shell/sim_black_screen.h"
@@ -102,10 +103,7 @@ static void quick_reset_hidden(void)
     lv_obj_set_pos(quick, 0, -screen_height());
 }
 
-static void quick_hidden_ready_cb(lv_anim_t *)
-{
-    quick_reset_hidden();
-}
+static void quick_hidden_ready_cb(lv_anim_t *) { quick_reset_hidden(); }
 
 watch_view_t watch_shell_get_view(void)
 {
@@ -307,9 +305,13 @@ static void screen_wake(uint8_t brightness)
     quick_reset_hidden();
     app_list_scroll_to_top();
     view = WATCH_VIEW_FACE;
+    crash_step("reads for the face");
     watch_face_update();
+    crash_step("draws the face");
     lv_refr_now(NULL);
+    crash_step("backlight goes on");
     hw_inc_brightness(brightness);
+    crash_step("backlight is on");
     hw_enable_feedback();
     /* The touch that woke the watch must not also press a face slot. */
     wake_tick = lv_tick_get();
@@ -430,10 +432,7 @@ static bool must_stay_awake(void)
     return view == WATCH_VIEW_APP || is_mesh_about_to_listen();
 }
 
-void watch_shell_button_clicked(void)
-{
-    sleep_wish.button_was_clicked(lv_tick_get());
-}
+void watch_shell_button_clicked(void) { sleep_wish.button_was_clicked(lv_tick_get()); }
 
 /* Nobody has touched the watch for the display timeout, and nothing wants to be seen. */
 static bool is_idle_for_long(const DisplaySigns &signs)

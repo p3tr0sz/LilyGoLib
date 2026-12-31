@@ -14,6 +14,7 @@
 #include "core/lifecycle/refusal_switch.h"
 #include "core/time/clock.h"
 #include "services/clock/clock.h"
+#include "services/crash_log/crash_log.h"
 #include "services/display/display.h"
 #include "services/haptics/haptics.h"
 #include "services/motion/motion.h"
@@ -267,7 +268,6 @@ static bool apply_mic_input_source(uint8_t source)
 #define PLAYER_PLAY                 _BV(0)
 #define PLAYER_END                  _BV(1)
 #define PLAYER_RUNNING              _BV(2)
-
 
 #if defined(HAS_SD_CARD_SOCKET)
 #define FILESYSTEM                  SD
@@ -4644,10 +4644,7 @@ uint8_t hw_get_keyboard_layout()
 #endif
 }
 
-void hw_feedback()
-{
-    haptics().play(Haptic::Tap);
-}
+void hw_feedback() { haptics().play(Haptic::Tap); }
 
 static_assert((int)HW_HAPTIC_TAP == (int)Haptic::Tap && (int)HW_HAPTIC_SUCCESS == (int)Haptic::Success &&
               (int)HW_HAPTIC_FAILURE == (int)Haptic::Failure && (int)HW_HAPTIC_START == (int)Haptic::Start &&
@@ -4695,6 +4692,7 @@ void hw_crash_note_app(const char *app_id)
     crash_record.magic = CRASH_MAGIC;
     crash_record.forced = 0;
     snprintf(crash_record.app, sizeof(crash_record.app), "%s", app_id ? app_id : "");
+    crash_step(app_id && *app_id ? ("open: " + std::string(app_id)).c_str() : "no app");
 }
 
 const char *hw_current_app_id(void)
@@ -4710,6 +4708,7 @@ void hw_crash_restart(const char *reason)
 {
     if (crash_record.magic != CRASH_MAGIC) hw_crash_note_app(NULL);
     crash_record.forced = CRASH_MAGIC;
+    crash_step(reason);
 #ifdef ARDUINO
     LILYGO_LOG_E("Restarting after: %s (app: %s)", reason ? reason : "?", crash_record.app);
     abort();        /* not esp_restart(): the core dump then says where each task was */
@@ -4831,14 +4830,14 @@ void hw_low_power_loop(uint32_t wake_after_ms)
 #ifdef ARDUINO
     /* loop() doesn't run while the watch sleeps; that isn't a freeze. */
     ui_watchdog_paused = true;
-    // 测试深度睡眠
-    // instance.sleep();
+    crash_step("falls asleep");
 #if defined(ARDUINO_T_WATCH_S3_ULTRA)
     instance.lightSleep((WakeupSource_t)(WAKEUP_SRC_TOUCH_PANEL | WAKEUP_SRC_POWER_KEY | WAKEUP_SRC_BOOT_BUTTON), wake_after_ms);
 #else
     (void)wake_after_ms;
     instance.lightSleep();
 #endif
+    crash_step_woken();
     step_counter().watch_was_asleep();
     ui_watchdog_fed_ms = millis();
     ui_watchdog_paused = false;

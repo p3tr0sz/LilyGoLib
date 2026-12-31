@@ -16,6 +16,8 @@
 #include "psram_static.h"
 #include "display_speed.h"
 #include "core/lifecycle/boot_marks.h"
+#include "services/crash_log/crash_log.h"
+#include "wiring/crash_log_wiring.h"
 #include "wiring/app_host_wiring.h"
 #include "wiring/memory_wiring.h"
 #include "services/board/board_lock.h"
@@ -192,6 +194,8 @@ void setup()
     boot_mark("services", millis());     /* the security key and the web server's tables */
     setupGui();
     boot_mark("gui", millis());
+    crash_log_start();
+    boot_mark("crash log", millis());
     wifi_switch_restore();      /* the user's Wi-Fi switch, on unless saved off: rejoins the newest saved network */
     boot_mark("wifi", millis());
 #if FACTORY_WEB
@@ -239,7 +243,9 @@ void loop()
     static uint32_t perf_loops;
     uint64_t perf_t0 = esp_timer_get_time();
 #endif
+    crash_doing("waits for lock");
     board_lock_take();
+    crash_doing("board");
 #if defined(LILYGO_DISP_PERF)
     static uint64_t perf_lock_us, perf_board_us;
     uint64_t perf_ta = esp_timer_get_time();
@@ -252,22 +258,28 @@ void loop()
     perf_board_us += perf_tb - perf_ta;
 #endif
 #if defined(USING_ST25R3916)
+    crash_doing("nfc");
     hw_loop_nfc();
 #endif
 #if defined(LILYGO_DISP_PERF)
     uint64_t perf_t1 = esp_timer_get_time();
 #endif
+    crash_doing("display");
     uint32_t idle_ms = lv_timer_handler();
+    crash_doing("wifi");
 #if defined(LILYGO_DISP_PERF)
     uint64_t perf_t2 = esp_timer_get_time();
 #endif
     hw_wifi_poll();
     wifi_station_keep(millis());
     wifi_retry(millis());
+    crash_doing("steps");
     step_counter().poll();
+    crash_doing("card, memory");
     card_storage().poll();
     memory_tracking::poll(millis());
     board_lock_give();
+    crash_doing("rests");
 #if defined(LILYGO_DISP_PERF)
     /* Where a second of loop() goes: board + NFC, LVGL, Wi-Fi + steps polls. */
     uint64_t perf_t3 = esp_timer_get_time();

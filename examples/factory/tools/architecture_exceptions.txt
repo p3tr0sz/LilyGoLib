@@ -14,7 +14,7 @@
 # Old files that are too long, with their size.
 file-too-long ble_hid_helper.cpp 505
 file-too-long fido2_core.cpp 1195
-file-too-long hal_interface.cpp 5631
+file-too-long hal_interface.cpp 5630
 file-too-long hal_interface.h 2530
 file-too-long hw_cc1101.cpp 463
 file-too-long hw_lr1121.cpp 528
@@ -60,7 +60,7 @@ file-too-long ui_track_logger.cpp 579
 file-too-long ui_walkie.cpp 1491
 file-too-long ui_watch_face.cpp 455
 file-too-long ui_watch_pages.cpp 746
-file-too-long ui_watch_shell.cpp 545
+file-too-long ui_watch_shell.cpp 544
 file-too-long ui_wifi_analyzer.cpp 949
 file-too-long ui_wifi_tools.cpp 455
 file-too-long ui_wireless.cpp 1348
