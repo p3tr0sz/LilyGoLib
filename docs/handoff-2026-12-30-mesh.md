@@ -1,4 +1,8 @@
-# Handoff: Mesh app, before the merge (2026-12-30)
+# Handoff: Mesh app (2026-12-30)
+
+**Merged into `dev` on 2026-12-31 (`5648a126`), at the word of the user, before the last checks had ended.** Of the next steps below, 1 and 2 are still
+to be confirmed: the rest of the checks, and the last fix on the real watch, which goes there together with `feat/watch-ui-comfort`. 3 and 4 are done.
+What follows is from the evening before.
 
 The Mesh app makes the watch a Meshtastic node. Its code is finished and reviewed on branch `feat/mesh-app`, **pushed to GitHub, not merged**: the
 full checks before the merge were broken off when the laptop had to go off. Only this file and the plan are on `dev`.

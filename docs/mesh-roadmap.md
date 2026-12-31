@@ -1,6 +1,6 @@
 # Mesh app roadmap (Meshtastic-compatible mode)
 
-Status: **stages 0 to 2 work on the air with a second node (branch `feat/mesh-app`, 2026-12-30): texts and names both ways,
+Status: **stages 0 to 2 work on the air with a second node (2026-12-30; in `dev` since 2026-12-31): texts and names both ways,
 repeats, confirmation.** Since then a person can also keep the watch listening while the app is closed. That works in the tests
 and in the simulator; what is still open is in "To check on the watch". Decisions below were agreed on 2026-11-28.
 
@@ -30,7 +30,7 @@ uplinks through a gateway); neither of those can talk to Meshtastic.
 | 4 | Phone pairing | The official Meshtastic app connects to the watch over Bluetooth | The app pairs and sends through the watch |
 | 5 | Web desktop tool | Read and type mesh messages from the browser | Desktop and watch show the same conversation |
 
-Stages 3 to 5 are not scheduled.
+Stages 3 to 5 are planned step by step in [next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md).
 
 ## What is there
 
