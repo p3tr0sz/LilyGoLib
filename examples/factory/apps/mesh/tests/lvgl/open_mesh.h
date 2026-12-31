@@ -50,6 +50,13 @@ public:
     std::string value(const char *title) { return whole_text(ui_row_control(lv_obj_get_parent(text(title)))); }
     lv_obj_t *field(const char *title) { return ui_row_control(lv_obj_get_parent(text(title))); }
 
+    /* From the first page. */
+    void open_channel()
+    {
+        click_row("Channels");
+        click_found("Public channel");
+    }
+
     void type(const char *title, const char *typed)
     {
         lv_textarea_set_text(field(title), typed);

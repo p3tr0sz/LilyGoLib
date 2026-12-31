@@ -1,6 +1,6 @@
 /**
  * @file  row_list.h
- * @brief A list of messages or nodes in a card, drawn again whenever there is something new.
+ * @brief A list of channels, messages or nodes in a card, drawn again whenever there is something new.
  */
 #pragma once
 
@@ -13,7 +13,7 @@
 
 namespace mesh {
 
-/* Of a message, or of a node with 0 as `id`. */
+/* Of a message, of a node with 0 as `id`, or of a channel with its number as `id` and 0 as `node`. */
 struct RowKey {
     NodeNumber node;
     uint32_t id;
@@ -35,8 +35,8 @@ public:
 
     void build(lv_obj_t *card);         /* empty until the first draw() */
 
-    /* The first MOST_ROWS of `count`. Without memory for the new rows the old ones stay. */
-    void draw(size_t count, const char *when_empty, const std::function<ShownRow(size_t index)> &row);
+    /* The first MOST_ROWS of `count`. false: there is no memory for the new rows, and the old ones stay. */
+    bool draw(size_t count, const char *when_empty, const std::function<ShownRow(size_t index)> &row);
 
 private:
     struct Row {

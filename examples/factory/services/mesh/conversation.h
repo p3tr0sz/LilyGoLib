@@ -1,9 +1,10 @@
 /**
  * @file  conversation.h
- * @brief The last messages on the channel, those of this watch among them. When it is full, the oldest goes.
+ * @brief The last messages of all channels, those of this watch among them. When it is full, the oldest goes.
  */
 #pragma once
 
+#include "channel.h"
 #include "node.h"
 
 #include <cstddef>
@@ -30,6 +31,8 @@ struct Message {
     uint32_t id;
     int64_t at;                             /* in seconds of the time of day. 0: the watch did not know the time */
     Delivery delivery;
+    ChannelNumber channel;
+    bool is_new;                            /* from another node, and nobody has seen it on the page of its channel */
     char text[240];                         /* more than any packet has room for */
 };
 
@@ -40,12 +43,16 @@ public:
     /* `places`: MOST of them. They outlive the conversation. */
     explicit Conversation(Message *places) : places_(places) {}
 
-    /* The text is made safe to show. */
     void add(const Message &message);
-    static Message message(NodeNumber from, uint32_t id, int64_t at, Delivery delivery, std::string_view text);
+
+    /* The text is made safe to show. One from another node is new. */
+    static Message message(ChannelNumber channel, NodeNumber from, uint32_t id, int64_t at, Delivery delivery, std::string_view text);
 
     /* Of a message of `from`. false: it is not here any more, or that is no news. */
     bool delivered(NodeNumber from, uint32_t id, Delivery delivery);
+
+    /* All of that channel. false: none was new. */
+    bool mark_read(ChannelNumber channel);
 
     /* nullptr: it is not here any more. */
     const Message *find(NodeNumber from, uint32_t id) const;

@@ -14,7 +14,7 @@ using namespace mesh;
 
 static Message own_message(uint32_t id, Delivery delivery = Delivery::Waiting)
 {
-    return Conversation::message(1, id, 0, delivery, "x");
+    return Conversation::message(PUBLIC_CHANNEL, 1, id, 0, delivery, "x");
 }
 
 TEST(mesh_conversation_keeps_the_newest)
@@ -32,9 +32,9 @@ TEST(mesh_conversation_makes_the_text_safe)
 {
     std::vector<Message> places(Conversation::MOST);
     Conversation messages(places.data());
-    messages.add(Conversation::message(1, 1, 0, Delivery::Heard, "a\nb\xFF"));
+    messages.add(Conversation::message(PUBLIC_CHANNEL, 1, 1, 0, Delivery::Heard, "a\nb\xFF"));
     EXPECT_STREQ(messages.newest(0).text, "a b?");
-    messages.add(Conversation::message(1, 1, 0, Delivery::Heard, std::string(500, 'a')));
+    messages.add(Conversation::message(PUBLIC_CHANNEL, 1, 1, 0, Delivery::Heard, std::string(500, 'a')));
     EXPECT_EQ(std::string(messages.newest(0).text).size(), sizeof(Message::text) - 1);
 }
 
@@ -58,6 +58,25 @@ TEST(mesh_delivery_only_changes_when_something_new_is_known)
     EXPECT_FALSE(is_news(Delivery::PassedOn, Delivery::Sent));
     EXPECT_FALSE(is_news(Delivery::PassedOn, Delivery::PassedOn));
     EXPECT_FALSE(is_news(Delivery::Heard, Delivery::PassedOn));
+}
+
+TEST(mesh_only_messages_of_others_are_new)
+{
+    for (const Delivery delivery : { Delivery::Heard, Delivery::HeardAlone }) EXPECT_TRUE(own_message(1, delivery).is_new);
+    for (const Delivery delivery : { Delivery::Waiting, Delivery::Sent, Delivery::PassedOn, Delivery::NotSent }) {
+        EXPECT_FALSE(own_message(1, delivery).is_new);
+    }
+}
+
+TEST(mesh_reading_one_channel_leaves_the_others_new)
+{
+    std::vector<Message> places(Conversation::MOST);
+    Conversation messages(places.data());
+    EXPECT_FALSE(messages.mark_read(1));
+    for (const ChannelNumber channel : { 0, 1, 1 }) messages.add(Conversation::message(channel, 2, channel, 0, Delivery::Heard, "x"));
+    EXPECT_TRUE(messages.mark_read(1));
+    EXPECT_FALSE(messages.mark_read(1));
+    EXPECT_TRUE(!messages.newest(0).is_new && !messages.newest(1).is_new && messages.newest(2).is_new);
 }
 
 TEST(mesh_delivery_is_of_the_message_of_that_node)

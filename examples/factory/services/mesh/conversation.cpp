@@ -3,12 +3,13 @@
 #include "readable_text.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace mesh {
 
-Message Conversation::message(NodeNumber from, uint32_t id, int64_t at, Delivery delivery, std::string_view text)
+Message Conversation::message(ChannelNumber channel, NodeNumber from, uint32_t id, int64_t at, Delivery delivery, std::string_view text)
 {
-    Message message = { from, id, at, delivery, {} };
+    Message message = { from, id, at, delivery, channel, is_heard(delivery), {} };
     copy_readable(text, message.text, sizeof(message.text));
     return message;
 }
@@ -53,6 +54,15 @@ bool Conversation::delivered(NodeNumber from, uint32_t id, Delivery delivery)
     if (!message || !is_news(message->delivery, delivery)) return false;
     message->delivery = delivery;
     return true;
+}
+
+bool Conversation::mark_read(ChannelNumber channel)
+{
+    bool was_new = false;
+    for (size_t i = 0; i < count_; i++) {
+        if (places_[i].channel == channel) was_new |= std::exchange(places_[i].is_new, false);
+    }
+    return was_new;
 }
 
 }   // namespace mesh

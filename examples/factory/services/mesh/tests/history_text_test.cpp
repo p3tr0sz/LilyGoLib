@@ -26,9 +26,9 @@ struct Lists {
 
 static const char TEXT[] = "node\t0000000b\t0\t-120\t-7\t-1\t0\t000b\tWatch 000b\n"
                            "node\t0000000a\t1767139200\t-87\t6\t0\t1\tANNA\tAnna's node\n"
-                           "message\t0000000a\t0badcafe\t1767139200\t0\tHello\n"
-                           "message\t0000000c\t00000001\t0\t3\tHi!\n"
-                           "message\t0000000c\t00000002\t0\t5\tYou?\n";
+                           "message\t0000000a\t0badcafe\t1767139200\t0\t0\t1\tHello\n"
+                           "message\t0000000c\t00000001\t0\t3\t7\t0\tHi!\n"
+                           "message\t0000000c\t00000002\t0\t5\t0\t0\tYou?\n";
 
 TEST(mesh_history_comes_back_as_it_was_written)
 {
@@ -58,11 +58,39 @@ TEST(mesh_history_that_is_cut_off_anywhere_keeps_its_whole_lines)
     }
 }
 
+TEST(mesh_history_of_an_older_version_is_of_the_public_channel_and_not_new)
+{
+    Lists lists;
+    read_history("message\t0000000a\t0badcafe\t1767139200\t0\tHello 1 2\n", lists.nodes, lists.messages);
+    EXPECT_EQ(lists.messages.count(), 1u);
+    EXPECT_EQ(lists.messages.newest(0).channel, PUBLIC_CHANNEL);
+    EXPECT_FALSE(lists.messages.newest(0).is_new);
+    EXPECT_EQ(lists.text(), "message\t0000000a\t0badcafe\t1767139200\t0\t0\t0\tHello 1 2\n");
+}
+
+/* Text from the air may have tabs, which would look like more parts. */
+TEST(mesh_history_keeps_a_text_with_tabs_whole)
+{
+    Lists lists, again;
+    lists.messages.add(Conversation::message(PUBLIC_CHANNEL, 10, 1, 0, Delivery::Heard, "a\tb\tc\td"));
+    read_history(lists.text(), again.nodes, again.messages);
+    EXPECT_STREQ(again.messages.newest(0).text, "a b c d");
+    EXPECT_TRUE(again.messages.newest(0).is_new);
+}
+
+TEST(mesh_history_knows_no_new_message_of_this_watch)
+{
+    Lists lists;
+    read_history("message\t0000000a\t1\t0\t2\t0\t1\tHello\n", lists.nodes, lists.messages);
+    EXPECT_TRUE(lists.messages.count() == 1 && !lists.messages.newest(0).is_new);
+}
+
 TEST(mesh_history_passes_over_lines_without_sense)
 {
     Lists lists;
     read_history("\n\t\t\t\t\t\t\t\t\t\nnode\t0\t0\t0\t0\t0\t0\ta\tb\nnode\tffffffff\t0\t0\t0\t0\t0\ta\tb\nnode\tx\n"
-                 "message\t0000000c\t1\t0\t6\tHi!\nmessage\t0000000c\t1\t0\t-1\tHi!\nmessage\t0\t1\t0\t0\tHi!\n",
+                 "message\t0000000c\t1\t0\t6\tHi!\nmessage\t0000000c\t1\t0\t-1\tHi!\nmessage\t0\t1\t0\t0\tHi!\n"
+                 "message\t0000000c\t1\t0\t0\t8\t0\tHi!\nmessage\t0000000c\t1\t0\t0\t-1\t0\tHi!\n",
                  lists.nodes, lists.messages);
     EXPECT_EQ(lists.text(), "");
 }

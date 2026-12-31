@@ -106,7 +106,7 @@ TEST(mesh_session_without_a_radio_shows_the_history_and_sends_nothing)
     auto session = mesh.open();
     run(*session, 1000);
     EXPECT_TRUE(session->radio_state() == RadioState::Refused);
-    EXPECT_TRUE(session->send_text("Hi") == SendResult::RadioIsOff);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "Hi") == SendResult::RadioIsOff);
     EXPECT_EQ(session->messages().count(), 1u);
     EXPECT_TRUE(session->rename("Anna", "AN"));
     EXPECT_TRUE(mesh.radio.sent.empty());
@@ -117,7 +117,7 @@ TEST(mesh_session_sends_a_text_and_notices_that_it_was_passed_on)
     FakeMesh mesh;
     auto session = mesh.open();
     run(*session, 10000);
-    EXPECT_TRUE(session->send_text("Hello") == SendResult::Queued);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "Hello") == SendResult::Queued);
     EXPECT_TRUE(session->messages().newest(0).delivery == Delivery::Waiting);
     run(*session, 1000);
     EXPECT_TRUE(session->messages().newest(0).delivery == Delivery::Sent);
@@ -136,12 +136,12 @@ TEST(mesh_session_says_why_it_does_not_send)
 {
     FakeMesh mesh;
     auto session = mesh.open();
-    EXPECT_TRUE(session->send_text("") == SendResult::Empty);
-    EXPECT_TRUE(session->send_text("   ") == SendResult::Empty);
-    EXPECT_TRUE(session->send_text(std::string(LONGEST_TEXT + 1, 'a')) == SendResult::TooLong);
-    EXPECT_TRUE(session->send_text(std::string(LONGEST_TEXT, 'a')) == SendResult::Queued);
-    for (size_t i = 1; i < Transmitter::MOST; i++) EXPECT_TRUE(session->send_text("a") == SendResult::Queued);
-    EXPECT_TRUE(session->send_text("a") == SendResult::TooManyWaiting);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "") == SendResult::Empty);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "   ") == SendResult::Empty);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, std::string(LONGEST_TEXT + 1, 'a')) == SendResult::TooLong);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, std::string(LONGEST_TEXT, 'a')) == SendResult::Queued);
+    for (size_t i = 1; i < Transmitter::MOST; i++) EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "a") == SendResult::Queued);
+    EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "a") == SendResult::TooManyWaiting);
     EXPECT_EQ(session->messages().count(), Transmitter::MOST);
 }
 
@@ -149,8 +149,8 @@ TEST(mesh_session_gives_up_what_waits_when_the_radio_breaks)
 {
     FakeMesh mesh;
     auto session = mesh.open();
-    session->send_text("a");
-    session->send_text("b");
+    session->send_text(PUBLIC_CHANNEL, "a");
+    session->send_text(PUBLIC_CHANNEL, "b");
     mesh.radio.events.push_back(LoraEvent::Broken);
     run(*session, 50);
     EXPECT_TRUE(session->radio_state() == RadioState::Broken);

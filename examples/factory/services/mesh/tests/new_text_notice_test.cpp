@@ -34,7 +34,7 @@ NewTextNotice begin()
 
 void hear(NewTextNotice &notice, const char *text, const char *name = "Anna")
 {
-    notice.heard(Conversation::message(1, 1, 0, Delivery::Heard, text), names_from(name, "A", 1));
+    notice.heard(Conversation::message(PUBLIC_CHANNEL, 1, 1, 0, Delivery::Heard, text), names_from(name, "A", 1));
 }
 
 }   // namespace

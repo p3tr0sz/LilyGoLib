@@ -13,6 +13,11 @@ Channel public_channel()
     return PUBLIC;
 }
 
+bool is_public(const Channel &channel)
+{
+    return channel.key.length == PUBLIC.key.length && channel.key.bytes == PUBLIC.key.bytes;
+}
+
 uint8_t channel_hash(const Channel &channel)
 {
     uint8_t hash = 0;

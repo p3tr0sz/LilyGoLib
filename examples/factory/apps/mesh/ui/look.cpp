@@ -1,8 +1,6 @@
 #include "look.h"
 
-#include "ui_kit/cards.h"
 #include "ui_kit/fonts.h"
-#include "ui_kit/made.h"
 #include "ui_kit/theme.h"
 
 namespace mesh {

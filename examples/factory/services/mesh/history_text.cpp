@@ -11,7 +11,7 @@
 namespace mesh {
 
 static constexpr std::string_view NODE = "node", MESSAGE = "message";
-static constexpr size_t NODE_PARTS = 9, MESSAGE_PARTS = 6;
+static constexpr size_t NODE_PARTS = 9, MESSAGE_PARTS = 8, OLD_MESSAGE_PARTS = 6;
 static constexpr int HAS_SAID_NAMES = 1, IS_IGNORED = 2;
 static constexpr int NOT_KNOWN = -1;            /* as the number of hops */
 
@@ -29,8 +29,9 @@ static void append_node(std::string &text, const Node &node)
 static void append_message(std::string &text, const Message &message)
 {
     char line[80];
-    snprintf(line, sizeof(line), "message\t%08x\t%08x\t%lld\t%d\t", static_cast<unsigned>(message.from),
-             static_cast<unsigned>(message.id), static_cast<long long>(message.at), static_cast<int>(message.delivery));
+    snprintf(line, sizeof(line), "message\t%08x\t%08x\t%lld\t%d\t%d\t%d\t", static_cast<unsigned>(message.from),
+             static_cast<unsigned>(message.id), static_cast<long long>(message.at), static_cast<int>(message.delivery),
+             message.channel, message.is_new);
     text += line;
     text += message.text;
     text += '\n';
@@ -64,6 +65,7 @@ static uint32_t hex_of(const std::string &part) { return static_cast<uint32_t>(s
 static int number_of(const std::string &part) { return static_cast<int>(strtol(part.c_str(), nullptr, 10)); }
 static int64_t time_of(const std::string &part) { return strtoll(part.c_str(), nullptr, 10); }
 static bool is_node(uint32_t number) { return number != 0 && number != EVERYBODY; }
+static bool is_channel(int number) { return number >= 0 && number < static_cast<int>(MOST_CHANNELS); }
 
 static void read_node(std::string_view line, NodeList &nodes)
 {
@@ -89,14 +91,27 @@ static std::optional<Delivery> delivery_of(int number)
     return delivery == Delivery::Waiting ? Delivery::NotSent : delivery;
 }
 
+/* A text has no tabs, so their number tells the versions apart. */
+static std::optional<std::array<std::string, MESSAGE_PARTS>> message_parts_of(std::string_view line)
+{
+    if (auto parts = parts_of<MESSAGE_PARTS>(line)) return parts;
+    const auto old = parts_of<OLD_MESSAGE_PARTS>(line);
+    if (!old) return std::nullopt;
+    const auto &[kind, from, id, at, delivery, text] = *old;
+    return { { kind, from, id, at, delivery, std::to_string(PUBLIC_CHANNEL), "0", text } };
+}
+
 static void read_message(std::string_view line, Conversation &messages)
 {
-    const auto parts = parts_of<MESSAGE_PARTS>(line);
+    const auto parts = message_parts_of(line);
     if (!parts) return;
-    const auto &[kind, from, id, at, delivery, text] = *parts;
+    const auto &[kind, from, id, at, delivery, channel, is_new, text] = *parts;
     const std::optional<Delivery> known_delivery = delivery_of(number_of(delivery));
-    if (kind != MESSAGE || !is_node(hex_of(from)) || !known_delivery) return;
-    messages.add(Conversation::message(hex_of(from), hex_of(id), time_of(at), *known_delivery, text));
+    if (kind != MESSAGE || !is_node(hex_of(from)) || !known_delivery || !is_channel(number_of(channel))) return;
+    Message message = Conversation::message(static_cast<ChannelNumber>(number_of(channel)), hex_of(from), hex_of(id), time_of(at),
+                                            *known_delivery, text);
+    message.is_new &= number_of(is_new) != 0;
+    messages.add(message);
 }
 
 void read_history(std::string_view text, NodeList &nodes, Conversation &messages)

@@ -2,7 +2,6 @@
 
 #include "apps/mesh/application/mesh_status.h"
 #include "look.h"
-#include "text_row.h"
 #include "ui_kit/cards.h"
 #include "ui_kit/labels.h"
 #include "ui_kit/link_row.h"
@@ -34,17 +33,19 @@ AppInstance create_mesh_screen(const ScreenParts &parts)
     return instance;
 }
 
+/* "Sending..." needs only one, and the rows below would move each time. */
+static void keep_two_lines(lv_obj_t *label)
+{
+    const int32_t line = lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
+    lv_obj_set_style_min_height(label, 2 * line + lv_obj_get_style_text_line_space(label, LV_PART_MAIN), 0);
+}
+
 void MeshScreen::build(lv_obj_t *root)
 {
-    keyboard_.begin(root);
-    lv_obj_t *card = ui_made(ui_create_card(root, "Public channel"));
+    lv_obj_t *const card = ui_made(ui_create_card(root, nullptr));
     status_ = ui_made(ui_create_note(card, ""));
-    text_ = create_text_row(card, { LV_SYMBOL_EDIT, "Write", "to everybody", LONGEST_TEXT }, keyboard_, typed_cb, this);
-
-    card = ui_made(ui_create_card(root, "Messages"));
-    messages_.build(card);
-
-    card = ui_made(ui_create_card(root, nullptr));
+    keep_two_lines(status_);
+    channels_link_ = ui_create_link_row(card, LV_SYMBOL_ENVELOPE, "Channels", "", channels_cb, this);
     nodes_link_ = ui_create_link_row(card, LV_SYMBOL_WIFI, "Nodes", "0", nodes_cb, this);
     names_link_ = ui_create_link_row(card, LV_SYMBOL_EDIT, "My name", "", names_cb, this);
 
@@ -100,40 +101,39 @@ void MeshScreen::show_changes()
 void MeshScreen::show()
 {
     show_status();
-    if (one_page_.content() || names_page_.is_open()) return;
+    if (node_page_.content() || names_page_.is_open()) return;
+    if (channels_page_.is_open()) return channels_page_.show_changes();
     if (nodes_page_.content()) {
         if (drawn_nodes_ != session_.nodes_version()) draw_nodes();
         return;
     }
-    if (drawn_messages_ != session_.messages_version()) draw_messages();
-    if (linked_nodes_ != session_.nodes_version()) {
-        char count[8];
-        NodeList::Listed nodes;
-        snprintf(count, sizeof(count), "%u", static_cast<unsigned>(session_.nodes().listened_to(nodes)));
-        ui_set_link_value(nodes_link_, count);
-        linked_nodes_ = session_.nodes_version();
-    }
+    show_links();
+}
+
+/* A new name of the watch counts as a change of the messages. */
+void MeshScreen::show_links()
+{
+    const std::pair versions(session_.messages_version(), session_.nodes_version());
+    if (linked_ == versions) return;
+    linked_ = versions;
+    size_t new_ones = 0;
+    for (size_t i = 0; i < session_.channels().size(); i++) new_ones += session_.new_messages(static_cast<ChannelNumber>(i));
+    NewCountText new_count;
+    write_new_count(new_ones, new_count);
+    ui_set_link_value(channels_link_, new_count);
+    char count[8];
+    NodeList::Listed nodes;
+    snprintf(count, sizeof(count), "%u", static_cast<unsigned>(session_.nodes().listened_to(nodes)));
+    ui_set_link_value(nodes_link_, count);
+    ui_set_link_value(names_link_, session_.names().short_name);
 }
 
 void MeshScreen::show_status()
 {
     StatusText text;
-    write_status(session_.radio_state(), session_.plan(), session_.channel().name, text);
+    write_status(session_.radio_state(), session_.plan(), session_.channels()[PUBLIC_CHANNEL].name, text);
     ui_label_set_text_if_changed(status_, text);
     lv_obj_set_style_text_color(status_, is_problem(session_.radio_state()) ? UI_COLOR_ERROR : UI_COLOR_TEXT_SECONDARY, 0);
-}
-
-/* With the name of the watch, which counts as a change of the messages. */
-void MeshScreen::draw_messages()
-{
-    drawn_messages_ = session_.messages_version();
-    ui_set_link_value(names_link_, session_.names().short_name);
-    MeshSession::ShownMessages messages;
-    messages_.draw(session_.shown_messages(messages), "Nothing heard yet. Whoever is on the public channel nearby is shown here.", [&](size_t index) {
-        const Message &message = *messages[index];
-        return ShownRow{ { message.from, message.id }, icon_of(message), color_of(message.delivery),
-                         message_row(message, session_.names_of(message.from), session_.time_of_day()) };
-    });
 }
 
 void MeshScreen::draw_nodes()
@@ -179,30 +179,9 @@ void MeshScreen::ignore_or_not(lv_obj_t *ignored)
     ui_toast(kept == Kept::TooMany ? "Too many are ignored" : "This node is not known any more");
 }
 
-static const char *what_happened(SendResult result)
-{
-    switch (result) {
-    case SendResult::Queued:
-    case SendResult::Empty: break;
-    case SendResult::TooLong: return "Too long to send";
-    case SendResult::TooSoon: return "Not more than once a minute";
-    case SendResult::TooManyWaiting: return "Too many are waiting";
-    case SendResult::RadioIsOff: return "The radio is off";
-    }
-    return nullptr;
-}
-
-/* What was not sent stays in the field. */
-void MeshScreen::send()
-{
-    const SendResult result = session_.send_text(lv_textarea_get_text(text_));
-    if (result == SendResult::Queued) lv_textarea_set_text(text_, "");
-    if (const char *const problem = what_happened(result)) ui_toast(problem);
-}
-
 void MeshScreen::announce_cb(lv_event_t *event)
 {
-    const char *const problem = what_happened(static_cast<MeshScreen *>(lv_event_get_user_data(event))->session_.announce());
+    const char *const problem = why_not_sent(static_cast<MeshScreen *>(lv_event_get_user_data(event))->session_.announce());
     ui_toast(problem ? problem : "Asking everybody nearby");
 }
 
@@ -220,29 +199,12 @@ void MeshScreen::open_nodes(lv_obj_t *from)
     if (nodes_page_.open(from, "Nodes", build)) draw_nodes();
 }
 
-template <size_t COUNT> static void add_details(lv_obj_t *card, const std::array<Detail, COUNT> &details)
-{
-    for (const Detail &detail : details) ui_made(ui_create_card_info(card, nullptr, detail.title, detail.value));
-}
-
-/* Does nothing for a message that has gone since the list was drawn. */
-void MeshScreen::open_message(const RowKey &key, lv_obj_t *row)
-{
-    const Message *const message = session_.messages().find(key.node, key.id);
-    if (!message) return;
-    one_page_.open(row, "Message", [&](lv_obj_t *page) {
-        create_whole_text(ui_made(ui_create_card(page, nullptr)), message->text);
-        add_details(ui_made(ui_create_card(page, nullptr)),
-                    message_details(*message, session_.names_of(message->from), session_.time_of_day()));
-    });
-}
-
 void MeshScreen::open_node(const RowKey &key, lv_obj_t *row)
 {
     const Node *const node = session_.nodes().find(key.node);
     if (!node) return;
     opened_node_ = key.node;
-    one_page_.open(row, "Node", [&](lv_obj_t *page) {
+    node_page_.open(row, "Node", [&](lv_obj_t *page) {
         lv_obj_t *card = ui_made(ui_create_card(page, nullptr));
         lv_obj_add_event_cb(create_switch(card, LV_SYMBOL_CLOSE, "Ignore", node->is_ignored), ignore_cb, LV_EVENT_VALUE_CHANGED, this);
         ui_made(ui_create_note(card, "Hides what it writes, and it gets no answer."));
@@ -252,7 +214,10 @@ void MeshScreen::open_node(const RowKey &key, lv_obj_t *row)
     });
 }
 
-void MeshScreen::typed_cb(lv_event_t *event) { static_cast<MeshScreen *>(lv_event_get_user_data(event))->send(); }
+void MeshScreen::channels_cb(lv_event_t *event)
+{
+    static_cast<MeshScreen *>(lv_event_get_user_data(event))->channels_page_.open(lv_event_get_current_target_obj(event));
+}
 
 void MeshScreen::nodes_cb(lv_event_t *event)
 {

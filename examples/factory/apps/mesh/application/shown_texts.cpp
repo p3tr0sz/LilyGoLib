@@ -54,6 +54,30 @@ static const char *long_words(Delivery delivery)
     return "Not sent";
 }
 
+void write_new_count(size_t new_ones, NewCountText &text)
+{
+    if (new_ones) snprintf(text, sizeof(text), "%u new", static_cast<unsigned>(new_ones));
+    else text[0] = '\0';
+}
+
+/* The name of the public one is that of a radio setting, which says nothing to a person. */
+const char *channel_title(const Channel &channel)
+{
+    return is_public(channel) ? "Public channel" : channel.name;
+}
+
+/* The row has room for the beginning of a text, and not for half a letter. */
+RowTexts channel_row(const Channel &channel, const Message *last, const NodeNames &who, size_t new_ones)
+{
+    RowTexts row;
+    char said[sizeof(NodeNames::short_name) + sizeof(Message::text) + 2] = "Nothing heard yet";
+    if (last) snprintf(said, sizeof(said), "%s: %s", is_heard(last->delivery) ? who.short_name : "You", last->text);
+    snprintf(row.title, sizeof(row.title), "%s", channel_title(channel));
+    copy_readable(said, row.detail, sizeof(row.detail));
+    write_new_count(new_ones, row.value);
+    return row;
+}
+
 RowTexts message_row(const Message &message, const NodeNames &who, TimeOfDay now)
 {
     RowTexts row;
@@ -105,6 +129,19 @@ std::array<Detail, 6> node_details(const Node &node, TimeOfDay now)
     snprintf(details[4].value, sizeof(details[4].value), "%s", hops);
     snprintf(details[5].value, sizeof(details[5].value), "%s", time);
     return details;
+}
+
+const char *why_not_sent(SendResult result)
+{
+    switch (result) {
+    case SendResult::Queued:
+    case SendResult::Empty: break;
+    case SendResult::TooLong: return "Too long to send";
+    case SendResult::TooSoon: return "Not more than once a minute";
+    case SendResult::TooManyWaiting: return "Too many are waiting";
+    case SendResult::RadioIsOff: return "The radio is off";
+    }
+    return nullptr;
 }
 
 Reception reception_of(const Node &node)

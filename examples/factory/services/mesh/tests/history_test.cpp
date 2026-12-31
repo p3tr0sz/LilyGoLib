@@ -12,7 +12,7 @@ using namespace mesh;
 
 static void add_message(History &history)
 {
-    history.messages.add(Conversation::message(10, 1, 0, Delivery::Heard, "Hello"));
+    history.messages.add(Conversation::message(PUBLIC_CHANNEL, 10, 1, 0, Delivery::Heard, "Hello"));
     history.message_changed();
 }
 

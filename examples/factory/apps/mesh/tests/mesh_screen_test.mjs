@@ -9,8 +9,9 @@ import { OtherNode } from './other_node.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
-const WRITE_ROW = [250, 230];
-const NODES_ROW = [250, 243], NAMES_ROW = [250, 116], SILENT_SWITCH = [430, 264];
+const CHANNELS_ROW = [250, 197], NODES_ROW = [250, 287], NAMES_ROW = [250, 375];
+const SILENT_SWITCH = [430, 264];                   // with the page scrolled to its end
+const FIRST_CHANNEL = [250, 144], WRITE_ROW = [250, 144], NEWEST_MESSAGE = [250, 270];
 const WHO_IS_HERE = [250, 150], FIRST_NODE = [250, 350], IGNORE_SWITCH = [430, 144];
 
 const checks = new Checks();
@@ -42,32 +43,38 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
   await sleep(SETTLED_MS);
   checks.check('Mesh opens', await watch.openApp() === 'Mesh', await watch.openApp());
 
-  await changes(watch, 'A message appears', async () => {
+  await changes(watch, 'A message is counted', async () => {
     checks.check('a packet is heard', await hears(watch, anna.names()), 'it was not');
     await sleep(500);
     await hears(watch, anna.text('Hello from the other side of the valley, can anybody hear me?'));
     await sleep(500);
     await hears(watch, ben.text('Loud and clear'), -12);
   });
+  const counted = await watch.picture('Two are new');
+  await changes(watch, 'Channels opens the list', () => watch.tap(...CHANNELS_ROW));
+  await changes(watch, 'The list changes with a message', () => hears(watch, anna.text('One more')));
+  await changes(watch, 'A channel opens its page', () => watch.tap(...FIRST_CHANNEL));
+  await changes(watch, 'A message appears on it', () => hears(watch, ben.text('And another one')));
   await changes(watch, 'Write opens the page for typing', () => watch.tap(...WRITE_ROW));
   await goesBack(watch);
-  for (let i = 0; i < 2; i++) {
-    await watch.swipe(490, 330, 490, 130);
-    await sleep(SETTLED_MS);
-  }
-  await changes(watch, 'Silent switches on', () => watch.tap(...SILENT_SWITCH));
-  await watch.swipe(490, 130, 490, 230);
-  await sleep(SETTLED_MS);
+  const channel = await watch.picture('The channel');
+  await changes(watch, 'A message opens its page', () => watch.tap(...NEWEST_MESSAGE));
+  await goesBack(watch);
+  checks.check('back leads to the channel', looksLike(await watch.picture('Back on the channel'), channel), 'another page');
+  await goesBack(watch);
+  await goesBack(watch);
+  checks.check('nothing is new any more', !looksLike(await watch.picture('Nothing is new'), counted), 'the first page is as before');
   await changes(watch, 'My name opens its page', () => watch.tap(...NAMES_ROW));
   await goesBack(watch);
-  await watch.swipe(490, 130, 490, 230);
-  await sleep(SETTLED_MS);
   await changes(watch, 'Nodes opens its page', () => watch.tap(...NODES_ROW));
   await changes(watch, 'Who is here says that it asked', () => watch.tap(...WHO_IS_HERE));
   await changes(watch, 'A node opens its page', () => watch.tap(...FIRST_NODE));
   await changes(watch, 'Ignore switches on', () => watch.tap(...IGNORE_SWITCH));
   await goesBack(watch);
   await goesBack(watch);
+  await watch.swipe(490, 330, 490, 130);
+  await sleep(SETTLED_MS);
+  await changes(watch, 'Silent switches on', () => watch.tap(...SILENT_SWITCH));
   checks.check('Mesh is still open', await watch.openApp() === 'Mesh', await watch.openApp());
   await goesBack(watch);
   checks.check('Mesh closes', await watch.openApp() === '', await watch.openApp());

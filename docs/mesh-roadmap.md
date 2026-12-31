@@ -38,9 +38,9 @@ Stages 3 to 5 are planned step by step in [next-step-mesh-phone-pairing.md](next
 |---|---|
 | `services/lora_radio/` | The radio for whoever exchanges packets of bytes. It is polled, does not wait for the air, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
 | `services/mesh/` | The node. The protocol is plain C++; AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same. `Transmitter` listens before it talks and stays below the duty cycle, `MeshSession` is what is heard and sent, `History` is kept. `BackgroundMesh` keeps a session while the app is closed, `NewTextNotice` tells a person who does not look |
-| `apps/mesh/` | Messages and a line to write on the first page; nodes, names, and each message and node on pages of their own. It makes a session of its own while it is open |
+| `apps/mesh/` | On the first page what the radio does, the ways to the channels, the nodes and the names, and the two switches. The list of channels says what was said last and how much is new; the page of a channel has the line to write on top and its messages below. Each message and node has a page of its own. The app makes a session of its own while it is open |
 | `wiring/mesh_wiring.cpp` | Connects `BackgroundMesh` to the radio, the notifications and the sleep of the watch |
-| `<flash>/config/mesh.json`, `mesh-history.txt` | The names, whether the watch is silent and whether it keeps listening; the last 40 messages and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
+| `<flash>/config/mesh.json`, `mesh-history.txt` | The names, whether the watch is silent and whether it keeps listening; the last 40 messages, each with its channel and whether it is new, and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
 talk to the app in the simulator, and `mesh_background_test.mjs` beside it to the watch without the app. `POST /api/_dev/lora` hands any packet to it.
@@ -109,6 +109,13 @@ and chance above, and is never 0.
 **Before sending.** A random number of slots of 4.5 symbols + 7.6 ms (44 ms), out of 2^3 at first and up to 2^8 when the channel
 was busy, then a look whether it is free.
 
+### What is new
+
+A message of another node is new until the page of its channel is drawn on a lit display. What comes while a page lies over that one, or in the
+dark, stays new until then. It is kept with the history, so a restart changes nothing. Messages of ignored nodes do not count, and are
+not new either when they are listened to again after the page was open. Closing the notice on the display does not count as reading.
+In a file of an older version nothing is new, and everything is of the public channel.
+
 ### What a person decides
 
 - **Keep listening** (a switch on the first page, kept, off at first): the watch stays a node while the app is closed, with everything
@@ -138,6 +145,7 @@ was busy, then a look whether it is free.
 ## Known limits of the first round
 
 - Direct messages of recent firmware use public-key encryption and cannot be read. Messages of the channel are not affected.
+- One list of 40 messages for all channels: when there is more than one, a busy one pushes out the others.
 - Only the public channel, and only EU_868 with LongFast. **Whoever is nearby can read it: its key is published.**
 - The watch does not pass on packets of other nodes (stage 3).
 - LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open. Of "Keep listening" they take it at once, and

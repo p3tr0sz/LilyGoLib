@@ -172,6 +172,7 @@ TEST(mesh_shows_the_app_what_was_heard_without_it)
     watch.other.take(&watch.error);
     const auto session = watch.mesh.open();
     EXPECT_EQ(session->messages().count(), 1u);
+    EXPECT_EQ(session->new_messages(PUBLIC_CHANNEL), 1u);
 }
 
 TEST(mesh_radio_that_does_not_start_or_breaks_is_tried_again_much_later)

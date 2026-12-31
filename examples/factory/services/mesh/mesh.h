@@ -8,6 +8,7 @@
 #pragma once
 
 #include "mesh_session.h"
+#include "readable_text.h"
 
 namespace mesh {
 

@@ -131,7 +131,7 @@ void MeshSession::radio_is_broken()
 
 /* ---- sending ---- */
 
-std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data, uint8_t hops)
+std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data, uint8_t hops, ChannelNumber channel)
 {
     OutgoingPacket packet;
     packet.id = ids_.next(parts_.random());
@@ -141,19 +141,19 @@ std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data
     header.id = packet.id;
     header.hop_limit = header.hop_start = hops;
     header.relayed_by = relay_byte(number_);
-    packet.length = seal(channel_, header, data, packet.bytes.data());
+    packet.length = seal(channels_[channel], header, data, packet.bytes.data());
     if (!packet.length || !transmitter_.add(packet)) return std::nullopt;
     return packet.id;
 }
 
-SendResult MeshSession::send_text(std::string_view text)
+SendResult MeshSession::send_text(ChannelNumber channel, std::string_view text)
 {
     if (problem_) return SendResult::RadioIsOff;
     if (text.find_first_not_of(' ') == std::string_view::npos) return SendResult::Empty;
     if (text.size() > LONGEST_TEXT) return SendResult::TooLong;
-    const std::optional<uint32_t> id = send(EVERYBODY, { static_cast<uint32_t>(Port::Text), text, false, 0 });
+    const std::optional<uint32_t> id = send(EVERYBODY, { static_cast<uint32_t>(Port::Text), text, false, 0 }, USUAL_HOPS, channel);
     if (!id) return SendResult::TooManyWaiting;
-    history_.messages.add(Conversation::message(number_, *id, parts_.time_of_day().value_or(0), Delivery::Waiting, text));
+    history_.messages.add(Conversation::message(channel, number_, *id, parts_.time_of_day().value_or(0), Delivery::Waiting, text));
     history_.message_changed();
     messages_version_++;
     return SendResult::Queued;
@@ -309,17 +309,14 @@ Kept MeshSession::listen_to(NodeNumber number)
     return keep_who_is_ignored();
 }
 
-size_t MeshSession::shown_messages(ShownMessages &shown) const
-{
-    size_t count = 0;
-    for (size_t i = 0; i < messages().count(); i++) {
-        const Message &message = messages().newest(i);
-        if (!nodes().is_ignored(message.from)) shown[count++] = &message;
-    }
-    return count;
-}
-
 /* ---- what others say ---- */
+
+void MeshSession::mark_read(ChannelNumber channel)
+{
+    if (!history_.messages.mark_read(channel)) return;
+    history_.message_changed();
+    messages_version_++;
+}
 
 void MeshSession::heard(LoraPacket &packet)
 {
@@ -327,7 +324,7 @@ void MeshSession::heard(LoraPacket &packet)
     if (!header) return;
     if (header->from == number_) return delivered(header->id, Delivery::PassedOn);
     if (history_.nodes.is_ignored(header->from)) return;
-    const std::optional<ChannelPacket> opened = open_packet(channel_, packet.bytes.data(), packet.length);
+    const std::optional<ChannelPacket> opened = open_packet(channels_[PUBLIC_CHANNEL], packet.bytes.data(), packet.length);
     if (!opened) return;
     const bool is_new = seen_.is_new(header->from, header->id);
     if (wants_confirmation(*opened, number_)) {
@@ -372,7 +369,7 @@ void MeshSession::read_text(const ChannelPacket &packet)
     const PacketHeader &header = packet.header;
     if (!is_for_us(header) || packet.data.payload.empty() || packet.data.emoji) return;
     if (history_.messages.find(header.from, header.id)) return;
-    history_.messages.add(Conversation::message(header.from, header.id, parts_.time_of_day().value_or(0),
+    history_.messages.add(Conversation::message(PUBLIC_CHANNEL, header.from, header.id, parts_.time_of_day().value_or(0),
                                                 header.to == EVERYBODY ? Delivery::Heard : Delivery::HeardAlone,
                                                 packet.data.payload));
     history_.message_changed();

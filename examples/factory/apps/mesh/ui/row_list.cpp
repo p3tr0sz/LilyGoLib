@@ -23,7 +23,7 @@ void RowList::build(lv_obj_t *card)
     lv_obj_remove_flag(box_, LV_OBJ_FLAG_CLICKABLE);
 }
 
-void RowList::draw(size_t count, const char *when_empty, const std::function<ShownRow(size_t index)> &row)
+bool RowList::draw(size_t count, const char *when_empty, const std::function<ShownRow(size_t index)> &row)
 {
     const uint32_t old_ones = lv_obj_get_child_count(box_);
     const size_t shown = std::min(count, MOST_ROWS);
@@ -34,9 +34,10 @@ void RowList::draw(size_t count, const char *when_empty, const std::function<Sho
         snprintf(more, sizeof(more), "The latest %u of %u.", static_cast<unsigned>(shown), static_cast<unsigned>(count));
         if (shown < count) ui_made(ui_create_note(box_, more));
     };
-    if (!build_.try_on(box_, add_rows, (shown + 2) * ROOM_FOR_ROW)) return;
+    if (!build_.try_on(box_, add_rows, (shown + 2) * ROOM_FOR_ROW)) return false;
     for (uint32_t i = 0; i < old_ones; i++) lv_obj_delete(lv_obj_get_child(box_, 0));
     std::swap(listed_, next_);
+    return true;
 }
 
 void RowList::add_row(const ShownRow &shown, Row &row)

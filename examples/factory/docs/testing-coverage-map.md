@@ -435,7 +435,7 @@ full runs. See the `web-testing-gotchas` memory.
   Meshtastic test programs) and against openssl, damaged and cut-off packets, when it sends and holds back, both files,
   and with an LVGL folder the screens. `services/lora_radio/tests/` has a radio chip that refuses or never answers.
 - **Simulator:** `node apps/mesh/tests/mesh_screen_test.mjs <simulator binary> <port>` lets another node, written in
-  JavaScript with its own AES, talk to the app.
+  JavaScript with its own AES, talk to the app; `mesh_background_test.mjs` beside it to the watch without the app.
 - **Watch, open:** everything on the air, see "To check on the watch" in `docs/mesh-roadmap.md`.
 
 ### BLE Scanner (`apps/ble-scan/`)

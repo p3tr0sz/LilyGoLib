@@ -8,6 +8,7 @@
 #pragma once
 
 #include "channel.h"
+#include "channel_messages.h"
 #include "channel_packet.h"
 #include "packet_ids.h"
 #include "seen_packets.h"
@@ -82,7 +83,7 @@ public:
     /* Until something is heard, or the time comes to say the name again, tick() has nothing to do. */
     bool is_at_rest() const { return transmitter_.is_idle(); }
 
-    SendResult send_text(std::string_view text);
+    SendResult send_text(ChannelNumber channel, std::string_view text);
 
     /* Tells everybody that this watch is here, and asks who they are. Because a person wants it, also when the watch is silent. */
     SendResult announce();
@@ -103,9 +104,10 @@ public:
     Kept ignore(NodeNumber number);
     Kept listen_to(NodeNumber number);
 
-    /* The newest first, without those of nodes that are ignored. Returns how many. */
-    typedef std::array<const Message *, Conversation::MOST> ShownMessages;
-    size_t shown_messages(ShownMessages &shown) const;
+    /* As in channel_messages.h. */
+    size_t shown_messages(ChannelNumber channel, ShownMessages &shown) const { return mesh::shown_messages(channel, history_, shown); }
+    size_t new_messages(ChannelNumber channel) const { return mesh::new_messages(channel, history_); }
+    void mark_read(ChannelNumber channel);      /* a person sees its page */
 
     NodeNumber number() const { return number_; }
     /* Of any node, this watch too. */
@@ -115,7 +117,8 @@ public:
     const Conversation &messages() const { return history_.messages; }
     RadioState radio_state() const;
     const RadioPlan &plan() const { return plan_; }
-    const Channel &channel() const { return channel_; }
+    typedef std::array<Channel, 1> Channels;
+    const Channels &channels() const { return channels_; }          /* a ChannelNumber is the place in it */
 
     /* Another number each time there is something new to show. */
     uint32_t nodes_version() const { return nodes_version_; }
@@ -142,12 +145,12 @@ private:
     void name_is_done(bool was_sent);
     std::optional<uint32_t> send_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
-    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS);
+    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS, ChannelNumber channel = PUBLIC_CHANNEL);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
 
     MeshParts parts_;
     const RadioPlan plan_ = long_fast_in_europe();
-    const Channel channel_ = public_channel();
+    const Channels channels_ = { public_channel() };
     const NodeNumber number_;
     Settings settings_;
     bool can_save_settings_ = false;                                /* false: they could not be read for lack of memory */

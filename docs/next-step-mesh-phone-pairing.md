@@ -1,6 +1,6 @@
 # Next steps for Mesh: the phone app, direct messages, own channels
 
-Status: **plan, nothing of it is built (2026-12-31).** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
+Status: **step 0 is built (2026-12-31), the rest is a plan.** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
 steps below replace its stages 3 to 5.
 
 The goal: the official Meshtastic app on an iPhone connects to the watch, shows its messages and nodes, and sends through it.
@@ -85,8 +85,8 @@ message (`addContact`).
 
 ## Step 0: a short main page, with "Channels"
 
-Wanted by the user on 2026-12-31. Today the messages are a card on the main page, above Nodes, My name, Keep listening and Silent. The list holds up
-to 40, so with every message there is more to scroll before a person reaches the choices.
+**Built on 2026-12-31.** Wanted by the user on the same day: the messages were a card on the main page, above Nodes, My name, Keep listening and Silent.
+The list holds up to 40, so with every message there was more to scroll before a person reached the choices.
 
 | Page | What is on it |
 |---|---|
@@ -104,7 +104,8 @@ to 40, so with every message there is more to scroll before a person reaches the
 - Built for more than one channel from the start: the list and the page take a channel, not "the public one". A message keeps in the history which channel
   it came on; one without that, from an older version, belongs to the public channel. With step 6 each channel gets places of its own, so
   that a busy one does not push out the others.
-- `mesh_screen.cpp` has 267 lines: the channels and the channel become pages in files of their own, beside `names_page`.
+- The channels and the channel are pages in files of their own, `channels_page` and `channel_page`, beside `names_page`.
+- Left for step 6: `MeshSession::channels()` has one entry, and what is heard is only tried with that one.
 - Tests: the order of pages and the way back, the count of new ones also over a restart, 40 messages and the choices still in the same place, a message that
   comes on each of the pages. The simulator tests of Mesh tap at other places afterwards.
 
@@ -125,7 +126,7 @@ Weak spots of the code, found on 2026-12-30. None is a known fault, but each mak
 
 | # | Where | What is wrong | What to do |
 |---|---|---|---|
-| 1 | `services/mesh/mesh_session.cpp`, 399 lines of 400 allowed | One class does texts, the name of the watch, confirmations and who is ignored | Cut it before anything is added: the name (when it is due, put off, asked for) and what the watch says unasked become classes of their own, with their own tests. `MeshSession` only connects them |
+| 1 | `services/mesh/mesh_session.cpp`, 396 lines of 400 allowed | One class does texts, the name of the watch, confirmations and who is ignored | Cut it before anything is added: the name (when it is due, put off, asked for) and what the watch says unasked become classes of their own, with their own tests. `MeshSession` only connects them |
 | 2 | The app and `BackgroundMesh` | Two sessions that know of each other only through files | The one owner above |
 | 3 | `sleepWithRadio()` in `src/LilyGoWatchUltra.cpp` | No automatic test: when it wakes, what it asks again and when it gives up is only proven on the watch | Take the decisions out into a plain class with a fake sleep, and test that. The board keeps only the calls to the chip |
 | 4 | `RadioUse::has_lost_history` | "The history was lost and nobody was told" stands with how long the radio has sent | A kept value of its own |

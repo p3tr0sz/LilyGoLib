@@ -37,7 +37,7 @@ TEST(mesh_silent_watch_sends_only_what_a_person_writes)
     run(*session, 10000);
     EXPECT_TRUE(mesh.radio.sent.empty());
     EXPECT_EQ(session->messages().count(), 2u);
-    session->send_text("Hello");
+    session->send_text(PUBLIC_CHANNEL, "Hello");
     run(*session, 10000);
     EXPECT_EQ(mesh.radio.sent.size(), 1u);
     EXPECT_TRUE(session->set_presence(Presence::Announced));
@@ -51,7 +51,7 @@ TEST(mesh_watch_that_becomes_silent_drops_what_nobody_asked_for)
     auto session = mesh.open();
     mesh.radio.is_busy = true;
     run(*session, 1000);
-    session->send_text("Hello");
+    session->send_text(PUBLIC_CHANNEL, "Hello");
     EXPECT_TRUE(session->set_presence(Presence::Silent));
     mesh.radio.is_busy = false;
     run(*session, 60000);
@@ -109,16 +109,16 @@ TEST(mesh_ignored_node_is_neither_shown_nor_answered)
     mesh.radio.sent.clear();
     talk_to(mesh, *session, ANNA, 1);
     EXPECT_TRUE(mesh.radio.sent.empty());
-    MeshSession::ShownMessages shown;
-    EXPECT_EQ(session->shown_messages(shown), 1u);
+    ShownMessages shown;
+    EXPECT_EQ(session->shown_messages(PUBLIC_CHANNEL, shown), 1u);
     EXPECT_STREQ(shown[0]->text, "Ben");
     session = nullptr;
     session = mesh.open();
     EXPECT_TRUE(session->nodes().is_ignored(ANNA));
     EXPECT_TRUE(session->listen_to(ANNA) == Kept::Yes);
-    EXPECT_EQ(session->shown_messages(shown), 2u);
+    EXPECT_EQ(session->shown_messages(PUBLIC_CHANNEL, shown), 2u);
     talk_to(mesh, *session, ANNA, 1);
-    EXPECT_EQ(session->shown_messages(shown), 4u);
+    EXPECT_EQ(session->shown_messages(PUBLIC_CHANNEL, shown), 4u);
     EXPECT_FALSE(mesh.radio.sent.empty());
 }
 

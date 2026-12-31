@@ -125,7 +125,7 @@ TEST(mesh_confirmations_leave_time_for_everything_else)
     size_t typed = 0;
     for (uint32_t second = 0; second < 3600; second += 2) {
         listener.hear(wanting_confirmation(packet_of(ANNA, second + 1, { TELEMETRY, "x", false, 0 }, listener.session->number())));
-        if (second % 60 == 0 && listener.session->send_text("Hello") == SendResult::Queued) typed++;
+        if (second % 60 == 0 && listener.session->send_text(PUBLIC_CHANNEL, "Hello") == SendResult::Queued) typed++;
     }
     EXPECT_EQ(typed, 60u);
     const auto is_text = [](std::vector<uint8_t> bytes) { const auto packet = opened(bytes); return packet && packet->data.port == TEXT; };
@@ -142,7 +142,7 @@ TEST(mesh_crowd_of_strangers_does_not_use_up_the_hour)
     size_t typed = 0;
     for (uint32_t second = 0; second < 3600; second += 2) {
         listener.hear(packet_of(1000 + second, 1, { TEXT, "Who are you?", false, 0 }));
-        if (second % 60 == 0 && listener.session->send_text("Hello") == SendResult::Queued) typed++;
+        if (second % 60 == 0 && listener.session->send_text(PUBLIC_CHANNEL, "Hello") == SendResult::Queued) typed++;
     }
     EXPECT_EQ(typed, 60u);
     EXPECT_TRUE(listener.mesh.radio.sent.size() <= typed + 3600 * 1000 / MeshSession::ASKS_EVERY_MS + 1);
@@ -192,8 +192,8 @@ TEST(mesh_question_for_the_name_is_answered_after_what_waits)
 {
     Listener listener;
     run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
-    listener.session->send_text("One");
-    listener.session->send_text("Two");
+    listener.session->send_text(PUBLIC_CHANNEL, "One");
+    listener.session->send_text(PUBLIC_CHANNEL, "Two");
     listener.hear_names(1, true);
     run(*listener.session, 5000);
     EXPECT_EQ(listener.mesh.radio.sent.size(), 3u);
