@@ -17,7 +17,7 @@ namespace mesh {
 /* Silent: the watch sends only what a person writes or asks. It neither says its name nor answers anybody. */
 enum class Presence : uint8_t { Announced, Silent };
 
-/* Always: also while the app is closed (background_mesh.h). */
+/* Always: also while the app is closed (shared_node.h). */
 enum class Listening : uint8_t { WhileOpen, Always };
 
 struct Settings {

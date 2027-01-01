@@ -27,9 +27,17 @@ public:
 
     void open_again()
     {
+        ScriptedScreen::get();      /* the node has a timer of LVGL */
+        mesh.open();
         AppInstance app = create_mesh_screen(mesh.parts());
         power = app.power;
         open(std::move(app.screen));
+    }
+
+    void close()
+    {
+        AppOnPage::close();
+        mesh.close();
     }
 
     void hear_text(const std::string &text, NodeNumber from = ANNA)

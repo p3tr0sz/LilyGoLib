@@ -13,6 +13,8 @@ using namespace mesh;
 
 static constexpr uint32_t TEXT = 1, NODE_INFO = 4, HOUR_MS = 60 * 60 * 1000;
 
+static uint32_t packet_of_own_name(FakeMesh &mesh) { return opened(mesh.radio.sent.front())->header.id; }
+
 TEST(mesh_session_says_its_name_once_and_again_after_three_hours)
 {
     FakeMesh mesh;
@@ -143,6 +145,39 @@ TEST(mesh_session_says_why_it_does_not_send)
     for (size_t i = 1; i < Transmitter::MOST; i++) EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "a") == SendResult::Queued);
     EXPECT_TRUE(session->send_text(PUBLIC_CHANNEL, "a") == SendResult::TooManyWaiting);
     EXPECT_EQ(session->messages().count(), Transmitter::MOST);
+}
+
+/* As a phone does it, which then waits for news of this number. */
+TEST(mesh_session_sends_a_text_under_a_number_from_outside_once)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    run(*session, 10000);
+    EXPECT_TRUE(session->send_text_as(0xCAFE, PUBLIC_CHANNEL, "Hello") == SendResult::Queued);
+    EXPECT_TRUE(session->send_text_as(0xCAFE, PUBLIC_CHANNEL, "Hello") == SendResult::NumberIsUsed);
+    run(*session, 2000);
+    const auto packet = opened(mesh.radio.sent.back());
+    EXPECT_TRUE(packet && packet->header.id == 0xCAFE && packet->data.payload == "Hello");
+    EXPECT_TRUE(session->messages().find(session->number(), 0xCAFE)->delivery == Delivery::Sent);
+    EXPECT_TRUE(session->send_text_as(0xCAFE, PUBLIC_CHANNEL, "Other") == SendResult::NumberIsUsed);
+    EXPECT_TRUE(session->send_text_as(0, PUBLIC_CHANNEL, "Hello") == SendResult::NumberIsUsed);
+    EXPECT_TRUE(session->send_text_as(packet_of_own_name(mesh), PUBLIC_CHANNEL, "Hello") == SendResult::NumberIsUsed);
+    session.reset();
+    session = mesh.open();
+    EXPECT_TRUE(session->send_text_as(0xCAFE, PUBLIC_CHANNEL, "Hello") == SendResult::NumberIsUsed);
+    EXPECT_EQ(session->messages().count(), 1u);
+}
+
+TEST(mesh_session_takes_a_number_again_that_was_not_sent)
+{
+    FakeMesh mesh;
+    auto session = mesh.open();
+    EXPECT_TRUE(session->send_text_as(1, PUBLIC_CHANNEL, "") == SendResult::Empty);
+    EXPECT_TRUE(session->send_text_as(1, PUBLIC_CHANNEL, std::string(LONGEST_TEXT + 1, 'a')) == SendResult::TooLong);
+    for (size_t i = 0; i < Transmitter::MOST; i++) session->send_text(PUBLIC_CHANNEL, "a");
+    EXPECT_TRUE(session->send_text_as(1, PUBLIC_CHANNEL, "Hello") == SendResult::TooManyWaiting);
+    run(*session, 20000);
+    EXPECT_TRUE(session->send_text_as(1, PUBLIC_CHANNEL, "Hello") == SendResult::Queued);
 }
 
 TEST(mesh_session_gives_up_what_waits_when_the_radio_breaks)

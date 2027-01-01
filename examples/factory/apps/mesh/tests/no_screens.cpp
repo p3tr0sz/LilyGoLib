@@ -14,12 +14,12 @@ bool lora_radio_is_there()
 
 namespace mesh {
 
-MeshParts this_watch(const AppMemory &)
+SharedNode &shared_node()
 {
     abort();
 }
 
-NewTexts &new_text_notice()
+Notice &new_text_notice()
 {
     abort();
 }

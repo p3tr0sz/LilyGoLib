@@ -68,6 +68,7 @@ bool MeshSession::save_settings()
 void MeshSession::open()
 {
     load_settings();
+    knows_listening_ = can_save_settings_;
     if (!history_.load() && history_.is_known()) lost_history_.happened();
     start_radio();
     nodes_version_++;
@@ -120,29 +121,55 @@ void MeshSession::radio_is_broken()
 
 /* ---- sending ---- */
 
-std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data, uint8_t hops, ChannelNumber channel)
+/* The number of the packet, nothing when it is not sent. */
+std::optional<uint32_t> MeshSession::send(NodeNumber to, const DataMessage &data, uint8_t hops)
+{
+    const uint32_t id = ids_.next(parts_.random());
+    return send_as(id, to, data, hops, PUBLIC_CHANNEL) ? std::optional(id) : std::nullopt;
+}
+
+bool MeshSession::send_as(uint32_t id, NodeNumber to, const DataMessage &data, uint8_t hops, ChannelNumber channel)
 {
     OutgoingPacket packet;
-    packet.id = ids_.next(parts_.random());
+    packet.id = id;
     PacketHeader header = {};
     header.to = to;
     header.from = number_;
-    header.id = packet.id;
+    header.id = id;
     header.hop_limit = header.hop_start = hops;
     header.relayed_by = relay_byte(number_);
     packet.length = seal(channels_[channel], header, data, packet.bytes.data());
-    if (!packet.length || !transmitter_.add(packet)) return std::nullopt;
-    return packet.id;
+    return packet.length && transmitter_.add(packet);
 }
 
 SendResult MeshSession::send_text(ChannelNumber channel, std::string_view text)
 {
+    const SendResult problem = why_not_to_send(text);
+    return problem == SendResult::Queued ? queue_text(ids_.next(parts_.random()), channel, text) : problem;
+}
+
+/* A repeated packet would be dropped by everybody who has heard the first one. */
+SendResult MeshSession::send_text_as(uint32_t id, ChannelNumber channel, std::string_view text)
+{
+    if (is_used(id)) return SendResult::NumberIsUsed;
+    const SendResult problem = why_not_to_send(text);
+    const SendResult result = problem == SendResult::Queued ? queue_text(id, channel, text) : problem;
+    if (result == SendResult::Queued) ids_.use(id);
+    return result;
+}
+
+/* Queued: nothing speaks against it. */
+SendResult MeshSession::why_not_to_send(std::string_view text) const
+{
     if (problem_) return SendResult::RadioIsOff;
     if (text.find_first_not_of(' ') == std::string_view::npos) return SendResult::Empty;
-    if (text.size() > LONGEST_TEXT) return SendResult::TooLong;
-    const std::optional<uint32_t> id = send(EVERYBODY, { static_cast<uint32_t>(Port::Text), text, false, 0 }, USUAL_HOPS, channel);
-    if (!id) return SendResult::TooManyWaiting;
-    history_.messages.add(Conversation::message(channel, number_, *id, parts_.time_of_day().value_or(0), Delivery::Waiting, text));
+    return text.size() > LONGEST_TEXT ? SendResult::TooLong : SendResult::Queued;
+}
+
+SendResult MeshSession::queue_text(uint32_t id, ChannelNumber channel, std::string_view text)
+{
+    if (!send_as(id, EVERYBODY, { static_cast<uint32_t>(Port::Text), text, false, 0 }, USUAL_HOPS, channel)) return SendResult::TooManyWaiting;
+    history_.messages.add(Conversation::message(channel, number_, id, parts_.time_of_day().value_or(0), Delivery::Waiting, text));
     history_.message_changed();
     messages_version_++;
     return SendResult::Queued;
@@ -189,7 +216,13 @@ bool MeshSession::set_presence(Presence presence)
 bool MeshSession::set_listening(Listening listening)
 {
     settings_.listening = listening;
+    knows_listening_ = true;
     return save_settings();
+}
+
+std::optional<Listening> MeshSession::known_listening() const
+{
+    return knows_listening_ ? std::optional(settings_.listening) : std::nullopt;
 }
 
 NodeNames MeshSession::names_of(NodeNumber number) const
@@ -199,7 +232,6 @@ NodeNames MeshSession::names_of(NodeNumber number) const
     return node ? node->names : names_by_number(number);
 }
 
-/* The number of the packet, nothing when it is not sent. */
 std::optional<uint32_t> MeshSession::send_name(NodeNumber to, bool asks_for_theirs)
 {
     uint8_t info[LONGEST_NODE_INFO];

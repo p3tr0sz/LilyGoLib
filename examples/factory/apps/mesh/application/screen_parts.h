@@ -9,8 +9,9 @@
 namespace mesh {
 
 struct ScreenParts {
-    MeshParts node;         /* without new_texts: the screen is told of them */
-    NewTexts &notice;       /* for a person who does not look at it */
+    MeshSession &session;
+    NewTextsToAll &new_texts;
+    Notice &notice;       /* for a person who does not look at it */
 };
 
 }   // namespace mesh

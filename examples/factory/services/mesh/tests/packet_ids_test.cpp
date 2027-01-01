@@ -22,6 +22,26 @@ TEST(mesh_packet_ids_differ_even_when_chance_gives_the_same)
     }
 }
 
+TEST(mesh_packet_ids_leave_out_what_somebody_else_has_used)
+{
+    PacketIds ids;
+    const uint32_t first = ids.next(5 << 10);
+    EXPECT_TRUE(ids.is_used(first) && ids.is_used(0) && !ids.is_used(first + 1));
+    ids.use(first + 1);
+    EXPECT_TRUE(ids.is_used(first + 1));
+    EXPECT_EQ(ids.next(5 << 10), first + 2);
+}
+
+TEST(mesh_packet_ids_forget_the_oldest)
+{
+    PacketIds ids;
+    for (uint32_t id = 1; id <= PacketIds::MOST; id++) ids.use(id);
+    EXPECT_TRUE(ids.is_used(1));
+    ids.use(1000);
+    EXPECT_FALSE(ids.is_used(1));
+    EXPECT_TRUE(ids.is_used(2) && ids.is_used(1000));
+}
+
 TEST(mesh_packet_ids_begin_somewhere_else_after_a_restart)
 {
     EXPECT_TRUE(PacketIds().next(5 << 10) != PacketIds().next(6 << 10));

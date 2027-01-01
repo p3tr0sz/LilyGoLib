@@ -9,6 +9,7 @@ import { OtherNode } from './other_node.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
+const SENDS_THE_REST_MS = 11000;                    // SharedNode::FINISHES_WITHIN_MS and a little more
 const CHANNELS_ROW = [250, 197], NODES_ROW = [250, 287], NAMES_ROW = [250, 375];
 const SILENT_SWITCH = [430, 264];                   // with the page scrolled to its end
 const FIRST_CHANNEL = [250, 144], WRITE_ROW = [250, 144], NEWEST_MESSAGE = [250, 270];
@@ -87,6 +88,8 @@ await withFreshWatch({ program, port, pictures }, async (watch) => {
   checks.check('Mesh is still open', await watch.openApp() === 'Mesh', await watch.openApp());
   await goesBack(watch);
   checks.check('Mesh closes', await watch.openApp() === '', await watch.openApp());
+  await sleep(SENDS_THE_REST_MS);
+  checks.check('the radio is off a while later', !await hears(watch, anna.text('Too late')), 'it was received');
 
   await watch.launch('Mesh');
   await sleep(SETTLED_MS);

@@ -30,6 +30,7 @@ public:
     bool start(const LoraSettings &wanted) override
     {
         settings = wanted;
+        starts++;
         return is_on = can_start;
     }
     void stop() override { is_on = false; }
@@ -74,7 +75,7 @@ public:
     std::deque<LoraEvent> events;
     std::deque<LoraPacket> air;
     std::vector<std::vector<uint8_t>> sent;
-    int looks = 0;
+    int looks = 0, starts = 0;
     LoraEvent after_sending = LoraEvent::Sent;
     bool is_on = false, can_start = true, can_look = true, can_send = true, is_busy = false;
     bool answers = true;            /* the channel is free, and what is sent goes out */

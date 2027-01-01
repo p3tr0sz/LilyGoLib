@@ -9,7 +9,7 @@ import { OtherNode } from './other_node.mjs';
 
 const [program, port, pictures = null] = process.argv.slice(2);
 const SETTLED_MS = 1500;
-const LISTENS_AGAIN_MS = 4000;                      // BackgroundMesh::RESUMES_AFTER_MS and a little more
+const LISTENS_AGAIN_MS = 4000;                      // SharedNode::RESUMES_AFTER_MS and a little more
 const KEEP_LISTENING_SWITCH = [430, 95];           // with the page scrolled to its end
 const CLOSE_MESSAGE = [250, 300];
 const CHANNELS_ROW = [250, 197], FIRST_CHANNEL = [250, 144];

@@ -423,13 +423,13 @@ void watch_shell_set_brightness(uint8_t level)
     hw_set_disp_backlight(level);
 }
 
-/* Light sleep would stop the app, Wi-Fi under a connected desktop, or a mesh that goes on in a moment. */
+/* Light sleep would stop the app, Wi-Fi under a connected desktop, or a mesh that goes on or has sent the rest in a moment. */
 static bool must_stay_awake(void)
 {
 #if FACTORY_WEB
     if (web_server_keep_awake()) return true;
 #endif
-    return view == WATCH_VIEW_APP || is_mesh_about_to_listen();
+    return view == WATCH_VIEW_APP || must_mesh_stay_awake();
 }
 
 void watch_shell_button_clicked(void) { sleep_wish.button_was_clicked(lv_tick_get()); }

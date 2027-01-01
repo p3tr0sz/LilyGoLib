@@ -8,6 +8,7 @@
 #include "core/app/app_past_names.h"
 #include "core/app/memory_declaration.h"
 #include "core/app/tests/app_fixture.h"
+#include "services/mesh/mesh.h"
 #include "shell/app_catalog.h"
 #include "shell/tests/lvgl_stub/lvgl.h"
 #include "tools/host_test.h"
@@ -66,6 +67,7 @@ const app_resource_t *const *resources_of(Holds holds)
     case Holds::Nfc:       return nfc_app_resources;
     case Holds::Speaker:   return speaker_app_resources;
     case Holds::LoraRadio: return lora_app_resources;
+    case Holds::MeshNode:  return mesh::node_app_resources;
     case Holds::WiFiAndSpeaker:             return net_radio_app_resources;
     case Holds::MicrophoneIfFree:           return listening_app_resources;
     case Holds::MicrophoneIfFreeAndSpeaker: return fm_radio_app_resources;

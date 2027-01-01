@@ -34,7 +34,6 @@ private:
     static void announce_cb(lv_event_t *event);
 
     void heard(const Message &message, const NodeNames &from) override;
-    void seen() override { notice_.seen(); }
     void build_choices(lv_obj_t *card);
     void show();
     void show_changes();
@@ -45,8 +44,9 @@ private:
     void open_nodes(lv_obj_t *from);
     void open_node(const RowKey &key, lv_obj_t *row);
 
-    NewTexts &notice_;
-    MeshSession session_;
+    MeshSession &session_;
+    Notice &notice_;
+    const NewTextsToAll::Listener listener_;
     bool is_dark_ = false;
     lv_obj_t *status_ = nullptr, *channels_link_ = nullptr, *nodes_link_ = nullptr, *names_link_ = nullptr;
     NodeNumber opened_node_ = 0;    /* the one on node_page_ */

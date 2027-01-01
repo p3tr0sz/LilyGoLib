@@ -140,6 +140,7 @@ const char *why_not_sent(SendResult result)
     case SendResult::TooSoon: return "Not more than once a minute";
     case SendResult::TooManyWaiting: return "Too many are waiting";
     case SendResult::RadioIsOff: return "The radio is off";
+    case SendResult::NumberIsUsed: return "This was sent already";
     }
     return nullptr;
 }

@@ -16,13 +16,7 @@ namespace mesh {
 
 static constexpr char NOT_SAVED[] = "This was not saved";
 
-static MeshParts told_to(NewTexts &new_texts, MeshParts parts)
-{
-    parts.new_texts = &new_texts;
-    return parts;
-}
-
-MeshScreen::MeshScreen(const ScreenParts &parts) : notice_(parts.notice), session_(told_to(*this, parts.node)) {}
+MeshScreen::MeshScreen(const ScreenParts &parts) : session_(parts.session), notice_(parts.notice), listener_(parts.new_texts, *this) {}
 
 AppInstance create_mesh_screen(const ScreenParts &parts)
 {
@@ -49,9 +43,8 @@ void MeshScreen::build(lv_obj_t *root)
     nodes_link_ = ui_create_link_row(card, LV_SYMBOL_WIFI, "Nodes", "0", nodes_cb, this);
     names_link_ = ui_create_link_row(card, LV_SYMBOL_EDIT, "My name", "", names_cb, this);
 
-    session_.open();
     build_choices(card);
-    seen();
+    notice_.seen();
     if (session_.has_lost_history()) {
         ui_toast("Older messages and nodes could not be read", 4000);
         session_.lost_history_was_told();
@@ -79,7 +72,6 @@ void MeshScreen::heard(const Message &message, const NodeNames &from)
 void MeshScreen::tick_cb(lv_timer_t *timer)
 {
     MeshScreen &self = *static_cast<MeshScreen *>(lv_timer_get_user_data(timer));
-    self.session_.tick();
     if (!self.is_dark_) self.show_changes();
 }
 
@@ -87,7 +79,7 @@ void MeshScreen::tick_cb(lv_timer_t *timer)
 void MeshScreen::screen_on()
 {
     is_dark_ = false;
-    seen();
+    notice_.seen();
     show();
 }
 

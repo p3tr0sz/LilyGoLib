@@ -1,7 +1,7 @@
 /**
  * @file  mesh_session.h
- * @brief This watch as a node of the mesh, from open() on until it is destroyed: once for each opening of the app, and once for each
- *        time without it (background_mesh.h). It keeps what others say, sends what a person types, and tells the others its name.
+ * @brief This watch as a node of the mesh, from open() on until it is destroyed. shared_node.h makes it, for everybody who wants it. It
+ *        keeps what others say, sends what a person types, and tells the others its name.
  *
  * UI thread only. All of the radio is asked in tick(), which does not wait for the air.
  */
@@ -46,7 +46,7 @@ struct MeshParts {
 
 enum class Kept : uint8_t { Yes, NotSaved, TooMany, Unknown };      /* NotSaved: it holds until the session ends. Unknown: no such node */
 
-enum class SendResult : uint8_t { Queued, Empty, TooLong, TooSoon, TooManyWaiting, RadioIsOff };
+enum class SendResult : uint8_t { Queued, Empty, TooLong, TooSoon, TooManyWaiting, RadioIsOff, NumberIsUsed };
 
 class MeshSession {
 public:
@@ -81,6 +81,10 @@ public:
 
     SendResult send_text(ChannelNumber channel, std::string_view text);
 
+    /* The same as a packet with a number that somebody else has chosen. One that this watch has used is refused, and 0 too. One that
+     * was not queued can be used again. */
+    SendResult send_text_as(uint32_t id, ChannelNumber channel, std::string_view text);
+
     /* Tells everybody that this watch is here, and asks who they are. Because a person wants it, also when the watch is silent. */
     SendResult announce();
 
@@ -92,9 +96,11 @@ public:
     bool set_presence(Presence presence);
     Presence presence() const { return settings_.presence; }
 
-    /* Who listens while the app is closed looks it up when the app has closed. false: as with rename(). */
+    /* Whether the node goes on without the app. false: as with rename(). */
     bool set_listening(Listening listening);
     Listening listening() const { return settings_.listening; }
+    /* Nothing: the settings cannot be read, and nobody has said it since. */
+    std::optional<Listening> known_listening() const;
 
     /* Nothing of that node is shown or answered. What it has said before comes back with listen_to(). */
     Kept ignore(NodeNumber number);
@@ -135,7 +141,11 @@ private:
     void radio_is_broken();
     std::optional<uint32_t> send_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
-    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS, ChannelNumber channel = PUBLIC_CHANNEL);
+    std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS);
+    bool send_as(uint32_t id, NodeNumber to, const DataMessage &data, uint8_t hops, ChannelNumber channel);
+    bool is_used(uint32_t id) const { return ids_.is_used(id) || history_.messages.find(number_, id); }
+    SendResult why_not_to_send(std::string_view text) const;
+    SendResult queue_text(uint32_t id, ChannelNumber channel, std::string_view text);
     bool is_for_us(const PacketHeader &header) const { return header.to == EVERYBODY || header.to == number_; }
 
     MeshParts parts_;
@@ -143,6 +153,7 @@ private:
     const Channels channels_ = { public_channel() };
     const NodeNumber number_;
     Settings settings_;
+    bool knows_listening_ = false;
     bool can_save_settings_ = false;                                /* false: they could not be read for lack of memory */
     History history_;
     RadioUse use_;

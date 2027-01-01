@@ -15,7 +15,7 @@ typedef AppCategory Category;
 enum Boards { SIM = 1, WATCH = 2, PAGER = 4, EVERY = SIM | WATCH | PAGER };
 
 /* While it is open. `IfFree`: refused while the web desktop records, which is not asked to stop. */
-enum class Holds { None, WiFi, WiFiWithoutBackgroundScans, Bluetooth, Nfc, Speaker, WiFiAndSpeaker, LoraRadio,
+enum class Holds { None, WiFi, WiFiWithoutBackgroundScans, Bluetooth, Nfc, Speaker, WiFiAndSpeaker, LoraRadio, MeshNode,
                    MicrophoneIfFree, MicrophoneIfFreeAndSpeaker, MicrophoneAndSpeaker };
 
 /* The part without which the app is not listed. The LED strip uses the pins of the LoRa radio, so that
@@ -236,7 +236,7 @@ inline const std::vector<Row> TABLE = {
     { "steps", "Steps", Category::Sensors, SIM | WATCH, NOTHING, Holds::None, {},
       "img_watch_steps", nullptr,
       "The steps of today and of the last seven days." },
-    { "mesh", "Mesh", Category::RF, SIM | WATCH, { Part::LoraRadio }, Holds::LoraRadio, {},
+    { "mesh", "Mesh", Category::RF, SIM | WATCH, { Part::LoraRadio }, Holds::MeshNode, {},
       "img_radio", nullptr,
       "Read and write messages on a Meshtastic mesh over LoRa." },
 };

@@ -1,12 +1,13 @@
 /**
  * @file  fake_node_parts.h
- * @brief A radio that hears what the test says and files that stay in memory. services/mesh/tests/ has the ones that can do more.
+ * @brief A node with a radio that hears what the test says and files that stay in memory. services/mesh/tests/ has the ones that can do more.
  */
 #pragma once
 
 #include "apps/mesh/application/screen_parts.h"
 #include "core/app/tests/fake_app_memory.h"
 #include "ui_kit/cards.h"
+#include "ui_kit/owned.h"
 
 #include <deque>
 #include <string>
@@ -88,7 +89,7 @@ public:
     bool can_write = true;
 };
 
-class CountedNotice final : public NewTexts {
+class CountedNotice final : public Notice {
 public:
     void heard(const Message &message, const NodeNames &) override { texts.push_back(message.text); }
     void seen() override { texts.clear(); }
@@ -100,17 +101,32 @@ public:
 struct FakeNodeParts {
     static constexpr auto BUFFERS = declared_buffers(NODES, MESSAGES);
 
-    ScreenParts parts()
+    /* As the shell before it makes the app, and after that is gone. The node goes on by itself. */
+    void open()
     {
-        return { { radio, settings_file, history_file, kept, lv_tick_get, [] { return std::optional<int64_t>(1767139200); },
-                   [] { return uint32_t(4711); }, { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 }, memory, nullptr }, notice };
+        session = std::make_unique<MeshSession>(MeshParts{
+            radio, settings_file, history_file, kept, lv_tick_get, [] { return std::optional<int64_t>(1767139200); },
+            [] { return uint32_t(4711); }, { 0x8c, 0xbf, 0xea, 0x01, 0x02, 0x03 }, memory, &new_texts });
+        session->open();
+        timer = ui_start_timer([](lv_timer_t *timer) { static_cast<MeshSession *>(lv_timer_get_user_data(timer))->tick(); },
+                               MeshSession::TICK_MS, session.get());
     }
+    void close()
+    {
+        timer.reset();
+        session.reset();
+    }
+
+    ScreenParts parts() { return { *session, new_texts, notice }; }
 
     FakeAppMemory memory{ BUFFERS };
     HearingRadio radio;
     KeptFile settings_file, history_file;
     KeptValues kept;
     CountedNotice notice;
+    NewTextsToAll new_texts;
+    std::unique_ptr<MeshSession> session;
+    OwnedTimer timer;
 };
 
 }   // namespace mesh

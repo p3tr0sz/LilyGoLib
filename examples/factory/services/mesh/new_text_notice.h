@@ -18,7 +18,7 @@ struct NoticeParts {
     Clock now;
 };
 
-class NewTextNotice final : public NewTexts {
+class NewTextNotice final : public Notice {
 public:
     static constexpr uint32_t TRY_AGAIN_MS = 10 * 1000;
 
