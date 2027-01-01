@@ -19,12 +19,13 @@ protocol, its limits and what to check on the watch are in [mesh-roadmap.md](mes
    sleep, then touch it, press the button, and send it a message.
 2. The battery with "Keep listening" on. The user tests that.
 3. The other points of "To check on the watch" in the roadmap.
-4. Step 0 was only tried in the simulator. On the watch: a message that comes in the dark is new, and no more once its channel was open.
+4. Steps 0 and 1 were only tried in the simulator. Step 1 cut the sleep with the radio into a class, so point 1 is to be tried with it. On the watch: a message that comes in the dark is new, and no more once its channel was open.
 
 ## Next
 
 [next-step-mesh-phone-pairing.md](next-step-mesh-phone-pairing.md). Step 0 is built: the messages are behind a list of channels, and the watch knows
-which are new. Next is step 1: one node for everybody, and the five weak spots of the code. Its six decisions are agreed.
+which are new. Step 1 is built too (2027-01-01): one node for everybody, and the five weak spots of the code. Next is step 2, the phone protocol over TCP in
+the simulator. Its six decisions are agreed.
 
 ## Good to know
 

@@ -1,6 +1,6 @@
 # Next steps for Mesh: the phone app, direct messages, own channels
 
-Status: **step 0 is built (2026-12-31), the rest is a plan.** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
+Status: **step 0 (2026-12-31) and step 1 (2027-01-01) are built, the rest is a plan.** What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
 steps below replace its stages 3 to 5.
 
 The goal: the official Meshtastic app on an iPhone connects to the watch, shows its messages and nodes, and sends through it.
@@ -111,8 +111,31 @@ The list holds up to 40, so with every message there was more to scroll before a
 
 ## Step 1: one node for everybody, and tidy code
 
-Today the open app has a `MeshSession` of its own and `BackgroundMesh` another; what both know goes through the files. A phone link would
-be a third, and would lose its node each time the app opens or closes.
+**Built on 2027-01-01.** As it is now:
+
+- `SharedNode` (`services/mesh/shared_node.*`) makes the only `MeshSession` and gives it its memory. An app gets it by declaring
+  `mesh::node_app_resources`; `shared_node().session()` is there as long as the app is open. The node goes on when the app opens or closes, so the radio
+  does not stop in between.
+- The radio changes hands with it: while the app is open it belongs to the app, and nobody can take it. Otherwise the node
+  gives way at once.
+- When the app closes without "Keep listening", what waits is sent for up to 10 seconds. With and without it the watch stays awake for that.
+- `NewTextsToAll` tells everybody who listens. `NewTextNotice` is only told while the app is closed; the app tells it in the dark.
+- `MeshSession::send_text_as()` takes a number from outside, and refuses one that this watch has used.
+- **For step 2:** a phone is one more who wants the node. It needs its own way into `SharedNode`, like `open_for_app()`, but without taking the radio from others.
+
+| Weak spot | Where it went |
+|---|---|
+| 1 | `OwnName` (when the name is said) and `Unasked` (whether the watch may say something by itself, and taking it back) |
+| 2 | `SharedNode`; `BackgroundMesh` is gone |
+| 3 | `src/radio/RadioSleep.*`, tests in `tests/radio_sleep_host_test.cpp`. `LilyGoWatchUltra.cpp` has only the calls to the chip |
+| 4 | `LostHistory`, a kept value of its own |
+| 5 | `mesh_save()` saves for the open app too |
+
+Still to try on the real watch: a touch, the button and a message while it sleeps with "Keep listening" on, because the sleep was cut; and a text
+that is sent after the app was closed at once. What follows is the plan as it was.
+
+Before this step the open app had a `MeshSession` of its own and `BackgroundMesh` another; what both knew went through the files. A phone link would
+have been a third, and would have lost its node each time the app opens or closes.
 
 - `services/mesh/` gets one owner of the session. The app and the phone say that they want the node, and look at it; it closes when nobody
   wants it, neither person, phone nor "Keep listening". It still gives way at once to LoRa Hub, LoRaWAN and the desktop.

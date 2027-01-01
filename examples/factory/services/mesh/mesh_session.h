@@ -66,6 +66,9 @@ public:
     /* false: there are nodes and messages of before that cannot be read at the moment. Who is ignored is not known then. */
     bool knows_history() const { return history_.is_known(); }
 
+    /* false: there are some that cannot be read at the moment, and nothing a person chooses can be saved. */
+    bool knows_settings() const { return can_save_settings_; }
+
     /* There was one that could not be read: who was ignored is not known any more either. True for each session until a person was told. */
     bool has_lost_history() const { return lost_history_.is_untold() || !knows_history(); }
     void lost_history_was_told() { lost_history_.was_told(); }

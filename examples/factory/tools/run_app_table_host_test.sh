@@ -10,7 +10,7 @@ OUT="$BUILD/test"
 SOURCES=( "$ROOT"/core/app/*.cpp "$ROOT/shell/app_catalog.cpp" "$ROOT/shell/old_app_adapter.cpp" \
           "$ROOT"/shell/old_apps/*.cpp "$ROOT/apps/app_list.cpp" \
           "$ROOT"/core/lifecycle/{watch_parts,one_owner_part,owner_claim,part_hold,resource_counter,refusal_switch}.cpp \
-          "$ROOT"/services/mesh/*.cpp "$ROOT"/services/kept_until_restart/*.cpp \
+          "$ROOT"/services/mesh/*.cpp "$ROOT"/services/mesh/tests/fake_shared_node.cpp "$ROOT"/services/kept_until_restart/*.cpp \
           "$ROOT/core/lifecycle/app_resource.cpp" "$ROOT/core/time/clock.cpp" \
           "$ROOT/shell/tests/app_table_test.cpp" "$ROOT/shell/tests/fake_board.cpp" "$ROOT/tools/lifecycle_host_test.cpp" )
 for SCREENS in "$ROOT"/apps/*/tests/no_screens.cpp; do      # the apps rewritten already

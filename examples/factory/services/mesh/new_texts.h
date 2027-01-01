@@ -42,7 +42,7 @@ public:
 
         NewTextsToAll &all_;
         NewTexts &told_;
-        Listener *next_;
+        mutable Listener *next_;        /* changes when a neighbour goes, also in one that is const */
     };
 
     NewTextsToAll() = default;

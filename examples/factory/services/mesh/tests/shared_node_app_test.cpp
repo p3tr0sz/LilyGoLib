@@ -201,6 +201,7 @@ TEST(mesh_app_opens_without_the_history_and_the_node_does_not_go_on_then)
 TEST(mesh_app_that_cannot_read_the_settings_does_not_end_keep_listening)
 {
     Watch watch;
+    watch.run(500);                                     /* by now it was looked up once */
     watch.mesh.settings_file.has_no_memory = true;
     watch.open_app();
     watch.mesh.settings_file.has_no_memory = false;
@@ -208,6 +209,44 @@ TEST(mesh_app_that_cannot_read_the_settings_does_not_end_keep_listening)
     watch.close_app();
     watch.run(A_MOMENT_MS);
     EXPECT_TRUE(watch.node.is_listening());
+    watch.open_app();
+    EXPECT_TRUE(watch.node.session().knows_settings());
+}
+
+/* It would fall asleep on them, and nothing wakes it before they are too old. */
+TEST(mesh_that_keeps_listening_stays_awake_until_what_waits_is_sent)
+{
+    Watch watch;
+    watch.open_app();
+    watch.mesh.radio.is_busy = true;
+    watch.node.session().send_text(PUBLIC_CHANNEL, "Hello");
+    watch.close_app();
+    EXPECT_TRUE(watch.node.must_stay_awake());
+    watch.run(1000);
+    EXPECT_TRUE(watch.node.must_stay_awake());
+    watch.mesh.radio.is_busy = false;
+    watch.run(SharedNode::FINISHES_WITHIN_MS - 2000);
+    EXPECT_EQ(watch.mesh.radio.sent.size(), 1u);
+    EXPECT_TRUE(watch.node.is_listening() && !watch.node.must_stay_awake());
+    watch.open_app();
+    watch.mesh.radio.is_busy = true;
+    watch.node.session().send_text(PUBLIC_CHANNEL, "Hello?");
+    watch.close_app();
+    watch.run(SharedNode::FINISHES_WITHIN_MS);
+    EXPECT_TRUE(watch.node.is_listening() && !watch.node.must_stay_awake());    /* not for ever */
+}
+
+/* Each start of a radio that does not answer holds up everybody. */
+TEST(mesh_app_starts_a_radio_that_refuses_once_each_time_it_opens)
+{
+    Watch watch("");
+    watch.mesh.radio.can_start = false;
+    for (const int starts : { 1, 2 }) {
+        EXPECT_TRUE(watch.open_app());
+        watch.run(1000);
+        EXPECT_EQ(watch.mesh.radio.starts, starts);
+        watch.close_app();
+    }
 }
 
 /* While the app is open it tells the person itself. */

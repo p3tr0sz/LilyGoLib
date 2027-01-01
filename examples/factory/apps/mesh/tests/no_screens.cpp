@@ -14,11 +14,6 @@ bool lora_radio_is_there()
 
 namespace mesh {
 
-SharedNode &shared_node()
-{
-    abort();
-}
-
 Notice &new_text_notice()
 {
     abort();

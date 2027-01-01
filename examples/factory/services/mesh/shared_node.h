@@ -61,7 +61,7 @@ public:
 
     /* It sends what is left, or listens in a moment, or as soon as the other one has done. A watch that fell asleep now would do
      * neither. */
-    bool must_stay_awake() const { return is_finishing() || is_about_to_listen(); }
+    bool must_stay_awake() const { return sends_the_rest() || is_about_to_listen(); }
 
     /* Also while the radio is broken: sleeps_on() tries it again. */
     bool is_needed_asleep() const { return session_ && is_wanted_without_app(); }
@@ -75,14 +75,15 @@ private:
     bool is_resting() const { return parts_.now() - rests_since_ms_ < rest_ms_; }
     std::optional<Listening> chosen() const;
     bool is_wanted_without_app() const { return chosen() == Listening::Always; }
-    bool is_finishing() const { return session_ && !is_app_open_ && !is_wanted_without_app(); }
+    bool sends_the_rest() const;        /* of what was written in the app, whoever wants the node now */
+    bool can_go_on_without_app() const { return session_->knows_history() && session_->knows_settings(); }
     bool is_about_to_listen() const;
     void look_up_what_was_chosen();
     void tick();
     void try_broken_radio_again();
     bool start(resource_error_t *error);
     void start_without_app();
-    void close_when_finished();
+    void close_unless_wanted();
     void close();
 
     const SharedNodeParts parts_;
@@ -94,7 +95,7 @@ private:
     std::optional<Listening> chosen_;                               /* as far as it is known without a session */
     std::optional<uint32_t> looked_up_at_ms_;
     uint32_t rests_since_ms_, rest_ms_ = RESUMES_AFTER_MS;
-    uint32_t finishes_since_ms_ = 0;
+    std::optional<uint32_t> app_closed_at_ms_;
 };
 
 }   // namespace mesh

@@ -43,7 +43,7 @@ mesh::NewTextNotice &notice()
     return notice;
 }
 
-PartHold &radio()
+PartHold &radio_hold()
 {
     static PartHold hold(lora_radio_part, "Mesh in the background", [] { shared_node().give_way(); });
     return hold;
@@ -60,7 +60,7 @@ void wait_ms(uint32_t ms)
 /* Never destroyed: when the simulator quits, what it uses may have gone before. */
 mesh::SharedNode &mesh::shared_node()
 {
-    static SharedNode &node = *new SharedNode({ can_be_a_node(), radio(), lora_radio_part.for_apps, app_heap(), this_watch, notice(),
+    static SharedNode &node = *new SharedNode({ can_be_a_node(), radio_hold(), lora_radio_part.for_apps, app_heap(), this_watch, notice(),
                                                 wait_ms, lv_tick_get });
     return node;
 }

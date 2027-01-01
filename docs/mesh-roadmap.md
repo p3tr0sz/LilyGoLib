@@ -37,9 +37,9 @@ Stages 3 to 5 are planned step by step in [next-step-mesh-phone-pairing.md](next
 | Where | What |
 |---|---|
 | `services/lora_radio/` | The radio for whoever exchanges packets of bytes. It is polled, does not wait for the air, and gives the radio back as LoRa Hub and LoRaWAN expect it. LoRa Hub does not use it yet |
-| `services/mesh/` | The node. The protocol is plain C++; AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same. `Transmitter` listens before it talks and stays below the duty cycle, `MeshSession` is what is heard and sent, `History` is kept. `BackgroundMesh` keeps a session while the app is closed, `NewTextNotice` tells a person who does not look |
-| `apps/mesh/` | On the first page what the radio does, the ways to the channels, the nodes and the names, and the two switches. The list of channels says what was said last and how much is new; the page of a channel has the line to write on top and its messages below. Each message and node has a page of its own. The app makes a session of its own while it is open |
-| `wiring/mesh_wiring.cpp` | Connects `BackgroundMesh` to the radio, the notifications and the sleep of the watch |
+| `services/mesh/` | The node. The protocol is plain C++; AES is written here too (`aes.cpp`), so the watch, the simulator and the tests give the same. `Transmitter` listens before it talks and stays below the duty cycle, `MeshSession` is what is heard and sent, `History` is kept. `SharedNode` has the one session, for the app and while that is closed, `NewTextNotice` tells a person who does not look |
+| `apps/mesh/` | On the first page what the radio does, the ways to the channels, the nodes and the names, and the two switches. The list of channels says what was said last and how much is new; the page of a channel has the line to write on top and its messages below. Each message and node has a page of its own. The app shows the node of `SharedNode`, which it has as long as it is open |
+| `wiring/mesh_wiring.cpp` | Connects `SharedNode` to the radio, the notifications and the sleep of the watch |
 | `<flash>/config/mesh.json`, `mesh-history.txt` | The names, whether the watch is silent and whether it keeps listening; the last 40 messages, each with its channel and whether it is new, and 64 nodes. One that is damaged gets `.bad` behind its name; one that cannot be opened stays, and nothing is written then. Both are mirrored to the card like all of `config/`, readable for whoever has the card |
 
 `node apps/mesh/tests/mesh_screen_test.mjs <simulator> <port>` lets another node, written in JavaScript with node's own AES,
@@ -154,7 +154,8 @@ from before the channels shows two numbers in front of each text, such as "0 1 H
 - LoRa Hub, LoRaWAN and the desktop's LoRa tool cannot use the radio while Mesh is open. Of "Keep listening" they take it at once, and
   nothing is heard until they give it back; the mesh goes on 2 seconds later. The desktop does so only when it has been gone
   for a minute.
-- What still waits to be sent when the app closes is not sent, also with "Keep listening".
+- What still waits when the app closes is sent within 10 seconds or not at all, unless "Keep listening" is on. It is not sent when another app or
+  the desktop takes the radio first.
 - The watch asleep: only the T-Watch Ultra can keep its radio on. The T-Watch S3 and the T-LoRa-Pager hear nothing then. A short touch while the
   sleeping watch wakes for a packet and answers it, a second or two, may go unnoticed. In power off and deep sleep the radio is off.
 - A radio that breaks is tried again every 10 minutes, also asleep. When the watch has no memory for the node, or cannot read who is
@@ -174,6 +175,6 @@ from before the channels shows two numbers in front of each text, such as "0 1 H
 
 ## Risks
 
-- **Internal RAM.** About 29 KB is free with Wi-Fi up. The lists of the app (16 KB) are declared as large, so they go to PSRAM. Running only while the app is open keeps Mesh from competing with Wi-Fi setup and Bluetooth.
+- **Internal RAM.** About 29 KB is free with Wi-Fi up. The lists of the node (16 KB) are declared as large, so they go to PSRAM. Running only while the app is open keeps Mesh from competing with Wi-Fi setup and Bluetooth.
 - **Stage 4.** The phone app expects the full device API (configuration, channels, node database, message queue), and Bluetooth plus mesh plus Wi-Fi together may not fit; Wi-Fi may have to be off while paired.
 - **Protocol drift.** Meshtastic changes between firmware versions; the constants in this file should carry the firmware version they were checked against.

@@ -37,30 +37,36 @@ bool SharedNode::open_for_app(resource_error_t *error)
         close();
         return false;
     }
-    if (!session_ && !start(error)) {
+    if (session_) {
+        if (session_->has_problem()) session_->start_radio();
+    } else if (!start(error)) {
         parts_.radio_for_app.release(&parts_.radio_for_app);
         return false;
     }
-    if (session_->has_problem()) session_->start_radio();
     is_app_open_ = true;
     return true;
 }
 
-/* A radio that is broken is started anew soon. Without the history it would show and answer those who are ignored. */
+/* A radio that is broken is started anew soon, and files that could not be read are read again. */
 void SharedNode::app_has_closed()
 {
     is_app_open_ = is_radio_broken_ = false;
     parts_.radio_for_app.release(&parts_.radio_for_app);
-    if (session_->has_problem() || !session_->knows_history() || !parts_.radio.take_if_free(nullptr)) return close();
+    if (session_->has_problem() || !can_go_on_without_app() || !parts_.radio.take_if_free(nullptr)) return close();
     session_->save();
-    finishes_since_ms_ = parts_.now();
-    close_when_finished();
+    app_closed_at_ms_ = parts_.now();
+    close_unless_wanted();
 }
 
-void SharedNode::close_when_finished()
+bool SharedNode::sends_the_rest() const
 {
-    if (!is_finishing()) return;
-    if (session_->is_at_rest() || parts_.now() - finishes_since_ms_ >= FINISHES_WITHIN_MS) close();
+    return session_ && !is_app_open_ && !session_->is_at_rest() && app_closed_at_ms_
+           && parts_.now() - *app_closed_at_ms_ < FINISHES_WITHIN_MS;
+}
+
+void SharedNode::close_unless_wanted()
+{
+    if (!is_wanted_without_app() && !sends_the_rest()) close();
 }
 
 /* ---- without the app ---- */
@@ -80,7 +86,7 @@ void SharedNode::tick()
     session_->tick();
     if (is_app_open_) return;
     if (is_wanted_without_app()) return try_broken_radio_again();
-    close_when_finished();
+    close_unless_wanted();
 }
 
 /* Also while another one has the radio: the desktop gives it back only when it knows that somebody waits for it. */
@@ -111,11 +117,11 @@ void SharedNode::try_broken_radio_again()
     rest(TRY_AGAIN_MS);
 }
 
-/* Without the history it would show and answer those who are ignored. */
+/* Without the history it would show and answer those who are ignored, and without the settings it would have another name. */
 void SharedNode::start_without_app()
 {
     if (!parts_.radio.take_if_free(nullptr)) return rest(RESUMES_AFTER_MS);
-    if (start(nullptr) && session_->knows_history()) return;
+    if (start(nullptr) && can_go_on_without_app()) return;
     close();
     rest(TRY_AGAIN_MS);
 }
@@ -148,6 +154,7 @@ void SharedNode::close()
 {
     chosen_ = chosen();
     looked_up_at_ms_.reset();
+    app_closed_at_ms_.reset();
     session_.reset();
     buffers_.free_all();
     parts_.radio.give_back();
