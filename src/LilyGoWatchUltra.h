@@ -629,9 +629,7 @@ public:
     bool shutdown() override;
 
 private:
-    static constexpr uint32_t RADIO_CHECKED_EVERY_MS = 10 * 60 * 1000;
-    static constexpr uint32_t RADIO_LOOKED_AFTER_MS = 1000;     /* when it has something already */
-
+    class RadioSleeper;
     esp_err_t sleepWithRadio(uint32_t timer_ms);
     RadioInSleep _radio_in_sleep = {};
 

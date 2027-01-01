@@ -19,6 +19,7 @@
 #include "driver/gpio.h"
 #include "LilyGoLib.h"
 #include "core/LilyGoGeneral.h"
+#include "radio/RadioSleep.h"
 #include "driver/rtc_io.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
@@ -799,32 +800,45 @@ static bool wasTouchedOrPressed()
     return REG_GET_FIELD(RTC_CNTL_SLP_WAKEUP_CAUSE_REG, RTC_CNTL_WAKEUP_CAUSE) & RTC_EXT1_TRIG_EN;
 }
 
-/* Sleeps until something else than the radio wakes the device, or the radio has something to show. */
+/* The chip calls of RadioSleep. Without a timer one of an earlier sleep must not wake the device either. */
+class LilyGoUltra::RadioSleeper final : public RadioSleepBoard
+{
+public:
+    explicit RadioSleeper(LilyGoUltra &watch) : watch_(watch) {}
+
+    uint64_t nowMs() override { return esp_timer_get_time() / 1000; }
+    bool isRadioNeeded() override { return watch_._radio_in_sleep.is_needed(); }
+    void turnRadioOff() override { radio.sleep(); }
+    bool letRadioWake() override { return armRadioWakeup(); }
+    void letRadioWakeNoMore() override { disarmRadioWakeup(); }
+
+    WokenBy sleep(uint32_t longestMs) override
+    {
+        if (longestMs == WITHOUT_TIMER) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+        else esp_sleep_enable_timer_wakeup((uint64_t)longestMs * 1000ULL);
+        result = esp_light_sleep_start();
+        if (result != ESP_OK) return WokenBy::Nobody;
+        return wasTouchedOrPressed() ? WokenBy::Person : WokenBy::RadioOrTimer;
+    }
+
+    bool canSleepOn() override
+    {
+        takeSensorBus();
+        const bool sleeps_on = watch_._radio_in_sleep.sleeps_on();
+        releaseSensorBus();
+        return sleeps_on;
+    }
+
+    esp_err_t result = ESP_OK;      /* of the last sleep */
+
+private:
+    LilyGoUltra &watch_;
+};
+
 esp_err_t LilyGoUltra::sleepWithRadio(uint32_t timer_ms)
 {
-    const int64_t began_us = esp_timer_get_time();
-    while (true) {
-        const uint32_t slept_ms = (uint32_t)((esp_timer_get_time() - began_us) / 1000);
-        if (timer_ms && slept_ms >= timer_ms) return ESP_OK;
-        const bool is_radio_needed = _radio_in_sleep.is_needed();
-        if (!is_radio_needed) {
-            radio.sleep();
-            if (!timer_ms) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
-        }
-        uint32_t next_ms = timer_ms ? timer_ms - slept_ms : UINT32_MAX;
-        const bool is_armed = is_radio_needed && armRadioWakeup();
-        if (is_radio_needed) next_ms = min(next_ms, is_armed ? RADIO_CHECKED_EVERY_MS : RADIO_LOOKED_AFTER_MS);
-        if (next_ms != UINT32_MAX) esp_sleep_enable_timer_wakeup((uint64_t)next_ms * 1000ULL);
-
-        const esp_err_t result = esp_light_sleep_start();
-        const bool has_person = wasTouchedOrPressed();
-        if (is_armed) disarmRadioWakeup();
-        if (result != ESP_OK || !is_radio_needed || has_person) return result;
-        takeSensorBus();
-        const bool sleeps_on = _radio_in_sleep.sleeps_on();
-        releaseSensorBus();
-        if (!sleeps_on) return ESP_OK;
-    }
+    RadioSleeper sleeper(*this);
+    return RadioSleep(sleeper).run(timer_ms) ? ESP_OK : sleeper.result;
 }
 
 void LilyGoUltra::lightSleep(WakeupSource_t wakeup_src, uint32_t timer_ms)
