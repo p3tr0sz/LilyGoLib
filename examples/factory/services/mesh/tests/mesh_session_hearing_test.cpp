@@ -108,7 +108,7 @@ TEST(mesh_packet_that_its_sender_repeats_is_confirmed_again)
 TEST(mesh_question_for_the_name_is_confirmed_and_then_answered)
 {
     Listener listener;
-    run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
+    run(*listener.session, OwnName::NOT_AGAIN_MS);
     uint8_t info[100];
     const size_t size = write_own_node_info(ANNA, names_from("Anna", "AN", 1), info, sizeof(info));
     const DataMessage question = { NODE_INFO, { reinterpret_cast<char *>(info), size }, true, 0 };
@@ -145,7 +145,7 @@ TEST(mesh_crowd_of_strangers_does_not_use_up_the_hour)
         if (second % 60 == 0 && listener.session->send_text(PUBLIC_CHANNEL, "Hello") == SendResult::Queued) typed++;
     }
     EXPECT_EQ(typed, 60u);
-    EXPECT_TRUE(listener.mesh.radio.sent.size() <= typed + 3600 * 1000 / MeshSession::ASKS_EVERY_MS + 1);
+    EXPECT_TRUE(listener.mesh.radio.sent.size() <= typed + 3600 * 1000 / Unasked::ASKS_EVERY_MS + 1);
 }
 
 TEST(mesh_node_without_a_name_is_asked_for_it_now_and_then)
@@ -154,12 +154,12 @@ TEST(mesh_node_without_a_name_is_asked_for_it_now_and_then)
     listener.hear(packet_of(ANNA, 1, { TEXT, "Hello", false, 0 }));
     listener.hear(packet_of(ANNA, 2, { TEXT, "Hello?", false, 0 }));
     EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
-    run(*listener.session, MeshSession::ASKS_EVERY_MS);
+    run(*listener.session, Unasked::ASKS_EVERY_MS);
     listener.hear(packet_of(ANNA, 3, { TEXT, "Hello!", false, 0 }));
     EXPECT_EQ(listener.mesh.radio.sent.size(), 1u);
     listener.hear(packet_of(ANNA + 1, 4, { TEXT, "Hi", false, 0 }));
     EXPECT_EQ(listener.mesh.radio.sent.size(), 2u);             /* that is somebody else */
-    run(*listener.session, MeshSession::SAME_NODE_AGAIN_MS);
+    run(*listener.session, Unasked::SAME_NODE_AGAIN_MS);
     listener.hear(packet_of(ANNA, 5, { TEXT, "Hello?!", false, 0 }));
     EXPECT_EQ(listener.mesh.radio.sent.size(), 3u);
     const auto packet = opened(listener.mesh.radio.sent[0]);
@@ -180,7 +180,7 @@ TEST(mesh_question_for_the_name_is_answered_every_ten_minutes_at_most)
     Listener listener;
     listener.hear_names(1, true);
     EXPECT_TRUE(listener.mesh.radio.sent.empty());              /* it was said seconds ago */
-    run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
+    run(*listener.session, OwnName::NOT_AGAIN_MS);
     listener.hear_names(2, true, 12345);
     EXPECT_TRUE(listener.mesh.radio.sent.empty());              /* somebody else was asked */
     listener.hear_names(3, true, listener.session->number());
@@ -191,7 +191,7 @@ TEST(mesh_question_for_the_name_is_answered_every_ten_minutes_at_most)
 TEST(mesh_question_for_the_name_is_answered_after_what_waits)
 {
     Listener listener;
-    run(*listener.session, MeshSession::NAME_NOT_AGAIN_MS);
+    run(*listener.session, OwnName::NOT_AGAIN_MS);
     listener.session->send_text(PUBLIC_CHANNEL, "One");
     listener.session->send_text(PUBLIC_CHANNEL, "Two");
     listener.hear_names(1, true);

@@ -101,7 +101,7 @@ TEST(mesh_ignored_node_is_neither_shown_nor_answered)
 {
     FakeMesh mesh;
     auto session = mesh.open();
-    run(*session, MeshSession::NAME_NOT_AGAIN_MS + 10000);
+    run(*session, OwnName::NOT_AGAIN_MS + 10000);
     mesh.radio.hear(packet_of(ANNA, 100, { TEXT, "Before", false, 0 }));
     mesh.radio.hear(packet_of(BEN, 100, { TEXT, "Ben", false, 0 }));
     run(*session, 3000);
@@ -143,7 +143,7 @@ TEST(mesh_node_gets_its_answer_when_another_one_becomes_ignored)
 {
     FakeMesh mesh;
     auto session = mesh.open();
-    run(*session, MeshSession::NAME_NOT_AGAIN_MS);
+    run(*session, OwnName::NOT_AGAIN_MS);
     mesh.radio.hear(packet_of(BEN, 1, { TEXT, "Hello", false, 0 }));
     run(*session, 10000);
     mesh.radio.sent.clear();

@@ -67,7 +67,7 @@ TEST(mesh_session_whose_name_was_lost_says_it_a_little_later)
     mesh.radio.events.push_back(LoraEvent::ChannelFree);
     mesh.radio.events.push_back(LoraEvent::NotSent);
     mesh.radio.answers = true;
-    run(*session, MeshSession::NAME_PUT_OFF_MS - 1000);
+    run(*session, OwnName::PUT_OFF_MS - 1000);
     EXPECT_EQ(mesh.radio.sent.size(), 1u);
     run(*session, 3000);
     EXPECT_EQ(mesh.radio.sent.size(), 2u);

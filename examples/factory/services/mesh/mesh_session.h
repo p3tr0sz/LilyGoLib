@@ -13,10 +13,13 @@
 #include "packet_ids.h"
 #include "seen_packets.h"
 #include "history.h"
+#include "lost_history.h"
 #include "new_texts.h"
+#include "own_name.h"
 #include "radio_use.h"
 #include "settings_text.h"
 #include "transmitter.h"
+#include "unasked.h"
 
 #include <array>
 
@@ -49,14 +52,7 @@ class MeshSession {
 public:
     static constexpr uint32_t TICK_MS = 50;
     static constexpr uint8_t USUAL_HOPS = 3;                           /* as every node does unless it is told otherwise */
-    static constexpr uint32_t NAME_SAID_EVERY_MS = 3 * 60 * 60 * 1000;
-    static constexpr uint32_t NAME_NOT_AGAIN_MS = 10 * 60 * 1000;      /* also when the app is opened again, or somebody asks */
-
     static constexpr uint32_t ANNOUNCED_EVERY_MS = 60 * 1000;          /* by a person: every node nearby may answer */
-    static constexpr uint32_t ASKS_EVERY_MS = 2 * 60 * 1000;           /* for a name, whoever it is that has none */
-    static constexpr uint32_t SAME_NODE_AGAIN_MS = 30 * 60 * 1000;     /* current firmware answers the same node once in 12 hours */
-    static constexpr uint32_t NAME_PUT_OFF_MS = 5 * 1000;              /* a new one: the person may change the other one too. A lost one:
-                                                                        * at first, then longer and longer */
 
     explicit MeshSession(const MeshParts &parts);
 
@@ -71,8 +67,8 @@ public:
     bool knows_history() const { return history_.is_known(); }
 
     /* There was one that could not be read: who was ignored is not known any more either. True for each session until a person was told. */
-    bool has_lost_history() const { return use_.has_lost_history || !knows_history(); }
-    void lost_history_was_told();
+    bool has_lost_history() const { return lost_history_.is_untold() || !knows_history(); }
+    void lost_history_was_told() { lost_history_.was_told(); }
 
     void tick();
     void tick_radio();      /* the same without the files, which cannot be written while the watch sleeps */
@@ -130,7 +126,6 @@ private:
     Kept keep_who_is_ignored();
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
-    bool may_speak_unasked(uint32_t parts = 2) const;
     void confirm(const ChannelPacket &packet, uint8_t hops);
     void read(const ChannelPacket &packet);
     void read_text(const ChannelPacket &packet);
@@ -138,11 +133,6 @@ private:
     void done(const std::optional<Finished> &finished);
     void delivered(uint32_t id, Delivery delivery);
     void radio_is_broken();
-    void put_name_off(uint32_t ms);
-    bool is_name_due() const;
-    bool may_say_name() const;
-    void ask_for_names(Node &of);
-    void name_is_done(bool was_sent);
     std::optional<uint32_t> send_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> send(NodeNumber to, const DataMessage &data, uint8_t hops = USUAL_HOPS, ChannelNumber channel = PUBLIC_CHANNEL);
@@ -154,21 +144,17 @@ private:
     const NodeNumber number_;
     Settings settings_;
     bool can_save_settings_ = false;                                /* false: they could not be read for lack of memory */
-    struct {
-        uint32_t id;
-        NodeNumber to;
-    } unasked_ = {};                                                /* the last packet no person asked for */
     History history_;
     RadioUse use_;
+    LostHistory lost_history_;
     Transmitter transmitter_;
+    OwnName name_{ use_, parts_.now };
+    Unasked unasked_{ settings_, transmitter_, parts_.now };
     SeenPackets seen_;
     PacketIds ids_;
     LoraPacket heard_ = {};
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
-    std::optional<uint32_t> name_put_off_at_ms_, asked_at_ms_, announced_at_ms_;
-    std::optional<uint32_t> waiting_name_;                          /* its packet, until it was sent or lost */
-    uint32_t name_put_off_ms_ = 0;
-    bool is_name_owed_ = false;                                     /* somebody asked for it */
+    std::optional<uint32_t> announced_at_ms_;
     uint32_t nodes_version_ = 0, messages_version_ = 0;
 };
 
