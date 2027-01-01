@@ -158,6 +158,20 @@ SendResult MeshSession::send_text_as(uint32_t id, ChannelNumber channel, std::st
     return result;
 }
 
+SendResult MeshSession::send_again(uint32_t id, std::string_view text)
+{
+    const Message *const message = history_.messages.find(number_, id);
+    if (!message || (message->delivery != Delivery::NotSent && message->delivery != Delivery::Sent)) return SendResult::NumberIsUsed;
+    if (!says(*message, text)) return SendResult::NumberIsUsed;
+    if (const SendResult problem = why_not_to_send(text); problem != SendResult::Queued) return problem;
+    const DataMessage data = { static_cast<uint32_t>(Port::Text), text, false, 0 };
+    if (!send_as(id, EVERYBODY, data, USUAL_HOPS, message->channel)) return SendResult::TooManyWaiting;
+    history_.messages.waits_again(number_, id);
+    history_.message_changed();
+    messages_version_++;
+    return SendResult::Queued;
+}
+
 /* Queued: nothing speaks against it. */
 SendResult MeshSession::why_not_to_send(std::string_view text) const
 {
@@ -180,12 +194,12 @@ void MeshSession::done(const std::optional<Finished> &finished)
     if (!finished) return;
     name_.done(finished->id, finished->was_sent);
     keep_radio_use(parts_.kept, use_);
-    delivered(finished->id, finished->was_sent ? Delivery::Sent : Delivery::NotSent);
+    delivered(finished->id, finished->was_sent ? Delivery::Sent : Delivery::NotSent, finished->why_not);
 }
 
-void MeshSession::delivered(uint32_t id, Delivery delivery)
+void MeshSession::delivered(uint32_t id, Delivery delivery, WhyNotSent why_not)
 {
-    if (!history_.messages.delivered(number_, id, delivery)) return;
+    if (!history_.messages.delivered(number_, id, delivery, why_not)) return;
     history_.message_changed();
     messages_version_++;
 }
@@ -261,28 +275,39 @@ SendResult MeshSession::announce()
 
 /* ---- who is ignored ---- */
 
-Kept MeshSession::keep_who_is_ignored()
+void MeshSession::who_is_ignored_changed()
 {
     history_.node_changed();
+    history_.message_changed();         /* so that it is saved within a minute */
     nodes_version_++;
     messages_version_++;
-    return history_.save_now() ? Kept::Yes : Kept::NotSaved;
+    ignored_version_++;
+}
+
+Kept MeshSession::saved_now(Kept kept)
+{
+    return kept == Kept::Yes && !history_.save_now() ? Kept::NotSaved : kept;
 }
 
 /* What the watch wanted to answer it and has not begun yet is dropped too. */
-Kept MeshSession::ignore(NodeNumber number)
+Kept MeshSession::ignore_and_save_later(NodeNumber number)
 {
     if (!nodes().find(number)) return Kept::Unknown;
     if (!history_.nodes.ignore(number)) return Kept::TooMany;
     done(unasked_.drop_for(number));
-    return keep_who_is_ignored();
+    who_is_ignored_changed();
+    return Kept::Yes;
 }
 
-Kept MeshSession::listen_to(NodeNumber number)
+Kept MeshSession::listen_to_and_save_later(NodeNumber number)
 {
     history_.nodes.listen_to(number);
-    return keep_who_is_ignored();
+    who_is_ignored_changed();
+    return Kept::Yes;
 }
+
+Kept MeshSession::ignore(NodeNumber number) { return saved_now(ignore_and_save_later(number)); }
+Kept MeshSession::listen_to(NodeNumber number) { return saved_now(listen_to_and_save_later(number)); }
 
 /* ---- what others say ---- */
 

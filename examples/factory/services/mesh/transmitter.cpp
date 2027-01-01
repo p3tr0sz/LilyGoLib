@@ -33,9 +33,14 @@ void Transmitter::wait_again()
     wait_ms_ = wait_before_sending_ms(plan_.modem, times_busy_, random_());
 }
 
-Finished Transmitter::finish(bool was_sent)
+bool Transmitter::hour_allows_first()
 {
-    const Finished finished = { first().packet.id, was_sent };
+    return duty_cycle_.allows(now_(), air_time_ms(plan_.modem, first().packet.length), plan_.region.duty_cycle_percent);
+}
+
+Finished Transmitter::finish(bool was_sent, WhyNotSent why_not)
+{
+    const Finished finished = { first().packet.id, was_sent, why_not };
     first_ = (first_ + 1) % MOST;
     count_--;
     begin_next();
@@ -45,7 +50,7 @@ Finished Transmitter::finish(bool was_sent)
 std::optional<Finished> Transmitter::give_up_one()
 {
     if (is_idle()) return std::nullopt;
-    return finish(false);
+    return finish(false, WhyNotSent::RadioIsOff);
 }
 
 std::optional<Finished> Transmitter::drop(uint32_t id)
@@ -57,10 +62,9 @@ std::optional<Finished> Transmitter::drop(uint32_t id)
 std::optional<Finished> Transmitter::tick()
 {
     if (is_idle() || step_ != Step::Waiting) return std::nullopt;
-    if (now_() - first().added_at_ms > LONGEST_WAIT_MS) return finish(false);
+    if (now_() - first().added_at_ms > LONGEST_WAIT_MS) return finish(false, hour_allows_first() ? WhyNotSent::Unknown : WhyNotSent::HourIsUsed);
     if (now_() - waits_since_ms_ < wait_ms_) return std::nullopt;
-    has_used_its_time_ = !duty_cycle_.allows(now_(), air_time_ms(plan_.modem, first().packet.length),
-                                             plan_.region.duty_cycle_percent);
+    has_used_its_time_ = !hour_allows_first();
     if (has_used_its_time_) return std::nullopt;
     if (!radio_.is_receiving() && radio_.look_at_channel()) {
         step_ = Step::Looking;

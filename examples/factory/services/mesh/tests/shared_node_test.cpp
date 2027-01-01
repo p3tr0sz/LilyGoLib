@@ -235,4 +235,83 @@ TEST(mesh_asleep_with_a_broken_radio_does_not_wake_anybody)
     watch.hear(1, "Hello");
     EXPECT_FALSE(watch.node.sleeps_on());
 }
+
+TEST(shared_node_is_there_for_a_phone_without_keep_listening)
+{
+    Watch watch("{\"silent\":true}");
+    watch.run(A_MOMENT_MS);
+    EXPECT_TRUE(watch.node.session_for_phone() == nullptr);
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    EXPECT_TRUE(watch.node.session_for_phone() != nullptr);
+    EXPECT_FALSE(watch.node.is_needed_asleep());
+    watch.node.phone_has_gone();
+    watch.run(100);
+    EXPECT_TRUE(watch.node.session_for_phone() == nullptr);
+}
+
+TEST(shared_node_takes_the_radio_from_nobody_for_a_phone)
+{
+    Watch watch("{\"silent\":true}");
+    EXPECT_TRUE(watch.other.take(nullptr));
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    EXPECT_TRUE(watch.node.session_for_phone() == nullptr);
+    watch.other.give_back();
+    watch.run(A_MOMENT_MS);
+    EXPECT_TRUE(watch.node.session_for_phone() != nullptr);
+    EXPECT_TRUE(watch.other.take(nullptr));
+    EXPECT_TRUE(watch.node.session_for_phone() == nullptr);
+    watch.other.give_back();
+}
+
+TEST(shared_node_is_another_one_for_the_phone_after_it_was_closed)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    const uint32_t count = watch.node.opened_count();
+    watch.open_app();
+    watch.close_app();
+    EXPECT_EQ(watch.node.opened_count(), count);
+    watch.node.give_way();
+    watch.run(A_MOMENT_MS);
+    EXPECT_EQ(watch.node.opened_count(), count + 1);
+}
+
+TEST(shared_node_sends_what_the_phone_wrote_before_it_went)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    watch.node.session_for_phone()->send_text_as(500, PUBLIC_CHANNEL, "Bye");
+    watch.node.phone_has_gone();
+    EXPECT_TRUE(watch.node.session_for_phone() != nullptr);
+    watch.run(SharedNode::FINISHES_WITHIN_MS);
+    EXPECT_EQ(watch.mesh.radio.sent.size(), size_t{ 1 });
+    EXPECT_TRUE(watch.node.session_for_phone() == nullptr);
+}
+
+TEST(shared_node_stays_with_the_open_app_when_the_phone_goes)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    watch.open_app();
+    watch.node.phone_has_gone();
+    watch.run(SharedNode::FINISHES_WITHIN_MS + 1000);
+    EXPECT_TRUE(watch.node.session_for_phone() != nullptr);
+}
+
+TEST(shared_node_does_not_keep_the_watch_awake_for_a_phone_that_waits_for_the_radio)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    EXPECT_TRUE(watch.other.take(nullptr));
+    watch.run(1000);
+    EXPECT_FALSE(watch.node.must_stay_awake());
+    watch.other.give_back();
+}
+
 #endif

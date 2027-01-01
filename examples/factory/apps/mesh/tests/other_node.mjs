@@ -31,6 +31,10 @@ export class OtherNode {
     return this.#packet(4, field(2, Buffer.concat([field(1, id), field(2, this.longName), field(3, this.shortName)])));
   }
 
+  // A packet of somebody else, as this node passes it on. What is hidden in it does not matter: the sender knows its number.
+  repeats = (from, id) => Buffer.concat([u32(EVERYBODY), u32(from), u32(id), Buffer.from([HOP_START << 5 | HOP_START - 1, CHANNEL_HASH, 0,
+    this.number & 255]), Buffer.alloc(8)]);
+
   #packet(port, payload, hopLimit = HOP_START) {
     const id = u32(++this.#lastId), from = u32(this.number);
     const cipher = createCipheriv('aes-128-ctr', KEY, Buffer.concat([id, Buffer.alloc(4), from, Buffer.alloc(4)]));

@@ -254,4 +254,24 @@ TEST(mesh_name_waits_longer_and_longer_when_the_radio_never_says_that_it_was_sen
     run(*session, 60 * 60 * 1000);
     EXPECT_EQ(mesh.radio.sent.size(), sent);
 }
+
+TEST(mesh_text_that_was_not_sent_is_sent_again_with_its_number)
+{
+    FakeMesh mesh;
+    const auto session = mesh.open();
+    EXPECT_TRUE(session->send_again(500, "Again") == SendResult::NumberIsUsed);
+    session->send_text_as(500, PUBLIC_CHANNEL, "Again");
+    EXPECT_TRUE(session->send_again(500, "Again") == SendResult::NumberIsUsed);
+    mesh.radio.events.push_back(LoraEvent::Broken);
+    run(*session, 100);
+    EXPECT_TRUE(session->send_again(500, "Again") == SendResult::RadioIsOff);
+    session->start_radio();
+    EXPECT_TRUE(session->send_again(500, "Another one") == SendResult::NumberIsUsed);
+    EXPECT_TRUE(session->send_again(500, "Again") == SendResult::Queued);
+    EXPECT_TRUE(session->messages().newest(0).delivery == Delivery::Waiting);
+    run(*session, 60000);
+    EXPECT_TRUE(session->messages().newest(0).delivery == Delivery::Sent);
+    EXPECT_EQ(session->messages().count(), size_t{ 1 });
+}
+
 #endif

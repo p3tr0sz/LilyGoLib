@@ -8,6 +8,7 @@
 #include "duty_cycle.h"
 #include "packet_header.h"
 #include "radio_plan.h"
+#include "why_not_sent.h"
 #include "core/time/clock.h"
 #include "services/lora_radio/lora_radio.h"
 
@@ -27,6 +28,7 @@ struct OutgoingPacket {
 struct Finished {
     uint32_t id;
     bool was_sent;
+    WhyNotSent why_not;         /* when it was not */
 };
 
 class Transmitter {
@@ -71,7 +73,8 @@ private:
     void wait_again();
     void begin_next();
     void send_first();
-    Finished finish(bool was_sent);
+    bool hour_allows_first();
+    Finished finish(bool was_sent, WhyNotSent why_not = WhyNotSent::Unknown);
 
     LoraRadio &radio_;
     const RadioPlan &plan_;

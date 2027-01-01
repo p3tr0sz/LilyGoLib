@@ -50,6 +50,15 @@ Node &NodeList::heard(NodeNumber number)
     return *node;
 }
 
+const Node *NodeList::first_after(uint32_t order) const
+{
+    const Node *first = nullptr;
+    for (const Node *node = places_; node != places_ + MOST; node++) {
+        if (node->number && node->order > order && (!first || node->order < first->order)) first = node;
+    }
+    return first;
+}
+
 size_t NodeList::count() const
 {
     return static_cast<size_t>(std::count_if(places_, places_ + MOST, [](const Node &node) { return node.number != 0; }));

@@ -89,4 +89,41 @@ TEST(mesh_delivery_is_of_the_message_of_that_node)
     EXPECT_TRUE(messages.find(1, 7) == &messages.newest(0));
     EXPECT_TRUE(messages.find(1, 8) == nullptr);
 }
+
+static Message numbered(uint32_t id) { return Conversation::message(PUBLIC_CHANNEL, 7, id, 0, Delivery::Sent, "x"); }
+
+TEST(conversation_says_what_came_after_a_number)
+{
+    std::array<Message, Conversation::MOST> places = {};
+    Conversation conversation(places.data());
+    uint32_t number = 0;
+    EXPECT_TRUE(conversation.first_after(number) == nullptr);
+    conversation.add(numbered(1));
+    conversation.add(numbered(2));
+    EXPECT_EQ(conversation.first_after(number)->id, 1u);
+    EXPECT_EQ(conversation.first_after(number)->id, 2u);
+    EXPECT_TRUE(conversation.first_after(number) == nullptr);
+    EXPECT_EQ(number, conversation.last_number());
+}
+
+TEST(conversation_leaves_out_what_fell_out_meanwhile)
+{
+    std::array<Message, Conversation::MOST> places = {};
+    Conversation conversation(places.data());
+    for (uint32_t id = 1; id <= Conversation::MOST + 2; id++) conversation.add(numbered(id));
+    uint32_t number = 1;
+    EXPECT_EQ(conversation.first_after(number)->id, 3u);
+    EXPECT_EQ(conversation.first_after(number)->id, 4u);
+}
+
+TEST(conversation_message_can_wait_again)
+{
+    std::array<Message, Conversation::MOST> places = {};
+    Conversation conversation(places.data());
+    conversation.add(numbered(1));
+    EXPECT_TRUE(conversation.waits_again(7, 1));
+    EXPECT_TRUE(conversation.find(7, 1)->delivery == Delivery::Waiting);
+    EXPECT_FALSE(conversation.waits_again(7, 2));
+}
+
 #endif

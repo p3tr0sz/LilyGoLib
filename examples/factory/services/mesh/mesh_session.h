@@ -88,6 +88,10 @@ public:
      * was not queued can be used again. */
     SendResult send_text_as(uint32_t id, ChannelNumber channel, std::string_view text);
 
+    /* A text of this watch that nobody is known to have heard, once more with its number: who has heard it drops it, the others do
+     * not. Another text than the one of before is refused. */
+    SendResult send_again(uint32_t id, std::string_view text);
+
     /* Tells everybody that this watch is here, and asks who they are. Because a person wants it, also when the watch is silent. */
     SendResult announce();
 
@@ -108,6 +112,9 @@ public:
     /* Nothing of that node is shown or answered. What it has said before comes back with listen_to(). */
     Kept ignore(NodeNumber number);
     Kept listen_to(NodeNumber number);
+    /* The same, but saved with what comes within a minute: for who may change it many times in a row. */
+    Kept ignore_and_save_later(NodeNumber number);
+    Kept listen_to_and_save_later(NodeNumber number);
 
     /* As in channel_messages.h. */
     size_t shown_messages(ChannelNumber channel, ShownMessages &shown) const { return mesh::shown_messages(channel, history_, shown); }
@@ -115,6 +122,7 @@ public:
     void mark_read(ChannelNumber channel);      /* a person sees its page */
 
     NodeNumber number() const { return number_; }
+    const MacAddress &mac() const { return parts_.mac; }          /* stays the same should the number change */
     /* Of any node, this watch too. */
     NodeNames names_of(NodeNumber number) const;
     TimeOfDay time_of_day() const { return parts_.time_of_day(); }
@@ -128,11 +136,13 @@ public:
     /* Another number each time there is something new to show. */
     uint32_t nodes_version() const { return nodes_version_; }
     uint32_t messages_version() const { return messages_version_; }
+    uint32_t ignored_version() const { return ignored_version_; }  /* each time a person changes who is ignored */
 
 private:
     void load_settings();
     bool save_settings();
-    Kept keep_who_is_ignored();
+    void who_is_ignored_changed();
+    Kept saved_now(Kept kept);
     void heard(LoraPacket &packet);
     void remember_node(const ChannelPacket &packet, const LoraPacket &signal);
     void confirm(const ChannelPacket &packet, uint8_t hops);
@@ -140,7 +150,7 @@ private:
     void read_text(const ChannelPacket &packet);
     void read_names(const ChannelPacket &packet);
     void done(const std::optional<Finished> &finished);
-    void delivered(uint32_t id, Delivery delivery);
+    void delivered(uint32_t id, Delivery delivery, WhyNotSent why_not = WhyNotSent::Unknown);
     void radio_is_broken();
     std::optional<uint32_t> send_name(NodeNumber to, bool asks_for_theirs);
     std::optional<uint32_t> say_name(NodeNumber to, bool asks_for_theirs);
@@ -169,7 +179,7 @@ private:
     LoraPacket heard_ = {};
     std::optional<RadioState> problem_ = RadioState::Refused;       /* until it is open */
     std::optional<uint32_t> announced_at_ms_;
-    uint32_t nodes_version_ = 0, messages_version_ = 0;
+    uint32_t nodes_version_ = 0, messages_version_ = 0, ignored_version_ = 0;
 };
 
 }   // namespace mesh

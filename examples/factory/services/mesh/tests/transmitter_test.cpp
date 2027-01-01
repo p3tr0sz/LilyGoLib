@@ -43,6 +43,7 @@ struct Sender {
 
     void note(const std::optional<Finished> &finished)
     {
+        if (finished) last_reason = finished->why_not;
         if (finished) log += (finished->was_sent ? "sent" : "lost") + std::to_string(finished->id) + " ";
     }
 
@@ -51,6 +52,7 @@ struct Sender {
     DutyCycle duty;
     Transmitter transmitter{ radio, plan, duty, mesh_test_clock, mesh_test_random };
     std::string log;
+    WhyNotSent last_reason = WhyNotSent::Unknown;
 };
 
 }   // namespace
@@ -162,4 +164,27 @@ TEST(mesh_transmitter_drops_the_packet_that_waits_first)
     sender.run(1000);
     EXPECT_EQ(sender.log, "lost1 sent2 ");
 }
+TEST(mesh_transmitter_says_why_it_gave_up)
+{
+    Sender sender;
+    sender.duty.sent(s_mesh_test_ms, 60 * 60 * 1000);
+    sender.add(1);
+    sender.add(2);
+    sender.run(Transmitter::LONGEST_WAIT_MS + 1000);
+    EXPECT_EQ(sender.log, "lost1 lost2 ");
+    EXPECT_TRUE(sender.last_reason == WhyNotSent::HourIsUsed);
+    sender.add(3);
+    EXPECT_TRUE(sender.transmitter.give_up_one()->why_not == WhyNotSent::RadioIsOff);
+}
+
+TEST(mesh_transmitter_does_not_blame_the_hour_for_a_busy_channel)
+{
+    Sender sender;
+    sender.add(1);
+    s_mesh_test_ms += Transmitter::LONGEST_WAIT_MS + 1;
+    sender.note(sender.transmitter.tick());
+    EXPECT_EQ(sender.log, "lost1 ");
+    EXPECT_TRUE(sender.last_reason == WhyNotSent::Unknown);
+}
+
 #endif

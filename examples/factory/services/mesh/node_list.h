@@ -49,6 +49,10 @@ public:
     /* The one heard last is number 0. nullptr: there are fewer. */
     const Node *by_age(size_t index) const;
 
+    /* Of those heard since the node with that Node::order the one that was heard first. nullptr: there is none. */
+    const Node *first_after(uint32_t order) const;
+    uint32_t last_order() const { return last_order_; }
+
     /* The one heard last comes first. Returns how many. */
     typedef std::array<const Node *, MOST> Listed;
     size_t listened_to(Listed &nodes) const { return list(false, nodes); }

@@ -206,4 +206,17 @@ TEST(mesh_watch_without_a_radio_cannot_be_announced)
     mesh.radio.can_start = false;
     EXPECT_TRUE(mesh.open()->announce() == SendResult::RadioIsOff);
 }
+TEST(mesh_who_is_ignored_on_the_watch_is_saved_at_once)
+{
+    FakeMesh mesh;
+    const auto session = mesh.open();
+    mesh.radio.hear(packet_of(ANNA, 1, { TEXT, "Hi", false, 0 }));
+    run(*session, 100);
+    const int writes = mesh.history_file.writes;
+    session->ignore(ANNA);
+    EXPECT_EQ(mesh.history_file.writes, writes + 1);
+    session->listen_to(ANNA);
+    EXPECT_EQ(mesh.history_file.writes, writes + 2);
+}
+
 #endif

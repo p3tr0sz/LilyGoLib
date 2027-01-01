@@ -54,19 +54,34 @@ void SharedNode::app_has_closed()
     parts_.radio_for_app.release(&parts_.radio_for_app);
     if (session_->has_problem() || !can_go_on_without_app() || !parts_.radio.take_if_free(nullptr)) return close();
     session_->save();
-    app_closed_at_ms_ = parts_.now();
+    left_at_ms_ = parts_.now();
     close_unless_wanted();
 }
 
 bool SharedNode::sends_the_rest() const
 {
-    return session_ && !is_app_open_ && !session_->is_at_rest() && app_closed_at_ms_
-           && parts_.now() - *app_closed_at_ms_ < FINISHES_WITHIN_MS;
+    return session_ && !is_app_open_ && !session_->is_at_rest() && left_at_ms_
+           && parts_.now() - *left_at_ms_ < FINISHES_WITHIN_MS;
 }
 
 void SharedNode::close_unless_wanted()
 {
     if (!is_wanted_without_app() && !sends_the_rest()) close();
+}
+
+/* ---- for a phone ---- */
+
+void SharedNode::want_for_phone()
+{
+    is_wanted_for_phone_ = true;
+}
+
+void SharedNode::phone_has_gone()
+{
+    is_wanted_for_phone_ = false;
+    if (!session_ || is_app_open_) return;
+    left_at_ms_ = parts_.now();
+    close_unless_wanted();
 }
 
 /* ---- without the app ---- */
@@ -104,7 +119,7 @@ bool SharedNode::is_about_to_listen() const
 {
     if (!parts_.can_listen || session_) return false;
     if (!chosen_) return !looked_up_at_ms_;
-    return is_wanted_without_app() && (parts_.radio.is_held_by_another() || rest_ms_ == RESUMES_AFTER_MS);
+    return keeps_listening() && (parts_.radio.is_held_by_another() || rest_ms_ == RESUMES_AFTER_MS);
 }
 
 /* The node stays as it is meanwhile, so this works in the sleep of the watch too, when there are no files. */
@@ -141,6 +156,7 @@ bool SharedNode::start(resource_error_t *error)
         node.new_texts = &new_texts_;
         session_ = std::make_unique<MeshSession>(node);
         session_->open();
+        opened_count_++;
         return true;
     } catch (const std::bad_alloc &) {
         session_.reset();
@@ -154,7 +170,7 @@ void SharedNode::close()
 {
     chosen_ = chosen();
     looked_up_at_ms_.reset();
-    app_closed_at_ms_.reset();
+    left_at_ms_.reset();
     session_.reset();
     buffers_.free_all();
     parts_.radio.give_back();

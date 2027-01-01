@@ -7,6 +7,8 @@
  */
 #pragma once
 
+#include "node_info.h"
+#include "protobuf.h"
 #include "readable_text.h"
 #include "shared_node.h"
 

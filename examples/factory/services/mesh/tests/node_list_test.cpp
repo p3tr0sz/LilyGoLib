@@ -88,4 +88,18 @@ TEST(mesh_ignored_nodes_stay_in_a_full_list_and_leave_room_for_others)
     EXPECT_FALSE(nodes.is_ignored(1199));
     EXPECT_FALSE(nodes.is_ignored(5000));
 }
+
+TEST(node_list_says_who_was_heard_after_an_order)
+{
+    std::array<Node, NodeList::MOST> places = {};
+    NodeList nodes(places.data());
+    EXPECT_TRUE(nodes.first_after(0) == nullptr);
+    nodes.heard(100);
+    nodes.heard(200);
+    nodes.heard(100);
+    EXPECT_EQ(nodes.first_after(0)->number, 200u);
+    EXPECT_EQ(nodes.first_after(nodes.find(200)->order)->number, 100u);
+    EXPECT_TRUE(nodes.first_after(nodes.last_order()) == nullptr);
+}
+
 #endif

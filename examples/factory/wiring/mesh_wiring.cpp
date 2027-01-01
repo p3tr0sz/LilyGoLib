@@ -7,6 +7,7 @@
 #include "core/lifecycle/watch_parts.h"
 #include "services/lora_radio/lora_radio.h"
 #include "services/mesh/mesh.h"
+#include "services/mesh_phone/mesh_phone.h"
 #include "ui_define.h"
 #if FACTORY_WEB
 #include "web_tools.h"
@@ -49,6 +50,14 @@ PartHold &radio_hold()
     return hold;
 }
 
+void poll_node()
+{
+    shared_node().poll();
+#ifndef ARDUINO
+    poll_simulated_phone_link();
+#endif
+}
+
 /* lv_delay_ms() would keep the processor busy. */
 void wait_ms(uint32_t ms)
 {
@@ -72,7 +81,7 @@ mesh::Notice &mesh::new_text_notice()
 
 void mesh_start()
 {
-    static lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { shared_node().poll(); }, mesh::MeshSession::TICK_MS, nullptr);
+    static lv_timer_t *timer = lv_timer_create([](lv_timer_t *) { poll_node(); }, mesh::MeshSession::TICK_MS, nullptr);
     LV_UNUSED(timer);
     keep_lora_radio_on_in_sleep({ [] { return shared_node().is_needed_asleep(); }, [] { return shared_node().sleeps_on(); } });
 }
