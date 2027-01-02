@@ -159,7 +159,7 @@ Order: 4 and 1 first, without any change in what the watch does, then 2, which s
 
 ## Step 2: the phone protocol, over TCP, in the simulator
 
-**Built on 2027-01-02**, and tried on the same day with the real iPhone app over TCP (its version was not noted). It connected at once, read settings
+**Built on 2027-01-02**, and tried on the same day with the real iPhone app 2.7.31 over TCP. It connected at once, read settings
 and nodes in about 2 seconds, set the clock, and texts went both ways; that another node passed its text on was confirmed to it. It went on with our version text, the
 role CLIENT_MUTE, a node without a public key and without the missing modules, and wrote no time zone. Not tried with it: changing the names, ignoring a node,
 and connecting again.
