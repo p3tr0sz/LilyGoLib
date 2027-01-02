@@ -1,6 +1,6 @@
 # Next steps for Mesh: the phone app, direct messages, own channels
 
-Status: **step 0 (2026-12-31), step 1 (2027-01-01) and step 2 (2027-01-02) are built, the rest is a plan.** Step 2 was tried with a test client, not yet with the real iPhone app. What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
+Status: **step 0 (2026-12-31), step 1 (2027-01-01) and step 2 (2027-01-02) are built, the rest is a plan.** Step 2 was tried with a test client and, on 2027-01-02, with the real iPhone app. Step 3 has begun. What exists is in [mesh-roadmap.md](mesh-roadmap.md); the numbers of the
 steps below replace its stages 3 to 5.
 
 The goal: the official Meshtastic app on an iPhone connects to the watch, shows its messages and nodes, and sends through it.
@@ -159,7 +159,10 @@ Order: 4 and 1 first, without any change in what the watch does, then 2, which s
 
 ## Step 2: the phone protocol, over TCP, in the simulator
 
-**Built on 2027-01-02**, tried with a test client only. **Still to do: the real iPhone app**, which is the proof of this step.
+**Built on 2027-01-02**, and tried on the same day with the real iPhone app over TCP (its version was not noted). It connected at once, read settings
+and nodes in about 2 seconds, set the clock, and texts went both ways; that another node passed its text on was confirmed to it. It went on with our version text, the
+role CLIENT_MUTE, a node without a public key and without the missing modules, and wrote no time zone. Not tried with it: changing the names, ignoring a node,
+and connecting again.
 
 How to try it: start the simulator with `TWATCH_SIM_MESH_PHONE=4403` and `TWATCH_SIM_MESH_PHONE_ANY=1`, and type the address of the Mac with `:4403` into
 the app. Without the second variable only the Mac itself can connect. There is no password: with it, everybody in the network reads and writes as
@@ -197,8 +200,6 @@ Read in the source of the iPhone app **2.7.31** (2026-12-24), not tried:
 - `device_id` lets it recognise the same watch with a new number, which step 5 needs.
 - It shows a changed setting before it is confirmed. After a refusal the watch therefore sends the true one.
 
-Still open until the real app was tried: whether it takes our version text, the role CLIENT_MUTE, a node without a public key, and the missing modules.
-
 What follows is the plan as it was. New `services/mesh_phone/`, plain C++, tested on the Mac like the protocol of the mesh:
 
 | File | What |
@@ -224,8 +225,8 @@ what the app makes of the role CLIENT_MUTE, and of a node without a public key.
 
 Left by step 2, to solve here:
 
-- With a phone connected and "Keep listening" off, a text that waits does not keep the watch awake (`SharedNode::must_stay_awake()`), so it would fall asleep
-  before it is sent.
+- Done on 2027-01-02: with a phone connected and "Keep listening" off, a text that waits keeps the watch awake, for 10 seconds at most
+  (`SharedNode::must_stay_awake()`).
 - Each new name from the phone writes `mesh.json` at once. Who is ignored is already saved at most once a minute.
 
 `services/mesh_phone/esp/`: the service with its three characteristics, over the shared stack of `services/bluetooth/`.

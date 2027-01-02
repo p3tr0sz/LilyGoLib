@@ -314,4 +314,36 @@ TEST(shared_node_does_not_keep_the_watch_awake_for_a_phone_that_waits_for_the_ra
     watch.other.give_back();
 }
 
+/* The phone is still connected, and nobody wants the node while the watch sleeps. */
+TEST(shared_node_keeps_the_watch_awake_until_the_text_of_the_phone_is_sent)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    EXPECT_FALSE(watch.node.must_stay_awake());
+    watch.node.session_for_phone()->send_text_as(500, PUBLIC_CHANNEL, "Hello");
+    EXPECT_TRUE(watch.node.must_stay_awake());
+    watch.run(SharedNode::FINISHES_WITHIN_MS);
+    EXPECT_EQ(watch.mesh.radio.sent.size(), size_t{ 1 });
+    EXPECT_FALSE(watch.node.must_stay_awake());
+}
+
+TEST(shared_node_does_not_keep_the_watch_awake_for_ever_when_the_phone_writes_on_a_busy_channel)
+{
+    Watch watch("{\"silent\":true}");
+    watch.node.want_for_phone();
+    watch.run(A_MOMENT_MS);
+    watch.mesh.radio.is_busy = true;
+    watch.node.session_for_phone()->send_text_as(500, PUBLIC_CHANNEL, "Hello");
+    watch.run(SharedNode::FINISHES_WITHIN_MS / 2);
+    EXPECT_TRUE(watch.node.must_stay_awake());
+    watch.run(SharedNode::FINISHES_WITHIN_MS);
+    EXPECT_FALSE(watch.node.must_stay_awake());
+    watch.mesh.radio.is_busy = false;
+    watch.run(SharedNode::FINISHES_WITHIN_MS);
+    EXPECT_EQ(watch.mesh.radio.sent.size(), size_t{ 1 });
+    watch.node.session_for_phone()->send_text_as(501, PUBLIC_CHANNEL, "Another one");
+    EXPECT_TRUE(watch.node.must_stay_awake());
+}
+
 #endif

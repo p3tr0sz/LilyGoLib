@@ -71,7 +71,7 @@ public:
 
     /* It sends what is left, or listens in a moment, or as soon as the other one has done. A watch that fell asleep now would do
      * neither. */
-    bool must_stay_awake() const { return sends_the_rest() || is_about_to_listen(); }
+    bool must_stay_awake() const { return sends_the_rest() || sends_for_phone() || is_about_to_listen(); }
 
     /* Also while the radio is broken: sleeps_on() tries it again. */
     bool is_needed_asleep() const { return session_ && keeps_listening(); }
@@ -87,6 +87,7 @@ private:
     bool keeps_listening() const { return chosen() == Listening::Always; }                     /* also while the watch sleeps */
     bool is_wanted_without_app() const { return is_wanted_for_phone_ || keeps_listening(); }
     bool sends_the_rest() const;        /* of what was written in the app or on the phone, whoever wants the node now */
+    bool sends_for_phone() const;       /* while it is connected: nobody has left then */
     bool can_go_on_without_app() const { return session_->knows_history() && session_->knows_settings(); }
     bool is_about_to_listen() const;
     void look_up_what_was_chosen();
@@ -108,6 +109,7 @@ private:
     std::optional<uint32_t> looked_up_at_ms_;
     uint32_t rests_since_ms_, rest_ms_ = RESUMES_AFTER_MS;
     std::optional<uint32_t> left_at_ms_;                            /* by the app or the phone */
+    std::optional<uint32_t> busy_since_ms_;                         /* nothing: it was at rest at the last tick */
 };
 
 }   // namespace mesh

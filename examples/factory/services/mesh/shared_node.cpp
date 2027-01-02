@@ -64,6 +64,13 @@ bool SharedNode::sends_the_rest() const
            && parts_.now() - *left_at_ms_ < FINISHES_WITHIN_MS;
 }
 
+/* What was written since the last tick has all the time. */
+bool SharedNode::sends_for_phone() const
+{
+    return session_ && is_wanted_for_phone_ && !session_->is_at_rest()
+           && (!busy_since_ms_ || parts_.now() - *busy_since_ms_ < FINISHES_WITHIN_MS);
+}
+
 void SharedNode::close_unless_wanted()
 {
     if (!is_wanted_without_app() && !sends_the_rest()) close();
@@ -99,6 +106,8 @@ void SharedNode::poll()
 void SharedNode::tick()
 {
     session_->tick();
+    if (session_->is_at_rest()) busy_since_ms_.reset();
+    else if (!busy_since_ms_) busy_since_ms_ = parts_.now();
     if (is_app_open_) return;
     if (is_wanted_without_app()) return try_broken_radio_again();
     close_unless_wanted();
@@ -171,6 +180,7 @@ void SharedNode::close()
     chosen_ = chosen();
     looked_up_at_ms_.reset();
     left_at_ms_.reset();
+    busy_since_ms_.reset();
     session_.reset();
     buffers_.free_all();
     parts_.radio.give_back();
